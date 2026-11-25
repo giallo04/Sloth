@@ -149,7 +149,9 @@ fn csink_node(
     let cone = ctx
         .arena
         .cylinder(shaft_d * 0.5 * k, r_top * k, cs_h + EPS, segs, false);
-    let cone = ctx.arena.transform(cone, Mat4::translation(0.0, 0.0, -cs_h));
+    let cone = ctx
+        .arena
+        .transform(cone, Mat4::translation(0.0, 0.0, -cs_h));
     Ok(ctx.arena.union(vec![shaft, cone]))
 }
 
@@ -302,7 +304,11 @@ fn hollow(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> 
             let a = (h - wall + 1.0) / h;
             (a, bb.max[2] - wall - a * bb.max[2])
         }
-        other => return Err(format!("`hollow` `open` must be none/top/bottom, got `{other}`")),
+        other => {
+            return Err(format!(
+                "`hollow` `open` must be none/top/bottom, got `{other}`"
+            ));
+        }
     };
     let mat = Mat4::translation(cx, cy, b)
         .mul(&Mat4::scale(sx, sy, a))
@@ -497,10 +503,9 @@ fn box_with_lid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
         .arena
         .transform(outer, Mat4::translation(0.0, 0.0, (iz + wall) * 0.5));
     let cavity = ctx.arena.box3(ix, iy, iz + 1.0, true);
-    let cavity = ctx.arena.transform(
-        cavity,
-        Mat4::translation(0.0, 0.0, wall + (iz + 1.0) * 0.5),
-    );
+    let cavity = ctx
+        .arena
+        .transform(cavity, Mat4::translation(0.0, 0.0, wall + (iz + 1.0) * 0.5));
     let shell = ctx.arena.difference(outer, vec![cavity]);
 
     let boss_segs = auto_segments(boss_d * 0.5, ctx.process.sag);
@@ -523,7 +528,12 @@ fn box_with_lid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
         boss_h - 1.0
     };
     let hole_depth = natural.min(boss_h - 1.0).max(1.0);
-    let boss_hole = void_cyl(ctx, boss_hole_d, wall + boss_h - hole_depth, hole_depth + EPS);
+    let boss_hole = void_cyl(
+        ctx,
+        boss_hole_d,
+        wall + boss_h - hole_depth,
+        hole_depth + EPS,
+    );
     let holes: Vec<NodeId> = corners
         .iter()
         .map(|&(cx, cy)| {

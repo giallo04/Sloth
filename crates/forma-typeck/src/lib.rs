@@ -410,7 +410,8 @@ impl<'a> TypeChecker<'a> {
         {
             let mut emitted_4012 = false;
             for el in elems {
-                if matches!(el.kind, ExprKind::Int(i) if i != 0) || matches!(el.kind, ExprKind::Num(_))
+                if matches!(el.kind, ExprKind::Int(i) if i != 0)
+                    || matches!(el.kind, ExprKind::Num(_))
                 {
                     emitted_4012 = true;
                     let fix = Diagnostic::machine_fix(
@@ -469,7 +470,9 @@ impl<'a> TypeChecker<'a> {
                 }
                 let tys: Vec<Ty> = elems.iter().map(|e| self.check_expr(e)).collect();
                 if (tys.len() == 2 || tys.len() == 3)
-                    && tys.iter().all(|t| matches!(t, Ty::Qty(_) | Ty::Int | Ty::Num))
+                    && tys
+                        .iter()
+                        .all(|t| matches!(t, Ty::Qty(_) | Ty::Int | Ty::Num))
                 {
                     let dim = tys
                         .iter()
@@ -734,11 +737,7 @@ impl<'a> TypeChecker<'a> {
             | BinaryOp::Gt
             | BinaryOp::Ge => {
                 if lt != rt && !matches!((&lt, &rt), (Ty::Int, Ty::Num) | (Ty::Num, Ty::Int)) {
-                    self.err(
-                        "E4001",
-                        format!("cannot compare `{lt}` with `{rt}`"),
-                        span,
-                    );
+                    self.err("E4001", format!("cannot compare `{lt}` with `{rt}`"), span);
                 }
                 Ty::Bool
             }
@@ -775,7 +774,10 @@ impl<'a> TypeChecker<'a> {
         match fn_name.as_str() {
             "box" => {
                 if let Some((_, got, Some(expr))) = arg_tys.first()
-                    && !matches!(got, Ty::Vec3(Dim::LENGTH) | Ty::Qty(Dim::LENGTH) | Ty::Error)
+                    && !matches!(
+                        got,
+                        Ty::Vec3(Dim::LENGTH) | Ty::Qty(Dim::LENGTH) | Ty::Error
+                    )
                 {
                     self.expect_type(&Ty::Vec3(Dim::LENGTH), got, expr);
                 }
@@ -805,26 +807,24 @@ impl<'a> TypeChecker<'a> {
             | "slice" | "text2d" => Ty::Shape2,
             "hole" | "slot" | "pocket" | "counterbore" | "countersink" | "screw_hole"
             | "nut_trap" | "heat_insert_hole" | "text_cut" | "cutter" => {
-                if let Some((_, got, Some(expr))) = arg_tys
-                    .iter()
-                    .find(|(n, _, _)| n.as_deref() == Some("fit"))
+                if let Some((_, got, Some(expr))) =
+                    arg_tys.iter().find(|(n, _, _)| n.as_deref() == Some("fit"))
                 {
                     self.expect_type(&Ty::Fit, got, expr);
                 }
                 Ty::Solid(SolidRole::Void)
             }
             "drill" | "cut_at" => {
-                if let Some((_, got, Some(expr))) = arg_tys
-                    .iter()
-                    .find(|(n, _, _)| n.as_deref() == Some("fit"))
+                if let Some((_, got, Some(expr))) =
+                    arg_tys.iter().find(|(n, _, _)| n.as_deref() == Some("fit"))
                 {
                     self.expect_type(&Ty::Fit, got, expr);
                 }
                 Ty::Solid(SolidRole::Body)
             }
-            "move" | "rotate" | "rotate_about" | "scale" | "mirror" | "symmetric"
-            | "to_frame" | "attach" | "trim" | "with_anchor" | "linear_pattern"
-            | "grid_pattern" | "polar_pattern" => arg_tys
+            "move" | "rotate" | "rotate_about" | "scale" | "mirror" | "symmetric" | "to_frame"
+            | "attach" | "trim" | "with_anchor" | "linear_pattern" | "grid_pattern"
+            | "polar_pattern" => arg_tys
                 .first()
                 .map(|(_, t, _)| t.clone())
                 .unwrap_or(Ty::Solid(SolidRole::Body)),
@@ -922,9 +922,10 @@ impl<'a> TypeChecker<'a> {
             "sin" | "cos" | "tan" | "dot" | "rand" => Ty::Num,
             "asin" | "acos" | "atan" | "atan2" | "angle_between" => Ty::ANGLE,
             "str" => Ty::Str,
-            "abs" | "min" | "max" | "clamp" | "round_to" | "lerp" | "norm" | "distance" => {
-                arg_tys.first().map(|(_, t, _)| t.clone()).unwrap_or(Ty::Num)
-            }
+            "abs" | "min" | "max" | "clamp" | "round_to" | "lerp" | "norm" | "distance" => arg_tys
+                .first()
+                .map(|(_, t, _)| t.clone())
+                .unwrap_or(Ty::Num),
             "range" | "linspace" => {
                 let elem = arg_tys
                     .first()

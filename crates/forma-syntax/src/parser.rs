@@ -6,8 +6,8 @@ use crate::token::{Kw, Token, TokenKind};
 use forma_diag::{Diagnostic, SourceFile};
 
 const RESERVED_KEYWORDS: &[&str] = &[
-    "struct", "enum", "match", "while", "loop", "import", "export", "pub", "mut", "type",
-    "return", "break", "continue", "yield",
+    "struct", "enum", "match", "while", "loop", "import", "export", "pub", "mut", "type", "return",
+    "break", "continue", "yield",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -332,7 +332,11 @@ impl<'a> Parser<'a> {
                         self.expect_closing(TokenKind::RBrace, open, "}");
                         UseTarget::List(list)
                     } else {
-                        self.err("E2001", "expected `*` or `{...}` after `::`", self.cur_span());
+                        self.err(
+                            "E2001",
+                            "expected `*` or `{...}` after `::`",
+                            self.cur_span(),
+                        );
                         return None;
                     }
                 } else {
@@ -369,12 +373,20 @@ impl<'a> Parser<'a> {
                 self.bump();
                 let name = self.parse_ident(false)?;
                 if !self.eat(&TokenKind::Colon) {
-                    self.err("E2001", "expected `:` after parameter name", self.cur_span());
+                    self.err(
+                        "E2001",
+                        "expected `:` after parameter name",
+                        self.cur_span(),
+                    );
                     return None;
                 }
                 let ty = self.parse_type()?;
                 if !self.eat(&TokenKind::Assign) {
-                    self.err("E2001", "expected `=` and default value for `param`", self.cur_span());
+                    self.err(
+                        "E2001",
+                        "expected `=` and default value for `param`",
+                        self.cur_span(),
+                    );
                     return None;
                 }
                 let default = self.parse_expr(0, false)?;
@@ -417,7 +429,11 @@ impl<'a> Parser<'a> {
                     None
                 };
                 if !self.eat(&TokenKind::Assign) {
-                    self.err("E2001", "expected `=` in `const` declaration", self.cur_span());
+                    self.err(
+                        "E2001",
+                        "expected `=` in `const` declaration",
+                        self.cur_span(),
+                    );
                     return None;
                 }
                 let value = self.parse_expr(0, false)?;
@@ -433,7 +449,11 @@ impl<'a> Parser<'a> {
                 let name = self.parse_ident(false)?;
                 let params = self.parse_param_list()?;
                 if !self.eat(&TokenKind::Arrow) {
-                    self.err("E2001", "expected `-> ReturnType` in `fn` signature", self.cur_span());
+                    self.err(
+                        "E2001",
+                        "expected `-> ReturnType` in `fn` signature",
+                        self.cur_span(),
+                    );
                     return None;
                 }
                 let ret_ty = self.parse_type()?;
@@ -515,7 +535,11 @@ impl<'a> Parser<'a> {
         while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
             let name = self.parse_ident(false)?;
             if !self.eat(&TokenKind::Colon) {
-                self.err("E2001", "expected `:` after parameter name", self.cur_span());
+                self.err(
+                    "E2001",
+                    "expected `:` after parameter name",
+                    self.cur_span(),
+                );
                 return None;
             }
             let ty = self.parse_type()?;
@@ -612,7 +636,11 @@ impl<'a> Parser<'a> {
 
     fn parse_block(&mut self, ctx: BlockContext) -> Option<Block> {
         if self.depth >= 64 {
-            self.err("E2060", "maximum nesting depth (64) exceeded", self.cur_span());
+            self.err(
+                "E2060",
+                "maximum nesting depth (64) exceeded",
+                self.cur_span(),
+            );
             return None;
         }
         if !self.eat(&TokenKind::LBrace) {
@@ -805,7 +833,11 @@ impl<'a> Parser<'a> {
             TokenKind::Keyword(Kw::Instance) => {
                 self.bump();
                 if ctx != BlockContext::AssemblyBody {
-                    self.err("E2042", "`instance` is only allowed inside `assembly`", start);
+                    self.err(
+                        "E2042",
+                        "`instance` is only allowed inside `assembly`",
+                        start,
+                    );
                 }
                 let name = self.parse_ident(false)?;
                 if !self.eat(&TokenKind::Assign) {
@@ -1137,11 +1169,7 @@ impl<'a> Parser<'a> {
             }
             TokenKind::LBrace => {
                 if in_header {
-                    self.err(
-                        "E2011",
-                        "record literal inside `if`/`for`/`where` condition must be wrapped in parentheses `({ ... })`",
-                        sp,
-                    );
+                    self.err("E2011", "record literal inside `if`/`for`/`where` condition must be wrapped in parentheses `({ ... })`", sp);
                 }
                 let fields = self.parse_record_fields()?;
                 Some(Expr {
@@ -1190,7 +1218,11 @@ impl<'a> Parser<'a> {
                 self.bump();
                 let var = self.parse_ident(false)?;
                 if !self.eat_kw(Kw::In) {
-                    self.err("E2001", "expected `in` after `for` variable", self.cur_span());
+                    self.err(
+                        "E2001",
+                        "expected `in` after `for` variable",
+                        self.cur_span(),
+                    );
                     return None;
                 }
                 let iter = self.parse_expr(0, true)?;

@@ -11,17 +11,29 @@ pub struct LexOutput {
 
 /// Normalizzazione dello Stadio S1: BOM ignorato, `CRLF` → `LF`.
 pub fn normalize_source(text: &str) -> String {
-    text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n")
+    text.strip_prefix('\u{feff}')
+        .unwrap_or(text)
+        .replace("\r\n", "\n")
 }
 
 /// Massimo intero esatto in binary64 (`Int` = 53 bit).
 const MAX_INT: u64 = 1 << 53;
 
 pub fn lex(file: &SourceFile) -> LexOutput {
-    let mut lx =
-        Lexer { f: file, src: &file.text, b: file.text.as_bytes(), i: 0, out: Vec::new(), diags: Vec::new(), expect_version: false };
+    let mut lx = Lexer {
+        f: file,
+        src: &file.text,
+        b: file.text.as_bytes(),
+        i: 0,
+        out: Vec::new(),
+        diags: Vec::new(),
+        expect_version: false,
+    };
     lx.run();
-    LexOutput { tokens: lx.out, diagnostics: lx.diags }
+    LexOutput {
+        tokens: lx.out,
+        diagnostics: lx.diags,
+    }
 }
 
 struct Lexer<'a> {
@@ -49,7 +61,11 @@ impl Lexer<'_> {
         self.i >= self.b.len()
     }
     fn push(&mut self, kind: TokenKind, start: usize, end: usize) {
-        self.out.push(Token { kind, start: start as u32, end: end as u32 });
+        self.out.push(Token {
+            kind,
+            start: start as u32,
+            end: end as u32,
+        });
     }
     fn err(&mut self, d: Diagnostic) {
         self.diags.push(d);
@@ -71,7 +87,10 @@ impl Lexer<'_> {
                 0 => {
                     let s = self.i;
                     self.i += 1;
-                    self.err(Diagnostic::new("E1001", "NUL byte in source", self.span(s, s + 1)).with_help("remove the NUL byte"));
+                    self.err(
+                        Diagnostic::new("E1001", "NUL byte in source", self.span(s, s + 1))
+                            .with_help("remove the NUL byte"),
+                    );
                 }
                 _ => self.punct(),
             }
@@ -88,7 +107,10 @@ impl Lexer<'_> {
         }
         if self.b[s..e].starts_with(b"///") {
             let text = &self.src[s + 3..e];
-            let text = text.strip_prefix(' ').unwrap_or(text).trim_end_matches('\r');
+            let text = text
+                .strip_prefix(' ')
+                .unwrap_or(text)
+                .trim_end_matches('\r');
             self.push(TokenKind::DocComment(text.to_string()), s, e);
         }
         self.i = e;
@@ -106,11 +128,16 @@ impl Lexer<'_> {
         }
         self.i = self.b.len();
         let end = self.b.len();
-        let fix = Diagnostic::machine_fix("append `*/`", &self.f.name, end as u32, end as u32, "*/");
+        let fix =
+            Diagnostic::machine_fix("append `*/`", &self.f.name, end as u32, end as u32, "*/");
         self.err(
-            Diagnostic::new("E1008", "unterminated block comment", self.span(s, (s + 2).min(end)))
-                .with_help("block comments are not nestable; close with `*/`")
-                .with_fix(fix),
+            Diagnostic::new(
+                "E1008",
+                "unterminated block comment",
+                self.span(s, (s + 2).min(end)),
+            )
+            .with_help("block comments are not nestable; close with `*/`")
+            .with_fix(fix),
         );
     }
 
@@ -168,11 +195,21 @@ impl Lexer<'_> {
             // `5.` (E1006): consuma il punto, fix `5.0`
             let dot = j;
             self.i = j + 1;
-            let fix = Diagnostic::machine_fix("write `5.0`", &self.f.name, (dot + 1) as u32, (dot + 1) as u32, "0");
+            let fix = Diagnostic::machine_fix(
+                "write `5.0`",
+                &self.f.name,
+                (dot + 1) as u32,
+                (dot + 1) as u32,
+                "0",
+            );
             self.err(
-                Diagnostic::new("E1006", "malformed number: digits required after the decimal point", self.span(s, dot + 1))
-                    .with_help("write the fractional part explicitly, e.g. `5.0`")
-                    .with_fix(fix),
+                Diagnostic::new(
+                    "E1006",
+                    "malformed number: digits required after the decimal point",
+                    self.span(s, dot + 1),
+                )
+                .with_help("write the fractional part explicitly, e.g. `5.0`")
+                .with_fix(fix),
             );
             self.push(TokenKind::Num(int_txt.parse().unwrap_or(0.0)), s, dot + 1);
             return;
@@ -220,29 +257,51 @@ impl Lexer<'_> {
         }
         if !ok {
             self.err(
-                Diagnostic::new("E1006", "malformed number: value out of range", self.span(s, num_end))
-                    .with_help("integers are limited to 53 bits; numbers must be finite"),
+                Diagnostic::new(
+                    "E1006",
+                    "malformed number: value out of range",
+                    self.span(s, num_end),
+                )
+                .with_help("integers are limited to 53 bits; numbers must be finite"),
             );
         }
 
-        let base = if is_num { TokenKind::Num(value) } else { TokenKind::Int(value as i64) };
+        let base = if is_num {
+            TokenKind::Num(value)
+        } else {
+            TokenKind::Int(value as i64)
+        };
         if unit_end > num_end {
             let uname = &self.src[num_end..unit_end];
             if let Some(u) = lookup_unit(uname) {
-                self.push(TokenKind::Quantity { value, unit: u.name }, s, unit_end);
+                self.push(
+                    TokenKind::Quantity {
+                        value,
+                        unit: u.name,
+                    },
+                    s,
+                    unit_end,
+                );
                 return;
             }
-            let mut d = Diagnostic::new("E1004", format!("unknown unit `{uname}`"), self.span(num_end, unit_end));
+            let mut d = Diagnostic::new(
+                "E1004",
+                format!("unknown unit `{uname}`"),
+                self.span(num_end, unit_end),
+            );
             if let Some(sug) = suggest_unit(uname) {
-                d = d.with_help(format!("did you mean `{sug}`?")).with_fix(Diagnostic::machine_fix(
-                    format!("replace with `{sug}`"),
-                    &self.f.name,
-                    num_end as u32,
-                    unit_end as u32,
-                    sug,
-                ));
+                d = d.with_help(format!("did you mean `{sug}`?")).with_fix(
+                    Diagnostic::machine_fix(
+                        format!("replace with `{sug}`"),
+                        &self.f.name,
+                        num_end as u32,
+                        unit_end as u32,
+                        sug,
+                    ),
+                );
             } else {
-                d = d.with_help("known units: um mm cm m inch deg rad turn mm2 cm2 mm3 cm3 ml g kg");
+                d = d
+                    .with_help("known units: um mm cm m inch deg rad turn mm2 cm2 mm3 cm3 ml g kg");
             }
             self.err(d);
         }
@@ -285,11 +344,21 @@ impl Lexer<'_> {
                         end -= 1;
                     }
                     self.i = j;
-                    let fix = Diagnostic::machine_fix("append `\"` at end of line", &self.f.name, end as u32, end as u32, "\"");
+                    let fix = Diagnostic::machine_fix(
+                        "append `\"` at end of line",
+                        &self.f.name,
+                        end as u32,
+                        end as u32,
+                        "\"",
+                    );
                     self.err(
-                        Diagnostic::new("E1003", "unterminated string", self.span(s, end.max(s + 1)))
-                            .with_help("strings are single-line; close with `\"`")
-                            .with_fix(fix),
+                        Diagnostic::new(
+                            "E1003",
+                            "unterminated string",
+                            self.span(s, end.max(s + 1)),
+                        )
+                        .with_help("strings are single-line; close with `\"`")
+                        .with_fix(fix),
                     );
                     self.push(TokenKind::Str(val), s, end);
                     return;
@@ -300,7 +369,10 @@ impl Lexer<'_> {
                     return;
                 }
                 Some(0) => {
-                    self.err(Diagnostic::new("E1001", "NUL byte in source", self.span(j, j + 1)).with_help("remove the NUL byte"));
+                    self.err(
+                        Diagnostic::new("E1001", "NUL byte in source", self.span(j, j + 1))
+                            .with_help("remove the NUL byte"),
+                    );
                     j += 1;
                 }
                 Some(b'\\') => j = self.escape(j, &mut val),
@@ -317,8 +389,12 @@ impl Lexer<'_> {
     fn escape(&mut self, j: usize, val: &mut String) -> usize {
         let bad = |this: &mut Self, end: usize, what: &str| {
             this.err(
-                Diagnostic::new("E1005", format!("invalid string escape {what}"), this.span(j, end))
-                    .with_help("valid escapes: \\\\ \\\" \\n \\t \\u{HHHH}"),
+                Diagnostic::new(
+                    "E1005",
+                    format!("invalid string escape {what}"),
+                    this.span(j, end),
+                )
+                .with_help("valid escapes: \\\\ \\\" \\n \\t \\u{HHHH}"),
             );
             end
         };
@@ -352,7 +428,11 @@ impl Lexer<'_> {
                     }
                     return bad(self, k + 1, "(not a Unicode scalar value)");
                 }
-                let end = if self.b.get(k) == Some(&b'}') { k + 1 } else { k };
+                let end = if self.b.get(k) == Some(&b'}') {
+                    k + 1
+                } else {
+                    k
+                };
                 bad(self, end, "(expected `\\u{HHHH}`)")
             }
             Some(&c) if c != b'\n' && c != 0 => {
@@ -375,7 +455,12 @@ impl Lexer<'_> {
             (b'.', b'.', _) => (T::DotDot, 2),
             (b'.', d, _) if d.is_ascii_digit() => return self.leading_dot(),
             (b'.', _, _) => (T::Dot, 1),
-            (b'+', b'+', _) | (b'+', b'=', _) | (b'-', b'=', _) | (b'*', b'=', _) | (b'/', b'=', _) | (b'%', b'=', _) => {
+            (b'+', b'+', _)
+            | (b'+', b'=', _)
+            | (b'-', b'=', _)
+            | (b'*', b'=', _)
+            | (b'/', b'=', _)
+            | (b'%', b'=', _) => {
                 return self.bad_op(s, 2, "`++` and compound assignment do not exist: values are immutable; bind a new `let`");
             }
             (b'+', _, _) => (T::Plus, 1),
@@ -385,9 +470,21 @@ impl Lexer<'_> {
             (b'/', _, _) => (T::Slash, 1),
             (b'%', _, _) => (T::Percent, 1),
             (b'&', b'&', _) => (T::AndAnd, 2),
-            (b'&', _, _) => return self.bad_op(s, 1, "there is no `&`: use `intersection([a, b])`, or `&&` for booleans"),
+            (b'&', _, _) => {
+                return self.bad_op(
+                    s,
+                    1,
+                    "there is no `&`: use `intersection([a, b])`, or `&&` for booleans",
+                );
+            }
             (b'|', b'|', _) => (T::OrOr, 2),
-            (b'|', _, _) => return self.bad_op(s, 1, "there is no `|`: use `||` for booleans, `union([a, b])` for solids"),
+            (b'|', _, _) => {
+                return self.bad_op(
+                    s,
+                    1,
+                    "there is no `|`: use `||` for booleans, `union([a, b])` for solids",
+                );
+            }
             (b'^', _, _) => return self.bad_op(s, 1, "there is no `^`: use `pow(x, n)`"),
             (b'!', b'=', _) => (T::NotEq, 2),
             (b'!', _, _) => (T::Bang, 1),
@@ -411,7 +508,11 @@ impl Lexer<'_> {
                 let ch = self.src[s..].chars().next().unwrap_or('\u{fffd}');
                 let e = s + ch.len_utf8();
                 self.i = e;
-                let shown = if ch.is_control() { format!("U+{:04X}", ch as u32) } else { format!("`{ch}`") };
+                let shown = if ch.is_control() {
+                    format!("U+{:04X}", ch as u32)
+                } else {
+                    format!("`{ch}`")
+                };
                 self.err(
                     Diagnostic::new("E1002", format!("invalid character {shown}"), self.span(s, e))
                         .with_help("remove the character; identifiers are ASCII, other text belongs in strings and comments"),
@@ -426,7 +527,14 @@ impl Lexer<'_> {
     fn bad_op(&mut self, s: usize, len: usize, help: &str) {
         self.i = s + len;
         let text = &self.src[s..s + len];
-        self.err(Diagnostic::new("E1007", format!("operator `{text}` does not exist in Forma"), self.span(s, s + len)).with_help(help));
+        self.err(
+            Diagnostic::new(
+                "E1007",
+                format!("operator `{text}` does not exist in Forma"),
+                self.span(s, s + len),
+            )
+            .with_help(help),
+        );
     }
 
     /// `.5` (E1006): consuma il punto e le cifre; fix `0.5`.
@@ -436,10 +544,18 @@ impl Lexer<'_> {
         self.i = j;
         let fix = Diagnostic::machine_fix("write `0.5`", &self.f.name, s as u32, s as u32, "0");
         self.err(
-            Diagnostic::new("E1006", "malformed number: digits required before the decimal point", self.span(s, j))
-                .with_help("write the integer part explicitly, e.g. `0.5`")
-                .with_fix(fix),
+            Diagnostic::new(
+                "E1006",
+                "malformed number: digits required before the decimal point",
+                self.span(s, j),
+            )
+            .with_help("write the integer part explicitly, e.g. `0.5`")
+            .with_fix(fix),
         );
-        self.push(TokenKind::Num(format!("0.{frac}").parse().unwrap_or(0.0)), s, j);
+        self.push(
+            TokenKind::Num(format!("0.{frac}").parse().unwrap_or(0.0)),
+            s,
+            j,
+        );
     }
 }

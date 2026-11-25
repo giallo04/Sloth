@@ -34,7 +34,9 @@ fn resolve_lang(flag: Option<&str>) -> Lang {
     if let Some(s) = flag {
         match Lang::parse(s) {
             Some(l) => return l,
-            None => eprintln!("warning: unknown --lang value `{s}`, expected `en` or `it`; using `en`"),
+            None => {
+                eprintln!("warning: unknown --lang value `{s}`, expected `en` or `it`; using `en`")
+            }
         }
     }
     Lang::from_env()

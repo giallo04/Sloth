@@ -3,15 +3,17 @@
 //! Il tipo [`Diagnostic`] è la fonte unica: JSON, resa testuale e schema ne derivano.
 //! L'ordine dei campi è fisso (è l'ordine di dichiarazione dei campi `struct`).
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use schemars::JsonSchema;
 
 pub mod i18n;
 pub use i18n::Lang;
 
 /// Gravità di un diagnostico.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     Error,
@@ -30,7 +32,9 @@ impl Severity {
 }
 
 /// Posizione: `offset` = byte UTF-8 da 0; `line` da 1; `col` da 1 in punti di codice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 pub struct Pos {
     pub line: u32,
     pub col: u32,
@@ -118,7 +122,10 @@ impl Diagnostic {
         self
     }
     pub fn with_label(mut self, span: Span, text: impl Into<String>) -> Self {
-        self.labels.push(Label { span, text: text.into() });
+        self.labels.push(Label {
+            span,
+            text: text.into(),
+        });
         self
     }
     pub fn with_fix(mut self, fix: Fix) -> Self {
@@ -130,7 +137,13 @@ impl Diagnostic {
         self
     }
     /// Fix meccanico che sostituisce `[start, end)` con `replacement`.
-    pub fn machine_fix(description: impl Into<String>, file: &str, start: u32, end: u32, replacement: impl Into<String>) -> Fix {
+    pub fn machine_fix(
+        description: impl Into<String>,
+        file: &str,
+        start: u32,
+        end: u32,
+        replacement: impl Into<String>,
+    ) -> Fix {
         Fix {
             description: description.into(),
             applicability: Applicability::Machine,
@@ -146,7 +159,13 @@ impl Diagnostic {
 
 /// Ordine deterministico: per file, offset, codice (§14.2).
 pub fn sort_diagnostics(diags: &mut [Diagnostic]) {
-    diags.sort_by(|a, b| (&a.span.file, a.span.start.offset, &a.code).cmp(&(&b.span.file, b.span.start.offset, &b.code)));
+    diags.sort_by(|a, b| {
+        (&a.span.file, a.span.start.offset, &a.code).cmp(&(
+            &b.span.file,
+            b.span.start.offset,
+            &b.code,
+        ))
+    });
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -173,7 +192,10 @@ impl Report {
                 Severity::Info => summary.infos += 1,
             }
         }
-        Report { diagnostics, summary }
+        Report {
+            diagnostics,
+            summary,
+        }
     }
 }
 
@@ -206,7 +228,11 @@ impl SourceFile {
                 line_starts.push(i as u32 + 1);
             }
         }
-        SourceFile { name: name.into(), text, line_starts }
+        SourceFile {
+            name: name.into(),
+            text,
+            line_starts,
+        }
     }
 
     pub fn pos(&self, offset: u32) -> Pos {
@@ -217,17 +243,28 @@ impl SourceFile {
         };
         let ls = self.line_starts[line_idx] as usize;
         let col = self.text[ls..offset as usize].chars().count() as u32 + 1;
-        Pos { line: line_idx as u32 + 1, col, offset }
+        Pos {
+            line: line_idx as u32 + 1,
+            col,
+            offset,
+        }
     }
 
     pub fn span(&self, start: u32, end: u32) -> Span {
-        Span { file: self.name.clone(), start: self.pos(start), end: self.pos(end) }
+        Span {
+            file: self.name.clone(),
+            start: self.pos(start),
+            end: self.pos(end),
+        }
     }
 
     fn line_text(&self, line: u32) -> &str {
         let i = (line - 1) as usize;
         let s = self.line_starts[i] as usize;
-        let e = self.line_starts.get(i + 1).map_or(self.text.len(), |&x| x as usize);
+        let e = self
+            .line_starts
+            .get(i + 1)
+            .map_or(self.text.len(), |&x| x as usize);
         self.text[s..e].trim_end_matches(['\n', '\r'])
     }
 
@@ -295,7 +332,10 @@ pub fn apply_machine_fixes(file: &str, text: &str, diags: &[Diagnostic]) -> Stri
     }
     let mut out = text.to_string();
     for e in kept.iter().rev() {
-        out.replace_range(e.start.offset as usize..e.end.offset as usize, &e.replacement);
+        out.replace_range(
+            e.start.offset as usize..e.end.offset as usize,
+            &e.replacement,
+        );
     }
     out
 }
@@ -307,9 +347,30 @@ mod tests {
     #[test]
     fn pos_lines_and_cols() {
         let f = SourceFile::new("a.forma", "ab\nçd\nef");
-        assert_eq!(f.pos(0), Pos { line: 1, col: 1, offset: 0 });
-        assert_eq!(f.pos(3), Pos { line: 2, col: 1, offset: 3 });
-        assert_eq!(f.pos(5), Pos { line: 2, col: 2, offset: 5 });
+        assert_eq!(
+            f.pos(0),
+            Pos {
+                line: 1,
+                col: 1,
+                offset: 0
+            }
+        );
+        assert_eq!(
+            f.pos(3),
+            Pos {
+                line: 2,
+                col: 1,
+                offset: 3
+            }
+        );
+        assert_eq!(
+            f.pos(5),
+            Pos {
+                line: 2,
+                col: 2,
+                offset: 5
+            }
+        );
         assert_eq!(f.pos(7).line, 3);
     }
 
@@ -320,27 +381,49 @@ mod tests {
         let s = serde_json::to_string(&d).unwrap();
         assert!(s.starts_with(r#"{"code":"FRM-E1001","severity":"error","message":"nul","span":"#));
         assert!(s.contains(r#""help":"remove it","fixes":[],"data":{},"stack":[]"#));
-        assert_eq!(Diagnostic::new("W2001", "w", f.span(0, 1)).severity, Severity::Warning);
-        assert_eq!(Diagnostic::new("I5001", "i", f.span(0, 1)).severity, Severity::Info);
+        assert_eq!(
+            Diagnostic::new("W2001", "w", f.span(0, 1)).severity,
+            Severity::Warning
+        );
+        assert_eq!(
+            Diagnostic::new("I5001", "i", f.span(0, 1)).severity,
+            Severity::Info
+        );
     }
 
     #[test]
     fn report_sorted_and_counted() {
         let f = SourceFile::new("a.forma", "abcdef");
-        let r = Report::new(vec![Diagnostic::new("W2001", "w", f.span(4, 5)), Diagnostic::new("E1002", "e", f.span(1, 2))]);
+        let r = Report::new(vec![
+            Diagnostic::new("W2001", "w", f.span(4, 5)),
+            Diagnostic::new("E1002", "e", f.span(1, 2)),
+        ]);
         assert_eq!(r.diagnostics[0].code, "FRM-E1002");
-        assert_eq!(r.summary, Summary { errors: 1, warnings: 1, infos: 0 });
+        assert_eq!(
+            r.summary,
+            Summary {
+                errors: 1,
+                warnings: 1,
+                infos: 0
+            }
+        );
     }
 
     #[test]
     fn machine_fix_applies_only_machine() {
         let f = SourceFile::new("a.forma", "box(10)");
         let mut d = Diagnostic::new("E4012", "bare", f.span(4, 6));
-        d.fixes.push(Diagnostic::machine_fix("insert mm", "a.forma", 6, 6, "mm"));
+        d.fixes
+            .push(Diagnostic::machine_fix("insert mm", "a.forma", 6, 6, "mm"));
         d.fixes.push(Fix {
             description: "s".into(),
             applicability: Applicability::Suggestion,
-            edits: vec![Edit { file: "a.forma".into(), start: EditPos { offset: 0 }, end: EditPos { offset: 3 }, replacement: "X".into() }],
+            edits: vec![Edit {
+                file: "a.forma".into(),
+                start: EditPos { offset: 0 },
+                end: EditPos { offset: 3 },
+                replacement: "X".into(),
+            }],
         });
         assert_eq!(apply_machine_fixes("a.forma", &f.text, &[d]), "box(10mm)");
     }

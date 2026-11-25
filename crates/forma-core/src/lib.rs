@@ -5,9 +5,7 @@ pub mod branding;
 use branding::{COMPILER_VERSION, SPEC_VERSION};
 use forma_diag::{Diagnostic, Report, Severity, SourceFile, apply_machine_fixes};
 use forma_eval::{EvalOptions, ExportKind, Value, evaluate};
-use forma_export::{
-    LimitsReport, PartReport, ProcessReport, ProjectReport, encode_stl_binary,
-};
+use forma_export::{LimitsReport, PartReport, ProcessReport, ProjectReport, encode_stl_binary};
 use forma_kernel::GeometryKernel;
 use forma_resolve::resolve;
 use forma_syntax::{format_module, normalize_source, parse};
@@ -83,7 +81,11 @@ pub fn check_source(
 
     let report = Report::new(diagnostics);
     let fixed_source = if apply_fixes {
-        Some(apply_machine_fixes(file_name, &normalized, &report.diagnostics))
+        Some(apply_machine_fixes(
+            file_name,
+            &normalized,
+            &report.diagnostics,
+        ))
     } else {
         None
     };
@@ -258,8 +260,8 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     }
 
     let diag_report = Report::new(diagnostics);
-    let has_err = diag_report.summary.errors > 0
-        || (opts.deny_warnings && diag_report.summary.warnings > 0);
+    let has_err =
+        diag_report.summary.errors > 0 || (opts.deny_warnings && diag_report.summary.warnings > 0);
 
     let project_report = ProjectReport {
         forma_version: COMPILER_VERSION.to_string(),
@@ -312,7 +314,7 @@ fn parse_set_value(raw: &str) -> Result<Value, String> {
     let num = num_part
         .parse::<f64>()
         .map_err(|_| format!("invalid number `{num_part}` in `--set`"))?;
-    let unit = lookup_unit(unit_part)
-        .ok_or_else(|| format!("unknown unit `{unit_part}` in `--set`"))?;
+    let unit =
+        lookup_unit(unit_part).ok_or_else(|| format!("unknown unit `{unit_part}` in `--set`"))?;
     Ok(Value::from_dim(to_canonical(num, unit), unit.dim))
 }

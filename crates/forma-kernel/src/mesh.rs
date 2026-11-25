@@ -12,7 +12,11 @@ pub struct Vec3 {
 }
 
 impl Vec3 {
-    pub const ZERO: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 0.0 };
+    pub const ZERO: Vec3 = Vec3 {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
 
     pub fn new(x: f64, y: f64, z: f64) -> Self {
         Self { x, y, z }
@@ -118,7 +122,6 @@ pub struct Mesh {
 }
 
 impl Mesh {
-
     /// Stampa su stderr i dettagli geometrici degli spigoli non-manifold e di bordo.
     pub fn debug_topology(&self, label: &str) {
         let mut directed_edges: HashMap<(u32, u32), u32> = HashMap::new();
@@ -153,7 +156,13 @@ impl Mesh {
             let pv = self.vertices[v as usize];
             eprintln!(
                 "  boundary[{i}]: ({:.4}, {:.4}, {:.4}) -> ({:.4}, {:.4}, {:.4}) [len={:.6}]",
-                pu.x, pu.y, pu.z, pv.x, pv.y, pv.z, pv.sub(pu).length()
+                pu.x,
+                pu.y,
+                pu.z,
+                pv.x,
+                pv.y,
+                pv.z,
+                pv.sub(pu).length()
             );
         }
 
@@ -167,7 +176,10 @@ impl Mesh {
         }
     }
     pub fn new(vertices: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Self {
-        Self { vertices, triangles }
+        Self {
+            vertices,
+            triangles,
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -187,8 +199,7 @@ impl Mesh {
         }
         // Se la trasformazione ha determinante negativo (specchio), inverti il winding
         let a = &mat.0;
-        let det3 = a[0] * (a[5] * a[10] - a[6] * a[9])
-            - a[1] * (a[4] * a[10] - a[6] * a[8])
+        let det3 = a[0] * (a[5] * a[10] - a[6] * a[9]) - a[1] * (a[4] * a[10] - a[6] * a[8])
             + a[2] * (a[4] * a[9] - a[5] * a[8]);
         if det3 < 0.0 {
             for tri in &mut self.triangles {
@@ -325,8 +336,9 @@ impl Mesh {
                                     let proj = pu.add(uv.scale(t));
                                     let d_vec = p.sub(proj);
                                     if d_vec.dot(d_vec) <= eps_sq
-                                        && best_p
-                                            .is_none_or(|(bt, _)| (t - 0.5).abs() < (bt - 0.5).abs())
+                                        && best_p.is_none_or(|(bt, _)| {
+                                            (t - 0.5).abs() < (bt - 0.5).abs()
+                                        })
                                     {
                                         best_p = Some((t, idx));
                                     }
@@ -438,7 +450,7 @@ impl Mesh {
         }
     }
 
-/// Ricuce micro-fessure e spigoli non-manifold residui dopo la quantizzazione f32.
+    /// Ricuce micro-fessure e spigoli non-manifold residui dopo la quantizzazione f32.
     fn repair_after_quantization(&mut self) {
         for _iter in 0..5 {
             let chk = self.check_manifold();
@@ -576,9 +588,11 @@ impl Mesh {
                             break;
                         }
                         cycle.push(cur);
-                        let next_opt = adj_boundary
-                            .get(&cur)
-                            .and_then(|nbrs| nbrs.iter().copied().find(|&n| open_edges.contains(&(cur, n))));
+                        let next_opt = adj_boundary.get(&cur).and_then(|nbrs| {
+                            nbrs.iter()
+                                .copied()
+                                .find(|&n| open_edges.contains(&(cur, n)))
+                        });
                         if let Some(nxt) = next_opt {
                             open_edges.remove(&(cur, nxt));
                             cur = nxt;

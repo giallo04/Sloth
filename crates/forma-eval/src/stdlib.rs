@@ -75,13 +75,13 @@ impl ProcessParams {
     pub fn for_material(name: &str) -> Option<Self> {
         //            sag    h_comp capab. density  [press, snug, slide, loose, free]
         let p = match name {
-            "pla"   => (0.02,  0.05, 0.10, 1.24, [-0.05, 0.05, 0.15, 0.25, 0.40]),
-            "petg"  => (0.02,  0.07, 0.12, 1.27, [-0.05, 0.06, 0.18, 0.28, 0.42]),
-            "abs"   => (0.02,  0.08, 0.15, 1.04, [-0.06, 0.07, 0.20, 0.30, 0.45]),
-            "asa"   => (0.02,  0.08, 0.15, 1.07, [-0.06, 0.07, 0.20, 0.30, 0.45]),
-            "tpu"   => (0.02,  0.10, 0.20, 1.21, [-0.10, 0.05, 0.25, 0.40, 0.60]),
-            "resin" => (0.01,  0.03, 0.05, 1.10, [-0.03, 0.03, 0.10, 0.18, 0.30]),
-            "cnc"   => (0.005, 0.00, 0.02, 2.70, [-0.02, 0.02, 0.05, 0.10, 0.20]),
+            "pla" => (0.02, 0.05, 0.10, 1.24, [-0.05, 0.05, 0.15, 0.25, 0.40]),
+            "petg" => (0.02, 0.07, 0.12, 1.27, [-0.05, 0.06, 0.18, 0.28, 0.42]),
+            "abs" => (0.02, 0.08, 0.15, 1.04, [-0.06, 0.07, 0.20, 0.30, 0.45]),
+            "asa" => (0.02, 0.08, 0.15, 1.07, [-0.06, 0.07, 0.20, 0.30, 0.45]),
+            "tpu" => (0.02, 0.10, 0.20, 1.21, [-0.10, 0.05, 0.25, 0.40, 0.60]),
+            "resin" => (0.01, 0.03, 0.05, 1.10, [-0.03, 0.03, 0.10, 0.18, 0.30]),
+            "cnc" => (0.005, 0.00, 0.02, 2.70, [-0.02, 0.02, 0.05, 0.10, 0.20]),
             _ => return None,
         };
         Some(Self {
@@ -147,13 +147,21 @@ pub(crate) fn req_f64(args: &[EvalArg], pos: usize, name: &str) -> Result<f64, S
         .ok_or_else(|| format!("missing or invalid numeric argument `{name}`"))
 }
 
-pub(crate) fn req_solid<'a>(args: &'a [EvalArg], pos: usize, name: &str) -> Result<&'a SolidVal, String> {
+pub(crate) fn req_solid<'a>(
+    args: &'a [EvalArg],
+    pos: usize,
+    name: &str,
+) -> Result<&'a SolidVal, String> {
     get_arg(args, pos, name)
         .and_then(Value::as_solid)
         .ok_or_else(|| format!("missing or invalid `Solid` argument `{name}`"))
 }
 
-fn get_diam_or_radius(args: &[EvalArg], d_pos: Option<usize>, r_pos: Option<usize>) -> Result<f64, String> {
+fn get_diam_or_radius(
+    args: &[EvalArg],
+    d_pos: Option<usize>,
+    r_pos: Option<usize>,
+) -> Result<f64, String> {
     let d = get_arg(args, d_pos.unwrap_or(usize::MAX), "d").and_then(Value::as_f64);
     let r = get_arg(args, r_pos.unwrap_or(usize::MAX), "r").and_then(Value::as_f64);
     match (d, r) {
@@ -188,32 +196,44 @@ fn align_offset(size: [f64; 3], align: &str) -> Result<[f64; 3], String> {
         match tok {
             "center" => {}
             "left" => {
-                if seen_x { return Err("duplicate X anchor token".into()); }
+                if seen_x {
+                    return Err("duplicate X anchor token".into());
+                }
                 seen_x = true;
                 off[0] = size[0] * 0.5;
             }
             "right" => {
-                if seen_x { return Err("duplicate X anchor token".into()); }
+                if seen_x {
+                    return Err("duplicate X anchor token".into());
+                }
                 seen_x = true;
                 off[0] = -size[0] * 0.5;
             }
             "front" => {
-                if seen_y { return Err("duplicate Y anchor token".into()); }
+                if seen_y {
+                    return Err("duplicate Y anchor token".into());
+                }
                 seen_y = true;
                 off[1] = size[1] * 0.5;
             }
             "back" => {
-                if seen_y { return Err("duplicate Y anchor token".into()); }
+                if seen_y {
+                    return Err("duplicate Y anchor token".into());
+                }
                 seen_y = true;
                 off[1] = -size[1] * 0.5;
             }
             "bottom" => {
-                if seen_z { return Err("duplicate Z anchor token".into()); }
+                if seen_z {
+                    return Err("duplicate Z anchor token".into());
+                }
                 seen_z = true;
                 off[2] = size[2] * 0.5;
             }
             "top" => {
-                if seen_z { return Err("duplicate Z anchor token".into()); }
+                if seen_z {
+                    return Err("duplicate Z anchor token".into());
+                }
                 seen_z = true;
                 off[2] = -size[2] * 0.5;
             }
@@ -236,42 +256,54 @@ pub fn bbox_anchor_frame(b: &BBoxVal, name: &str) -> Result<(FrameVal, bool), St
         match tok {
             "center" => {}
             "left" => {
-                if seen_x { return Err("duplicate X axis in anchor".into()); }
+                if seen_x {
+                    return Err("duplicate X axis in anchor".into());
+                }
                 seen_x = true;
                 origin[0] = b.min[0];
                 non_center_axes += 1;
                 face_kind = "left";
             }
             "right" => {
-                if seen_x { return Err("duplicate X axis in anchor".into()); }
+                if seen_x {
+                    return Err("duplicate X axis in anchor".into());
+                }
                 seen_x = true;
                 origin[0] = b.max[0];
                 non_center_axes += 1;
                 face_kind = "right";
             }
             "front" => {
-                if seen_y { return Err("duplicate Y axis in anchor".into()); }
+                if seen_y {
+                    return Err("duplicate Y axis in anchor".into());
+                }
                 seen_y = true;
                 origin[1] = b.min[1];
                 non_center_axes += 1;
                 face_kind = "front";
             }
             "back" => {
-                if seen_y { return Err("duplicate Y axis in anchor".into()); }
+                if seen_y {
+                    return Err("duplicate Y axis in anchor".into());
+                }
                 seen_y = true;
                 origin[1] = b.max[1];
                 non_center_axes += 1;
                 face_kind = "back";
             }
             "bottom" => {
-                if seen_z { return Err("duplicate Z axis in anchor".into()); }
+                if seen_z {
+                    return Err("duplicate Z axis in anchor".into());
+                }
                 seen_z = true;
                 origin[2] = b.min[2];
                 non_center_axes += 1;
                 face_kind = "bottom";
             }
             "top" => {
-                if seen_z { return Err("duplicate Z axis in anchor".into()); }
+                if seen_z {
+                    return Err("duplicate Z axis in anchor".into());
+                }
                 seen_z = true;
                 origin[2] = b.max[2];
                 non_center_axes += 1;
@@ -319,7 +351,11 @@ pub fn eval_bbox(ctx: &mut EvalContext<'_>, node: NodeId) -> Result<BBoxVal, Str
     })
 }
 
-pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+pub fn call_builtin(
+    name: &str,
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
     match name {
         // --- std::shapes ---
         "box" => {
@@ -340,7 +376,9 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let mut node = ctx.arena.box3(size[0], size[1], size[2], true);
             let off = align_offset(size, align)?;
             if off != [0.0, 0.0, 0.0] {
-                node = ctx.arena.transform(node, Mat4::translation(off[0], off[1], off[2]));
+                node = ctx
+                    .arena
+                    .transform(node, Mat4::translation(off[0], off[1], off[2]));
             }
             Ok(Value::Solid(SolidVal::body(node)))
         }
@@ -368,7 +406,9 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let mut node = ctx.arena.cylinder(r1, r2, h, segs, true);
             let off = align_offset([max_r * 2.0, max_r * 2.0, h], align)?;
             if off != [0.0, 0.0, 0.0] {
-                node = ctx.arena.transform(node, Mat4::translation(off[0], off[1], off[2]));
+                node = ctx
+                    .arena
+                    .transform(node, Mat4::translation(off[0], off[1], off[2]));
             }
             Ok(Value::Solid(SolidVal::body(node)))
         }
@@ -387,7 +427,9 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let mut node = ctx.arena.sphere(r, segs);
             let off = align_offset([r * 2.0, r * 2.0, r * 2.0], align)?;
             if off != [0.0, 0.0, 0.0] {
-                node = ctx.arena.transform(node, Mat4::translation(off[0], off[1], off[2]));
+                node = ctx
+                    .arena
+                    .transform(node, Mat4::translation(off[0], off[1], off[2]));
             }
             Ok(Value::Solid(SolidVal::body(node)))
         }
@@ -410,7 +452,9 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let outer = (major_r + minor_r) * 2.0;
             let off = align_offset([outer, outer, minor_r * 2.0], align)?;
             if off != [0.0, 0.0, 0.0] {
-                node = ctx.arena.transform(node, Mat4::translation(off[0], off[1], off[2]));
+                node = ctx
+                    .arena
+                    .transform(node, Mat4::translation(off[0], off[1], off[2]));
             }
             Ok(Value::Solid(SolidVal::body(node)))
         }
@@ -438,7 +482,9 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
                 match role {
                     None => role = Some(s.role),
                     Some(r) if r != s.role && name != "intersection" => {
-                        return Err(format!("`{name}` cannot mix `body` and `void` solids (E4203)"));
+                        return Err(format!(
+                            "`{name}` cannot mix `body` and `void` solids (E4203)"
+                        ));
                     }
                     _ => {}
                 }
@@ -656,9 +702,13 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let segs = auto_segments(r_nom, ctx.process.sag);
             // Poligono esterno per void (§10.6): R_v = r / cos(PI/n)
             let r_outer = r_nom / (PI / (segs as f64)).cos();
-            let node = ctx.arena.cylinder(r_outer, r_outer, depth + 0.05, segs, false);
+            let node = ctx
+                .arena
+                .cylinder(r_outer, r_outer, depth + 0.05, segs, false);
             // Penetra verso -Z a partire da z = +0.05 per evitare facce complanari all'imbocco
-            let shifted = ctx.arena.transform(node, Mat4::translation(0.0, 0.0, -depth));
+            let shifted = ctx
+                .arena
+                .transform(node, Mat4::translation(0.0, 0.0, -depth));
             Ok(Value::Solid(SolidVal::void(shifted)))
         }
         "drill" => {
@@ -686,7 +736,8 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let depth = match get_arg(args, 3, "depth") {
                 Some(Value::Str(s)) if s == "through" => {
                     let bb = eval_bbox(ctx, target.node)?;
-                    let diag = (bb.size[0].powi(2) + bb.size[1].powi(2) + bb.size[2].powi(2)).sqrt();
+                    let diag =
+                        (bb.size[0].powi(2) + bb.size[1].powi(2) + bb.size[2].powi(2)).sqrt();
                     diag + 1.0
                 }
                 Some(v) => v.as_f64().ok_or("invalid `depth` in `drill`")?,
@@ -769,9 +820,13 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let hole_depth = get_arg(args, 3, "hole_depth")
                 .and_then(Value::as_f64)
                 .unwrap_or(h);
-            let outer = ctx
-                .arena
-                .cylinder(d * 0.5, d * 0.5, h, auto_segments(d * 0.5, ctx.process.sag), false);
+            let outer = ctx.arena.cylinder(
+                d * 0.5,
+                d * 0.5,
+                h,
+                auto_segments(d * 0.5, ctx.process.sag),
+                false,
+            );
             if hole_d > 0.0 {
                 let gap = resolve_fit_gap(args, ctx.process)?;
                 let eff_d = hole_d + 2.0 * (gap + ctx.process.hole_comp);
@@ -792,8 +847,8 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
                 Ok(Value::Solid(SolidVal::body(outer)))
             }
         }
-        "slot" | "pocket" | "counterbore" | "countersink" | "rib" | "hollow"
-        | "fastener" | "screw_hole" | "nut_trap" | "heat_insert_hole" | "box_with_lid" => {
+        "slot" | "pocket" | "counterbore" | "countersink" | "rib" | "hollow" | "fastener"
+        | "screw_hole" | "nut_trap" | "heat_insert_hole" | "box_with_lid" => {
             crate::features::call(name, args, ctx)
         }
 
@@ -812,10 +867,10 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let mut copies = Vec::with_capacity(count as usize);
             for i in 0..count {
                 let f = i as f64;
-                copies.push(
-                    ctx.arena
-                        .transform(s.node, Mat4::translation(f * step[0], f * step[1], f * step[2])),
-                );
+                copies.push(ctx.arena.transform(
+                    s.node,
+                    Mat4::translation(f * step[0], f * step[1], f * step[2]),
+                ));
             }
             Ok(Value::Solid(SolidVal {
                 node: ctx.arena.union(copies),
@@ -825,8 +880,12 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
         }
         "grid_pattern" => {
             let s = req_solid(args, 0, "s")?;
-            let nx = get_arg(args, 1, "nx").and_then(Value::as_i64).ok_or("missing `nx`")?;
-            let ny = get_arg(args, 2, "ny").and_then(Value::as_i64).ok_or("missing `ny`")?;
+            let nx = get_arg(args, 1, "nx")
+                .and_then(Value::as_i64)
+                .ok_or("missing `nx`")?;
+            let ny = get_arg(args, 2, "ny")
+                .and_then(Value::as_i64)
+                .ok_or("missing `ny`")?;
             let dx = req_f64(args, 3, "dx")?;
             let dy = req_f64(args, 4, "dy")?;
             let align = get_arg(args, 5, "align")
@@ -854,14 +913,18 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
         }
         "polar_pattern" => {
             let s = req_solid(args, 0, "s")?;
-            let count = get_arg(args, 1, "count").and_then(Value::as_i64).ok_or("missing `count`")?;
+            let count = get_arg(args, 1, "count")
+                .and_then(Value::as_i64)
+                .ok_or("missing `count`")?;
             if count < 1 {
                 return Err("`polar_pattern` requires `count >= 1`".into());
             }
             let angle = get_arg(args, 2, "angle")
                 .and_then(Value::as_f64)
                 .unwrap_or(TAU);
-            let axis = get_arg(args, 3, "axis").and_then(Value::as_str).unwrap_or("z");
+            let axis = get_arg(args, 3, "axis")
+                .and_then(Value::as_str)
+                .unwrap_or("z");
             let step = if (angle - TAU).abs() < 1e-9 || count == 1 {
                 angle / (count as f64)
             } else {
@@ -887,7 +950,10 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
         // --- std::measure & std::tolerance ---
         "volume" => {
             let s = req_solid(args, 0, "s")?;
-            let m = ctx.kernel.evaluate(ctx.arena, s.node).map_err(|e| e.to_string())?;
+            let m = ctx
+                .kernel
+                .evaluate(ctx.arena, s.node)
+                .map_err(|e| e.to_string())?;
             Ok(Value::Qty {
                 value: m.volume_mm3(),
                 dim: Dim::VOLUME,
@@ -895,7 +961,10 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
         }
         "area" => {
             let s = req_solid(args, 0, "s")?;
-            let m = ctx.kernel.evaluate(ctx.arena, s.node).map_err(|e| e.to_string())?;
+            let m = ctx
+                .kernel
+                .evaluate(ctx.arena, s.node)
+                .map_err(|e| e.to_string())?;
             Ok(Value::Qty {
                 value: m.area_mm2(),
                 dim: Dim::AREA,
@@ -903,7 +972,10 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
         }
         "mass" => {
             let s = req_solid(args, 0, "s")?;
-            let m = ctx.kernel.evaluate(ctx.arena, s.node).map_err(|e| e.to_string())?;
+            let m = ctx
+                .kernel
+                .evaluate(ctx.arena, s.node)
+                .map_err(|e| e.to_string())?;
             Ok(Value::Qty {
                 value: (m.volume_mm3() / 1000.0) * ctx.process.density_g_cm3,
                 dim: Dim::MASS,
@@ -918,8 +990,12 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
                 }
                 (p, p)
             } else {
-                let pl = get_arg(args, 1, "plus").and_then(Value::as_f64).unwrap_or(0.0);
-                let mi = get_arg(args, 2, "minus").and_then(Value::as_f64).unwrap_or(0.0);
+                let pl = get_arg(args, 1, "plus")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                let mi = get_arg(args, 2, "minus")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
                 if pl < 0.0 || mi < 0.0 {
                     return Err("`plus` and `minus` cannot be negative (E4052)".into());
                 }
@@ -932,7 +1008,9 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             }))
         }
         "fit_gap" => {
-            let kind = get_arg(args, 0, "kind").and_then(Value::as_str).ok_or("missing `kind`")?;
+            let kind = get_arg(args, 0, "kind")
+                .and_then(Value::as_str)
+                .ok_or("missing `kind`")?;
             Ok(Value::Qty {
                 value: ctx.process.fit_gap(kind)?,
                 dim: Dim::LENGTH,
@@ -963,7 +1041,10 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
         }
 
         // --- std::core math & vettori ---
-        "vec2" => Ok(Value::Vec2([req_f64(args, 0, "x")?, req_f64(args, 1, "y")?])),
+        "vec2" => Ok(Value::Vec2([
+            req_f64(args, 0, "x")?,
+            req_f64(args, 1, "y")?,
+        ])),
         "vec3" => Ok(Value::Vec3([
             req_f64(args, 0, "x")?,
             req_f64(args, 1, "y")?,
@@ -972,9 +1053,18 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
         "sin" => Ok(Value::Num(req_f64(args, 0, "a")?.sin())),
         "cos" => Ok(Value::Num(req_f64(args, 0, "a")?.cos())),
         "tan" => Ok(Value::Num(req_f64(args, 0, "a")?.tan())),
-        "asin" => Ok(Value::Qty { value: req_f64(args, 0, "x")?.asin(), dim: Dim::ANGLE }),
-        "acos" => Ok(Value::Qty { value: req_f64(args, 0, "x")?.acos(), dim: Dim::ANGLE }),
-        "atan" => Ok(Value::Qty { value: req_f64(args, 0, "x")?.atan(), dim: Dim::ANGLE }),
+        "asin" => Ok(Value::Qty {
+            value: req_f64(args, 0, "x")?.asin(),
+            dim: Dim::ANGLE,
+        }),
+        "acos" => Ok(Value::Qty {
+            value: req_f64(args, 0, "x")?.acos(),
+            dim: Dim::ANGLE,
+        }),
+        "atan" => Ok(Value::Qty {
+            value: req_f64(args, 0, "x")?.atan(),
+            dim: Dim::ANGLE,
+        }),
         "atan2" => Ok(Value::Qty {
             value: req_f64(args, 0, "y")?.atan2(req_f64(args, 1, "x")?),
             dim: Dim::ANGLE,
@@ -985,15 +1075,25 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             if v < 0.0 {
                 return Err("`sqrt` of negative number (E5103)".into());
             }
-            let dim = arg.as_dim().unwrap_or(Dim::NUM).sqrt().map_err(|_| "odd dimension in `sqrt`")?;
+            let dim = arg
+                .as_dim()
+                .unwrap_or(Dim::NUM)
+                .sqrt()
+                .map_err(|_| "odd dimension in `sqrt`")?;
             Ok(Value::from_dim(v.sqrt(), dim))
         }
         "pow" => {
             let arg = get_arg(args, 0, "x").ok_or("missing `x`")?;
-            let n = get_arg(args, 1, "n").and_then(Value::as_i64).ok_or("missing `n`")?;
+            let n = get_arg(args, 1, "n")
+                .and_then(Value::as_i64)
+                .ok_or("missing `n`")?;
             let v = arg.as_f64().ok_or("non-numeric `x`")?;
             let exp = i32::try_from(n).map_err(|_| "exponent out of range")?;
-            let dim = arg.as_dim().unwrap_or(Dim::NUM).powi(exp).map_err(|_| "dimension out of range")?;
+            let dim = arg
+                .as_dim()
+                .unwrap_or(Dim::NUM)
+                .powi(exp)
+                .map_err(|_| "dimension out of range")?;
             Ok(Value::from_dim(v.powi(exp), dim))
         }
         "abs" => {
@@ -1001,7 +1101,10 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             match arg {
                 Value::Int(i) => Ok(Value::Int(i.abs())),
                 Value::Num(n) => Ok(Value::Num(n.abs())),
-                Value::Qty { value, dim } => Ok(Value::Qty { value: value.abs(), dim: *dim }),
+                Value::Qty { value, dim } => Ok(Value::Qty {
+                    value: value.abs(),
+                    dim: *dim,
+                }),
                 _ => Err("non-numeric `x` in `abs`".into()),
             }
         }
@@ -1012,7 +1115,9 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let a = get_arg(args, 0, "a").ok_or("missing `a`")?;
             let b = get_arg(args, 1, "b").ok_or("missing `b`")?;
             Ok(Value::from_dim(
-                a.as_f64().ok_or("bad `a`")?.min(b.as_f64().ok_or("bad `b`")?),
+                a.as_f64()
+                    .ok_or("bad `a`")?
+                    .min(b.as_f64().ok_or("bad `b`")?),
                 a.as_dim().unwrap_or(Dim::NUM),
             ))
         }
@@ -1020,7 +1125,9 @@ pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> 
             let a = get_arg(args, 0, "a").ok_or("missing `a`")?;
             let b = get_arg(args, 1, "b").ok_or("missing `b`")?;
             Ok(Value::from_dim(
-                a.as_f64().ok_or("bad `a`")?.max(b.as_f64().ok_or("bad `b`")?),
+                a.as_f64()
+                    .ok_or("bad `a`")?
+                    .max(b.as_f64().ok_or("bad `b`")?),
                 a.as_dim().unwrap_or(Dim::NUM),
             ))
         }

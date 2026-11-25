@@ -4,7 +4,11 @@ use forma_syntax::{Kw, TokenKind as T, lex, normalize_source};
 fn kinds(src: &str) -> Vec<T> {
     let f = SourceFile::new("t.forma", src);
     let out = lex(&f);
-    assert!(out.diagnostics.is_empty(), "unexpected diagnostics: {:?}", out.diagnostics);
+    assert!(
+        out.diagnostics.is_empty(),
+        "unexpected diagnostics: {:?}",
+        out.diagnostics
+    );
     let mut k: Vec<T> = out.tokens.into_iter().map(|t| t.kind).collect();
     assert_eq!(k.pop(), Some(T::Eof));
     k
@@ -24,7 +28,17 @@ fn q(value: f64, unit: &'static str) -> T {
 
 #[test]
 fn version_token_is_not_num() {
-    assert_eq!(kinds("forma 1.10;"), vec![T::Keyword(Kw::Forma), T::Version { major: 1, minor: 10 }, T::Semi]);
+    assert_eq!(
+        kinds("forma 1.10;"),
+        vec![
+            T::Keyword(Kw::Forma),
+            T::Version {
+                major: 1,
+                minor: 10
+            },
+            T::Semi
+        ]
+    );
     assert_eq!(kinds("forma 1.1;")[1], T::Version { major: 1, minor: 1 });
     // fuori da `forma` è un normale Num
     assert_eq!(kinds("x = 1.10;")[2], T::Num(1.10));
@@ -70,7 +84,10 @@ fn exponent_only_if_digit_follows() {
 fn range_operators_are_not_numbers() {
     assert_eq!(kinds("0..5"), vec![T::Int(0), T::DotDot, T::Int(5)]);
     assert_eq!(kinds("0..=5"), vec![T::Int(0), T::DotDotEq, T::Int(5)]);
-    assert_eq!(kinds("20mm..=100mm"), vec![q(20.0, "mm"), T::DotDotEq, q(100.0, "mm")]);
+    assert_eq!(
+        kinds("20mm..=100mm"),
+        vec![q(20.0, "mm"), T::DotDotEq, q(100.0, "mm")]
+    );
 }
 
 #[test]
@@ -80,8 +97,9 @@ fn operators() {
     assert_eq!(
         k,
         vec![
-            Plus, Minus, Star, Slash, Percent, AndAnd, OrOr, Bang, EqEq, NotEq, Lt, Le, Gt, Ge, Assign, Colon, ColonColon, Dot, DotDot,
-            DotDotEq, Comma, Semi, LParen, RParen, LBracket, RBracket, LBrace, RBrace, Arrow
+            Plus, Minus, Star, Slash, Percent, AndAnd, OrOr, Bang, EqEq, NotEq, Lt, Le, Gt, Ge,
+            Assign, Colon, ColonColon, Dot, DotDot, DotDotEq, Comma, Semi, LParen, RParen,
+            LBracket, RBracket, LBrace, RBrace, Arrow
         ]
     );
 }
@@ -95,10 +113,19 @@ fn strings_and_escapes() {
 
 #[test]
 fn comments() {
-    assert_eq!(kinds("a // x\nb"), vec![T::Ident("a".into()), T::Ident("b".into())]);
-    assert_eq!(kinds("a /* x\ny */ b"), vec![T::Ident("a".into()), T::Ident("b".into())]);
+    assert_eq!(
+        kinds("a // x\nb"),
+        vec![T::Ident("a".into()), T::Ident("b".into())]
+    );
+    assert_eq!(
+        kinds("a /* x\ny */ b"),
+        vec![T::Ident("a".into()), T::Ident("b".into())]
+    );
     assert_eq!(kinds("/**/ a"), vec![T::Ident("a".into())]);
-    assert_eq!(kinds("/// doc here\nparam"), vec![T::DocComment("doc here".into()), T::Keyword(Kw::Param)]);
+    assert_eq!(
+        kinds("/// doc here\nparam"),
+        vec![T::DocComment("doc here".into()), T::Keyword(Kw::Param)]
+    );
     // i block comment non annidano: il primo `*/` chiude
     assert_eq!(kinds("/* a /* b */ c"), vec![T::Ident("c".into())]);
 }
@@ -171,7 +198,10 @@ fn e1005_bad_escapes() {
 fn e1006_malformed_numbers_fix() {
     let src = "let a = .5; let b = 5.;";
     let d = diags(src);
-    assert_eq!(d.iter().map(|x| x.code.as_str()).collect::<Vec<_>>(), vec!["FRM-E1006", "FRM-E1006"]);
+    assert_eq!(
+        d.iter().map(|x| x.code.as_str()).collect::<Vec<_>>(),
+        vec!["FRM-E1006", "FRM-E1006"]
+    );
     let fixed = apply_machine_fixes("t.forma", src, &d);
     assert_eq!(fixed, "let a = 0.5; let b = 5.0;");
     assert!(diags(&fixed).is_empty());
@@ -184,7 +214,13 @@ fn e1006_malformed_numbers_fix() {
 
 #[test]
 fn e1007_nonexistent_operators() {
-    for (src, needle) in [("a & b", "intersection"), ("a ^ b", "pow"), ("a++", "immutable"), ("a += 1", "immutable"), ("a | b", "||")] {
+    for (src, needle) in [
+        ("a & b", "intersection"),
+        ("a ^ b", "pow"),
+        ("a++", "immutable"),
+        ("a += 1", "immutable"),
+        ("a | b", "||"),
+    ] {
         let d = diags(src);
         assert_eq!(d[0].code, "FRM-E1007", "{src}");
         assert!(d[0].help.contains(needle), "{src}: {}", d[0].help);
@@ -212,7 +248,10 @@ fn normalize_bom_and_crlf() {
 fn diag_fixtures() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/diag");
     let mut n = 0;
-    let mut dirs: Vec<_> = std::fs::read_dir(&root).unwrap().map(|e| e.unwrap().path()).collect();
+    let mut dirs: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     dirs.sort();
     for dir in dirs {
         let code = dir.file_name().unwrap().to_str().unwrap().to_string();
@@ -224,18 +263,32 @@ fn diag_fixtures() {
         let file = SourceFile::new("bad.forma", text.clone());
         let d = lex(&file).diagnostics;
         let full = format!("FRM-{code}");
-        assert!(d.iter().any(|x| x.code == full), "{code}: codice non emesso");
-        assert!(d.iter().all(|x| !x.help.is_empty()), "{code}: help vuoto (NFR-08)");
-        let json = serde_json::to_string_pretty(&forma_diag::Report::new(d.clone())).unwrap() + "\n";
+        assert!(
+            d.iter().any(|x| x.code == full),
+            "{code}: codice non emesso"
+        );
+        assert!(
+            d.iter().all(|x| !x.help.is_empty()),
+            "{code}: help vuoto (NFR-08)"
+        );
+        let json =
+            serde_json::to_string_pretty(&forma_diag::Report::new(d.clone())).unwrap() + "\n";
         let exp = dir.join("expected.json");
         if std::env::var("UPDATE_EXPECT").is_ok() {
             std::fs::write(&exp, &json).unwrap();
         }
-        assert_eq!(std::fs::read_to_string(&exp).unwrap(), json, "{code}: expected.json diverso");
+        assert_eq!(
+            std::fs::read_to_string(&exp).unwrap(),
+            json,
+            "{code}: expected.json diverso"
+        );
         let fixed = apply_machine_fixes("bad.forma", &text, &d);
         if d.iter().any(|x| !x.fixes.is_empty()) {
             let after = lex(&SourceFile::new("bad.forma", fixed)).diagnostics;
-            assert!(after.iter().all(|x| x.code != full), "{code}: il fix non rimuove il codice");
+            assert!(
+                after.iter().all(|x| x.code != full),
+                "{code}: il fix non rimuove il codice"
+            );
         }
         n += 1;
     }
@@ -304,10 +357,14 @@ fn fuzz_no_panic() {
     let mut state: u64 = 0x9E3779B97F4A7C15;
     for _ in 0..3000 {
         let mut s = String::new();
-        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let len = (state >> 33) % 40;
         for _ in 0..len {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s.push_str(alphabet[((state >> 33) as usize) % alphabet.len()]);
         }
         let f = SourceFile::new("f.forma", s.clone());
@@ -315,16 +372,29 @@ fn fuzz_no_panic() {
         let mut last = 0;
         for t in &out.tokens {
             assert!(t.start <= t.end && t.end as usize <= s.len(), "{s:?}");
-            assert!(s.is_char_boundary(t.start as usize) && s.is_char_boundary(t.end as usize), "{s:?}");
+            assert!(
+                s.is_char_boundary(t.start as usize) && s.is_char_boundary(t.end as usize),
+                "{s:?}"
+            );
             assert!(t.start >= last, "{s:?}");
             last = t.end;
         }
         for d in &out.diagnostics {
-            assert!(d.span.start.offset <= d.span.end.offset && d.span.end.offset as usize <= s.len(), "{s:?}");
+            assert!(
+                d.span.start.offset <= d.span.end.offset && d.span.end.offset as usize <= s.len(),
+                "{s:?}"
+            );
             for fx in &d.fixes {
                 for e in &fx.edits {
-                    assert!(e.start.offset <= e.end.offset && e.end.offset as usize <= s.len(), "{s:?}");
-                    assert!(s.is_char_boundary(e.start.offset as usize) && s.is_char_boundary(e.end.offset as usize), "{s:?}");
+                    assert!(
+                        e.start.offset <= e.end.offset && e.end.offset as usize <= s.len(),
+                        "{s:?}"
+                    );
+                    assert!(
+                        s.is_char_boundary(e.start.offset as usize)
+                            && s.is_char_boundary(e.end.offset as usize),
+                        "{s:?}"
+                    );
                 }
             }
         }

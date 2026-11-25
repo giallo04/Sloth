@@ -61,12 +61,17 @@ pub const KEYWORDS: &[(&str, Kw)] = &[
 ];
 
 /// Parole riservate: errore se usate come identificatori (§6.3).
-pub const RESERVED: &[&str] =
-    &["struct", "enum", "match", "while", "loop", "import", "export", "pub", "mut", "type", "return", "break", "continue", "yield"];
+pub const RESERVED: &[&str] = &[
+    "struct", "enum", "match", "while", "loop", "import", "export", "pub", "mut", "type", "return",
+    "break", "continue", "yield",
+];
 
 impl Kw {
     pub fn as_str(self) -> &'static str {
-        KEYWORDS.iter().find(|(_, k)| *k == self).map_or("?", |(s, _)| s)
+        KEYWORDS
+            .iter()
+            .find(|(_, k)| *k == self)
+            .map_or("?", |(s, _)| s)
     }
 }
 

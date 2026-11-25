@@ -94,9 +94,7 @@ impl<'a> Resolver<'a> {
                 return None;
             }
         }
-        self.table
-            .define(self.cur_scope, name, kind, span)
-            .ok()
+        self.table.define(self.cur_scope, name, kind, span).ok()
     }
 
     fn lookup(&self, name: &str) -> Option<SymbolId> {
@@ -441,7 +439,10 @@ impl<'a> Resolver<'a> {
         }
         let mut diag = Diagnostic::new(
             code,
-            format!("undefined {} `{name}`", if is_call { "function" } else { "name" }),
+            format!(
+                "undefined {} `{name}`",
+                if is_call { "function" } else { "name" }
+            ),
             self.diag_span(span),
         );
         if name == "difference" {

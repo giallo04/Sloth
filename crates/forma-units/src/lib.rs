@@ -44,18 +44,32 @@ impl Dim {
     }
 
     fn checked(self) -> Result<Dim, DimError> {
-        if self.in_range() { Ok(self) } else { Err(DimError::ExponentOutOfRange) }
+        if self.in_range() {
+            Ok(self)
+        } else {
+            Err(DimError::ExponentOutOfRange)
+        }
     }
 
     /// `*` somma gli esponenti.
     pub fn checked_mul(self, o: Dim) -> Result<Dim, DimError> {
         // i8 con valori già in range: la somma non va in overflow
-        Dim { l: self.l + o.l, a: self.a + o.a, m: self.m + o.m }.checked()
+        Dim {
+            l: self.l + o.l,
+            a: self.a + o.a,
+            m: self.m + o.m,
+        }
+        .checked()
     }
 
     /// `/` sottrae gli esponenti.
     pub fn checked_div(self, o: Dim) -> Result<Dim, DimError> {
-        Dim { l: self.l - o.l, a: self.a - o.a, m: self.m - o.m }.checked()
+        Dim {
+            l: self.l - o.l,
+            a: self.a - o.a,
+            m: self.m - o.m,
+        }
+        .checked()
     }
 
     /// Potenza intera (`pow(x, n)`).
@@ -64,7 +78,12 @@ impl Dim {
             let v = i32::from(e) * n;
             i8::try_from(v).map_err(|_| DimError::ExponentOutOfRange)
         };
-        Dim { l: f(self.l)?, a: f(self.a)?, m: f(self.m)? }.checked()
+        Dim {
+            l: f(self.l)?,
+            a: f(self.a)?,
+            m: f(self.m)?,
+        }
+        .checked()
     }
 
     /// `sqrt`: richiede esponenti pari (E4004).
@@ -72,7 +91,11 @@ impl Dim {
         if self.l % 2 != 0 || self.a % 2 != 0 || self.m % 2 != 0 {
             return Err(DimError::OddSqrt);
         }
-        Ok(Dim { l: self.l / 2, a: self.a / 2, m: self.m / 2 })
+        Ok(Dim {
+            l: self.l / 2,
+            a: self.a / 2,
+            m: self.m / 2,
+        })
     }
 
     pub fn is_num(self) -> bool {
@@ -103,21 +126,81 @@ pub struct Unit {
 }
 
 pub const UNITS: &[Unit] = &[
-    Unit { name: "um", dim: Dim::LENGTH, factor: 0.001 },
-    Unit { name: "mm", dim: Dim::LENGTH, factor: 1.0 },
-    Unit { name: "cm", dim: Dim::LENGTH, factor: 10.0 },
-    Unit { name: "m", dim: Dim::LENGTH, factor: 1000.0 },
-    Unit { name: "inch", dim: Dim::LENGTH, factor: 25.4 },
-    Unit { name: "deg", dim: Dim::ANGLE, factor: std::f64::consts::PI / 180.0 },
-    Unit { name: "rad", dim: Dim::ANGLE, factor: 1.0 },
-    Unit { name: "turn", dim: Dim::ANGLE, factor: 2.0 * std::f64::consts::PI },
-    Unit { name: "mm2", dim: Dim::AREA, factor: 1.0 },
-    Unit { name: "cm2", dim: Dim::AREA, factor: 100.0 },
-    Unit { name: "mm3", dim: Dim::VOLUME, factor: 1.0 },
-    Unit { name: "cm3", dim: Dim::VOLUME, factor: 1000.0 },
-    Unit { name: "ml", dim: Dim::VOLUME, factor: 1000.0 },
-    Unit { name: "g", dim: Dim::MASS, factor: 1.0 },
-    Unit { name: "kg", dim: Dim::MASS, factor: 1000.0 },
+    Unit {
+        name: "um",
+        dim: Dim::LENGTH,
+        factor: 0.001,
+    },
+    Unit {
+        name: "mm",
+        dim: Dim::LENGTH,
+        factor: 1.0,
+    },
+    Unit {
+        name: "cm",
+        dim: Dim::LENGTH,
+        factor: 10.0,
+    },
+    Unit {
+        name: "m",
+        dim: Dim::LENGTH,
+        factor: 1000.0,
+    },
+    Unit {
+        name: "inch",
+        dim: Dim::LENGTH,
+        factor: 25.4,
+    },
+    Unit {
+        name: "deg",
+        dim: Dim::ANGLE,
+        factor: std::f64::consts::PI / 180.0,
+    },
+    Unit {
+        name: "rad",
+        dim: Dim::ANGLE,
+        factor: 1.0,
+    },
+    Unit {
+        name: "turn",
+        dim: Dim::ANGLE,
+        factor: 2.0 * std::f64::consts::PI,
+    },
+    Unit {
+        name: "mm2",
+        dim: Dim::AREA,
+        factor: 1.0,
+    },
+    Unit {
+        name: "cm2",
+        dim: Dim::AREA,
+        factor: 100.0,
+    },
+    Unit {
+        name: "mm3",
+        dim: Dim::VOLUME,
+        factor: 1.0,
+    },
+    Unit {
+        name: "cm3",
+        dim: Dim::VOLUME,
+        factor: 1000.0,
+    },
+    Unit {
+        name: "ml",
+        dim: Dim::VOLUME,
+        factor: 1000.0,
+    },
+    Unit {
+        name: "g",
+        dim: Dim::MASS,
+        factor: 1.0,
+    },
+    Unit {
+        name: "kg",
+        dim: Dim::MASS,
+        factor: 1000.0,
+    },
 ];
 
 pub fn lookup_unit(name: &str) -> Option<&'static Unit> {
@@ -188,14 +271,26 @@ mod tests {
         assert_eq!(Dim::AREA.checked_mul(Dim::LENGTH), Ok(Dim::VOLUME));
         assert_eq!(Dim::LENGTH.checked_div(Dim::LENGTH), Ok(Dim::NUM));
         assert_eq!(Dim::VOLUME.checked_div(Dim::AREA), Ok(Dim::LENGTH));
-        assert_eq!(Dim::NUM.checked_div(Dim::LENGTH), Ok(Dim { l: -1, a: 0, m: 0 }));
+        assert_eq!(
+            Dim::NUM.checked_div(Dim::LENGTH),
+            Ok(Dim { l: -1, a: 0, m: 0 })
+        );
     }
 
     #[test]
     fn exponent_range_e4003() {
-        assert_eq!(Dim::VOLUME.checked_mul(Dim::LENGTH), Err(DimError::ExponentOutOfRange));
-        assert_eq!(Dim::ANGLE.checked_mul(Dim::ANGLE), Err(DimError::ExponentOutOfRange));
-        assert_eq!(Dim::MASS.checked_mul(Dim::MASS), Err(DimError::ExponentOutOfRange));
+        assert_eq!(
+            Dim::VOLUME.checked_mul(Dim::LENGTH),
+            Err(DimError::ExponentOutOfRange)
+        );
+        assert_eq!(
+            Dim::ANGLE.checked_mul(Dim::ANGLE),
+            Err(DimError::ExponentOutOfRange)
+        );
+        assert_eq!(
+            Dim::MASS.checked_mul(Dim::MASS),
+            Err(DimError::ExponentOutOfRange)
+        );
         assert_eq!(DimError::ExponentOutOfRange.code(), "E4003");
         // limiti inclusi: -3 ok, -4 no
         let m3 = Dim { l: -3, a: 0, m: 0 };
@@ -227,8 +322,14 @@ mod tests {
         let mm = lookup_unit("mm").unwrap();
         assert_eq!(to_canonical(2.0, mm), 2.0);
         assert_eq!(to_canonical(1.0, lookup_unit("inch").unwrap()), 25.4);
-        assert_eq!(to_canonical(180.0, lookup_unit("deg").unwrap()), std::f64::consts::PI);
-        assert_eq!(to_canonical(1.0, lookup_unit("turn").unwrap()), 2.0 * std::f64::consts::PI);
+        assert_eq!(
+            to_canonical(180.0, lookup_unit("deg").unwrap()),
+            std::f64::consts::PI
+        );
+        assert_eq!(
+            to_canonical(1.0, lookup_unit("turn").unwrap()),
+            2.0 * std::f64::consts::PI
+        );
         assert_eq!(lookup_unit("ml").unwrap().dim, Dim::VOLUME);
         assert_eq!(lookup_unit("kg").unwrap().factor, 1000.0);
         assert!(lookup_unit("mn").is_none());

@@ -23,7 +23,10 @@ impl std::fmt::Display for KernelError {
         match self {
             KernelError::InvalidDimensions(msg) => write!(f, "invalid primitive dimensions: {msg}"),
             KernelError::UnsupportedOp(op) => {
-                write!(f, "operation `{op}` requires the full Manifold WASM backend (M-00)")
+                write!(
+                    f,
+                    "operation `{op}` requires the full Manifold WASM backend (M-00)"
+                )
             }
             KernelError::NonManifoldResult(chk) => write!(
                 f,
@@ -77,7 +80,10 @@ impl FallbackMeshKernel {
                 segments,
                 center,
             } => {
-                if *h <= 0.0 || *r_bottom < 0.0 || *r_top < 0.0 || (*r_bottom == 0.0 && *r_top == 0.0)
+                if *h <= 0.0
+                    || *r_bottom < 0.0
+                    || *r_top < 0.0
+                    || (*r_bottom == 0.0 && *r_top == 0.0)
                 {
                     return Err(KernelError::InvalidDimensions(
                         "cylinder height and at least one radius must be > 0",

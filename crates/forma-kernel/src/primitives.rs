@@ -4,9 +4,21 @@ use crate::mesh::{Mesh, Vec3};
 use std::f64::consts::{PI, TAU};
 
 pub fn tessellate_box(x: f64, y: f64, z: f64, center: bool) -> Mesh {
-    let (x0, x1) = if center { (-x * 0.5, x * 0.5) } else { (0.0, x) };
-    let (y0, y1) = if center { (-y * 0.5, y * 0.5) } else { (0.0, y) };
-    let (z0, z1) = if center { (-z * 0.5, z * 0.5) } else { (0.0, z) };
+    let (x0, x1) = if center {
+        (-x * 0.5, x * 0.5)
+    } else {
+        (0.0, x)
+    };
+    let (y0, y1) = if center {
+        (-y * 0.5, y * 0.5)
+    } else {
+        (0.0, y)
+    };
+    let (z0, z1) = if center {
+        (-z * 0.5, z * 0.5)
+    } else {
+        (0.0, z)
+    };
 
     let vertices = vec![
         Vec3::new(x0, y0, z0), // 0
@@ -44,15 +56,13 @@ pub fn tessellate_box(x: f64, y: f64, z: f64, center: bool) -> Mesh {
     Mesh::new(vertices, triangles)
 }
 
-pub fn tessellate_cylinder(
-    r_bottom: f64,
-    r_top: f64,
-    h: f64,
-    segments: u32,
-    center: bool,
-) -> Mesh {
+pub fn tessellate_cylinder(r_bottom: f64, r_top: f64, h: f64, segments: u32, center: bool) -> Mesh {
     let segs = segments.max(3);
-    let (z0, z1) = if center { (-h * 0.5, h * 0.5) } else { (0.0, h) };
+    let (z0, z1) = if center {
+        (-h * 0.5, h * 0.5)
+    } else {
+        (0.0, h)
+    };
     let mut vertices = Vec::with_capacity((segs as usize) * 2 + 2);
     let mut triangles = Vec::new();
 

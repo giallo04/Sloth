@@ -20,8 +20,12 @@ pub fn write_stl_binary<W: Write>(
     header[..copy_len].copy_from_slice(&bytes[..copy_len]);
     writer.write_all(&header)?;
 
-    let tri_count = u32::try_from(mesh.triangles.len())
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "mesh exceeds u32 triangle limit"))?;
+    let tri_count = u32::try_from(mesh.triangles.len()).map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "mesh exceeds u32 triangle limit",
+        )
+    })?;
     writer.write_all(&tri_count.to_le_bytes())?;
 
     let mut buf = [0u8; 50];

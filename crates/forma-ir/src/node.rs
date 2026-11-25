@@ -73,10 +73,7 @@ pub enum IrOp {
         center: bool,
     },
     /// Sfera di raggio `r` in mm.
-    Sphere {
-        r: f64,
-        segments: u32,
-    },
+    Sphere { r: f64, segments: u32 },
     /// Toro con raggio maggiore e minore in mm.
     Torus {
         major_r: f64,
@@ -100,39 +97,21 @@ pub enum IrOp {
     /// Unione booleana (commutativa: figli ordinati per `IrHash` nell'arena).
     Union(Vec<NodeId>),
     /// Differenza booleana (`base \ subtract`).
-    Difference {
-        base: NodeId,
-        subtract: Vec<NodeId>,
-    },
+    Difference { base: NodeId, subtract: Vec<NodeId> },
     /// Intersezione booleana (commutativa: figli ordinati per `IrHash` nell'arena).
     Intersection(Vec<NodeId>),
     /// Inviluppo convesso (convex hull).
     Hull(Vec<NodeId>),
     /// Trasformazione affine 4x4.
-    Transform {
-        child: NodeId,
-        matrix: Mat4,
-    },
+    Transform { child: NodeId, matrix: Mat4 },
     /// Raccordo (fillet) sugli spigoli.
-    Fillet {
-        child: NodeId,
-        radius: f64,
-    },
+    Fillet { child: NodeId, radius: f64 },
     /// Smusso (chamfer) sugli spigoli.
-    Chamfer {
-        child: NodeId,
-        distance: f64,
-    },
+    Chamfer { child: NodeId, distance: f64 },
     /// Svuotamento (shell) con spessore parete in mm.
-    Shell {
-        child: NodeId,
-        thickness: f64,
-    },
+    Shell { child: NodeId, thickness: f64 },
     /// Offset 3D uniforme.
-    Offset {
-        child: NodeId,
-        delta: f64,
-    },
+    Offset { child: NodeId, delta: f64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

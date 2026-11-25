@@ -32,7 +32,11 @@ impl FrameVal {
         z: [0.0, 0.0, 1.0],
     };
 
-    pub fn from_origin_xz(origin: [f64; 3], raw_x: [f64; 3], raw_z: [f64; 3]) -> Result<Self, &'static str> {
+    pub fn from_origin_xz(
+        origin: [f64; 3],
+        raw_x: [f64; 3],
+        raw_z: [f64; 3],
+    ) -> Result<Self, &'static str> {
         let z = normalize3(raw_z).ok_or("frame `z` axis cannot be zero")?;
         // Ortogonalizza x rispetto a z: x' = x - (x·z)z
         let dot_xz = dot3(raw_x, z);
@@ -60,10 +64,22 @@ impl FrameVal {
     /// Matrice affine 4x4 che porta le coordinate locali del frame nel mondo (`to_frame`).
     pub fn to_world_mat4(&self) -> Mat4 {
         Mat4([
-            self.x[0], self.y[0], self.z[0], self.origin[0],
-            self.x[1], self.y[1], self.z[1], self.origin[1],
-            self.x[2], self.y[2], self.z[2], self.origin[2],
-            0.0, 0.0, 0.0, 1.0,
+            self.x[0],
+            self.y[0],
+            self.z[0],
+            self.origin[0],
+            self.x[1],
+            self.y[1],
+            self.z[1],
+            self.origin[1],
+            self.x[2],
+            self.y[2],
+            self.z[2],
+            self.origin[2],
+            0.0,
+            0.0,
+            0.0,
+            1.0,
         ])
     }
 
@@ -271,7 +287,11 @@ impl fmt::Display for Value {
             Value::Str(s) => write!(f, "{s}"),
             Value::Solid(s) => write!(f, "Solid(#{}, {:?})", s.node.0, s.role),
             Value::Frame(fr) => write!(f, "Frame({:?})", fr.origin),
-            Value::BBox(b) => write!(f, "BBox(size: [{:.3}mm, {:.3}mm, {:.3}mm])", b.size[0], b.size[1], b.size[2]),
+            Value::BBox(b) => write!(
+                f,
+                "BBox(size: [{:.3}mm, {:.3}mm, {:.3}mm])",
+                b.size[0], b.size[1], b.size[2]
+            ),
             Value::Vec2([x, y]) => write!(f, "[{x}mm, {y}mm]"),
             Value::Vec3([x, y, z]) => write!(f, "[{x}mm, {y}mm, {z}mm]"),
             Value::List(items) => {
@@ -377,16 +397,32 @@ pub fn mat4_rotation_xyz(rx: f64, ry: f64, rz: f64) -> Mat4 {
     ])
 }
 
-pub fn mat4_rotation_axis(axis: [f64; 3], angle: f64, pivot: [f64; 3]) -> Result<Mat4, &'static str> {
+pub fn mat4_rotation_axis(
+    axis: [f64; 3],
+    angle: f64,
+    pivot: [f64; 3],
+) -> Result<Mat4, &'static str> {
     let u = normalize3(axis).ok_or("rotation axis cannot be zero")?;
     let (s, c) = angle.sin_cos();
     let t = 1.0 - c;
     let [x, y, z] = u;
     let rot = Mat4([
-        t * x * x + c,     t * x * y - s * z, t * x * z + s * y, 0.0,
-        t * x * y + s * z, t * y * y + c,     t * y * z - s * x, 0.0,
-        t * x * z - s * y, t * y * z + s * x, t * z * z + c,     0.0,
-        0.0,               0.0,               0.0,               1.0,
+        t * x * x + c,
+        t * x * y - s * z,
+        t * x * z + s * y,
+        0.0,
+        t * x * y + s * z,
+        t * y * y + c,
+        t * y * z - s * x,
+        0.0,
+        t * x * z - s * y,
+        t * y * z + s * x,
+        t * z * z + c,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
     ]);
     let to_orig = Mat4::translation(-pivot[0], -pivot[1], -pivot[2]);
     let back = Mat4::translation(pivot[0], pivot[1], pivot[2]);
@@ -396,10 +432,22 @@ pub fn mat4_rotation_axis(axis: [f64; 3], angle: f64, pivot: [f64; 3]) -> Result
 pub fn mat4_mirror(normal: [f64; 3]) -> Result<Mat4, &'static str> {
     let [x, y, z] = normalize3(normal).ok_or("mirror normal cannot be zero")?;
     Ok(Mat4([
-        1.0 - 2.0 * x * x, -2.0 * x * y,       -2.0 * x * z,       0.0,
-        -2.0 * y * x,       1.0 - 2.0 * y * y, -2.0 * y * z,       0.0,
-        -2.0 * z * x,      -2.0 * z * y,        1.0 - 2.0 * z * z, 0.0,
-        0.0,                0.0,                0.0,               1.0,
+        1.0 - 2.0 * x * x,
+        -2.0 * x * y,
+        -2.0 * x * z,
+        0.0,
+        -2.0 * y * x,
+        1.0 - 2.0 * y * y,
+        -2.0 * y * z,
+        0.0,
+        -2.0 * z * x,
+        -2.0 * z * y,
+        1.0 - 2.0 * z * z,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
     ]))
 }
 
@@ -421,10 +469,22 @@ pub fn compute_attach_mat4(
         };
         // Porta Fc -> mondo e poi mondo -> Ft'
         let fc_inv = Mat4([
-            fc.x[0], fc.x[1], fc.x[2], -dot3(fc.x, fc.origin),
-            fc.y[0], fc.y[1], fc.y[2], -dot3(fc.y, fc.origin),
-            fc.z[0], fc.z[1], fc.z[2], -dot3(fc.z, fc.origin),
-            0.0, 0.0, 0.0, 1.0,
+            fc.x[0],
+            fc.x[1],
+            fc.x[2],
+            -dot3(fc.x, fc.origin),
+            fc.y[0],
+            fc.y[1],
+            fc.y[2],
+            -dot3(fc.y, fc.origin),
+            fc.z[0],
+            fc.z[1],
+            fc.z[2],
+            -dot3(fc.z, fc.origin),
+            0.0,
+            0.0,
+            0.0,
+            1.0,
         ]);
         mat4_mul(&ft_prime.to_world_mat4(), &fc_inv)
     } else {

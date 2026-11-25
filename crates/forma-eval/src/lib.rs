@@ -1,10 +1,8 @@
 //! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08).
 
+pub mod features;
 pub mod stdlib;
 pub mod value;
-pub mod features;
-pub use stdlib::{ProcessInfo, ProcessParams, ToleranceRecord};
-pub use value::{BBoxVal, DimVal, FrameVal, SolidVal, UserFn, Value};
 use forma_diag::{Diagnostic, SourceFile};
 use forma_ir::{IrArena, IrArtifact};
 use forma_resolve::builtins::{
@@ -17,6 +15,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
 use stdlib::{EvalArg, EvalContext, call_builtin};
+pub use stdlib::{ProcessInfo, ProcessParams, ToleranceRecord};
+pub use value::{BBoxVal, DimVal, FrameVal, SolidVal, UserFn, Value};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InspectionRecord {
@@ -177,7 +177,11 @@ impl<'a> Evaluator<'a> {
     fn tick(&mut self, span: Span) -> Result<(), ()> {
         self.steps += 1;
         if self.steps > self.opts.max_steps {
-            self.err("E9001", "maximum evaluation steps (`max_steps`) exceeded", span);
+            self.err(
+                "E9001",
+                "maximum evaluation steps (`max_steps`) exceeded",
+                span,
+            );
             return Err(());
         }
         Ok(())
@@ -559,7 +563,8 @@ impl<'a> Evaluator<'a> {
             StmtKind::Inspect { label, value } => {
                 let l = self.eval_expr(label)?.to_string();
                 let v = self.eval_expr(value)?.to_string();
-                self.inspections.push(InspectionRecord { label: l, value: v });
+                self.inspections
+                    .push(InspectionRecord { label: l, value: v });
                 Ok(Value::Unit)
             }
             StmtKind::Print { fields } => {
@@ -606,7 +611,11 @@ impl<'a> Evaluator<'a> {
                     return Err(());
                 };
                 let mut cur = self.lookup(&first.name).ok_or_else(|| {
-                    self.err("E3001", format!("undefined name `{}`", first.name), first.span);
+                    self.err(
+                        "E3001",
+                        format!("undefined name `{}`", first.name),
+                        first.span,
+                    );
                 })?;
                 for seg in &segs[1..] {
                     cur = self.access_field(cur, &seg.name, seg.span)?;
@@ -618,9 +627,7 @@ impl<'a> Evaluator<'a> {
                 for e in elems {
                     out.push(self.eval_expr(e)?);
                 }
-                if (out.len() == 2 || out.len() == 3)
-                    && out.iter().all(|v| v.as_f64().is_some())
-                {
+                if (out.len() == 2 || out.len() == 3) && out.iter().all(|v| v.as_f64().is_some()) {
                     if out.len() == 2 {
                         return Ok(Value::Vec2([
                             out[0].as_f64().unwrap(),
@@ -649,10 +656,7 @@ impl<'a> Evaluator<'a> {
                     UnaryOp::Neg => match v {
                         Value::Int(i) => Ok(Value::Int(-i)),
                         Value::Num(n) => Ok(Value::Num(-n)),
-                        Value::Qty { value, dim } => Ok(Value::Qty {
-                            value: -value,
-                            dim,
-                        }),
+                        Value::Qty { value, dim } => Ok(Value::Qty { value: -value, dim }),
                         Value::Vec2([x, y]) => Ok(Value::Vec2([-x, -y])),
                         Value::Vec3([x, y, z]) => Ok(Value::Vec3([-x, -y, -z])),
                         _ => {
@@ -871,7 +875,11 @@ impl<'a> Evaluator<'a> {
             }
             Value::Fn(func) => self.call_user_fn(&func, &eval_args, span),
             other => {
-                self.err("E4010", format!("value `{other}` is not callable"), callee.span);
+                self.err(
+                    "E4010",
+                    format!("value `{other}` is not callable"),
+                    callee.span,
+                );
                 Err(())
             }
         }
@@ -992,7 +1000,13 @@ impl<'a> Evaluator<'a> {
         res
     }
 
-    fn eval_binary(&mut self, op: BinaryOp, lhs: &Expr, rhs: &Expr, span: Span) -> Result<Value, ()> {
+    fn eval_binary(
+        &mut self,
+        op: BinaryOp,
+        lhs: &Expr,
+        rhs: &Expr,
+        span: Span,
+    ) -> Result<Value, ()> {
         if matches!(op, BinaryOp::And | BinaryOp::Or) {
             let lv = self.eval_expr(lhs)?.as_bool().ok_or_else(|| {
                 self.err("E4010", "expected Bool", lhs.span);

@@ -151,7 +151,11 @@ part errata() {
 
 #[test]
 fn milestone_m1_drilled_cube_builds_closed_manifold_stl_and_report() {
-    let out = build_source("cubo_forato.forma", CUBO_FORATO_SRC, &BuildOptions::default());
+    let out = build_source(
+        "cubo_forato.forma",
+        CUBO_FORATO_SRC,
+        &BuildOptions::default(),
+    );
     assert_eq!(
         out.exit_code, 0,
         "build failed: {:?}",
@@ -163,7 +167,10 @@ fn milestone_m1_drilled_cube_builds_closed_manifold_stl_and_report() {
 
     let part = &out.project_report.parts[0];
     assert_eq!(part.name, "cubo_forato");
-    assert!(part.is_closed_manifold, "drilled cube must be closed 2-manifold");
+    assert!(
+        part.is_closed_manifold,
+        "drilled cube must be closed 2-manifold"
+    );
 
     // Volume atteso con compensazione foro PLA (+0.20mm sul diametro -> d=8.2mm, r=4.1mm):
     // 20*20*10 - pi * 4.1^2 * 10 ~= 4000 - 528.10 = 3471.90 mm^3
@@ -201,7 +208,11 @@ fn milestone_m1_nema17_bracket_builds_with_overrides_and_inspections() {
 
     let part = &out.project_report.parts[0];
     assert_eq!(part.name, "nema17_bracket");
-    assert!(part.mass_g < 120.0, "mass exceeds 120g budget: {}", part.mass_g);
+    assert!(
+        part.mass_g < 120.0,
+        "mass exceeds 120g budget: {}",
+        part.mass_g
+    );
     assert_eq!(out.stl_files[0].bytes.len(), 84 + part.triangles * 50);
 }
 
@@ -225,7 +236,10 @@ fn milestone_m2_arduino_enclosure_builds_base_and_lid() {
     let lid = &out.project_report.parts[1];
     assert_eq!(base.name, "arduino_base");
     assert_eq!(lid.name, "arduino_lid");
-    assert!(lid.is_closed_manifold, "arduino_lid must be closed 2-manifold");
+    assert!(
+        lid.is_closed_manifold,
+        "arduino_lid must be closed 2-manifold"
+    );
     assert!(base.mass_g < 80.0);
     assert_eq!(out.stl_files[0].bytes.len(), 84 + base.triangles * 50);
     assert_eq!(out.stl_files[1].bytes.len(), 84 + lid.triangles * 50);
@@ -258,9 +272,10 @@ fn m09_unknown_material_warns_and_falls_back_to_pla() {
     let out = build_source("cubo_nylon.forma", &src, &BuildOptions::default());
     assert_eq!(out.exit_code, 0);
     assert_eq!(out.project_report.process.material, "pla");
-    assert!(out
-        .diagnostic_report
-        .diagnostics
-        .iter()
-        .any(|d| d.code.contains("W5301")));
+    assert!(
+        out.diagnostic_report
+            .diagnostics
+            .iter()
+            .any(|d| d.code.contains("W5301"))
+    );
 }

@@ -1,19 +1,28 @@
 //! Orchestrazione end-to-end della pipeline di compilazione Forma v1.2 (M-15).
 
 pub mod branding;
-
 pub mod dfam;
 
-use forma_analysis::{analyze, orient::{OrientMode, orient}};
 use branding::{COMPILER_VERSION, SPEC_VERSION};
+use forma_analysis::{
+    DfamParams, analyze,
+    orient::{OrientMode, orient},
+    plate::{PlateItem, pack},
+};
 use forma_diag::{Diagnostic, Report, Severity, SourceFile, apply_machine_fixes};
-use forma_eval::{EvalOptions, ExportKind, Value, evaluate};
-use forma_export::{LimitsReport, PartReport, ProcessReport, ProjectReport, encode_stl_binary};
-use forma_kernel::GeometryKernel;
+use forma_eval::{
+    EvalOptions, ExportKind, PrintOrient, PrintSettings, ProcessInfo, Value, evaluate,
+};
+use forma_export::{
+    DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport, ProjectReport,
+    encode_stl_binary,
+};
+use forma_kernel::{GeometryKernel, Mesh, Vec3};
 use forma_resolve::resolve;
 use forma_syntax::{format_module, normalize_source, parse};
 use forma_typeck::typecheck;
 use forma_units::{lookup_unit, to_canonical};
+use serde_json::json;
 use std::collections::{BTreeSet, HashMap};
 
 #[derive(Debug, Clone, Default)]
@@ -50,17 +59,17 @@ fn check_pragma_version(
     version: Option<(u32, u32, forma_syntax::ast::Span)>,
     diags: &mut Vec<Diagnostic>,
 ) {
-    if let Some((maj, min, sp)) = version {
-        if maj != SPEC_VERSION.0 || min > SPEC_VERSION.1 {
-            diags.push(Diagnostic::new(
-                "E2001",
-                format!(
-                    "incompatible pragma version `{maj}.{min}`; compiler supports `{}.{}`",
-                    SPEC_VERSION.0, SPEC_VERSION.1
-                ),
-                sf.span(sp.start as u32, sp.end as u32),
-            ));
-        }
+    if let Some((maj, min, sp)) = version
+        && (maj != SPEC_VERSION.0 || min > SPEC_VERSION.1)
+    {
+        diags.push(Diagnostic::new(
+            "E2001",
+            format!(
+                "incompatible pragma version `{maj}.{min}`; compiler supports `{}.{}`",
+                SPEC_VERSION.0, SPEC_VERSION.1
+            ),
+            sf.span(sp.start as u32, sp.end as u32),
+        ));
     }
 }
 
@@ -111,6 +120,61 @@ pub fn format_source(file_name: &str, raw_source: &str) -> Result<String, Report
         return Err(report);
     }
     Ok(format_module(&parse_out.module))
+}
+
+fn dfam_params_for_part(
+    process_info: &ProcessInfo,
+    print: Option<&PrintSettings>,
+) -> (DfamParams, OrientMode) {
+    let material = print
+        .and_then(|p| p.material.as_deref())
+        .unwrap_or(&process_info.material);
+    let mut params = dfam::params_for(&process_info.printer, material, process_info.nozzle);
+
+    if let Some(bv) = process_info.build_volume {
+        params.build_volume = bv;
+    }
+    if let Some(ov) = process_info.overhang_deg {
+        params.overhang_deg = ov;
+    }
+    if let Some(br) = process_info.max_bridge {
+        params.max_bridge = br;
+    }
+    if let Some(mw) = process_info.min_wall {
+        params.min_wall = mw;
+    }
+    if process_info.supports_forbid {
+        params.supports_forbid = true;
+    }
+    if !process_info.bodies_single {
+        params.bodies_single = false;
+    }
+
+    let mut orient_mode = OrientMode::AsModeled;
+    if let Some(ps) = print {
+        if let Some(ov) = ps.overhang_deg {
+            params.overhang_deg = ov;
+        }
+        if let Some(br) = ps.max_bridge {
+            params.max_bridge = br;
+        }
+        if let Some(mw) = ps.min_wall {
+            params.min_wall = mw;
+        }
+        if let Some(sf) = ps.supports_forbid {
+            params.supports_forbid = sf;
+        }
+        if let Some(bs) = ps.bodies_single {
+            params.bodies_single = bs;
+        }
+        orient_mode = match ps.orient {
+            PrintOrient::AsModeled => OrientMode::AsModeled,
+            PrintOrient::Auto => OrientMode::Auto,
+            PrintOrient::Up(v) => OrientMode::Up(v),
+        };
+    }
+
+    (params, orient_mode)
 }
 
 pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> BuildOutput {
@@ -187,29 +251,173 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         ));
     }
 
-    let dfam_params = dfam::params_for(
+    let mut base_dfam_params = dfam::params_for(
         &eval_out.process_info.printer,
         &eval_out.process_info.material,
         eval_out.process_info.nozzle,
     );
+    if let Some(bv) = eval_out.process_info.build_volume {
+        base_dfam_params.build_volume = bv;
+    }
+
     for art in selected {
+        if art.kind == ExportKind::Plate {
+            let mut plate_items = Vec::new();
+            let mut item_meshes: HashMap<(String, u32), Mesh> = HashMap::new();
+            let mut eval_failed = false;
+
+            for entry in &art.plate_entries {
+                match eval_out.kernel.evaluate(&eval_out.arena, entry.node) {
+                    Ok(raw_mesh) => {
+                        let (entry_params, orient_mode) =
+                            dfam_params_for_part(&eval_out.process_info, entry.print.as_ref());
+                        let (mut m, _) = orient(&raw_mesh, &orient_mode, &entry_params);
+                        m.place_on_bed_centered();
+                        m.canonicalize();
+                        let sz = m.aabb().size();
+                        for c in 0..entry.copies {
+                            let copy_idx = c + 1;
+                            plate_items.push(PlateItem {
+                                name: entry.name.clone(),
+                                copy: copy_idx,
+                                w: sz.x,
+                                d: sz.y,
+                            });
+                            item_meshes.insert((entry.name.clone(), copy_idx), m.clone());
+                        }
+                    }
+                    Err(e) => {
+                        diagnostics.push(Diagnostic::new(
+                            "E6105",
+                            format!("geometry kernel error on `{}`: {e}", entry.name),
+                            sf.span(0, 0),
+                        ));
+                        eval_failed = true;
+                        break;
+                    }
+                }
+            }
+
+            if eval_failed {
+                continue;
+            }
+
+            let bed = [
+                base_dfam_params.build_volume[0],
+                base_dfam_params.build_volume[1],
+            ];
+            let gap = eval_out.process_info.plate_gap;
+            let pack_res = pack(&plate_items, bed, gap);
+
+            if pack_res.overflow {
+                let overflow_items: Vec<_> = pack_res
+                    .placements
+                    .iter()
+                    .filter(|p| p.overflow)
+                    .map(|p| json!({ "name": p.name, "copy": p.copy, "x": p.x, "y": p.y }))
+                    .collect();
+                let mut diag = Diagnostic::new(
+                    "FRM-P0001",
+                    format!(
+                        "plate `{}` overflows build bed ({:.0}x{:.0}mm): {} item(s) do not fit",
+                        art.ir.name,
+                        bed[0],
+                        bed[1],
+                        overflow_items.len()
+                    ),
+                    sf.span(0, 0),
+                );
+                diag.severity = Severity::Error;
+                diag.data = json!({
+                    "plate": {
+                        "name": art.ir.name,
+                        "bed_mm": bed,
+                        "gap_mm": gap,
+                        "size_mm": pack_res.size,
+                        "overflow": overflow_items,
+                    }
+                });
+                diagnostics.push(diag);
+            }
+
+            let mut vertices = Vec::new();
+            let mut triangles = Vec::new();
+            for placed in &pack_res.placements {
+                if let Some(m) = item_meshes.get(&(placed.name.clone(), placed.copy)) {
+                    let base_idx = vertices.len() as u32;
+                    for v in &m.vertices {
+                        vertices.push(Vec3::new(v.x + placed.x, v.y + placed.y, v.z));
+                    }
+                    for tri in &m.triangles {
+                        triangles.push([tri[0] + base_idx, tri[1] + base_idx, tri[2] + base_idx]);
+                    }
+                }
+            }
+            let mut combined = Mesh::new(vertices, triangles);
+            combined.canonicalize();
+
+            let p_rep = PartReport::from_mesh(
+                &art.ir,
+                &combined,
+                eval_out.process_params.density_g_cm3,
+                art.tolerances.clone(),
+                OrientationReport::default(),
+                DfamReport::default(),
+            );
+            peak_triangles = peak_triangles.max(p_rep.triangles);
+
+            match encode_stl_binary(&combined, COMPILER_VERSION, &art.ir.name) {
+                Ok(bytes) => {
+                    stl_files.push(BuiltFile {
+                        file_name: p_rep.file.clone(),
+                        bytes,
+                    });
+                    part_reports.push(p_rep);
+                }
+                Err(e) => {
+                    diagnostics.push(Diagnostic::new(
+                        "E7001",
+                        format!("failed to encode STL for `{}`: {e}", art.ir.name),
+                        sf.span(0, 0),
+                    ));
+                }
+            }
+            continue;
+        }
+
         match eval_out.kernel.evaluate(&eval_out.arena, art.ir.root) {
             Ok(mut mesh) => {
-                // Posa automatica delle part su z_min = 0 e centro XY in (0, 0) (§13.1)
+                let (part_params, orient_mode) =
+                    dfam_params_for_part(&eval_out.process_info, art.print.as_ref());
+
+                let mut orientation_rep = OrientationReport::default();
+                let mut dfam_rep = DfamReport::default();
+
                 if art.kind == ExportKind::Part {
-                    // S9: per ora as-modeled; `print { orient }` arriva con il passo successivo
-                    let (rotated, _orientation) = orient(&mesh, &OrientMode::AsModeled, &dfam_params);
+                    let (rotated, orientation) = orient(&mesh, &orient_mode, &part_params);
                     mesh = rotated;
                     mesh.place_on_bed_centered();
+                    orientation_rep = OrientationReport {
+                        mode: orientation.mode,
+                        rotation: orientation.rotation,
+                    };
                 }
                 mesh.canonicalize();
 
-                // S10: l'analisi va dopo canonicalize, perché i vertici saldati servono ai componenti
                 if art.kind == ExportKind::Part {
-                    let res = analyze(&mesh, &dfam_params);
+                    let res = analyze(&mesh, &part_params);
                     diagnostics.extend(dfam::findings_to_diagnostics(
-                        &sf, &art.ir.name, &res.findings, &opts.dfam,
+                        &sf,
+                        &art.ir.name,
+                        &res.findings,
+                        &opts.dfam,
                     ));
+                    dfam_rep = DfamReport {
+                        contact_area_mm2: res.summary.contact_area_mm2,
+                        components: res.summary.components,
+                        min_wall_mm: res.summary.min_wall_mm,
+                        overhang_area_mm2: res.summary.overhang_area_mm2,
+                    };
                 }
 
                 let p_rep = PartReport::from_mesh(
@@ -217,6 +425,8 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
                     &mesh,
                     eval_out.process_params.density_g_cm3,
                     art.tolerances.clone(),
+                    orientation_rep,
+                    dfam_rep,
                 );
                 peak_triangles = peak_triangles.max(p_rep.triangles);
 

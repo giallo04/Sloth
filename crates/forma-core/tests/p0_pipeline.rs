@@ -1,8 +1,11 @@
-//! Suite di test end-to-end per i moduli P0 (M-03..M-08, M-11, M-15) e Milestone M1.
+//! Suite di test end-to-end per i moduli P0 (M-03..M-08, M-11, M-15) e Milestone M1..M2 + M-13/M-14.
 
 use forma_core::{BuildOptions, build_source, check_source, format_source};
+use forma_diag::Severity;
 use std::collections::{BTreeSet, HashMap};
+
 const ARDUINO_ENCLOSURE_SRC: &str = include_str!("../../../examples/arduino_enclosure.forma");
+
 const CUBO_FORATO_SRC: &str = r#"
 forma 1.2;
 
@@ -244,6 +247,21 @@ fn milestone_m2_arduino_enclosure_builds_base_and_lid() {
     assert!(base.mass_g < 80.0);
     assert_eq!(out.stl_files[0].bytes.len(), 84 + base.triangles * 50);
     assert_eq!(out.stl_files[1].bytes.len(), 84 + lid.triangles * 50);
+
+    // Verifica campi DFAM e orientamento su arduino_enclosure (M-13 / M-14)
+    assert_eq!(base.orientation.mode, "as-modeled");
+    assert!(base.dfam.contact_area_mm2 > 1000.0);
+    assert_eq!(base.dfam.components, 1);
+    assert!(lid.dfam.contact_area_mm2 > 1000.0);
+    assert_eq!(lid.dfam.components, 1);
+    assert!(
+        !out.diagnostic_report
+            .diagnostics
+            .iter()
+            .any(|d| d.code.starts_with("FRM-P") && d.severity == Severity::Error),
+        "unexpected blocking DFAM errors on arduino_enclosure: {:?}",
+        out.diagnostic_report.diagnostics
+    );
 }
 
 #[test]
@@ -278,5 +296,123 @@ fn m09_unknown_material_warns_and_falls_back_to_pla() {
             .diagnostics
             .iter()
             .any(|d| d.code.contains("W5301"))
+    );
+}
+
+#[test]
+fn m13_dfam_rules_positive_and_negative_fixtures() {
+    // Fixture positiva: parallelepipedo solido con pareti spesse, buona base e nessun sbalzo
+    let clean_src = r#"
+forma 1.2;
+part clean_block() {
+    box([40mm, 40mm, 20mm], align: "bottom")
+}
+"#;
+    let clean_out = build_source("clean.forma", clean_src, &BuildOptions::default());
+    assert_eq!(clean_out.exit_code, 0);
+    assert!(
+        !clean_out
+            .diagnostic_report
+            .diagnostics
+            .iter()
+            .any(|d| d.code.starts_with("FRM-P")),
+        "clean block should not trigger any FRM-P findings: {:?}",
+        clean_out.diagnostic_report.diagnostics
+    );
+
+    // Fixture negativa: corpo flottante (P0008 -> Error), corpi disgiunti (P0009),
+    // sbalzo marcato (P0002/P0003) e parete sottile (P0004/P0005)
+    let bad_src = r#"
+forma 1.2;
+part bad_part() {
+    let thin_fin = box([0.3mm, 20mm, 15mm], align: "bottom");
+    let overhang_cap = move(box([60mm, 20mm, 4mm], align: "bottom"), by: [0mm, 0mm, 15mm]);
+    let floating = move(box([10mm, 10mm, 10mm], align: "bottom"), by: [60mm, 0mm, 5mm]);
+    union([thin_fin, overhang_cap, floating])
+}
+"#;
+    let bad_out = build_source("bad_dfam.forma", bad_src, &BuildOptions::default());
+    assert_eq!(
+        bad_out.exit_code, 1,
+        "{:?}",
+        bad_out.diagnostic_report.diagnostics
+    );
+    let codes: Vec<&str> = bad_out
+        .diagnostic_report
+        .diagnostics
+        .iter()
+        .map(|d| d.code.as_str())
+        .collect();
+    assert!(codes.contains(&"FRM-P0008"), "expected FRM-P0008 in {codes:?}");
+    assert!(codes.contains(&"FRM-P0009"), "expected FRM-P0009 in {codes:?}");
+    assert!(
+        codes.contains(&"FRM-P0002") || codes.contains(&"FRM-P0003"),
+        "expected overhang/bridge finding in {codes:?}"
+    );
+    assert!(
+        codes.contains(&"FRM-P0004") || codes.contains(&"FRM-P0005"),
+        "expected thin-wall finding in {codes:?}"
+    );
+
+    // Verifica override DfamConfig (P0009 = "off" sopprime il rilievo sui corpi disgiunti)
+    let mut cfg = forma_core::dfam::DfamConfig::new();
+    cfg.set("P0009", "off").expect("valid severity");
+    let overridden = build_source(
+        "bad_dfam_override.forma",
+        bad_src,
+        &BuildOptions {
+            dfam: cfg,
+            ..Default::default()
+        },
+    );
+    assert!(
+        !overridden
+            .diagnostic_report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "FRM-P0009")
+    );
+}
+
+#[test]
+fn m14_print_orient_auto_and_forbid_supports() {
+    // T rovesciabile con cappello largo 60mm: in "auto" capovolge sulla faccia larga,
+    // in "as-modeled" con supports: "forbid" scatena errore DFAM (FRM-P0002 o FRM-P0003)
+    let src = r#"
+forma 1.2;
+
+part tee_auto() {
+    print { orient: "auto", supports: "forbid" };
+    let stem = box([10mm, 10mm, 30mm], align: "bottom");
+    let cap = move(box([60mm, 60mm, 5mm], align: "bottom"), by: [0mm, 0mm, 30mm]);
+    stem + cap
+}
+"#;
+    let out = build_source("tee_auto.forma", src, &BuildOptions::default());
+    assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
+    let part = &out.project_report.parts[0];
+    assert_eq!(part.orientation.mode, "auto");
+    assert!(
+        part.dfam.overhang_area_mm2 < 1.0,
+        "auto orientation should flip T-shape upside down to eliminate overhang: {}",
+        part.dfam.overhang_area_mm2
+    );
+
+    let bad_src = src.replace(r#"orient: "auto""#, r#"orient: "as-modeled""#);
+    let bad_out = build_source("tee_bad.forma", &bad_src, &BuildOptions::default());
+    assert_eq!(
+        bad_out.exit_code, 1,
+        "{:?}",
+        bad_out.diagnostic_report.diagnostics
+    );
+    assert!(
+        bad_out
+            .diagnostic_report
+            .diagnostics
+            .iter()
+            .any(|d| (d.code == "FRM-P0002" || d.code == "FRM-P0003")
+                && d.severity == Severity::Error),
+        "expected FRM-P0002/P0003 Error in {:?}",
+        bad_out.diagnostic_report.diagnostics
     );
 }

@@ -16,6 +16,40 @@ pub struct UserFn {
     pub is_part: bool,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum PrintOrient {
+    AsModeled,
+    Up([f64; 3]),
+    Auto,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrintSettings {
+    pub orient: PrintOrient,
+    pub supports_forbid: Option<bool>,
+    pub bodies_single: Option<bool>,
+    pub material: Option<String>,
+    pub layer: Option<f64>,
+    pub min_wall: Option<f64>,
+    pub overhang_deg: Option<f64>,
+    pub max_bridge: Option<f64>,
+}
+
+impl Default for PrintSettings {
+    fn default() -> Self {
+        Self {
+            orient: PrintOrient::AsModeled,
+            supports_forbid: None,
+            bodies_single: None,
+            material: None,
+            layer: None,
+            min_wall: None,
+            overhang_deg: None,
+            max_bridge: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FrameVal {
     pub origin: [f64; 3],
@@ -130,6 +164,7 @@ pub struct SolidVal {
     pub node: NodeId,
     pub role: SolidRole,
     pub anchors: BTreeMap<String, FrameVal>,
+    pub print: Option<PrintSettings>,
 }
 
 impl SolidVal {
@@ -138,6 +173,7 @@ impl SolidVal {
             node,
             role: SolidRole::Body,
             anchors: BTreeMap::new(),
+            print: None,
         }
     }
 
@@ -146,6 +182,7 @@ impl SolidVal {
             node,
             role: SolidRole::Void,
             anchors: BTreeMap::new(),
+            print: None,
         }
     }
 
@@ -158,6 +195,7 @@ impl SolidVal {
             node: new_node,
             role: self.role,
             anchors,
+            print: self.print.clone(),
         }
     }
 }

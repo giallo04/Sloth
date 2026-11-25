@@ -4,7 +4,7 @@ pub mod features;
 pub mod stdlib;
 pub mod value;
 use forma_diag::{Diagnostic, SourceFile};
-use forma_ir::{IrArena, IrArtifact};
+use forma_ir::{IrArena, IrArtifact, NodeId};
 use forma_resolve::builtins::{
     ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS, TEXT_EXPORTS,
 };
@@ -16,7 +16,7 @@ use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
 use stdlib::{EvalArg, EvalContext, call_builtin};
 pub use stdlib::{ProcessInfo, ProcessParams, ToleranceRecord};
-pub use value::{BBoxVal, DimVal, FrameVal, SolidVal, UserFn, Value};
+pub use value::{BBoxVal, DimVal, FrameVal, PrintOrient, PrintSettings, SolidVal, UserFn, Value};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InspectionRecord {
@@ -63,10 +63,20 @@ pub enum ExportKind {
 }
 
 #[derive(Debug, Clone)]
+pub struct PlateEntry {
+    pub name: String,
+    pub node: NodeId,
+    pub copies: u32,
+    pub print: Option<PrintSettings>,
+}
+
+#[derive(Debug, Clone)]
 pub struct ExportArtifact {
     pub kind: ExportKind,
     pub ir: IrArtifact,
     pub tolerances: Vec<ToleranceRecord>,
+    pub print: Option<PrintSettings>,
+    pub plate_entries: Vec<PlateEntry>,
 }
 
 pub struct EvalOutput {
@@ -100,6 +110,7 @@ pub fn evaluate(file: &SourceFile, module: &Module, opts: &EvalOptions) -> EvalO
         steps: 0,
         process: opts.process,
         process_info: ProcessInfo::default(),
+        active_print: None,
     };
 
     for &b in PRELUDE_BUILTINS {
@@ -151,6 +162,7 @@ struct Evaluator<'a> {
     steps: usize,
     process: ProcessParams,
     process_info: ProcessInfo,
+    active_print: Option<PrintSettings>,
 }
 
 impl<'a> Evaluator<'a> {
@@ -348,6 +360,8 @@ impl<'a> Evaluator<'a> {
                     kind: ExportKind::Part,
                     ir,
                     tolerances: std::mem::take(&mut self.tolerances),
+                    print: solid.print.clone(),
+                    plate_entries: Vec::new(),
                 });
             }
         }
@@ -374,6 +388,8 @@ impl<'a> Evaluator<'a> {
                             kind: ExportKind::Assembly,
                             ir: IrArtifact::from_arena(&name.name, &self.arena, root),
                             tolerances: std::mem::take(&mut self.tolerances),
+                            print: None,
+                            plate_entries: Vec::new(),
                         });
                     }
                 }
@@ -381,21 +397,51 @@ impl<'a> Evaluator<'a> {
                     self.tolerances.clear();
                     self.push_scope();
                     let mut nodes = Vec::new();
-                    for s in stmts {
-                        if let Ok(v) = self.eval_stmt(s)
-                            && matches!(s.kind, StmtKind::Place { .. })
-                            && let Some(sol) = v.as_solid()
-                        {
-                            nodes.push(sol.node);
+                    let mut entries = Vec::new();
+                    for (idx, s) in stmts.iter().enumerate() {
+                        if let StmtKind::Place { expr, copies } = &s.kind {
+                            let val = match self.eval_expr(expr) {
+                                Ok(v) => v,
+                                Err(()) => continue,
+                            };
+                            let n_copies = if let Some(c_expr) = copies {
+                                match self.eval_expr(c_expr) {
+                                    Ok(cv) => cv.as_i64().unwrap_or(1).max(1) as u32,
+                                    Err(()) => continue,
+                                }
+                            } else {
+                                1
+                            };
+                            if let Some(sol) = val.as_solid() {
+                                let label = match &expr.kind {
+                                    ExprKind::Call { callee, .. } => match &callee.kind {
+                                        ExprKind::Ident(n) => n.clone(),
+                                        _ => format!("item_{idx}"),
+                                    },
+                                    ExprKind::Ident(n) => n.clone(),
+                                    _ => format!("item_{idx}"),
+                                };
+                                nodes.push(sol.node);
+                                entries.push(PlateEntry {
+                                    name: label,
+                                    node: sol.node,
+                                    copies: n_copies,
+                                    print: sol.print.clone(),
+                                });
+                            }
+                        } else {
+                            let _ = self.eval_stmt(s);
                         }
                     }
                     self.pop_scope();
-                    if !nodes.is_empty() {
+                    if !entries.is_empty() {
                         let root = self.arena.union(nodes);
                         self.artifacts.push(ExportArtifact {
                             kind: ExportKind::Plate,
                             ir: IrArtifact::from_arena(&name.name, &self.arena, root),
                             tolerances: std::mem::take(&mut self.tolerances),
+                            print: None,
+                            plate_entries: entries,
                         });
                     }
                 }
@@ -499,6 +545,41 @@ impl<'a> Evaluator<'a> {
                             self.process.sag = v;
                         }
                     }
+                    "plate_gap" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process_info.plate_gap = v;
+                        }
+                    }
+                    "build_volume" => {
+                        if let Ok(Value::Vec3(bv)) = self.eval_expr(e) {
+                            self.process_info.build_volume = Some(bv);
+                        }
+                    }
+                    "overhang" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process_info.overhang_deg = Some(v.to_degrees());
+                        }
+                    }
+                    "max_bridge" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process_info.max_bridge = Some(v);
+                        }
+                    }
+                    "min_wall" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process_info.min_wall = Some(v);
+                        }
+                    }
+                    "supports" => {
+                        if let Some(s) = self.process_text(e) {
+                            self.process_info.supports_forbid = s == "forbid";
+                        }
+                    }
+                    "bodies" => {
+                        if let Some(s) = self.process_text(e) {
+                            self.process_info.bodies_single = s != "multiple";
+                        }
+                    }
                     other => {
                         self.warn(
                             "W5301",
@@ -568,9 +649,96 @@ impl<'a> Evaluator<'a> {
                 Ok(Value::Unit)
             }
             StmtKind::Print { fields } => {
-                for (_, v) in fields {
-                    let _ = self.eval_expr(v)?;
+                let mut ps = PrintSettings::default();
+                for (k, v) in fields {
+                    match k.name.as_str() {
+                        "orient" => {
+                            if let ExprKind::Ident(id) = &v.kind {
+                                match id.as_str() {
+                                    "auto" => ps.orient = PrintOrient::Auto,
+                                    "as-modeled" => ps.orient = PrintOrient::AsModeled,
+                                    _ => self.err(
+                                        "E4013",
+                                        format!("invalid `orient` value `{id}`"),
+                                        v.span,
+                                    ),
+                                }
+                            } else {
+                                match self.eval_expr(v)? {
+                                    Value::Str(s) if s == "auto" => ps.orient = PrintOrient::Auto,
+                                    Value::Str(s) if s == "as-modeled" => {
+                                        ps.orient = PrintOrient::AsModeled
+                                    }
+                                    Value::Vec3(vec) => ps.orient = PrintOrient::Up(vec),
+                                    _ => self.err(
+                                        "E4010",
+                                        "`orient` expects `\"as-modeled\"`, `\"auto\"`, or `Vec3`",
+                                        v.span,
+                                    ),
+                                }
+                            }
+                        }
+                        "supports" => {
+                            if let Some(s) = self.process_text(v) {
+                                match s.as_str() {
+                                    "forbid" => ps.supports_forbid = Some(true),
+                                    "allow" => ps.supports_forbid = Some(false),
+                                    _ => self.err(
+                                        "E4013",
+                                        format!("invalid `supports` value `{s}`"),
+                                        v.span,
+                                    ),
+                                }
+                            }
+                        }
+                        "bodies" => {
+                            if let Some(s) = self.process_text(v) {
+                                match s.as_str() {
+                                    "single" => ps.bodies_single = Some(true),
+                                    "multiple" => ps.bodies_single = Some(false),
+                                    _ => self.err(
+                                        "E4013",
+                                        format!("invalid `bodies` value `{s}`"),
+                                        v.span,
+                                    ),
+                                }
+                            }
+                        }
+                        "material" => {
+                            if let Some(s) = self.process_text(v) {
+                                ps.material = Some(s);
+                            }
+                        }
+                        "layer" => {
+                            if let Some(n) = self.process_num(v) {
+                                ps.layer = Some(n);
+                            }
+                        }
+                        "min_wall" => {
+                            if let Some(n) = self.process_num(v) {
+                                ps.min_wall = Some(n);
+                            }
+                        }
+                        "overhang" => {
+                            if let Some(n) = self.process_num(v) {
+                                ps.overhang_deg = Some(n.to_degrees());
+                            }
+                        }
+                        "max_bridge" => {
+                            if let Some(n) = self.process_num(v) {
+                                ps.max_bridge = Some(n);
+                            }
+                        }
+                        other => {
+                            self.warn(
+                                "W5301",
+                                format!("unknown `print` field `{other}` ignored"),
+                                k.span,
+                            );
+                        }
+                    }
                 }
+                self.active_print = Some(ps);
                 Ok(Value::Unit)
             }
             StmtKind::Instance { name, expr } => {
@@ -994,9 +1162,15 @@ impl<'a> Evaluator<'a> {
             };
             local_scope.insert(Arc::from(param.name.name.as_str()), bound);
         }
+        let saved_print = self.active_print.take();
         self.scopes.push(local_scope);
-        let res = self.eval_block(&func.body);
+        let mut res = self.eval_block(&func.body);
         self.pop_scope();
+        let fn_print = self.active_print.take();
+        self.active_print = saved_print;
+        if let (Ok(Value::Solid(s)), Some(p)) = (&mut res, fn_print) {
+            s.print = Some(p);
+        }
         res
     }
 
@@ -1042,6 +1216,7 @@ impl<'a> Evaluator<'a> {
                         node,
                         role: a.role,
                         anchors: BTreeMap::new(),
+                        print: None,
                     }))
                 }
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_add(*b))),
@@ -1071,6 +1246,7 @@ impl<'a> Evaluator<'a> {
                         node,
                         role: a.role,
                         anchors: a.anchors.clone(),
+                        print: None,
                     }))
                 }
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_sub(*b))),

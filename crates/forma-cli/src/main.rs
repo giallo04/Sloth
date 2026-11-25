@@ -55,6 +55,39 @@ fn emit_diagnostics(file_name: &str, source: &str, report: &Report, json_format:
     }
 }
 
+fn load_dfam_config(source_path: &Path) -> Result<forma_core::dfam::DfamConfig, String> {
+    let mut cfg = forma_core::dfam::DfamConfig::new();
+    let candidate = source_path
+        .parent()
+        .map(|p| p.join("forma.toml"))
+        .filter(|p| p.is_file())
+        .or_else(|| {
+            let p = PathBuf::from("forma.toml");
+            p.is_file().then_some(p)
+        });
+    let Some(toml_path) = candidate else {
+        return Ok(cfg);
+    };
+    let content = fs::read_to_string(&toml_path)
+        .map_err(|e| format!("failed to read `{}`: {e}", toml_path.display()))?;
+    let mut in_dfam = false;
+    for line in content.lines() {
+        let trimmed = line.split('#').next().unwrap_or("").trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            in_dfam = trimmed == "[dfam]";
+            continue;
+        }
+        if in_dfam && let Some((k, v)) = trimmed.split_once('=') {
+            let val = v.trim().trim_matches('"');
+            cfg.set(k.trim(), val)?;
+        }
+    }
+    Ok(cfg)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let Some(cmd) = args.first().map(String::as_str) else {
@@ -167,6 +200,14 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         return ExitCode::from(2);
     };
 
+    let dfam = match load_dfam_config(&path) {
+        Ok(cfg) => cfg,
+        Err(msg) => {
+            eprintln!("error[FRM-E8001]: {msg}");
+            return ExitCode::from(3);
+        }
+    };
+
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
@@ -180,6 +221,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         set_overrides,
         only,
         deny_warnings,
+        dfam,
         ..Default::default()
     };
     let out = build_source(&file_name, &raw, &opts);

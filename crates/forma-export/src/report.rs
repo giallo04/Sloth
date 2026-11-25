@@ -51,6 +51,29 @@ pub struct BBoxReport {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct OrientationReport {
+    pub mode: String,
+    pub rotation: [[f64; 3]; 3],
+}
+
+impl Default for OrientationReport {
+    fn default() -> Self {
+        Self {
+            mode: "as-modeled".to_string(),
+            rotation: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DfamReport {
+    pub contact_area_mm2: f64,
+    pub components: usize,
+    pub min_wall_mm: f64,
+    pub overhang_area_mm2: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct PartReport {
     pub name: String,
     pub file: String,
@@ -60,8 +83,11 @@ pub struct PartReport {
     pub volume_mm3: f64,
     pub surface_mm2: f64,
     pub mass_g: f64,
+    pub center_of_mass: [f64; 3],
     pub is_closed_manifold: bool,
+    pub orientation: OrientationReport,
     pub tolerances: Vec<ToleranceRecord>,
+    pub dfam: DfamReport,
 }
 
 impl PartReport {
@@ -70,9 +96,12 @@ impl PartReport {
         mesh: &Mesh,
         density_g_cm3: f64,
         tolerances: Vec<ToleranceRecord>,
+        orientation: OrientationReport,
+        dfam: DfamReport,
     ) -> Self {
         let stats = mesh.stats();
         let sz = stats.aabb.size();
+        let ct = stats.aabb.center();
         Self {
             name: artifact.name.clone(),
             file: format!("{}.stl", artifact.name),
@@ -86,8 +115,11 @@ impl PartReport {
             volume_mm3: stats.volume_mm3,
             surface_mm2: stats.area_mm2,
             mass_g: (stats.volume_mm3 / 1000.0) * density_g_cm3,
+            center_of_mass: [ct.x, ct.y, ct.z],
             is_closed_manifold: stats.manifold.is_closed_manifold,
+            orientation,
             tolerances,
+            dfam,
         }
     }
 }

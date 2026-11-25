@@ -18,7 +18,7 @@ pub struct ToleranceRecord {
     pub modeled: f64,
 }
 
-/// Metadati testuali del processo (per il report).
+/// Metadati testuali e soglie di processo (per report e DFAM, §7.1, §7.8, §11.1).
 #[derive(Debug, Clone)]
 pub struct ProcessInfo {
     pub printer: String,
@@ -26,6 +26,13 @@ pub struct ProcessInfo {
     pub nozzle: f64,
     pub layer: f64,
     pub quality: String,
+    pub plate_gap: f64,
+    pub build_volume: Option<[f64; 3]>,
+    pub overhang_deg: Option<f64>,
+    pub max_bridge: Option<f64>,
+    pub min_wall: Option<f64>,
+    pub supports_forbid: bool,
+    pub bodies_single: bool,
 }
 
 impl Default for ProcessInfo {
@@ -36,6 +43,13 @@ impl Default for ProcessInfo {
             nozzle: 0.4,
             layer: 0.2,
             quality: "standard".to_string(),
+            plate_gap: 5.0,
+            build_volume: None,
+            overhang_deg: None,
+            max_bridge: None,
+            min_wall: None,
+            supports_forbid: false,
+            bodies_single: true,
         }
     }
 }
@@ -466,6 +480,7 @@ pub fn call_builtin(
                 node: s.node,
                 role: SolidRole::Void,
                 anchors: s.anchors.clone(),
+                print: s.print.clone(),
             }))
         }
         "union" | "intersection" | "hull" => {
@@ -500,6 +515,7 @@ pub fn call_builtin(
                 node: out_node,
                 role: role.unwrap_or(SolidRole::Body),
                 anchors: BTreeMap::new(),
+                print: None,
             }))
         }
         "move" => {
@@ -577,6 +593,7 @@ pub fn call_builtin(
                 node: combined,
                 role: s.role,
                 anchors: s.anchors.clone(),
+                print: None,
             }))
         }
         "to_frame" => {
@@ -780,6 +797,7 @@ pub fn call_builtin(
                 node: out_node,
                 role: SolidRole::Body,
                 anchors: target.anchors.clone(),
+                print: None,
             }))
         }
         "cut_at" => {
@@ -809,6 +827,7 @@ pub fn call_builtin(
                 node: out_node,
                 role: SolidRole::Body,
                 anchors: target.anchors.clone(),
+                print: None,
             }))
         }
         "standoff" => {
@@ -876,6 +895,7 @@ pub fn call_builtin(
                 node: ctx.arena.union(copies),
                 role: s.role,
                 anchors: BTreeMap::new(),
+                print: None,
             }))
         }
         "grid_pattern" => {
@@ -909,6 +929,7 @@ pub fn call_builtin(
                 node: ctx.arena.union(copies),
                 role: s.role,
                 anchors: BTreeMap::new(),
+                print: None,
             }))
         }
         "polar_pattern" => {
@@ -944,6 +965,7 @@ pub fn call_builtin(
                 node: ctx.arena.union(copies),
                 role: s.role,
                 anchors: BTreeMap::new(),
+                print: None,
             }))
         }
 

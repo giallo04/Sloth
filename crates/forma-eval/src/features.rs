@@ -319,6 +319,7 @@ fn hollow(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> 
         node: out,
         role: s.role,
         anchors: s.anchors.clone(),
+        print: None,
     }))
 }
 

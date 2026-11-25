@@ -1,0 +1,49 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E1008",
+      "severity": "error",
+      "message": "unterminated block comment",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 1,
+          "offset": 11
+        },
+        "end": {
+          "line": 2,
+          "col": 3,
+          "offset": 13
+        }
+      },
+      "labels": [],
+      "help": "block comments are not nestable; close with `*/`",
+      "fixes": [
+        {
+          "description": "append `*/`",
+          "applicability": "machine",
+          "edits": [
+            {
+              "file": "bad.forma",
+              "start": {
+                "offset": 38
+              },
+              "end": {
+                "offset": 38
+              },
+              "replacement": "*/"
+            }
+          ]
+        }
+      ],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

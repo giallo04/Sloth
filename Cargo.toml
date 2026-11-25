@@ -1,0 +1,48 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/forma-diag",
+    "crates/forma-units",
+    "crates/forma-syntax",
+    "crates/forma-resolve",
+    "crates/forma-typeck",
+    "crates/forma-ir",
+    "crates/forma-kernel",
+    "crates/forma-eval",
+    "crates/forma-export",
+    "crates/forma-core",
+    "crates/forma-cli",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+version = "1.2.0"
+
+[workspace.dependencies]
+blake3 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = "1"
+forma-diag = { path = "crates/forma-diag" }
+forma-units = { path = "crates/forma-units" }
+forma-syntax = { path = "crates/forma-syntax" }
+forma-resolve = { path = "crates/forma-resolve" }
+forma-typeck = { path = "crates/forma-typeck" }
+forma-ir = { path = "crates/forma-ir" }
+forma-kernel = { path = "crates/forma-kernel" }
+forma-eval = { path = "crates/forma-eval" }
+forma-export = { path = "crates/forma-export" }
+forma-core = { path = "crates/forma-core" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

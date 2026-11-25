@@ -1,0 +1,19 @@
+[package]
+name = "forma-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "forma"
+path = "src/main.rs"
+
+[dependencies]
+forma-core.workspace = true
+forma-diag.workspace = true
+forma-export.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

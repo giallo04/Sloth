@@ -1,0 +1,1165 @@
+//! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08).
+
+pub mod stdlib;
+pub mod value;
+pub mod features;
+pub use stdlib::{ProcessInfo, ProcessParams, ToleranceRecord};
+pub use value::{BBoxVal, DimVal, FrameVal, SolidVal, UserFn, Value};
+use forma_diag::{Diagnostic, SourceFile};
+use forma_ir::{IrArena, IrArtifact};
+use forma_resolve::builtins::{
+    ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS, TEXT_EXPORTS,
+};
+use forma_syntax::ast::*;
+use forma_units::{Dim, lookup_unit, to_canonical};
+use serde::Serialize;
+use std::collections::{BTreeMap, HashMap};
+use std::f64::consts::{PI, TAU};
+use std::sync::Arc;
+use stdlib::{EvalArg, EvalContext, call_builtin};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct InspectionRecord {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ParamRecord {
+    pub name: String,
+    pub r#type: String,
+    pub value: f64,
+    pub default: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<[f64; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EvalOptions {
+    pub set_overrides: HashMap<String, Value>,
+    pub process: ProcessParams,
+    pub max_loop_iterations: usize,
+    pub max_steps: usize,
+}
+
+impl Default for EvalOptions {
+    fn default() -> Self {
+        Self {
+            set_overrides: HashMap::new(),
+            process: ProcessParams::default(),
+            max_loop_iterations: 2_000_000,
+            max_steps: 20_000_000,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportKind {
+    Part,
+    Assembly,
+    Plate,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExportArtifact {
+    pub kind: ExportKind,
+    pub ir: IrArtifact,
+    pub tolerances: Vec<ToleranceRecord>,
+}
+
+pub struct EvalOutput {
+    pub process_info: ProcessInfo,
+    pub process_params: ProcessParams,
+    pub arena: IrArena,
+    pub kernel: forma_kernel::FallbackMeshKernel,
+    pub artifacts: Vec<ExportArtifact>,
+    pub meta: BTreeMap<String, String>,
+    pub params: Vec<ParamRecord>,
+    pub assumptions: Vec<String>,
+    pub inspections: Vec<InspectionRecord>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub steps_used: usize,
+}
+
+pub fn evaluate(file: &SourceFile, module: &Module, opts: &EvalOptions) -> EvalOutput {
+    let mut ev = Evaluator {
+        f: file,
+        opts,
+        arena: IrArena::new(),
+        kernel: forma_kernel::FallbackMeshKernel::new(),
+        scopes: vec![HashMap::with_capacity(128)],
+        artifacts: Vec::new(),
+        meta: BTreeMap::new(),
+        params: Vec::new(),
+        assumptions: Vec::new(),
+        inspections: Vec::new(),
+        tolerances: Vec::new(),
+        diags: Vec::new(),
+        steps: 0,
+        process: opts.process,
+        process_info: ProcessInfo::default(),
+    };
+
+    for &b in PRELUDE_BUILTINS {
+        let v = match b {
+            "PI" => Value::Num(PI),
+            "TAU" => Value::Num(TAU),
+            _ => Value::Builtin(b),
+        };
+        ev.define(b, v);
+    }
+    for &b in FASTENERS_EXPORTS
+        .iter()
+        .chain(ENCLOSURE_EXPORTS.iter())
+        .chain(TEXT_EXPORTS.iter())
+    {
+        ev.define(b, Value::Builtin(b));
+    }
+
+    ev.eval_module(module);
+
+    EvalOutput {
+        arena: ev.arena,
+        kernel: ev.kernel,
+        artifacts: ev.artifacts,
+        meta: ev.meta,
+        params: ev.params,
+        assumptions: ev.assumptions,
+        inspections: ev.inspections,
+        diagnostics: ev.diags,
+        steps_used: ev.steps,
+        process_info: ev.process_info,
+        process_params: ev.process,
+    }
+}
+
+struct Evaluator<'a> {
+    f: &'a SourceFile,
+    opts: &'a EvalOptions,
+    arena: IrArena,
+    kernel: forma_kernel::FallbackMeshKernel,
+    scopes: Vec<HashMap<Arc<str>, Value>>,
+    artifacts: Vec<ExportArtifact>,
+    meta: BTreeMap<String, String>,
+    params: Vec<ParamRecord>,
+    assumptions: Vec<String>,
+    inspections: Vec<InspectionRecord>,
+    tolerances: Vec<ToleranceRecord>,
+    diags: Vec<Diagnostic>,
+    steps: usize,
+    process: ProcessParams,
+    process_info: ProcessInfo,
+}
+
+impl<'a> Evaluator<'a> {
+    fn diag_span(&self, s: Span) -> forma_diag::Span {
+        self.f.span(s.start as u32, s.end as u32)
+    }
+
+    fn err(&mut self, code: &str, msg: impl Into<String>, span: Span) {
+        self.diags
+            .push(Diagnostic::new(code, msg, self.diag_span(span)));
+    }
+
+    fn warn(&mut self, code: &str, msg: impl Into<String>, span: Span) {
+        self.diags
+            .push(Diagnostic::new(code, msg, self.diag_span(span)));
+    }
+
+    fn info(&mut self, code: &str, msg: impl Into<String>, span: Span) {
+        self.diags
+            .push(Diagnostic::new(code, msg, self.diag_span(span)));
+    }
+
+    #[inline]
+    fn tick(&mut self, span: Span) -> Result<(), ()> {
+        self.steps += 1;
+        if self.steps > self.opts.max_steps {
+            self.err("E9001", "maximum evaluation steps (`max_steps`) exceeded", span);
+            return Err(());
+        }
+        Ok(())
+    }
+
+    #[inline]
+    fn push_scope(&mut self) {
+        self.scopes.push(HashMap::with_capacity(4));
+    }
+
+    #[inline]
+    fn pop_scope(&mut self) {
+        if self.scopes.len() > 1 {
+            self.scopes.pop();
+        }
+    }
+
+    #[inline]
+    fn define(&mut self, name: impl Into<Arc<str>>, val: Value) {
+        if let Some(top) = self.scopes.last_mut() {
+            top.insert(name.into(), val);
+        }
+    }
+
+    #[inline]
+    fn lookup(&self, name: &str) -> Option<Value> {
+        for sc in self.scopes.iter().rev() {
+            if let Some(v) = sc.get(name) {
+                return Some(v.clone());
+            }
+        }
+        None
+    }
+
+    fn eval_module(&mut self, module: &Module) {
+        // Registra fn e part
+        let mut parts_to_export: Vec<(String, Arc<UserFn>, Span)> = Vec::new();
+        for item in &module.items {
+            match &item.kind {
+                ItemKind::Fn {
+                    name, params, body, ..
+                } => {
+                    let f = Arc::new(UserFn {
+                        name: name.name.clone(),
+                        params: params.clone(),
+                        body: body.clone(),
+                        is_part: false,
+                    });
+                    self.define(name.name.as_str(), Value::Fn(f));
+                }
+                ItemKind::Part { name, params, body } => {
+                    let f = Arc::new(UserFn {
+                        name: name.name.clone(),
+                        params: params.clone(),
+                        body: body.clone(),
+                        is_part: true,
+                    });
+                    self.define(name.name.as_str(), Value::Fn(f.clone()));
+                    parts_to_export.push((name.name.clone(), f, item.span));
+                }
+                _ => {}
+            }
+        }
+
+        self.eval_process_blocks(module);
+
+        // Valuta meta, process, param, const e top statements in ordine
+        for item in &module.items {
+            match &item.kind {
+                ItemKind::Meta { fields } => {
+                    for (k, v) in fields {
+                        if let Ok(val) = self.eval_expr(v) {
+                            self.meta.insert(k.name.clone(), val.to_string());
+                        }
+                    }
+                }
+                ItemKind::Param {
+                    name,
+                    ty,
+                    default,
+                    range,
+                } => {
+                    let Ok(def_val) = self.eval_expr(default) else {
+                        continue;
+                    };
+                    let val = if let Some(ov) = self.opts.set_overrides.get(&name.name) {
+                        ov.clone()
+                    } else {
+                        def_val.clone()
+                    };
+
+                    let mut range_pair = None;
+                    if let Some(r) = range
+                        && let ExprKind::Range { start, end, .. } = &r.expr.kind
+                        && let (Ok(sv), Ok(ev)) = (self.eval_expr(start), self.eval_expr(end))
+                        && let (Some(lo), Some(hi)) = (sv.as_f64(), ev.as_f64())
+                    {
+                        range_pair = Some([lo, hi]);
+                        if let Some(cur_num) = val.as_f64()
+                            && (cur_num < lo - 1e-9 || cur_num > hi + 1e-9)
+                        {
+                            self.err(
+                                "E5402",
+                                format!(
+                                    "parameter `{}` value {cur_num} out of range [{lo}, {hi}]",
+                                    name.name
+                                ),
+                                item.span,
+                            );
+                        }
+                    }
+
+                    if let (Some(v_num), Some(d_num)) = (val.as_f64(), def_val.as_f64()) {
+                        let doc = item
+                            .docs
+                            .as_ref()
+                            .map(|d| d.lines.join(" ").trim().to_string());
+                        let ty_name = match &ty.kind {
+                            TypeKind::Named(n) => n.clone(),
+                            _ => "Value".to_string(),
+                        };
+                        self.params.push(ParamRecord {
+                            name: name.name.clone(),
+                            r#type: ty_name,
+                            value: v_num,
+                            default: d_num,
+                            range: range_pair,
+                            doc,
+                        });
+                    }
+                    self.define(name.name.as_str(), val);
+                }
+                ItemKind::Const { name, value, .. } => {
+                    if let Ok(val) = self.eval_expr(value) {
+                        self.define(name.name.as_str(), val);
+                    }
+                }
+                ItemKind::TopStmt(stmt) => {
+                    let _ = self.eval_stmt(stmt);
+                }
+                _ => {}
+            }
+        }
+
+        // Controlla override --set su parametri inesistenti (E5404)
+        for k in self.opts.set_overrides.keys() {
+            if self.lookup(k).is_none() {
+                self.err(
+                    "E5404",
+                    format!("`--set` specified unknown parameter `{k}`"),
+                    Span::new(0, 0),
+                );
+            }
+        }
+
+        // Valuta tutte le `part`
+        for (part_name, func, span) in parts_to_export {
+            self.tolerances.clear();
+            if let Ok(val) = self.call_user_fn(&func, &[], span)
+                && let Some(solid) = val.as_solid()
+            {
+                let ir = IrArtifact::from_arena(&part_name, &self.arena, solid.node);
+                self.artifacts.push(ExportArtifact {
+                    kind: ExportKind::Part,
+                    ir,
+                    tolerances: std::mem::take(&mut self.tolerances),
+                });
+            }
+        }
+
+        // Valuta `assembly` e `plate`
+        for item in &module.items {
+            match &item.kind {
+                ItemKind::Assembly { name, stmts } => {
+                    self.tolerances.clear();
+                    self.push_scope();
+                    let mut nodes = Vec::new();
+                    for s in stmts {
+                        if let Ok(v) = self.eval_stmt(s)
+                            && matches!(s.kind, StmtKind::Instance { .. })
+                            && let Some(sol) = v.as_solid()
+                        {
+                            nodes.push(sol.node);
+                        }
+                    }
+                    self.pop_scope();
+                    if !nodes.is_empty() {
+                        let root = self.arena.union(nodes);
+                        self.artifacts.push(ExportArtifact {
+                            kind: ExportKind::Assembly,
+                            ir: IrArtifact::from_arena(&name.name, &self.arena, root),
+                            tolerances: std::mem::take(&mut self.tolerances),
+                        });
+                    }
+                }
+                ItemKind::Plate { name, stmts } => {
+                    self.tolerances.clear();
+                    self.push_scope();
+                    let mut nodes = Vec::new();
+                    for s in stmts {
+                        if let Ok(v) = self.eval_stmt(s)
+                            && matches!(s.kind, StmtKind::Place { .. })
+                            && let Some(sol) = v.as_solid()
+                        {
+                            nodes.push(sol.node);
+                        }
+                    }
+                    self.pop_scope();
+                    if !nodes.is_empty() {
+                        let root = self.arena.union(nodes);
+                        self.artifacts.push(ExportArtifact {
+                            kind: ExportKind::Plate,
+                            ir: IrArtifact::from_arena(&name.name, &self.arena, root),
+                            tolerances: std::mem::take(&mut self.tolerances),
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Testo di un campo: accetta `"petg"` oppure l'identificatore nudo `petg`.
+    fn process_text(&mut self, e: &Expr) -> Option<String> {
+        if let ExprKind::Ident(n) = &e.kind {
+            return Some(n.clone());
+        }
+        match self.eval_expr(e) {
+            Ok(Value::Str(s)) => Some(s),
+            Ok(_) => {
+                self.err("E5302", "process field expects a string", e.span);
+                None
+            }
+            Err(()) => None,
+        }
+    }
+
+    fn process_num(&mut self, e: &Expr) -> Option<f64> {
+        match self.eval_expr(e) {
+            Ok(v) => {
+                let n = v.as_f64();
+                if n.is_none() {
+                    self.err("E5302", "process field expects a number", e.span);
+                }
+                n
+            }
+            Err(()) => None,
+        }
+    }
+
+    fn eval_process_blocks(&mut self, module: &Module) {
+        for item in &module.items {
+            let ItemKind::Process { fields } = &item.kind else {
+                continue;
+            };
+            // 1) il materiale seleziona il profilo base
+            if let Some((_, e)) = fields.iter().find(|(k, _)| k.name == "material")
+                && let Some(raw) = self.process_text(e)
+            {
+                let key = raw.to_ascii_lowercase();
+                if let Some(p) = ProcessParams::for_material(&key) {
+                    self.process = p;
+                    self.process_info.material = key;
+                } else {
+                    self.warn(
+                        "W5301",
+                        format!("unknown material `{raw}`, falling back to `pla`"),
+                        e.span,
+                    );
+                    self.process = ProcessParams::default();
+                    self.process_info.material = "pla".to_string();
+                }
+            }
+            // 2) gli altri campi sovrascrivono il profilo
+            for (k, e) in fields {
+                match k.name.as_str() {
+                    "material" => {}
+                    "printer" => {
+                        if let Some(s) = self.process_text(e) {
+                            self.process_info.printer = s;
+                        }
+                    }
+                    "quality" => {
+                        if let Some(s) = self.process_text(e) {
+                            self.process_info.quality = s;
+                        }
+                    }
+                    "nozzle" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process_info.nozzle = v;
+                        }
+                    }
+                    "layer" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process_info.layer = v;
+                        }
+                    }
+                    "density" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process.density_g_cm3 = v;
+                        }
+                    }
+                    "hole_comp" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process.hole_comp = v;
+                        }
+                    }
+                    "capability" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process.capability = v;
+                        }
+                    }
+                    "sag" => {
+                        if let Some(v) = self.process_num(e) {
+                            self.process.sag = v;
+                        }
+                    }
+                    other => {
+                        self.warn(
+                            "W5301",
+                            format!("unknown `process` field `{other}` ignored"),
+                            k.span,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    fn eval_block(&mut self, block: &Block) -> Result<Value, ()> {
+        self.push_scope();
+        for stmt in &block.stmts {
+            if self.eval_stmt(stmt).is_err() {
+                self.pop_scope();
+                return Err(());
+            }
+        }
+        let res = if let Some(tail) = &block.tail {
+            self.eval_expr(tail)
+        } else {
+            Ok(Value::Unit)
+        };
+        self.pop_scope();
+        res
+    }
+
+    fn eval_stmt(&mut self, stmt: &Stmt) -> Result<Value, ()> {
+        self.tick(stmt.span)?;
+        match &stmt.kind {
+            StmtKind::Let { name, value, .. } => {
+                let val = self.eval_expr(value)?;
+                self.define(name.name.as_str(), val);
+                Ok(Value::Unit)
+            }
+            StmtKind::Assert { cond, msg } => {
+                let c = self.eval_expr(cond)?;
+                if c.as_bool() == Some(false) {
+                    let m = self.eval_expr(msg)?;
+                    self.err("E5201", format!("assertion failed: {m}"), stmt.span);
+                    return Err(());
+                }
+                Ok(Value::Unit)
+            }
+            StmtKind::Expect { cond, msg } => {
+                let c = self.eval_expr(cond)?;
+                if c.as_bool() == Some(false) {
+                    let m = self.eval_expr(msg)?;
+                    self.warn("W5201", format!("expectation failed: {m}"), stmt.span);
+                }
+                Ok(Value::Unit)
+            }
+            StmtKind::Assume { text } => {
+                let t = self.eval_expr(text)?;
+                let s = t.to_string();
+                self.assumptions.push(s.clone());
+                self.info("I5001", format!("assumption: {s}"), stmt.span);
+                Ok(Value::Unit)
+            }
+            StmtKind::Inspect { label, value } => {
+                let l = self.eval_expr(label)?.to_string();
+                let v = self.eval_expr(value)?.to_string();
+                self.inspections.push(InspectionRecord { label: l, value: v });
+                Ok(Value::Unit)
+            }
+            StmtKind::Print { fields } => {
+                for (_, v) in fields {
+                    let _ = self.eval_expr(v)?;
+                }
+                Ok(Value::Unit)
+            }
+            StmtKind::Instance { name, expr } => {
+                let val = self.eval_expr(expr)?;
+                self.define(name.name.as_str(), val.clone());
+                Ok(val)
+            }
+            StmtKind::Place { expr, copies } => {
+                let val = self.eval_expr(expr)?;
+                if let Some(c) = copies {
+                    let _ = self.eval_expr(c)?;
+                }
+                Ok(val)
+            }
+        }
+    }
+
+    fn eval_expr(&mut self, expr: &Expr) -> Result<Value, ()> {
+        self.tick(expr.span)?;
+        match &expr.kind {
+            ExprKind::Int(i) => Ok(Value::Int(*i)),
+            ExprKind::Num(n) => Ok(Value::Num(*n)),
+            ExprKind::Quantity { value, unit } => {
+                let Some(u) = lookup_unit(unit) else {
+                    self.err("E1004", format!("unknown unit `{unit}`"), expr.span);
+                    return Err(());
+                };
+                Ok(Value::from_dim(to_canonical(*value, u), u.dim))
+            }
+            ExprKind::Bool(b) => Ok(Value::Bool(*b)),
+            ExprKind::Str(s) => Ok(Value::Str(s.clone())),
+            ExprKind::Error => Err(()),
+            ExprKind::Ident(name) => self.lookup(name).ok_or_else(|| {
+                self.err("E3001", format!("undefined name `{name}`"), expr.span);
+            }),
+            ExprKind::Path(segs) => {
+                let Some(first) = segs.first() else {
+                    return Err(());
+                };
+                let mut cur = self.lookup(&first.name).ok_or_else(|| {
+                    self.err("E3001", format!("undefined name `{}`", first.name), first.span);
+                })?;
+                for seg in &segs[1..] {
+                    cur = self.access_field(cur, &seg.name, seg.span)?;
+                }
+                Ok(cur)
+            }
+            ExprKind::List(elems) => {
+                let mut out = Vec::with_capacity(elems.len());
+                for e in elems {
+                    out.push(self.eval_expr(e)?);
+                }
+                if (out.len() == 2 || out.len() == 3)
+                    && out.iter().all(|v| v.as_f64().is_some())
+                {
+                    if out.len() == 2 {
+                        return Ok(Value::Vec2([
+                            out[0].as_f64().unwrap(),
+                            out[1].as_f64().unwrap(),
+                        ]));
+                    } else {
+                        return Ok(Value::Vec3([
+                            out[0].as_f64().unwrap(),
+                            out[1].as_f64().unwrap(),
+                            out[2].as_f64().unwrap(),
+                        ]));
+                    }
+                }
+                Ok(Value::List(out))
+            }
+            ExprKind::Record(entries) => {
+                let mut map = BTreeMap::new();
+                for (k, v) in entries {
+                    map.insert(k.name.clone(), self.eval_expr(v)?);
+                }
+                Ok(Value::Record(map))
+            }
+            ExprKind::Unary { op, expr: inner } => {
+                let v = self.eval_expr(inner)?;
+                match op {
+                    UnaryOp::Neg => match v {
+                        Value::Int(i) => Ok(Value::Int(-i)),
+                        Value::Num(n) => Ok(Value::Num(-n)),
+                        Value::Qty { value, dim } => Ok(Value::Qty {
+                            value: -value,
+                            dim,
+                        }),
+                        Value::Vec2([x, y]) => Ok(Value::Vec2([-x, -y])),
+                        Value::Vec3([x, y, z]) => Ok(Value::Vec3([-x, -y, -z])),
+                        _ => {
+                            self.err("E4010", "cannot negate value", expr.span);
+                            Err(())
+                        }
+                    },
+                    UnaryOp::Not => match v {
+                        Value::Bool(b) => Ok(Value::Bool(!b)),
+                        _ => {
+                            self.err("E4010", "cannot apply `!` to non-boolean", expr.span);
+                            Err(())
+                        }
+                    },
+                }
+            }
+            ExprKind::Binary { op, lhs, rhs } => self.eval_binary(*op, lhs, rhs, expr.span),
+            ExprKind::Range {
+                start,
+                end,
+                inclusive,
+            } => {
+                let s = self.eval_expr(start)?.as_i64().ok_or_else(|| {
+                    self.err("E4010", "range start must be Int", start.span);
+                })?;
+                let e = self.eval_expr(end)?.as_i64().ok_or_else(|| {
+                    self.err("E4010", "range end must be Int", end.span);
+                })?;
+                let count = if *inclusive {
+                    (e - s + 1).max(0)
+                } else {
+                    (e - s).max(0)
+                } as usize;
+                if count > self.opts.max_loop_iterations {
+                    self.err("E9002", "maximum loop iterations exceeded", expr.span);
+                    return Err(());
+                }
+                let items = if *inclusive {
+                    (s..=e).map(Value::Int).collect()
+                } else {
+                    (s..e).map(Value::Int).collect()
+                };
+                Ok(Value::List(items))
+            }
+            ExprKind::Call { callee, args } => self.eval_call(callee, args, expr.span),
+            ExprKind::Field { target, field } => {
+                let tv = self.eval_expr(target)?;
+                self.access_field(tv, &field.name, field.span)
+            }
+            ExprKind::Index { target, index } => {
+                let tv = self.eval_expr(target)?;
+                let iv = self.eval_expr(index)?.as_i64().ok_or_else(|| {
+                    self.err("E4010", "index must be Int", index.span);
+                })?;
+                match tv {
+                    Value::List(items) => {
+                        if iv < 0 || (iv as usize) >= items.len() {
+                            self.err("E5110", format!("index {iv} out of bounds"), expr.span);
+                            return Err(());
+                        }
+                        Ok(items[iv as usize].clone())
+                    }
+                    Value::Vec2(v) => v
+                        .get(iv as usize)
+                        .map(|&val| Value::Qty {
+                            value: val,
+                            dim: Dim::LENGTH,
+                        })
+                        .ok_or_else(|| {
+                            self.err("E5110", format!("Vec2 index {iv} out of bounds"), expr.span)
+                        }),
+                    Value::Vec3(v) => v
+                        .get(iv as usize)
+                        .map(|&val| Value::Qty {
+                            value: val,
+                            dim: Dim::LENGTH,
+                        })
+                        .ok_or_else(|| {
+                            self.err("E5110", format!("Vec3 index {iv} out of bounds"), expr.span)
+                        }),
+                    _ => {
+                        self.err("E4010", "cannot index non-list value", target.span);
+                        Err(())
+                    }
+                }
+            }
+            ExprKind::If {
+                cond,
+                then_block,
+                else_branch,
+            } => {
+                let cv = self.eval_expr(cond)?.as_bool().ok_or_else(|| {
+                    self.err("E4010", "`if` condition must be Bool", cond.span);
+                })?;
+                if cv {
+                    self.eval_block(then_block)
+                } else if let Some(eb) = else_branch {
+                    self.eval_expr(eb)
+                } else {
+                    Ok(Value::Unit)
+                }
+            }
+            ExprKind::For {
+                var,
+                iter,
+                filter,
+                body,
+            } => {
+                let iter_val = self.eval_expr(iter)?;
+                let items = match iter_val {
+                    Value::List(l) => l,
+                    Value::Vec2([x, y]) => vec![
+                        Value::Qty {
+                            value: x,
+                            dim: Dim::LENGTH,
+                        },
+                        Value::Qty {
+                            value: y,
+                            dim: Dim::LENGTH,
+                        },
+                    ],
+                    Value::Vec3([x, y, z]) => vec![
+                        Value::Qty {
+                            value: x,
+                            dim: Dim::LENGTH,
+                        },
+                        Value::Qty {
+                            value: y,
+                            dim: Dim::LENGTH,
+                        },
+                        Value::Qty {
+                            value: z,
+                            dim: Dim::LENGTH,
+                        },
+                    ],
+                    _ => {
+                        self.err("E4010", "`for` target must be a list or range", iter.span);
+                        return Err(());
+                    }
+                };
+                let mut results = Vec::with_capacity(items.len());
+                self.push_scope();
+                let loop_var: Arc<str> = Arc::from(var.name.as_str());
+                for item in items {
+                    self.define(Arc::clone(&loop_var), item);
+                    let keep = if let Some(flt) = filter {
+                        match self.eval_expr(flt) {
+                            Ok(v) => v.as_bool().unwrap_or(false),
+                            Err(()) => {
+                                self.pop_scope();
+                                return Err(());
+                            }
+                        }
+                    } else {
+                        true
+                    };
+                    if keep {
+                        match self.eval_block(body) {
+                            Ok(v) => results.push(v),
+                            Err(()) => {
+                                self.pop_scope();
+                                return Err(());
+                            }
+                        }
+                    }
+                }
+                self.pop_scope();
+                Ok(Value::List(results))
+            }
+            ExprKind::Block(b) => self.eval_block(b),
+        }
+    }
+
+    fn eval_call(&mut self, callee: &Expr, args: &[CallArg], span: Span) -> Result<Value, ()> {
+        let mut eval_args = Vec::with_capacity(args.len() + 1);
+        let callee_val = match &callee.kind {
+            ExprKind::Ident(name) => self.lookup(name).ok_or_else(|| {
+                self.err("E3002", format!("undefined function `{name}`"), callee.span);
+            })?,
+            // UFCS: `x.f(a, b)` -> `f(x, a, b)`
+            ExprKind::Field { target, field } => {
+                let recv = self.eval_expr(target)?;
+                eval_args.push(EvalArg {
+                    name: None,
+                    value: recv,
+                });
+                self.lookup(&field.name).ok_or_else(|| {
+                    self.err(
+                        "E3002",
+                        format!("undefined function `{}`", field.name),
+                        field.span,
+                    );
+                })?
+            }
+            _ => self.eval_expr(callee)?,
+        };
+
+        for a in args {
+            eval_args.push(EvalArg {
+                name: a.name.as_ref().map(|i| i.name.clone()),
+                value: self.eval_expr(&a.value)?,
+            });
+        }
+
+        match callee_val {
+            Value::Builtin(name) => {
+                let mut ctx = EvalContext {
+                    arena: &mut self.arena,
+                    kernel: &mut self.kernel,
+                    process: &self.process,
+                    tolerances: &mut self.tolerances,
+                };
+                call_builtin(name, &eval_args, &mut ctx).map_err(|msg| {
+                    self.err("E5310", msg, span);
+                })
+            }
+            Value::Fn(func) => self.call_user_fn(&func, &eval_args, span),
+            other => {
+                self.err("E4010", format!("value `{other}` is not callable"), callee.span);
+                Err(())
+            }
+        }
+    }
+
+    fn access_field(&mut self, target: Value, field: &str, span: Span) -> Result<Value, ()> {
+        match target {
+            Value::Record(fields) => fields.get(field).cloned().ok_or_else(|| {
+                self.err("E4040", format!("unknown record field `{field}`"), span);
+            }),
+            Value::BBox(b) => match field {
+                "min" => Ok(Value::Vec3(b.min)),
+                "max" => Ok(Value::Vec3(b.max)),
+                "size" => Ok(Value::Vec3(b.size)),
+                "center" => Ok(Value::Vec3(b.center)),
+                _ => {
+                    self.err("E4040", format!("unknown BBox field `{field}`"), span);
+                    Err(())
+                }
+            },
+            Value::Dim(d) => match field {
+                "nominal" => Ok(Value::Qty {
+                    value: d.nominal,
+                    dim: Dim::LENGTH,
+                }),
+                "plus" => Ok(Value::Qty {
+                    value: d.plus,
+                    dim: Dim::LENGTH,
+                }),
+                "minus" => Ok(Value::Qty {
+                    value: d.minus,
+                    dim: Dim::LENGTH,
+                }),
+                "lo" => Ok(Value::Qty {
+                    value: d.lo(),
+                    dim: Dim::LENGTH,
+                }),
+                "hi" => Ok(Value::Qty {
+                    value: d.hi(),
+                    dim: Dim::LENGTH,
+                }),
+                "target" => Ok(Value::Qty {
+                    value: d.target(),
+                    dim: Dim::LENGTH,
+                }),
+                _ => {
+                    self.err("E4040", format!("unknown Dim field `{field}`"), span);
+                    Err(())
+                }
+            },
+            Value::Vec2([x, y]) => match field {
+                "x" => Ok(Value::Qty {
+                    value: x,
+                    dim: Dim::LENGTH,
+                }),
+                "y" => Ok(Value::Qty {
+                    value: y,
+                    dim: Dim::LENGTH,
+                }),
+                _ => {
+                    self.err("E4040", format!("unknown Vec2 field `{field}`"), span);
+                    Err(())
+                }
+            },
+            Value::Vec3([x, y, z]) => match field {
+                "x" => Ok(Value::Qty {
+                    value: x,
+                    dim: Dim::LENGTH,
+                }),
+                "y" => Ok(Value::Qty {
+                    value: y,
+                    dim: Dim::LENGTH,
+                }),
+                "z" => Ok(Value::Qty {
+                    value: z,
+                    dim: Dim::LENGTH,
+                }),
+                _ => {
+                    self.err("E4040", format!("unknown Vec3 field `{field}`"), span);
+                    Err(())
+                }
+            },
+            _ => {
+                self.err("E4040", format!("cannot access field `{field}`"), span);
+                Err(())
+            }
+        }
+    }
+
+    fn call_user_fn(&mut self, func: &UserFn, args: &[EvalArg], span: Span) -> Result<Value, ()> {
+        let mut local_scope = HashMap::with_capacity(func.params.len());
+        for (i, param) in func.params.iter().enumerate() {
+            let bound = if let Some(named) = args
+                .iter()
+                .find(|a| a.name.as_deref() == Some(param.name.name.as_str()))
+            {
+                named.value.clone()
+            } else if let Some(pos_arg) = args.get(i).filter(|a| a.name.is_none()) {
+                pos_arg.value.clone()
+            } else if let Some(def_expr) = &param.default {
+                self.eval_expr(def_expr)?
+            } else {
+                self.err(
+                    "E4030",
+                    format!(
+                        "missing required argument `{}` in `{}`",
+                        param.name.name, func.name
+                    ),
+                    span,
+                );
+                return Err(());
+            };
+            local_scope.insert(Arc::from(param.name.name.as_str()), bound);
+        }
+        self.scopes.push(local_scope);
+        let res = self.eval_block(&func.body);
+        self.pop_scope();
+        res
+    }
+
+    fn eval_binary(&mut self, op: BinaryOp, lhs: &Expr, rhs: &Expr, span: Span) -> Result<Value, ()> {
+        if matches!(op, BinaryOp::And | BinaryOp::Or) {
+            let lv = self.eval_expr(lhs)?.as_bool().ok_or_else(|| {
+                self.err("E4010", "expected Bool", lhs.span);
+            })?;
+            if op == BinaryOp::And && !lv {
+                return Ok(Value::Bool(false));
+            }
+            if op == BinaryOp::Or && lv {
+                return Ok(Value::Bool(true));
+            }
+            let rv = self.eval_expr(rhs)?.as_bool().ok_or_else(|| {
+                self.err("E4010", "expected Bool", rhs.span);
+            })?;
+            return Ok(Value::Bool(rv));
+        }
+
+        let lv = self.eval_expr(lhs)?;
+        let rv = self.eval_expr(rhs)?;
+
+        match op {
+            BinaryOp::Add => match (&lv, &rv) {
+                (Value::Solid(a), Value::Solid(b)) => {
+                    if a.role != b.role {
+                        self.err(
+                            "E4201",
+                            "cannot add `void` cutter to `body` solid (use `-`)",
+                            span,
+                        );
+                        return Err(());
+                    }
+                    let node = self.arena.union(vec![a.node, b.node]);
+                    Ok(Value::Solid(SolidVal {
+                        node,
+                        role: a.role,
+                        anchors: BTreeMap::new(),
+                    }))
+                }
+                (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_add(*b))),
+                (Value::Str(a), Value::Str(b)) => Ok(Value::Str(format!("{a}{b}"))),
+                (Value::Vec2(a), Value::Vec2(b)) => Ok(Value::Vec2([a[0] + b[0], a[1] + b[1]])),
+                (Value::Vec3(a), Value::Vec3(b)) => {
+                    Ok(Value::Vec3([a[0] + b[0], a[1] + b[1], a[2] + b[2]]))
+                }
+                (Value::List(a), Value::List(b)) => {
+                    let mut out = Vec::with_capacity(a.len() + b.len());
+                    out.extend(a.iter().cloned());
+                    out.extend(b.iter().cloned());
+                    Ok(Value::List(out))
+                }
+                _ => {
+                    let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
+                        self.err("E4001", "invalid operands for `+`", span);
+                        return Err(());
+                    };
+                    Ok(Value::from_dim(a + b, lv.as_dim().unwrap_or(Dim::NUM)))
+                }
+            },
+            BinaryOp::Sub => match (&lv, &rv) {
+                (Value::Solid(a), Value::Solid(b)) => {
+                    let node = self.arena.difference(a.node, vec![b.node]);
+                    Ok(Value::Solid(SolidVal {
+                        node,
+                        role: a.role,
+                        anchors: a.anchors.clone(),
+                    }))
+                }
+                (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_sub(*b))),
+                (Value::Vec2(a), Value::Vec2(b)) => Ok(Value::Vec2([a[0] - b[0], a[1] - b[1]])),
+                (Value::Vec3(a), Value::Vec3(b)) => {
+                    Ok(Value::Vec3([a[0] - b[0], a[1] - b[1], a[2] - b[2]]))
+                }
+                _ => {
+                    let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
+                        self.err("E4001", "invalid operands for `-`", span);
+                        return Err(());
+                    };
+                    Ok(Value::from_dim(a - b, lv.as_dim().unwrap_or(Dim::NUM)))
+                }
+            },
+            BinaryOp::Mul => match (&lv, &rv) {
+                (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_mul(*b))),
+                (Value::Vec3(v), _) if rv.as_f64().is_some() => {
+                    let k = rv.as_f64().unwrap();
+                    Ok(Value::Vec3([v[0] * k, v[1] * k, v[2] * k]))
+                }
+                (_, Value::Vec3(v)) if lv.as_f64().is_some() => {
+                    let k = lv.as_f64().unwrap();
+                    Ok(Value::Vec3([k * v[0], k * v[1], k * v[2]]))
+                }
+                _ => {
+                    let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
+                        self.err("E4001", "invalid operands for `*`", span);
+                        return Err(());
+                    };
+                    let dim = lv
+                        .as_dim()
+                        .unwrap_or(Dim::NUM)
+                        .checked_mul(rv.as_dim().unwrap_or(Dim::NUM))
+                        .map_err(|_| self.err("E4003", "dimension exponent out of range", span))?;
+                    Ok(Value::from_dim(a * b, dim))
+                }
+            },
+            BinaryOp::Div => match (&lv, &rv) {
+                (Value::Vec3(v), _) if rv.as_f64().is_some() => {
+                    let k = rv.as_f64().unwrap();
+                    if k == 0.0 {
+                        self.err("E5102", "division by zero", span);
+                        return Err(());
+                    }
+                    Ok(Value::Vec3([v[0] / k, v[1] / k, v[2] / k]))
+                }
+                _ => {
+                    let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
+                        self.err("E4001", "invalid operands for `/`", span);
+                        return Err(());
+                    };
+                    if b == 0.0 {
+                        self.err("E5102", "division by zero", span);
+                        return Err(());
+                    }
+                    let dim = lv
+                        .as_dim()
+                        .unwrap_or(Dim::NUM)
+                        .checked_div(rv.as_dim().unwrap_or(Dim::NUM))
+                        .map_err(|_| self.err("E4003", "dimension exponent out of range", span))?;
+                    Ok(Value::from_dim(a / b, dim))
+                }
+            },
+            BinaryOp::Rem => {
+                let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
+                    self.err("E4001", "invalid operands for `%`", span);
+                    return Err(());
+                };
+                if b == 0.0 {
+                    self.err("E5102", "remainder by zero", span);
+                    return Err(());
+                }
+                Ok(Value::from_dim(a % b, lv.as_dim().unwrap_or(Dim::NUM)))
+            }
+            BinaryOp::Eq | BinaryOp::NotEq => {
+                let eq = match (&lv, &rv) {
+                    (Value::Bool(a), Value::Bool(b)) => a == b,
+                    (Value::Str(a), Value::Str(b)) => a == b,
+                    _ => match (lv.as_f64(), rv.as_f64()) {
+                        (Some(a), Some(b)) => {
+                            (a - b).abs() <= 1e-9 * 1.0_f64.max(a.abs()).max(b.abs())
+                        }
+                        _ => false,
+                    },
+                };
+                Ok(Value::Bool(if op == BinaryOp::Eq { eq } else { !eq }))
+            }
+            BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => {
+                let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
+                    self.err("E4001", "cannot compare values", span);
+                    return Err(());
+                };
+                let res = match op {
+                    BinaryOp::Lt => a < b,
+                    BinaryOp::Le => a <= b,
+                    BinaryOp::Gt => a > b,
+                    BinaryOp::Ge => a >= b,
+                    _ => unreachable!(),
+                };
+                Ok(Value::Bool(res))
+            }
+            BinaryOp::And | BinaryOp::Or => unreachable!(),
+        }
+    }
+}

@@ -1,0 +1,25 @@
+# Build
+/target
+/out
+/out-en
+**/target
+
+# File di test locali (creati durante verifiche manuali)
+/bad.forma
+/nul.forma
+*.local.forma
+
+# Fuzz
+crates/forma-syntax/fuzz/corpus
+crates/forma-syntax/fuzz/artifacts
+crates/forma-syntax/fuzz/coverage
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Sistema
+.DS_Store
+Thumbs.db

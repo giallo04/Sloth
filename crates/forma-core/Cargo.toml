@@ -1,0 +1,21 @@
+[package]
+name = "forma-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+forma-diag.workspace = true
+forma-eval.workspace = true
+forma-export.workspace = true
+forma-ir.workspace = true
+forma-kernel.workspace = true
+forma-resolve.workspace = true
+forma-syntax.workspace = true
+forma-typeck.workspace = true
+forma-units.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

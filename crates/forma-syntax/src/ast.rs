@@ -1,0 +1,273 @@
+//! Albero sintattico astratto (AST) di Forma v1.2 (§8).
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span {
+    pub start: usize,
+    pub end: usize,
+}
+
+impl Span {
+    pub fn new(start: usize, end: usize) -> Self {
+        Self { start, end }
+    }
+
+    pub fn join(self, other: Span) -> Span {
+        Span {
+            start: self.start.min(other.start),
+            end: self.end.max(other.end),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ident {
+    pub name: String,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocComment {
+    pub lines: Vec<String>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Module {
+    pub version: Option<(u32, u32, Span)>,
+    pub items: Vec<Item>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Item {
+    pub docs: Option<DocComment>,
+    pub kind: ItemKind,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum UseTarget {
+    Module,
+    Alias(Ident),
+    List(Vec<Ident>),
+    Glob,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum UseSource {
+    StdPath(Vec<Ident>),
+    FilePath(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParamRange {
+    pub expr: Box<Expr>,
+    pub step: Option<Box<Expr>>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ItemKind {
+    Use {
+        source: UseSource,
+        target: UseTarget,
+    },
+    Meta {
+        fields: Vec<(Ident, Expr)>,
+    },
+    Process {
+        fields: Vec<(Ident, Expr)>,
+    },
+    Param {
+        name: Ident,
+        ty: TypeExpr,
+        default: Expr,
+        range: Option<ParamRange>,
+    },
+    Const {
+        name: Ident,
+        ty: Option<TypeExpr>,
+        value: Expr,
+    },
+    Fn {
+        name: Ident,
+        params: Vec<ParamDecl>,
+        ret_ty: TypeExpr,
+        body: Block,
+    },
+    Part {
+        name: Ident,
+        params: Vec<ParamDecl>,
+        body: Block,
+    },
+    Assembly {
+        name: Ident,
+        stmts: Vec<Stmt>,
+    },
+    Plate {
+        name: Ident,
+        stmts: Vec<Stmt>,
+    },
+    TopStmt(Stmt),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParamDecl {
+    pub name: Ident,
+    pub ty: TypeExpr,
+    pub default: Option<Expr>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TypeExpr {
+    pub kind: TypeKind,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum TypeKind {
+    Named(String),
+    List(Box<TypeExpr>),
+    Vec2(Option<Box<TypeExpr>>),
+    Vec3(Option<Box<TypeExpr>>),
+    Record(Vec<(Ident, TypeExpr)>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    pub stmts: Vec<Stmt>,
+    pub tail: Option<Box<Expr>>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stmt {
+    pub kind: StmtKind,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum StmtKind {
+    Let {
+        name: Ident,
+        ty: Option<TypeExpr>,
+        value: Expr,
+    },
+    Assert {
+        cond: Expr,
+        msg: Expr,
+    },
+    Expect {
+        cond: Expr,
+        msg: Expr,
+    },
+    Assume {
+        text: Expr,
+    },
+    Inspect {
+        label: Expr,
+        value: Expr,
+    },
+    Print {
+        fields: Vec<(Ident, Expr)>,
+    },
+    Instance {
+        name: Ident,
+        expr: Expr,
+    },
+    Place {
+        expr: Expr,
+        copies: Option<Expr>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnaryOp {
+    Neg,
+    Not,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinaryOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    And,
+    Or,
+    Eq,
+    NotEq,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CallArg {
+    pub name: Option<Ident>,
+    pub value: Expr,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ExprKind {
+    Int(i64),
+    Num(f64),
+    Quantity {
+        value: f64,
+        unit: String,
+    },
+    Bool(bool),
+    Str(String),
+    Ident(String),
+    Path(Vec<Ident>),
+    List(Vec<Expr>),
+    Record(Vec<(Ident, Expr)>),
+    Unary {
+        op: UnaryOp,
+        expr: Box<Expr>,
+    },
+    Binary {
+        op: BinaryOp,
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+    },
+    Range {
+        start: Box<Expr>,
+        end: Box<Expr>,
+        inclusive: bool,
+    },
+    Call {
+        callee: Box<Expr>,
+        args: Vec<CallArg>,
+    },
+    Field {
+        target: Box<Expr>,
+        field: Ident,
+    },
+    Index {
+        target: Box<Expr>,
+        index: Box<Expr>,
+    },
+    If {
+        cond: Box<Expr>,
+        then_block: Block,
+        else_branch: Option<Box<Expr>>,
+    },
+    For {
+        var: Ident,
+        iter: Box<Expr>,
+        filter: Option<Box<Expr>>,
+        body: Block,
+    },
+    Block(Block),
+    Error,
+}

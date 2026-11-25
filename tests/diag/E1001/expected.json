@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E1001",
+      "severity": "error",
+      "message": "NUL byte in source",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 11,
+          "offset": 21
+        },
+        "end": {
+          "line": 2,
+          "col": 12,
+          "offset": 22
+        }
+      },
+      "labels": [],
+      "help": "remove the NUL byte",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

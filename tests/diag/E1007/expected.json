@@ -1,0 +1,78 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E1007",
+      "severity": "error",
+      "message": "operator `&` does not exist in Forma",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 11,
+          "offset": 21
+        },
+        "end": {
+          "line": 2,
+          "col": 12,
+          "offset": 22
+        }
+      },
+      "labels": [],
+      "help": "there is no `&`: use `intersection([a, b])`, or `&&` for booleans",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    },
+    {
+      "code": "FRM-E1007",
+      "severity": "error",
+      "message": "operator `^` does not exist in Forma",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 11,
+          "offset": 36
+        },
+        "end": {
+          "line": 3,
+          "col": 12,
+          "offset": 37
+        }
+      },
+      "labels": [],
+      "help": "there is no `^`: use `pow(x, n)`",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    },
+    {
+      "code": "FRM-E1007",
+      "severity": "error",
+      "message": "operator `++` does not exist in Forma",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 4,
+          "col": 10,
+          "offset": 50
+        },
+        "end": {
+          "line": 4,
+          "col": 12,
+          "offset": 52
+        }
+      },
+      "labels": [],
+      "help": "`++` and compound assignment do not exist: values are immutable; bind a new `let`",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "infos": 0
+  }
+}

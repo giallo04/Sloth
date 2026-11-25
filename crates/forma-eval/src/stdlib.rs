@@ -1,0 +1,1051 @@
+//! Libreria standard runtime di Forma v1.2 (§9, §10.6, §11).
+
+use crate::value::*;
+use forma_ir::{IrArena, Mat4, NodeId};
+use forma_kernel::{FallbackMeshKernel, GeometryKernel};
+use forma_typeck::SolidRole;
+use forma_units::Dim;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::f64::consts::{PI, TAU};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ToleranceRecord {
+    pub nominal: f64,
+    pub target: f64,
+    pub gap: f64,
+    pub hole_comp: f64,
+    pub modeled: f64,
+}
+
+/// Metadati testuali del processo (per il report).
+#[derive(Debug, Clone)]
+pub struct ProcessInfo {
+    pub printer: String,
+    pub material: String,
+    pub nozzle: f64,
+    pub layer: f64,
+    pub quality: String,
+}
+
+impl Default for ProcessInfo {
+    fn default() -> Self {
+        Self {
+            printer: "bambu-a1".to_string(),
+            material: "pla".to_string(),
+            nozzle: 0.4,
+            layer: 0.2,
+            quality: "standard".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ProcessParams {
+    pub sag: f64,
+    pub hole_comp: f64,
+    pub capability: f64,
+    pub density_g_cm3: f64,
+    pub fit_press: f64,
+    pub fit_snug: f64,
+    pub fit_slide: f64,
+    pub fit_loose: f64,
+    pub fit_free: f64,
+}
+
+impl Default for ProcessParams {
+    fn default() -> Self {
+        // Profilo standard PLA (§11.1)
+        Self {
+            sag: 0.02,
+            hole_comp: 0.05,
+            capability: 0.10,
+            density_g_cm3: 1.24,
+            fit_press: -0.05,
+            fit_snug: 0.05,
+            fit_slide: 0.15,
+            fit_loose: 0.25,
+            fit_free: 0.40,
+        }
+    }
+}
+
+impl ProcessParams {
+    /// Profili predefiniti per materiale/processo (§11.1).
+    pub fn for_material(name: &str) -> Option<Self> {
+        //            sag    h_comp capab. density  [press, snug, slide, loose, free]
+        let p = match name {
+            "pla"   => (0.02,  0.05, 0.10, 1.24, [-0.05, 0.05, 0.15, 0.25, 0.40]),
+            "petg"  => (0.02,  0.07, 0.12, 1.27, [-0.05, 0.06, 0.18, 0.28, 0.42]),
+            "abs"   => (0.02,  0.08, 0.15, 1.04, [-0.06, 0.07, 0.20, 0.30, 0.45]),
+            "asa"   => (0.02,  0.08, 0.15, 1.07, [-0.06, 0.07, 0.20, 0.30, 0.45]),
+            "tpu"   => (0.02,  0.10, 0.20, 1.21, [-0.10, 0.05, 0.25, 0.40, 0.60]),
+            "resin" => (0.01,  0.03, 0.05, 1.10, [-0.03, 0.03, 0.10, 0.18, 0.30]),
+            "cnc"   => (0.005, 0.00, 0.02, 2.70, [-0.02, 0.02, 0.05, 0.10, 0.20]),
+            _ => return None,
+        };
+        Some(Self {
+            sag: p.0,
+            hole_comp: p.1,
+            capability: p.2,
+            density_g_cm3: p.3,
+            fit_press: p.4[0],
+            fit_snug: p.4[1],
+            fit_slide: p.4[2],
+            fit_loose: p.4[3],
+            fit_free: p.4[4],
+        })
+    }
+
+    pub fn fit_gap(&self, kind: &str) -> Result<f64, String> {
+        match kind {
+            "none" => Ok(0.0),
+            "press" => Ok(self.fit_press),
+            "snug" => Ok(self.fit_snug),
+            "slide" => Ok(self.fit_slide),
+            "loose" => Ok(self.fit_loose),
+            "free" => Ok(self.fit_free),
+            other => Err(format!("unknown `Fit` value `{other}`")),
+        }
+    }
+}
+
+pub struct EvalContext<'a> {
+    pub arena: &'a mut IrArena,
+    pub kernel: &'a mut FallbackMeshKernel,
+    pub process: &'a ProcessParams,
+    pub tolerances: &'a mut Vec<ToleranceRecord>,
+}
+
+/// Calcolo automatico del numero di segmenti (§10.6).
+pub fn auto_segments(radius: f64, sag: f64) -> u32 {
+    if radius <= sag || radius <= 0.0 {
+        return 12;
+    }
+    let ratio = (1.0 - sag / radius).clamp(-1.0, 1.0);
+    let raw = (PI / ratio.acos()).ceil() as u32;
+    let clamped = raw.clamp(12, 256);
+    // Arrotonda per eccesso al multiplo di 4
+    clamped.div_ceil(4) * 4
+}
+
+pub struct EvalArg {
+    pub name: Option<String>,
+    pub value: Value,
+}
+
+pub(crate) fn get_arg<'a>(args: &'a [EvalArg], pos: usize, name: &str) -> Option<&'a Value> {
+    args.iter()
+        .find(|a| a.name.as_deref() == Some(name))
+        .map(|a| &a.value)
+        .or_else(|| args.get(pos).filter(|a| a.name.is_none()).map(|a| &a.value))
+}
+
+pub(crate) fn req_f64(args: &[EvalArg], pos: usize, name: &str) -> Result<f64, String> {
+    get_arg(args, pos, name)
+        .and_then(Value::as_f64)
+        .ok_or_else(|| format!("missing or invalid numeric argument `{name}`"))
+}
+
+pub(crate) fn req_solid<'a>(args: &'a [EvalArg], pos: usize, name: &str) -> Result<&'a SolidVal, String> {
+    get_arg(args, pos, name)
+        .and_then(Value::as_solid)
+        .ok_or_else(|| format!("missing or invalid `Solid` argument `{name}`"))
+}
+
+fn get_diam_or_radius(args: &[EvalArg], d_pos: Option<usize>, r_pos: Option<usize>) -> Result<f64, String> {
+    let d = get_arg(args, d_pos.unwrap_or(usize::MAX), "d").and_then(Value::as_f64);
+    let r = get_arg(args, r_pos.unwrap_or(usize::MAX), "r").and_then(Value::as_f64);
+    match (d, r) {
+        (Some(_), Some(_)) => Err("specify either `d` or `r`, not both".to_string()),
+        (Some(dv), None) => Ok(dv * 0.5),
+        (None, Some(rv)) => Ok(rv),
+        (None, None) => Err("missing required diameter `d` or radius `r`".to_string()),
+    }
+}
+
+pub(crate) fn resolve_fit_gap(args: &[EvalArg], proc: &ProcessParams) -> Result<f64, String> {
+    let Some(val) = get_arg(args, usize::MAX, "fit") else {
+        return Ok(0.0);
+    };
+    if let Some(s) = val.as_str() {
+        proc.fit_gap(s)
+    } else if let Some(len) = val.as_f64() {
+        Ok(len)
+    } else {
+        Err("invalid `fit` argument".to_string())
+    }
+}
+
+/// Calcola l'allineamento di una primitiva centrata nell'origine (§6.6).
+fn align_offset(size: [f64; 3], align: &str) -> Result<[f64; 3], String> {
+    let mut off = [0.0, 0.0, 0.0];
+    let mut seen_x = false;
+    let mut seen_y = false;
+    let mut seen_z = false;
+
+    for tok in align.split('-') {
+        match tok {
+            "center" => {}
+            "left" => {
+                if seen_x { return Err("duplicate X anchor token".into()); }
+                seen_x = true;
+                off[0] = size[0] * 0.5;
+            }
+            "right" => {
+                if seen_x { return Err("duplicate X anchor token".into()); }
+                seen_x = true;
+                off[0] = -size[0] * 0.5;
+            }
+            "front" => {
+                if seen_y { return Err("duplicate Y anchor token".into()); }
+                seen_y = true;
+                off[1] = size[1] * 0.5;
+            }
+            "back" => {
+                if seen_y { return Err("duplicate Y anchor token".into()); }
+                seen_y = true;
+                off[1] = -size[1] * 0.5;
+            }
+            "bottom" => {
+                if seen_z { return Err("duplicate Z anchor token".into()); }
+                seen_z = true;
+                off[2] = size[2] * 0.5;
+            }
+            "top" => {
+                if seen_z { return Err("duplicate Z anchor token".into()); }
+                seen_z = true;
+                off[2] = -size[2] * 0.5;
+            }
+            other => return Err(format!("unknown anchor token `{other}`")),
+        }
+    }
+    Ok(off)
+}
+
+/// Calcola il frame e se si tratta di un'ancora di faccia su un bbox (§6.6).
+pub fn bbox_anchor_frame(b: &BBoxVal, name: &str) -> Result<(FrameVal, bool), String> {
+    let mut origin = b.center;
+    let mut non_center_axes = 0usize;
+    let mut face_kind = "";
+    let mut seen_x = false;
+    let mut seen_y = false;
+    let mut seen_z = false;
+
+    for tok in name.split('-') {
+        match tok {
+            "center" => {}
+            "left" => {
+                if seen_x { return Err("duplicate X axis in anchor".into()); }
+                seen_x = true;
+                origin[0] = b.min[0];
+                non_center_axes += 1;
+                face_kind = "left";
+            }
+            "right" => {
+                if seen_x { return Err("duplicate X axis in anchor".into()); }
+                seen_x = true;
+                origin[0] = b.max[0];
+                non_center_axes += 1;
+                face_kind = "right";
+            }
+            "front" => {
+                if seen_y { return Err("duplicate Y axis in anchor".into()); }
+                seen_y = true;
+                origin[1] = b.min[1];
+                non_center_axes += 1;
+                face_kind = "front";
+            }
+            "back" => {
+                if seen_y { return Err("duplicate Y axis in anchor".into()); }
+                seen_y = true;
+                origin[1] = b.max[1];
+                non_center_axes += 1;
+                face_kind = "back";
+            }
+            "bottom" => {
+                if seen_z { return Err("duplicate Z axis in anchor".into()); }
+                seen_z = true;
+                origin[2] = b.min[2];
+                non_center_axes += 1;
+                face_kind = "bottom";
+            }
+            "top" => {
+                if seen_z { return Err("duplicate Z axis in anchor".into()); }
+                seen_z = true;
+                origin[2] = b.max[2];
+                non_center_axes += 1;
+                face_kind = "top";
+            }
+            other => return Err(format!("unknown anchor token `{other}`")),
+        }
+    }
+
+    if non_center_axes == 1 {
+        let (x, y, z) = match face_kind {
+            "top" => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+            "bottom" => ([1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]),
+            "front" => ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]),
+            "back" => ([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
+            "right" => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
+            "left" => ([0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]),
+            _ => unreachable!(),
+        };
+        Ok((FrameVal { origin, x, y, z }, true))
+    } else {
+        Ok((
+            FrameVal {
+                origin,
+                ..FrameVal::WORLD
+            },
+            false,
+        ))
+    }
+}
+
+pub fn eval_bbox(ctx: &mut EvalContext<'_>, node: NodeId) -> Result<BBoxVal, String> {
+    let mesh = ctx
+        .kernel
+        .evaluate(ctx.arena, node)
+        .map_err(|e| e.to_string())?;
+    let aabb = mesh.aabb();
+    let sz = aabb.size();
+    let ct = aabb.center();
+    Ok(BBoxVal {
+        min: [aabb.min.x, aabb.min.y, aabb.min.z],
+        max: [aabb.max.x, aabb.max.y, aabb.max.z],
+        size: [sz.x, sz.y, sz.z],
+        center: [ct.x, ct.y, ct.z],
+    })
+}
+
+pub fn call_builtin(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    match name {
+        // --- std::shapes ---
+        "box" => {
+            let size_arg = get_arg(args, 0, "size").ok_or("missing `size` in `box`")?;
+            let size = if let Some(v) = size_arg.as_vec3() {
+                v
+            } else if let Some(s) = size_arg.as_f64() {
+                [s, s, s]
+            } else {
+                return Err("`box` expects `Vec3` or `Length`".into());
+            };
+            if size[0] <= 0.0 || size[1] <= 0.0 || size[2] <= 0.0 {
+                return Err("`box` dimensions must be > 0".into());
+            }
+            let align = get_arg(args, 1, "align")
+                .and_then(Value::as_str)
+                .unwrap_or("bottom");
+            let mut node = ctx.arena.box3(size[0], size[1], size[2], true);
+            let off = align_offset(size, align)?;
+            if off != [0.0, 0.0, 0.0] {
+                node = ctx.arena.transform(node, Mat4::translation(off[0], off[1], off[2]));
+            }
+            Ok(Value::Solid(SolidVal::body(node)))
+        }
+        "cylinder" => {
+            let h = req_f64(args, 0, "h")?;
+            let r1 = get_diam_or_radius(args, Some(1), None)?;
+            let r2 = if let Some(d2) = get_arg(args, usize::MAX, "d2").and_then(Value::as_f64) {
+                d2 * 0.5
+            } else if let Some(r2v) = get_arg(args, usize::MAX, "r2").and_then(Value::as_f64) {
+                r2v
+            } else {
+                r1
+            };
+            if h <= 0.0 || r1 <= 0.0 || r2 < 0.0 {
+                return Err("invalid `cylinder` dimensions".into());
+            }
+            let segs = get_arg(args, usize::MAX, "segments")
+                .and_then(Value::as_i64)
+                .map(|s| (s.max(3)) as u32)
+                .unwrap_or_else(|| auto_segments(r1.max(r2), ctx.process.sag));
+            let align = get_arg(args, usize::MAX, "align")
+                .and_then(Value::as_str)
+                .unwrap_or("bottom");
+            let max_r = r1.max(r2);
+            let mut node = ctx.arena.cylinder(r1, r2, h, segs, true);
+            let off = align_offset([max_r * 2.0, max_r * 2.0, h], align)?;
+            if off != [0.0, 0.0, 0.0] {
+                node = ctx.arena.transform(node, Mat4::translation(off[0], off[1], off[2]));
+            }
+            Ok(Value::Solid(SolidVal::body(node)))
+        }
+        "sphere" => {
+            let r = get_diam_or_radius(args, Some(0), None)?;
+            if r <= 0.0 {
+                return Err("`sphere` radius must be > 0".into());
+            }
+            let segs = get_arg(args, usize::MAX, "segments")
+                .and_then(Value::as_i64)
+                .map(|s| (s.max(6)) as u32)
+                .unwrap_or_else(|| auto_segments(r, ctx.process.sag));
+            let align = get_arg(args, usize::MAX, "align")
+                .and_then(Value::as_str)
+                .unwrap_or("bottom");
+            let mut node = ctx.arena.sphere(r, segs);
+            let off = align_offset([r * 2.0, r * 2.0, r * 2.0], align)?;
+            if off != [0.0, 0.0, 0.0] {
+                node = ctx.arena.transform(node, Mat4::translation(off[0], off[1], off[2]));
+            }
+            Ok(Value::Solid(SolidVal::body(node)))
+        }
+        "torus" => {
+            let major_r = req_f64(args, 0, "major_r")?;
+            let minor_r = req_f64(args, 1, "minor_r")?;
+            if minor_r >= major_r || minor_r <= 0.0 {
+                return Err("`torus` requires 0 < minor_r < major_r".into());
+            }
+            let segs = auto_segments(major_r + minor_r, ctx.process.sag);
+            let align = get_arg(args, 2, "align")
+                .and_then(Value::as_str)
+                .unwrap_or("bottom");
+            let mut node = ctx.arena.intern(forma_ir::IrOp::Torus {
+                major_r,
+                minor_r,
+                major_segments: segs,
+                minor_segments: auto_segments(minor_r, ctx.process.sag),
+            });
+            let outer = (major_r + minor_r) * 2.0;
+            let off = align_offset([outer, outer, minor_r * 2.0], align)?;
+            if off != [0.0, 0.0, 0.0] {
+                node = ctx.arena.transform(node, Mat4::translation(off[0], off[1], off[2]));
+            }
+            Ok(Value::Solid(SolidVal::body(node)))
+        }
+
+        // --- std::ops ---
+        "cutter" => {
+            let s = req_solid(args, 0, "s")?;
+            Ok(Value::Solid(SolidVal {
+                node: s.node,
+                role: SolidRole::Void,
+                anchors: s.anchors.clone(),
+            }))
+        }
+        "union" | "intersection" | "hull" => {
+            let Some(Value::List(items)) = get_arg(args, 0, "l") else {
+                return Err(format!("`{name}` expects a non-empty list of solids"));
+            };
+            if items.is_empty() {
+                return Err(format!("`{name}` cannot take an empty list"));
+            }
+            let mut nodes = Vec::with_capacity(items.len());
+            let mut role = None;
+            for item in items {
+                let s = item.as_solid().ok_or("expected `Solid` inside list")?;
+                match role {
+                    None => role = Some(s.role),
+                    Some(r) if r != s.role && name != "intersection" => {
+                        return Err(format!("`{name}` cannot mix `body` and `void` solids (E4203)"));
+                    }
+                    _ => {}
+                }
+                nodes.push(s.node);
+            }
+            let out_node = match name {
+                "union" => ctx.arena.union(nodes),
+                "intersection" => ctx.arena.intersection(nodes),
+                "hull" => ctx.arena.intern(forma_ir::IrOp::Hull(nodes)),
+                _ => unreachable!(),
+            };
+            Ok(Value::Solid(SolidVal {
+                node: out_node,
+                role: role.unwrap_or(SolidRole::Body),
+                anchors: BTreeMap::new(),
+            }))
+        }
+        "move" => {
+            let s = req_solid(args, 0, "s")?;
+            let by = get_arg(args, 1, "by")
+                .and_then(Value::as_vec3)
+                .ok_or("missing `by: Vec3` in `move`")?;
+            let mat = Mat4::translation(by[0], by[1], by[2]);
+            let node = ctx.arena.transform(s.node, mat.clone());
+            Ok(Value::Solid(s.transformed(node, &mat)))
+        }
+        "rotate" => {
+            let s = req_solid(args, 0, "s")?;
+            let by = get_arg(args, 1, "by")
+                .and_then(Value::as_vec3)
+                .ok_or("missing `by: Vec3<Angle>` in `rotate`")?;
+            let mat = mat4_rotation_xyz(by[0], by[1], by[2]);
+            let node = ctx.arena.transform(s.node, mat.clone());
+            Ok(Value::Solid(s.transformed(node, &mat)))
+        }
+        "rotate_about" => {
+            let s = req_solid(args, 0, "s")?;
+            let angle = req_f64(args, 1, "angle")?;
+            let axis = get_arg(args, 2, "axis")
+                .and_then(Value::as_vec3)
+                .ok_or("missing `axis`")?;
+            let pivot = get_arg(args, 3, "pivot")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let mat = mat4_rotation_axis(axis, angle, pivot).map_err(str::to_string)?;
+            let node = ctx.arena.transform(s.node, mat.clone());
+            Ok(Value::Solid(s.transformed(node, &mat)))
+        }
+        "scale" => {
+            let s = req_solid(args, 0, "s")?;
+            let by_arg = get_arg(args, 1, "by").ok_or("missing `by` in `scale`")?;
+            let factors = if let Some(v) = by_arg.as_vec3() {
+                v
+            } else if let Some(k) = by_arg.as_f64() {
+                [k, k, k]
+            } else {
+                return Err("`scale` expects `Num` or `Vec3<Num>`".into());
+            };
+            if factors[0] <= 0.0 || factors[1] <= 0.0 || factors[2] <= 0.0 {
+                return Err("`scale` factors must be > 0 (use `mirror` to reflect)".into());
+            }
+            let mat = Mat4::scale(factors[0], factors[1], factors[2]);
+            let node = ctx.arena.transform(s.node, mat.clone());
+            Ok(Value::Solid(s.transformed(node, &mat)))
+        }
+        "mirror" => {
+            let s = req_solid(args, 0, "s")?;
+            let normal = get_arg(args, 1, "normal")
+                .and_then(Value::as_vec3)
+                .ok_or("missing `normal` in `mirror`")?;
+            let mat = mat4_mirror(normal).map_err(str::to_string)?;
+            let node = ctx.arena.transform(s.node, mat.clone());
+            Ok(Value::Solid(s.transformed(node, &mat)))
+        }
+        "symmetric" => {
+            let s = req_solid(args, 0, "s")?;
+            let axis = get_arg(args, 1, "axis")
+                .and_then(Value::as_str)
+                .unwrap_or("x");
+            let normal = match axis {
+                "x" => [1.0, 0.0, 0.0],
+                "y" => [0.0, 1.0, 0.0],
+                "z" => [0.0, 0.0, 1.0],
+                other => return Err(format!("invalid symmetry axis `{other}`")),
+            };
+            let mat = mat4_mirror(normal).map_err(str::to_string)?;
+            let refl = ctx.arena.transform(s.node, mat);
+            let combined = ctx.arena.union(vec![s.node, refl]);
+            Ok(Value::Solid(SolidVal {
+                node: combined,
+                role: s.role,
+                anchors: s.anchors.clone(),
+            }))
+        }
+        "to_frame" => {
+            let s = req_solid(args, 0, "s")?;
+            let Some(Value::Frame(fr)) = get_arg(args, 1, "at") else {
+                return Err("missing `at: Frame` in `to_frame`".into());
+            };
+            let mat = fr.to_world_mat4();
+            let node = ctx.arena.transform(s.node, mat.clone());
+            Ok(Value::Solid(s.transformed(node, &mat)))
+        }
+        "bbox" => {
+            let s = req_solid(args, 0, "s")?;
+            Ok(Value::BBox(eval_bbox(ctx, s.node)?))
+        }
+        "anchor" => {
+            let s = req_solid(args, 0, "s")?;
+            let aname = get_arg(args, 1, "name")
+                .and_then(Value::as_str)
+                .ok_or("missing anchor `name`")?;
+            if let Some(custom) = s.anchors.get(aname) {
+                return Ok(Value::Frame(*custom));
+            }
+            let bb = eval_bbox(ctx, s.node)?;
+            let (fr, _) = bbox_anchor_frame(&bb, aname)?;
+            Ok(Value::Frame(fr))
+        }
+        "with_anchor" => {
+            let s = req_solid(args, 0, "s")?;
+            let aname = get_arg(args, 1, "name")
+                .and_then(Value::as_str)
+                .ok_or("missing anchor `name`")?;
+            let Some(Value::Frame(fr)) = get_arg(args, 2, "at") else {
+                return Err("missing `at: Frame` in `with_anchor`".into());
+            };
+            if s.anchors.contains_key(aname) {
+                return Err(format!("anchor `{aname}` is already defined"));
+            }
+            let mut out = s.clone();
+            out.anchors.insert(aname.to_string(), *fr);
+            Ok(Value::Solid(out))
+        }
+        "frame" => {
+            let origin = get_arg(args, 0, "origin")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let x = get_arg(args, 1, "x")
+                .and_then(Value::as_vec3)
+                .unwrap_or([1.0, 0.0, 0.0]);
+            let z = get_arg(args, 2, "z")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 1.0]);
+            Ok(Value::Frame(
+                FrameVal::from_origin_xz(origin, x, z).map_err(str::to_string)?,
+            ))
+        }
+        "shift" => {
+            let Some(Value::Frame(fr)) = get_arg(args, 0, "f") else {
+                return Err("missing `f: Frame` in `shift`".into());
+            };
+            let by = get_arg(args, 1, "by")
+                .and_then(Value::as_vec3)
+                .ok_or("missing `by: Vec3` in `shift`")?;
+            Ok(Value::Frame(fr.shift(by)))
+        }
+        "attach" => {
+            let child = req_solid(args, 0, "child")?;
+            let Some(Value::Frame(to)) = get_arg(args, 1, "to") else {
+                return Err("missing `to: Frame` in `attach`".into());
+            };
+            let (fc, is_face) = match get_arg(args, 2, "from") {
+                Some(Value::Frame(fr)) => (*fr, true),
+                Some(Value::Str(aname)) => {
+                    if let Some(custom) = child.anchors.get(aname) {
+                        (*custom, true)
+                    } else {
+                        let bb = eval_bbox(ctx, child.node)?;
+                        bbox_anchor_frame(&bb, aname)?
+                    }
+                }
+                None => {
+                    let bb = eval_bbox(ctx, child.node)?;
+                    bbox_anchor_frame(&bb, "bottom")?
+                }
+                _ => return Err("invalid `from` in `attach`".into()),
+            };
+            let offset = get_arg(args, 3, "offset")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let spin = get_arg(args, 4, "spin")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let mat = compute_attach_mat4(&fc, to, is_face, offset, spin);
+            let node = ctx.arena.transform(child.node, mat.clone());
+            Ok(Value::Solid(child.transformed(node, &mat)))
+        }
+
+        // --- std::features & tolleranze (§9.4, §11.2) ---
+        "hole" => {
+            let d_arg = get_arg(args, 0, "d").ok_or("missing `d` in `hole`")?;
+            let (nominal, target_d) = match d_arg {
+                Value::Dim(dv) => (dv.nominal, dv.target()),
+                other => {
+                    let v = other.as_f64().ok_or("invalid `d`")?;
+                    (v, v)
+                }
+            };
+            let depth = req_f64(args, 1, "depth")?;
+            let gap = resolve_fit_gap(args, ctx.process)?;
+            let comp = get_arg(args, usize::MAX, "comp")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let hole_comp = if comp { ctx.process.hole_comp } else { 0.0 };
+            let modeled_d = target_d + 2.0 * (gap + hole_comp);
+            ctx.tolerances.push(ToleranceRecord {
+                nominal,
+                target: target_d,
+                gap,
+                hole_comp,
+                modeled: modeled_d,
+            });
+            let r_nom = modeled_d * 0.5;
+            let segs = auto_segments(r_nom, ctx.process.sag);
+            // Poligono esterno per void (§10.6): R_v = r / cos(PI/n)
+            let r_outer = r_nom / (PI / (segs as f64)).cos();
+            let node = ctx.arena.cylinder(r_outer, r_outer, depth + 0.05, segs, false);
+            // Penetra verso -Z a partire da z = +0.05 per evitare facce complanari all'imbocco
+            let shifted = ctx.arena.transform(node, Mat4::translation(0.0, 0.0, -depth));
+            Ok(Value::Solid(SolidVal::void(shifted)))
+        }
+        "drill" => {
+            let target = req_solid(args, 0, "target")?;
+            let at_arg = get_arg(args, 1, "at").ok_or("missing `at` in `drill`")?;
+            let frames: Vec<FrameVal> = match at_arg {
+                Value::Frame(fr) => vec![*fr],
+                Value::List(items) => items
+                    .iter()
+                    .map(|it| match it {
+                        Value::Frame(fr) => Ok(*fr),
+                        _ => Err("`drill` `at` list must contain `Frame`s".to_string()),
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+                _ => return Err("`drill` `at` must be `Frame` or `List<Frame>`".into()),
+            };
+            let d_arg = get_arg(args, 2, "d").ok_or("missing `d` in `drill`")?;
+            let (nominal, target_d) = match d_arg {
+                Value::Dim(dv) => (dv.nominal, dv.target()),
+                other => {
+                    let v = other.as_f64().ok_or("invalid `d`")?;
+                    (v, v)
+                }
+            };
+            let depth = match get_arg(args, 3, "depth") {
+                Some(Value::Str(s)) if s == "through" => {
+                    let bb = eval_bbox(ctx, target.node)?;
+                    let diag = (bb.size[0].powi(2) + bb.size[1].powi(2) + bb.size[2].powi(2)).sqrt();
+                    diag + 1.0
+                }
+                Some(v) => v.as_f64().ok_or("invalid `depth` in `drill`")?,
+                None => {
+                    let bb = eval_bbox(ctx, target.node)?;
+                    (bb.size[0].powi(2) + bb.size[1].powi(2) + bb.size[2].powi(2)).sqrt() + 1.0
+                }
+            };
+            let gap = resolve_fit_gap(args, ctx.process)?;
+            let comp = get_arg(args, usize::MAX, "comp")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let hole_comp = if comp { ctx.process.hole_comp } else { 0.0 };
+            let modeled_d = target_d + 2.0 * (gap + hole_comp);
+            ctx.tolerances.push(ToleranceRecord {
+                nominal,
+                target: target_d,
+                gap,
+                hole_comp,
+                modeled: modeled_d,
+            });
+
+            let r_nom = modeled_d * 0.5;
+            let segs = auto_segments(r_nom, ctx.process.sag);
+            let r_outer = r_nom / (PI / (segs as f64)).cos();
+            // Sormonto di 1.0 mm su entrambi i lati per evitare facce quasi-complanari nel CSG
+            let base_cyl = ctx
+                .arena
+                .cylinder(r_outer, r_outer, depth + 2.0, segs, false);
+            let local_hole = ctx
+                .arena
+                .transform(base_cyl, Mat4::translation(0.0, 0.0, -(depth + 1.0)));
+
+            let mut cutters = Vec::with_capacity(frames.len());
+            for fr in frames {
+                cutters.push(ctx.arena.transform(local_hole, fr.to_world_mat4()));
+            }
+            let out_node = ctx.arena.difference(target.node, cutters);
+            Ok(Value::Solid(SolidVal {
+                node: out_node,
+                role: SolidRole::Body,
+                anchors: target.anchors.clone(),
+            }))
+        }
+        "cut_at" => {
+            let target = req_solid(args, 0, "target")?;
+            let cutter = req_solid(args, 1, "cutter")?;
+            if cutter.role != SolidRole::Void {
+                return Err("`cut_at` requires a `void` cutter".into());
+            }
+            let at_arg = get_arg(args, 2, "at").ok_or("missing `at` in `cut_at`")?;
+            let frames: Vec<FrameVal> = match at_arg {
+                Value::Frame(fr) => vec![*fr],
+                Value::List(items) => items
+                    .iter()
+                    .map(|it| match it {
+                        Value::Frame(fr) => Ok(*fr),
+                        _ => Err("`cut_at` `at` list must contain `Frame`s".to_string()),
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+                _ => return Err("`cut_at` `at` must be `Frame` or `List<Frame>`".into()),
+            };
+            let cutters: Vec<NodeId> = frames
+                .iter()
+                .map(|fr| ctx.arena.transform(cutter.node, fr.to_world_mat4()))
+                .collect();
+            let out_node = ctx.arena.difference(target.node, cutters);
+            Ok(Value::Solid(SolidVal {
+                node: out_node,
+                role: SolidRole::Body,
+                anchors: target.anchors.clone(),
+            }))
+        }
+        "standoff" => {
+            let h = req_f64(args, 0, "h")?;
+            let d = req_f64(args, 1, "d")?;
+            let hole_d = get_arg(args, 2, "hole_d")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let hole_depth = get_arg(args, 3, "hole_depth")
+                .and_then(Value::as_f64)
+                .unwrap_or(h);
+            let outer = ctx
+                .arena
+                .cylinder(d * 0.5, d * 0.5, h, auto_segments(d * 0.5, ctx.process.sag), false);
+            if hole_d > 0.0 {
+                let gap = resolve_fit_gap(args, ctx.process)?;
+                let eff_d = hole_d + 2.0 * (gap + ctx.process.hole_comp);
+                let inner = ctx.arena.cylinder(
+                    eff_d * 0.5,
+                    eff_d * 0.5,
+                    hole_depth + 0.05,
+                    auto_segments(eff_d * 0.5, ctx.process.sag),
+                    false,
+                );
+                let shifted = ctx
+                    .arena
+                    .transform(inner, Mat4::translation(0.0, 0.0, h - hole_depth));
+                Ok(Value::Solid(SolidVal::body(
+                    ctx.arena.difference(outer, vec![shifted]),
+                )))
+            } else {
+                Ok(Value::Solid(SolidVal::body(outer)))
+            }
+        }
+        "slot" | "pocket" | "counterbore" | "countersink" | "rib" | "hollow"
+        | "fastener" | "screw_hole" | "nut_trap" | "heat_insert_hole" | "box_with_lid" => {
+            crate::features::call(name, args, ctx)
+        }
+
+        // --- std::pattern ---
+        "linear_pattern" => {
+            let s = req_solid(args, 0, "s")?;
+            let count = get_arg(args, 1, "count")
+                .and_then(Value::as_i64)
+                .ok_or("missing `count`")?;
+            if count < 1 {
+                return Err("`linear_pattern` requires `count >= 1`".into());
+            }
+            let step = get_arg(args, 2, "step")
+                .and_then(Value::as_vec3)
+                .ok_or("missing `step`")?;
+            let mut copies = Vec::with_capacity(count as usize);
+            for i in 0..count {
+                let f = i as f64;
+                copies.push(
+                    ctx.arena
+                        .transform(s.node, Mat4::translation(f * step[0], f * step[1], f * step[2])),
+                );
+            }
+            Ok(Value::Solid(SolidVal {
+                node: ctx.arena.union(copies),
+                role: s.role,
+                anchors: BTreeMap::new(),
+            }))
+        }
+        "grid_pattern" => {
+            let s = req_solid(args, 0, "s")?;
+            let nx = get_arg(args, 1, "nx").and_then(Value::as_i64).ok_or("missing `nx`")?;
+            let ny = get_arg(args, 2, "ny").and_then(Value::as_i64).ok_or("missing `ny`")?;
+            let dx = req_f64(args, 3, "dx")?;
+            let dy = req_f64(args, 4, "dy")?;
+            let align = get_arg(args, 5, "align")
+                .and_then(Value::as_str)
+                .unwrap_or("corner");
+            let (ox, oy) = if align == "center" {
+                (-((nx - 1) as f64) * dx * 0.5, -((ny - 1) as f64) * dy * 0.5)
+            } else {
+                (0.0, 0.0)
+            };
+            let mut copies = Vec::with_capacity((nx * ny).max(0) as usize);
+            for ix in 0..nx {
+                for iy in 0..ny {
+                    copies.push(ctx.arena.transform(
+                        s.node,
+                        Mat4::translation(ox + (ix as f64) * dx, oy + (iy as f64) * dy, 0.0),
+                    ));
+                }
+            }
+            Ok(Value::Solid(SolidVal {
+                node: ctx.arena.union(copies),
+                role: s.role,
+                anchors: BTreeMap::new(),
+            }))
+        }
+        "polar_pattern" => {
+            let s = req_solid(args, 0, "s")?;
+            let count = get_arg(args, 1, "count").and_then(Value::as_i64).ok_or("missing `count`")?;
+            if count < 1 {
+                return Err("`polar_pattern` requires `count >= 1`".into());
+            }
+            let angle = get_arg(args, 2, "angle")
+                .and_then(Value::as_f64)
+                .unwrap_or(TAU);
+            let axis = get_arg(args, 3, "axis").and_then(Value::as_str).unwrap_or("z");
+            let step = if (angle - TAU).abs() < 1e-9 || count == 1 {
+                angle / (count as f64)
+            } else {
+                angle / ((count - 1) as f64)
+            };
+            let mut copies = Vec::with_capacity(count as usize);
+            for i in 0..count {
+                let a = (i as f64) * step;
+                let mat = match axis {
+                    "x" => mat4_rotation_xyz(a, 0.0, 0.0),
+                    "y" => mat4_rotation_xyz(0.0, a, 0.0),
+                    _ => mat4_rotation_xyz(0.0, 0.0, a),
+                };
+                copies.push(ctx.arena.transform(s.node, mat));
+            }
+            Ok(Value::Solid(SolidVal {
+                node: ctx.arena.union(copies),
+                role: s.role,
+                anchors: BTreeMap::new(),
+            }))
+        }
+
+        // --- std::measure & std::tolerance ---
+        "volume" => {
+            let s = req_solid(args, 0, "s")?;
+            let m = ctx.kernel.evaluate(ctx.arena, s.node).map_err(|e| e.to_string())?;
+            Ok(Value::Qty {
+                value: m.volume_mm3(),
+                dim: Dim::VOLUME,
+            })
+        }
+        "area" => {
+            let s = req_solid(args, 0, "s")?;
+            let m = ctx.kernel.evaluate(ctx.arena, s.node).map_err(|e| e.to_string())?;
+            Ok(Value::Qty {
+                value: m.area_mm2(),
+                dim: Dim::AREA,
+            })
+        }
+        "mass" => {
+            let s = req_solid(args, 0, "s")?;
+            let m = ctx.kernel.evaluate(ctx.arena, s.node).map_err(|e| e.to_string())?;
+            Ok(Value::Qty {
+                value: (m.volume_mm3() / 1000.0) * ctx.process.density_g_cm3,
+                dim: Dim::MASS,
+            })
+        }
+        "tol" => {
+            let nominal = req_f64(args, 0, "nominal")?;
+            let pm = get_arg(args, usize::MAX, "pm").and_then(Value::as_f64);
+            let (plus, minus) = if let Some(p) = pm {
+                if p < 0.0 {
+                    return Err("`pm` cannot be negative (E4052)".into());
+                }
+                (p, p)
+            } else {
+                let pl = get_arg(args, 1, "plus").and_then(Value::as_f64).unwrap_or(0.0);
+                let mi = get_arg(args, 2, "minus").and_then(Value::as_f64).unwrap_or(0.0);
+                if pl < 0.0 || mi < 0.0 {
+                    return Err("`plus` and `minus` cannot be negative (E4052)".into());
+                }
+                (pl, mi)
+            };
+            Ok(Value::Dim(DimVal {
+                nominal,
+                plus,
+                minus,
+            }))
+        }
+        "fit_gap" => {
+            let kind = get_arg(args, 0, "kind").and_then(Value::as_str).ok_or("missing `kind`")?;
+            Ok(Value::Qty {
+                value: ctx.process.fit_gap(kind)?,
+                dim: Dim::LENGTH,
+            })
+        }
+        "hole_comp" => Ok(Value::Qty {
+            value: ctx.process.hole_comp,
+            dim: Dim::LENGTH,
+        }),
+        "process_capability" => Ok(Value::Qty {
+            value: ctx.process.capability,
+            dim: Dim::LENGTH,
+        }),
+        "in_tol" => {
+            let v = req_f64(args, 0, "value")?;
+            let Some(Value::Dim(d)) = get_arg(args, 1, "d") else {
+                return Err("missing `Dim` in `in_tol`".into());
+            };
+            let eps = 1e-9 * d.nominal.abs().max(1.0);
+            Ok(Value::Bool(v >= d.lo() - eps && v <= d.hi() + eps))
+        }
+        "target" => {
+            let v = req_f64(args, 0, "d")?;
+            Ok(Value::Qty {
+                value: v,
+                dim: Dim::LENGTH,
+            })
+        }
+
+        // --- std::core math & vettori ---
+        "vec2" => Ok(Value::Vec2([req_f64(args, 0, "x")?, req_f64(args, 1, "y")?])),
+        "vec3" => Ok(Value::Vec3([
+            req_f64(args, 0, "x")?,
+            req_f64(args, 1, "y")?,
+            req_f64(args, 2, "z")?,
+        ])),
+        "sin" => Ok(Value::Num(req_f64(args, 0, "a")?.sin())),
+        "cos" => Ok(Value::Num(req_f64(args, 0, "a")?.cos())),
+        "tan" => Ok(Value::Num(req_f64(args, 0, "a")?.tan())),
+        "asin" => Ok(Value::Qty { value: req_f64(args, 0, "x")?.asin(), dim: Dim::ANGLE }),
+        "acos" => Ok(Value::Qty { value: req_f64(args, 0, "x")?.acos(), dim: Dim::ANGLE }),
+        "atan" => Ok(Value::Qty { value: req_f64(args, 0, "x")?.atan(), dim: Dim::ANGLE }),
+        "atan2" => Ok(Value::Qty {
+            value: req_f64(args, 0, "y")?.atan2(req_f64(args, 1, "x")?),
+            dim: Dim::ANGLE,
+        }),
+        "sqrt" => {
+            let arg = get_arg(args, 0, "x").ok_or("missing `x`")?;
+            let v = arg.as_f64().ok_or("non-numeric `x`")?;
+            if v < 0.0 {
+                return Err("`sqrt` of negative number (E5103)".into());
+            }
+            let dim = arg.as_dim().unwrap_or(Dim::NUM).sqrt().map_err(|_| "odd dimension in `sqrt`")?;
+            Ok(Value::from_dim(v.sqrt(), dim))
+        }
+        "pow" => {
+            let arg = get_arg(args, 0, "x").ok_or("missing `x`")?;
+            let n = get_arg(args, 1, "n").and_then(Value::as_i64).ok_or("missing `n`")?;
+            let v = arg.as_f64().ok_or("non-numeric `x`")?;
+            let exp = i32::try_from(n).map_err(|_| "exponent out of range")?;
+            let dim = arg.as_dim().unwrap_or(Dim::NUM).powi(exp).map_err(|_| "dimension out of range")?;
+            Ok(Value::from_dim(v.powi(exp), dim))
+        }
+        "abs" => {
+            let arg = get_arg(args, 0, "x").ok_or("missing `x`")?;
+            match arg {
+                Value::Int(i) => Ok(Value::Int(i.abs())),
+                Value::Num(n) => Ok(Value::Num(n.abs())),
+                Value::Qty { value, dim } => Ok(Value::Qty { value: value.abs(), dim: *dim }),
+                _ => Err("non-numeric `x` in `abs`".into()),
+            }
+        }
+        "floor" => Ok(Value::Int(req_f64(args, 0, "x")?.floor() as i64)),
+        "ceil" => Ok(Value::Int(req_f64(args, 0, "x")?.ceil() as i64)),
+        "round" => Ok(Value::Int(req_f64(args, 0, "x")?.round() as i64)),
+        "min" => {
+            let a = get_arg(args, 0, "a").ok_or("missing `a`")?;
+            let b = get_arg(args, 1, "b").ok_or("missing `b`")?;
+            Ok(Value::from_dim(
+                a.as_f64().ok_or("bad `a`")?.min(b.as_f64().ok_or("bad `b`")?),
+                a.as_dim().unwrap_or(Dim::NUM),
+            ))
+        }
+        "max" => {
+            let a = get_arg(args, 0, "a").ok_or("missing `a`")?;
+            let b = get_arg(args, 1, "b").ok_or("missing `b`")?;
+            Ok(Value::from_dim(
+                a.as_f64().ok_or("bad `a`")?.max(b.as_f64().ok_or("bad `b`")?),
+                a.as_dim().unwrap_or(Dim::NUM),
+            ))
+        }
+        "clamp" => {
+            let x = get_arg(args, 0, "x").ok_or("missing `x`")?;
+            let lo = req_f64(args, 1, "lo")?;
+            let hi = req_f64(args, 2, "hi")?;
+            if lo > hi {
+                return Err("`clamp` requires `lo <= hi` (E5103)".into());
+            }
+            Ok(Value::from_dim(
+                x.as_f64().ok_or("bad `x`")?.clamp(lo, hi),
+                x.as_dim().unwrap_or(Dim::NUM),
+            ))
+        }
+        "len" => match get_arg(args, 0, "x").ok_or("missing `x`")? {
+            Value::List(l) => Ok(Value::Int(l.len() as i64)),
+            Value::Str(s) => Ok(Value::Int(s.chars().count() as i64)),
+            Value::Vec2(_) => Ok(Value::Int(2)),
+            Value::Vec3(_) => Ok(Value::Int(3)),
+            _ => Err("`len` expects `List` or `Str`".into()),
+        },
+        "str" => Ok(Value::Str(
+            get_arg(args, 0, "x").ok_or("missing `x`")?.to_string(),
+        )),
+        other => Err(format!("builtin `{other}` not yet implemented in runtime")),
+    }
+}

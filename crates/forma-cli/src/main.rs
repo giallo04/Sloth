@@ -1,0 +1,421 @@
+//! CLI principale di Forma conforme alla specifica v1.2 (§14.1).
+
+use forma_core::branding::{COMPILER_NAME, COMPILER_VERSION};
+use forma_core::{BuildOptions, build_source, check_source, format_source};
+use forma_diag::{Lang, Report, SourceFile};
+use std::collections::{BTreeSet, HashMap};
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+fn print_usage() {
+    eprintln!(
+        "\
+{COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
+
+USAGE:
+    forma build <file.forma> [--set k=v]... [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings]
+    forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
+    forma fmt <file.forma> [--check] [--lang en|it]
+    forma schema [diagnostic|report]
+    forma version
+
+ENV:
+    FORMA_FORMAT=json     default --format
+    FORMA_LANG=en|it      default --lang
+"
+    );
+}
+
+/// Risolve la lingua: flag esplicito > FORMA_LANG > En.
+/// Un valore invalido del flag produce un warning su stderr e ricade su En.
+fn resolve_lang(flag: Option<&str>) -> Lang {
+    if let Some(s) = flag {
+        match Lang::parse(s) {
+            Some(l) => return l,
+            None => eprintln!("warning: unknown --lang value `{s}`, expected `en` or `it`; using `en`"),
+        }
+    }
+    Lang::from_env()
+}
+
+fn emit_diagnostics(file_name: &str, source: &str, report: &Report, json_format: bool, lang: Lang) {
+    if json_format {
+        if let Ok(s) = serde_json::to_string_pretty(report) {
+            println!("{s}");
+        }
+        return;
+    }
+    let sf = SourceFile::new(file_name, source);
+    for d in &report.diagnostics {
+        eprint!("{}", sf.render_lang(d, lang));
+    }
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let Some(cmd) = args.first().map(String::as_str) else {
+        print_usage();
+        return ExitCode::from(2);
+    };
+
+    let default_json = env::var("FORMA_FORMAT").ok().as_deref() == Some("json");
+
+    match cmd {
+        "build" => cmd_build(&args[1..], default_json),
+        "check" => cmd_check(&args[1..], default_json),
+        "fmt" => cmd_fmt(&args[1..]),
+        "schema" => cmd_schema(&args[1..]),
+        "version" | "--version" | "-V" => {
+            println!("{COMPILER_NAME} {COMPILER_VERSION} (kernel: fallback-bsp-rust)");
+            ExitCode::SUCCESS
+        }
+        "-h" | "--help" | "help" => {
+            print_usage();
+            ExitCode::SUCCESS
+        }
+        other => {
+            eprintln!("unknown subcommand `{other}`");
+            print_usage();
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut out_dir = PathBuf::from("out");
+    let mut set_overrides = HashMap::new();
+    let mut only: Option<BTreeSet<String>> = None;
+    let mut json_format = default_json;
+    let mut deny_warnings = false;
+    let mut lang_flag: Option<String> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--out" | "-o" => {
+                i += 1;
+                let Some(dir) = args.get(i) else {
+                    eprintln!("missing directory after `--out`");
+                    return ExitCode::from(2);
+                };
+                out_dir = PathBuf::from(dir);
+            }
+            "--set" => {
+                i += 1;
+                let Some(spec) = args.get(i) else {
+                    eprintln!("missing `NAME=VALUE` after `--set`");
+                    return ExitCode::from(2);
+                };
+                let Some((k, v)) = spec.split_once('=') else {
+                    eprintln!("invalid `--set` argument `{spec}`: expected `NAME=VALUE`");
+                    return ExitCode::from(2);
+                };
+                set_overrides.insert(k.trim().to_string(), v.trim().to_string());
+            }
+            "--only" => {
+                i += 1;
+                let Some(list) = args.get(i) else {
+                    eprintln!("missing comma-separated names after `--only`");
+                    return ExitCode::from(2);
+                };
+                let set = only.get_or_insert_with(BTreeSet::new);
+                for item in list.split(',') {
+                    let trimmed = item.trim();
+                    if !trimmed.is_empty() {
+                        set.insert(trimmed.to_string());
+                    }
+                }
+            }
+            "--format" => {
+                i += 1;
+                match args.get(i).map(String::as_str) {
+                    Some("json") => json_format = true,
+                    Some("text") => json_format = false,
+                    _ => {
+                        eprintln!("`--format` expects `text` or `json`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            "--lang" => {
+                i += 1;
+                let Some(s) = args.get(i) else {
+                    eprintln!("missing `en|it` after `--lang`");
+                    return ExitCode::from(2);
+                };
+                lang_flag = Some(s.clone());
+            }
+            "--deny-warnings" => deny_warnings = true,
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            path => input = Some(PathBuf::from(path)),
+        }
+        i += 1;
+    }
+
+    let lang = resolve_lang(lang_flag.as_deref());
+
+    let Some(path) = input else {
+        eprintln!("missing input `.forma` file");
+        return ExitCode::from(2);
+    };
+
+    let raw = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            return ExitCode::from(4);
+        }
+    };
+
+    let file_name = path.display().to_string();
+    let opts = BuildOptions {
+        set_overrides,
+        only,
+        deny_warnings,
+    };
+    let out = build_source(&file_name, &raw, &opts);
+
+    if out.exit_code != 0 {
+        if json_format {
+            if let Ok(s) = out.project_report.to_json_pretty() {
+                println!("{s}");
+            }
+        } else {
+            emit_diagnostics(&file_name, &raw, &out.diagnostic_report, false, lang);
+        }
+        return ExitCode::from(out.exit_code);
+    }
+
+    if let Err(e) = fs::create_dir_all(&out_dir) {
+        eprintln!(
+            "error[FRM-E7001]: failed to create output directory `{}`: {e}",
+            out_dir.display()
+        );
+        return ExitCode::from(4);
+    }
+
+    for stl in &out.stl_files {
+        let stl_path = out_dir.join(&stl.file_name);
+        if let Err(e) = fs::write(&stl_path, &stl.bytes) {
+            eprintln!(
+                "error[FRM-E7001]: failed to write `{}`: {e}",
+                stl_path.display()
+            );
+            return ExitCode::from(4);
+        }
+    }
+
+    let report_path = out_dir.join("report.json");
+    if let Ok(rep_json) = out.project_report.to_json_pretty()
+        && let Err(e) = fs::write(&report_path, &rep_json)
+    {
+        eprintln!(
+            "error[FRM-E7001]: failed to write `{}`: {e}",
+            report_path.display()
+        );
+        return ExitCode::from(4);
+    }
+
+    if json_format {
+        if let Ok(s) = out.project_report.to_json_pretty() {
+            println!("{s}");
+        }
+    } else {
+        emit_diagnostics(&file_name, &raw, &out.diagnostic_report, false, lang);
+        for p in &out.project_report.parts {
+            println!(
+                "{}/{}  (binary, {} triangles, bbox {:.3} x {:.3} x {:.3} mm)",
+                out_dir.display(),
+                p.file,
+                p.triangles,
+                p.bbox.size[0],
+                p.bbox.size[1],
+                p.bbox.size[2]
+            );
+        }
+        println!("{}/report.json", out_dir.display());
+    }
+
+    ExitCode::SUCCESS
+}
+
+fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut fix = false;
+    let mut json_format = default_json;
+    let mut deny_warnings = false;
+    let mut lang_flag: Option<String> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--fix" => fix = true,
+            "--deny-warnings" => deny_warnings = true,
+            "--format" => {
+                i += 1;
+                match args.get(i).map(String::as_str) {
+                    Some("json") => json_format = true,
+                    Some("text") => json_format = false,
+                    _ => {
+                        eprintln!("`--format` expects `text` or `json`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            "--lang" => {
+                i += 1;
+                let Some(s) = args.get(i) else {
+                    eprintln!("missing `en|it` after `--lang`");
+                    return ExitCode::from(2);
+                };
+                lang_flag = Some(s.clone());
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            p => input = Some(PathBuf::from(p)),
+        }
+        i += 1;
+    }
+
+    let lang = resolve_lang(lang_flag.as_deref());
+
+    let Some(path) = input else {
+        eprintln!("missing input `.forma` file");
+        return ExitCode::from(2);
+    };
+
+    let raw = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            return ExitCode::from(4);
+        }
+    };
+
+    let file_name = path.display().to_string();
+    let res = check_source(&file_name, &raw, fix, deny_warnings);
+
+    if fix
+        && let Some(ref fixed) = res.fixed_source
+        && fixed != &raw
+    {
+        if let Err(e) = fs::write(&path, fixed) {
+            eprintln!(
+                "error[FRM-E7001]: failed to write fixes to `{}`: {e}",
+                path.display()
+            );
+            return ExitCode::from(4);
+        }
+        let after = check_source(&file_name, fixed, false, deny_warnings);
+        emit_diagnostics(&file_name, fixed, &after.report, json_format, lang);
+        return ExitCode::from(after.exit_code);
+    }
+
+    emit_diagnostics(&file_name, &raw, &res.report, json_format, lang);
+    ExitCode::from(res.exit_code)
+}
+
+fn cmd_fmt(args: &[String]) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut check_only = false;
+    let mut lang_flag: Option<String> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--check" => check_only = true,
+            "--lang" => {
+                i += 1;
+                let Some(s) = args.get(i) else {
+                    eprintln!("missing `en|it` after `--lang`");
+                    return ExitCode::from(2);
+                };
+                lang_flag = Some(s.clone());
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            p => input = Some(PathBuf::from(p)),
+        }
+        i += 1;
+    }
+
+    let lang = resolve_lang(lang_flag.as_deref());
+
+    let Some(path) = input else {
+        eprintln!("missing input `.forma` file");
+        return ExitCode::from(2);
+    };
+
+    let raw = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            return ExitCode::from(4);
+        }
+    };
+
+    let file_name = path.display().to_string();
+    match format_source(&file_name, &raw) {
+        Ok(formatted) => {
+            if check_only {
+                if formatted == raw {
+                    ExitCode::SUCCESS
+                } else {
+                    eprintln!("`{}` is not formatted", Path::new(&file_name).display());
+                    ExitCode::from(1)
+                }
+            } else if let Err(e) = fs::write(&path, formatted) {
+                eprintln!(
+                    "error[FRM-E7001]: failed to write `{}`: {e}",
+                    path.display()
+                );
+                ExitCode::from(4)
+            } else {
+                ExitCode::SUCCESS
+            }
+        }
+        Err(report) => {
+            emit_diagnostics(&file_name, &raw, &report, false, lang);
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn cmd_schema(args: &[String]) -> ExitCode {
+    let mut target = "diagnostic";
+    for arg in args {
+        match arg.as_str() {
+            "diagnostic" | "diagnostics" | "diag" => target = "diagnostic",
+            "report" | "reports" => target = "report",
+            "-h" | "--help" => {
+                eprintln!("usage: forma schema [diagnostic|report]");
+                return ExitCode::SUCCESS;
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            other => {
+                eprintln!("unknown schema target `{other}` (expected `diagnostic` or `report`)");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let s = match target {
+        "diagnostic" => forma_diag::schema_json_pretty(),
+        "report" => forma_diag::report_schema_json_pretty(),
+        _ => unreachable!(),
+    };
+    println!("{s}");
+    ExitCode::SUCCESS
+}

@@ -1,0 +1,49 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E1003",
+      "severity": "error",
+      "message": "unterminated string",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 9,
+          "offset": 19
+        },
+        "end": {
+          "line": 2,
+          "col": 14,
+          "offset": 24
+        }
+      },
+      "labels": [],
+      "help": "strings are single-line; close with `\"`",
+      "fixes": [
+        {
+          "description": "append `\"` at end of line",
+          "applicability": "machine",
+          "edits": [
+            {
+              "file": "bad.forma",
+              "start": {
+                "offset": 24
+              },
+              "end": {
+                "offset": 24
+              },
+              "replacement": "\""
+            }
+          ]
+        }
+      ],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

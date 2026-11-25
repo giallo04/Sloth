@@ -1,0 +1,4 @@
+forma 1.0;
+let a = x & y;
+let b = x ^ 2;
+let c = x++;

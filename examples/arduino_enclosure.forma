@@ -1,0 +1,97 @@
+forma 1.2;
+
+
+use std::enclosure::*;
+
+meta {
+    title: "Custodia Arduino Uno con Coperchio e Feritoie",
+    author: "giabe",
+    revision: "1.0",
+};
+
+// Dimensioni scheda Arduino Uno R3 (68.6 x 53.3 mm) con margine perimetrale
+param pcb_w: Length = 68.6mm;
+param pcb_d: Length = 53.3mm;
+param margin: Length = 3.5mm;
+param wall_t: Length = 2.4mm;
+param inner_h: Length = 22mm;
+param standoff_h: Length = 4mm;
+
+// Fori di montaggio Arduino Uno R3 riferiti all'angolo inferiore sinistro del PCB
+const holes_xy: List<Vec2> = [
+    [14.0mm, 2.5mm],
+    [15.3mm, 50.7mm],
+    [66.0mm, 7.6mm],
+    [66.0mm, 35.5mm],
+];
+
+// Genera base e coperchio parametrici tramite std::enclosure
+const enc = box_with_lid(
+    inner: [pcb_w + 2.0 * margin, pcb_d + 2.0 * margin, inner_h],
+    wall: wall_t,
+    lid_t: 2.4mm,
+    lip_h: 3.0mm,
+    screw: "M3",
+    insert: false,
+);
+
+/// Parte 1: Vasca inferiore con 4 colonnine di supporto PCB e aperture USB-B / Jack DC
+part arduino_base() {
+    let shell = enc.base;
+
+    // 4 standoff M2.5 per fissaggio scheda
+    let post = standoff(h: standoff_h, d: 5.5mm, hole_d: 2.1mm, hole_depth: 3.5mm);
+    let ox = -pcb_w * 0.5;
+    let oy = -pcb_d * 0.5;
+
+    let p0 = move(post, by: [ox + holes_xy[0].x, oy + holes_xy[0].y, wall_t - 0.2mm]);
+    let p1 = move(post, by: [ox + holes_xy[1].x, oy + holes_xy[1].y, wall_t - 0.2mm]);
+    let p2 = move(post, by: [ox + holes_xy[2].x, oy + holes_xy[2].y, wall_t - 0.2mm]);
+    let p3 = move(post, by: [ox + holes_xy[3].x, oy + holes_xy[3].y, wall_t - 0.2mm]);
+
+    let with_posts = union([shell, p0, p1, p2, p3]);
+
+    // Frame sulla parete sinistra (lato porte USB-B e Jack alimentazione)
+    let left_wall = frame(
+        origin: [-(pcb_w * 0.5 + margin + wall_t), 0mm, wall_t + standoff_h + 1.6mm],
+        x: [0mm, 1mm, 0mm],
+        z: [-1mm, 0mm, 0mm],
+    );
+
+    // Apertura porta USB-B (12 x 11 mm)
+    let usb_cut = pocket(size: [12.5mm, 11.5mm], depth: wall_t + 2mm);
+    let usb_frame = shift(left_wall, by: [11.5mm, 5.5mm, 0mm]);
+
+    // Apertura Jack DC (9 x 11 mm)
+    let dc_cut = pocket(size: [9.5mm, 11.5mm], depth: wall_t + 2mm);
+    let dc_frame = shift(left_wall, by: [-19.0mm, 5.5mm, 0mm]);
+
+    let body = cut_at(with_posts, usb_cut, at: usb_frame);
+    let finished = cut_at(body, dc_cut, at: dc_frame);
+
+    let m = mass(finished);
+    inspect "Massa vasca (g)", m;
+    expect m < 80g, "vasca Arduino troppo pesante";
+    finished
+}
+
+/// Parte 2: Coperchio superiore con feritoie di aerazione
+part arduino_lid() {
+    let lid_raw = enc.lid;
+    let top_fr = anchor(lid_raw, name: "top");
+
+    // 3 feritoie di ventilazione superiori
+    let vent = slot(w: 2.5mm, l: 28mm, depth: 4mm, comp: false);
+    let finished = cut_at(
+        lid_raw,
+        vent,
+        at: [
+            shift(top_fr, by: [0mm, -10mm, 0mm]),
+            shift(top_fr, by: [0mm, 0mm, 0mm]),
+            shift(top_fr, by: [0mm, 10mm, 0mm]),
+        ],
+    );
+
+    inspect "Massa coperchio (g)", mass(finished);
+    finished
+}

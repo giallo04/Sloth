@@ -1,0 +1,17 @@
+[package]
+name = "forma-export"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+forma-diag.workspace = true
+forma-eval.workspace = true
+forma-ir.workspace = true
+forma-kernel.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

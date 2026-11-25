@@ -1,0 +1,55 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E1002",
+      "severity": "error",
+      "message": "invalid character `\\`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 11,
+          "offset": 21
+        },
+        "end": {
+          "line": 2,
+          "col": 12,
+          "offset": 22
+        }
+      },
+      "labels": [],
+      "help": "remove the character; identifiers are ASCII, other text belongs in strings and comments",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    },
+    {
+      "code": "FRM-E1002",
+      "severity": "error",
+      "message": "invalid character `\\`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 15,
+          "offset": 25
+        },
+        "end": {
+          "line": 2,
+          "col": 16,
+          "offset": 26
+        }
+      },
+      "labels": [],
+      "help": "remove the character; identifiers are ASCII, other text belongs in strings and comments",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "infos": 0
+  }
+}

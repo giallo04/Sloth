@@ -17,8 +17,8 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 | M-10 | Features, fasteners, enclosure | P1 | DONE | Gemini (sprint 2) | M-08, M-09 |
 | M-11 | Exporter STL + report | P0 | DONE | Gemini (sprint 2) | M-07, M-08 |
 | M-12 | Testo + font | P2 | TODO | — | M-08 |
-| M-13 | Analyzer DFAM | P1 | TODO | — (pianificato sprint 4) | M-07, M-09, M-11 |
-| M-14 | Orienter + plate | P1 | TODO | — (pianificato sprint 4) | M-13 |
+| M-13 | Analyzer DFAM | P1 | WIP | Claude (sprint 4) | M-07, M-09, M-11 |
+| M-14 | Orienter + plate | P1 | WIP | Claude (sprint 4) | M-13 |
 | M-15 | Core + host + CLI base | P0 | DONE | Gemini (sprint 2) | M-08, M-11 |
 | M-16 | Anteprima PNG | P2 | TODO | — | M-13, M-15 |
 | M-17 | calibrate | P2 | TODO | — | M-12, M-15 |
@@ -63,6 +63,12 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
   - **Per chiudere DONE**: `cd crates/forma-syntax/fuzz && cargo +nightly fuzz run fuzz_lexer -- -max_total_time=300 -dict=lexer.dict`, verificare «Done 300 seconds» senza crash. In alternativa, lanciare il workflow `fuzz` da GitHub (Actions → fuzz → Run workflow), che è l'opzione più comoda su Windows.
 - **Correzione collaterale** — risolto l'artefatto `[cite: 2]` in `crates/forma-eval/src/lib.rs`. Controllare con `Get-ChildItem -Recurse -Include *.rs | Select-String '\[cite:'` prima di ogni sessione.
 
+## Note sprint 4 (stato reale)
+- **M-13/M-14 WIP — crate `forma-analysis` consegnato** (dipende solo da `forma-kernel::Mesh`): `geom` (regioni per spigolo, inviluppo convesso, rettangolo minimo, baricentro), `bvh` (mediana, tie-break per indice, ordine fisso), `overhang` (P0002/P0003), `thin` (P0004/P0005), `base` (P0006–P0009), `P0001` e `P0010` in `analyze()`, `orient` (`as-modeled`/vettore/`auto`, punteggio §13.4), `plate` (shelf packing §13.5).
+  - Verifica: 11 test di integrazione su mesh sintetiche, `clippy -D warnings` e `fmt --check` verdi in un workspace di prova con `forma-kernel` ridotto alle API usate (Rust 1.91). **Da rieseguire nel repo reale.**
+  - **Da fare per DONE:** (1) wiring in `forma-core`; (2) estendere `ProcessParams`/`print {}` con `build_volume`, `overhang`, `max_bridge`, `min_wall`, `supports`, `bodies`, `orient`; (3) override severità da `forma.toml [dfam]`; (4) campi `orientation` e `dfam` in `PartReport`; (5) assemblaggio `plate` in `forma-core` con `P0001` + `data.plate`; (6) test sull'esempio Arduino.
+  - Interpretazioni da confermare: A_sbalzo = area delle regioni che producono diagnostico; i candidati d'asse senza cluster hanno area 0 nell'ordinamento; P0003 non ha soglia di area minima (la specifica non la indica).
+
 ## Sprint 4 — piano
 
 **Obiettivo:** chiudere il debito di CI/lexer e consegnare l'analisi DFAM (M-13/M-14) più il controllo dei limiti di esecuzione (M-20). Questo porta il progetto verso M3.
@@ -70,7 +76,7 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 **Ordine di lavoro**
 1. **S4-0 — CI verde e hardening** (vedi sezione sopra). Criterio: run `ci` verde su push e PR, con toolchain fissata.
 2. **M-02 → DONE.** Lanciare il fuzz (5 min). Criterio: nessun crash; rimuovere la nota «in attesa di run». Se emergono crash, aggiungere il caso come test di regressione in `tests/lexer.rs`.
-3. **M-13 → DONE + M-14 → DONE** (accoppiati, P1). Nuovo crate `forma-analysis` con BVH, overhang (`> 45°`), thin wall, bridge, fori non compensati, `bodies: single`; orientamento automatico e `plate`. Wiring in `forma-core` tra S9 Orienter e S11 Exporter. Regole `P0100`–`P0140`.
+3. **M-13 → DONE + M-14 → DONE** (accoppiati, P1). Crate `forma-analysis`: **scritto e collaudato in isolamento** (vedi «Note sprint 4»); resta il wiring in `forma-core` tra S9 Orienter e S11 Exporter. Regole **P0001–P0010** secondo §12 (non `P0100`–`P0140`; «fori non compensati» rimossa: contraddice ADR-13).
    - Criterio: ogni regola ha una fixture positiva e una negativa; `examples/arduino_enclosure.forma` produce un report con i diagnostici `P` attesi; il formato del report resta valido rispetto allo schema JSON.
    - Rischio: costo prestazionale su mesh grandi; misurare il BVH sull'esempio Arduino prima di fissare le soglie.
 4. **M-20 → DONE** (P1). `--jobs N` via `rayon` in `forma-host`, isolamento per-elemento, `--limit nome=valore` coerente con `[limits]`.

@@ -1,6 +1,8 @@
-//! CLI principale di Forma conforme alla specifica v1.2 (§14.1).
+//! CLI principale di Forma conforme alla specifica v1.2 (§14.1 / M-20).
 
 use forma_core::branding::{COMPILER_NAME, COMPILER_VERSION};
+use forma_core::dfam::DfamConfig;
+use forma_core::limits::LimitsConfig;
 use forma_core::{BuildOptions, build_source, check_source, format_source};
 use forma_diag::{Lang, Report, SourceFile};
 use std::collections::{BTreeSet, HashMap};
@@ -15,7 +17,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    forma build <file.forma> [--set k=v]... [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings]
+    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
@@ -55,8 +57,9 @@ fn emit_diagnostics(file_name: &str, source: &str, report: &Report, json_format:
     }
 }
 
-fn load_dfam_config(source_path: &Path) -> Result<forma_core::dfam::DfamConfig, String> {
-    let mut cfg = forma_core::dfam::DfamConfig::new();
+fn load_project_config(source_path: &Path) -> Result<(DfamConfig, LimitsConfig), String> {
+    let mut dfam_cfg = DfamConfig::new();
+    let mut limits_cfg = LimitsConfig::new();
     let candidate = source_path
         .parent()
         .map(|p| p.join("forma.toml"))
@@ -66,26 +69,41 @@ fn load_dfam_config(source_path: &Path) -> Result<forma_core::dfam::DfamConfig, 
             p.is_file().then_some(p)
         });
     let Some(toml_path) = candidate else {
-        return Ok(cfg);
+        return Ok((dfam_cfg, limits_cfg));
     };
     let content = fs::read_to_string(&toml_path)
         .map_err(|e| format!("failed to read `{}`: {e}", toml_path.display()))?;
-    let mut in_dfam = false;
+
+    enum Section {
+        Other,
+        Dfam,
+        Limits,
+    }
+    let mut section = Section::Other;
+
     for line in content.lines() {
         let trimmed = line.split('#').next().unwrap_or("").trim();
         if trimmed.is_empty() {
             continue;
         }
         if trimmed.starts_with('[') && trimmed.ends_with(']') {
-            in_dfam = trimmed == "[dfam]";
+            section = match trimmed {
+                "[dfam]" => Section::Dfam,
+                "[limits]" => Section::Limits,
+                _ => Section::Other,
+            };
             continue;
         }
-        if in_dfam && let Some((k, v)) = trimmed.split_once('=') {
+        if let Some((k, v)) = trimmed.split_once('=') {
             let val = v.trim().trim_matches('"');
-            cfg.set(k.trim(), val)?;
+            match section {
+                Section::Dfam => dfam_cfg.set(k.trim(), val)?,
+                Section::Limits => limits_cfg.set(k.trim(), val)?,
+                Section::Other => {}
+            }
         }
     }
-    Ok(cfg)
+    Ok((dfam_cfg, limits_cfg))
 }
 
 fn main() -> ExitCode {
@@ -122,6 +140,8 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut out_dir = PathBuf::from("out");
     let mut set_overrides = HashMap::new();
+    let mut limit_overrides: Vec<(String, String)> = Vec::new();
+    let mut jobs: Option<usize> = None;
     let mut only: Option<BTreeSet<String>> = None;
     let mut json_format = default_json;
     let mut deny_warnings = false;
@@ -149,6 +169,32 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                     return ExitCode::from(2);
                 };
                 set_overrides.insert(k.trim().to_string(), v.trim().to_string());
+            }
+            "--limit" => {
+                i += 1;
+                let Some(spec) = args.get(i) else {
+                    eprintln!("missing `NAME=VALUE` after `--limit`");
+                    return ExitCode::from(2);
+                };
+                let Some((k, v)) = spec.split_once('=') else {
+                    eprintln!("invalid `--limit` argument `{spec}`: expected `NAME=VALUE`");
+                    return ExitCode::from(2);
+                };
+                limit_overrides.push((k.trim().to_string(), v.trim().to_string()));
+            }
+            "--jobs" | "-j" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("missing worker count after `--jobs`");
+                    return ExitCode::from(2);
+                };
+                match val.trim().parse::<usize>() {
+                    Ok(n) if n >= 1 => jobs = Some(n),
+                    _ => {
+                        eprintln!("invalid `--jobs` value `{val}`: expected integer >= 1");
+                        return ExitCode::from(2);
+                    }
+                }
             }
             "--only" => {
                 i += 1;
@@ -200,13 +246,20 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         return ExitCode::from(2);
     };
 
-    let dfam = match load_dfam_config(&path) {
+    let (dfam, mut limits) = match load_project_config(&path) {
         Ok(cfg) => cfg,
         Err(msg) => {
             eprintln!("error[FRM-E8001]: {msg}");
             return ExitCode::from(3);
         }
     };
+
+    for (k, v) in &limit_overrides {
+        if let Err(msg) = limits.set(k, v) {
+            eprintln!("error[FRM-E8001]: {msg}");
+            return ExitCode::from(3);
+        }
+    }
 
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
@@ -222,7 +275,8 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         only,
         deny_warnings,
         dfam,
-        ..Default::default()
+        limits,
+        jobs,
     };
     let out = build_source(&file_name, &raw, &opts);
 

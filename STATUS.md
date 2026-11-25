@@ -24,7 +24,7 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 | M-17 | calibrate | P2 | TODO | — | M-12, M-15 |
 | M-18 | Host JS e distribuzione | P2 | TODO | — | M-15 |
 | M-19 | Server MCP | P2 | TODO | — | M-15, M-16 |
-| M-20 | Limiti, isolamento, --jobs | P1 | TODO | — (pianificato sprint 5) | M-15 |
+| M-20 | Limiti, isolamento, --jobs | P1 | DONE | Gemini (sprint 5) | M-15 |
 | M-21 | Catalogo diagnostici | P2 | TODO | — (pianificato sprint 5) | M-05, M-08 |
 | M-22 | Docs generati | P2 | TODO | — (pianificato sprint 5) | M-21 |
 | M-23 | Valutazione LLM, benchmark | P3 | TODO | — | M-19, M-20, M-22 |
@@ -34,7 +34,7 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 
 **Blocchi:**
 - **M-00** — il sandbox dello sprint 1 non aveva Rust né wasi-sdk. Installato `rustc/cargo 1.89` via apt, ma apt offre lo std `wasm32` solo per Rust 1.97 e non `wasm32-wasip1` per 1.89; `static.rust-lang.org` (rustup) non era raggiungibile. Servono: toolchain con target `wasm32-wasip1`, wasi-sdk, sorgenti Manifold, wasmtime. Applicato il fallback nativo §20 in M-07 per sbloccare la pipeline end-to-end. In alternativa, per M3/M4 è valutabile il linking C++ statico di Manifold via `cc`/`cmake` in `build.rs` dietro lo stesso trait `GeometryKernel`.
-  - **Nota locale:** la macchina locale dell'autore ha accesso di rete normale, quindi lo spike può essere ritentato fuori dal sandbox (`rustup target add wasm32-wasip1`, wasi-sdk da GitHub releases). Non bloccante per M-20/M-21/M-22.
+  - **Nota locale:** la macchina locale dell'autore ha accesso di rete normale, quindi lo spike può essere ritentato fuori dal sandbox (`rustup target add wasm32-wasip1`, wasi-sdk da GitHub releases). Non bloccante per M-21/M-22.
 
 **CI / debito operativo**
 - `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` e `cargo deny check`: **verdi** in locale (restano solo 4 warning innocui `license-not-encountered` in `deny.toml` per `BSD-2-Clause`, `BSD-3-Clause`, `OFL-1.1`, `Unicode-DFS-2016`).
@@ -71,22 +71,26 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
     - suite end-to-end verde in `crates/forma-core/tests/p0_pipeline.rs` (`m13_dfam_rules_positive_and_negative_fixtures`, `m14_print_orient_auto_and_forbid_supports`, `m14_plate_packing_and_overflow_p0001`, più verifiche DFAM in `milestone_m2_arduino_enclosure_builds_base_and_lid`).
   - Interpretazioni confermate: A_sbalzo = area delle regioni che producono diagnostico; i candidati d'asse senza cluster hanno area 0 nell'ordinamento; P0003 non ha soglia di area minima.
 
+**Note sprint 5**
+- **M-20 DONE — Limiti di esecuzione, isolamento per-artefatto ed esecuzione parallela `--jobs`**:
+  - **`forma-core` (`limits.rs` + `build_source`):** aggiunta configurazione `LimitsConfig` (`max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`) con validazione CLI/TOML; parallelizzazione per-artefatto tramite `rayon` con thread pool configurabile via `--jobs <N>` e raccolta ordinata per indice di dichiarazione (output STL, `report.json` e diagnostici bit-per-bit deterministici al variare di `--jobs`).
+  - **`forma-eval` (`evaluate_globals` + `evaluate_artifact`):** separazione tra valutazione dello scope globale (`GlobalEvalState` con `base_arena: IrArena` condivisa in sola lettura) ed esecuzione isolata per singolo artefatto (`SingleArtifactOutput` con `IrArena` clonata, `FallbackMeshKernel` dedicato, contatori `steps`, `deadline` per `timeout_ms` → `E9004` e diagnostici locali). Un artefatto che supera i limiti fallisce isolatamente senza abortire gli altri artefatti del modulo.
+  - **`forma-cli`:** supporto ai flag `--jobs <N>` (`-j`) e `--limit <k>=<v>` e lettura della sezione `[limits]` da `forma.toml` (`FRM-E8001` su chiavi/valori invalidi).
+  - **Test:** verifiche end-to-end verdi in `crates/forma-core/tests/p0_pipeline.rs` (`m20_parallel_jobs_is_deterministic`, `m20_per_artifact_limit_isolation`).
+
 ## Sprint 5 — piano
 
-**Obiettivo:** completare l'esecuzione parallela e isolata con gestione deterministica dei limiti (**M-20**, ultimo modulo P1 aperto), chiudere il debito residuo di CI/fuzz (**S4-0**, **M-02**) e strutturare il catalogo diagnostici con documentazione generata (**M-21**, **M-22**) per preparare la milestone **M3 (CLI + MCP + docs)**.
+**Obiettivo:** completato **M-20** (ultimo modulo P1 aperto); restano la chiusura del debito residuo di CI/fuzz (**S4-0**, **M-02**) e la strutturazione del catalogo diagnostici con documentazione generata (**M-21**, **M-22**) per preparare la milestone **M3 (CLI + MCP + docs)**.
 
 **Ordine di lavoro**
 1. **Chiusura debito CI e fuzz (`S4-0` + `M-02 → DONE`):**
-   - Verificare verde il workflow GitHub Actions (`ci`) e finalizzare `.gitattributes` / `rustfmt.toml` / `rust-toolchain.toml` se mancanti.
-   - Eseguire il run di 5 minuti di `fuzz_lexer` (locale o via workflow GitHub Actions `fuzz`) e portare `M-02` a `DONE`.
-2. **M-20 → DONE (P1 — Limiti, isolamento, `--jobs`):**
-   - Implementare esecuzione parallela `--jobs N` via `rayon` in `forma-host` / `forma-core` per parti, assembly e plate indipendenti.
-   - Garantire isolamento per-artefatto (un elemento che supera `max_steps`, `max_loop_iterations` o budget triangoli fallisce isolatamente senza abortire gli altri artefatti) e supporto a `--limit nome=valore` allineato a `forma.toml [limits]`.
-   - Criterio: output (`report.json`, STL e ordine diagnostici) bit-per-bit deterministico al variare di `--jobs` (`1` vs `N`).
+  - Verificare verde il workflow GitHub Actions (`ci`) e finalizzare `.gitattributes` / `rustfmt.toml` / `rust-toolchain.toml` se mancanti.
+  - Eseguire il run di 5 minuti di `fuzz_lexer` (locale o via workflow GitHub Actions `fuzz`) e portare `M-02` a `DONE`.
+2. **M-20 → DONE (P1 — Limiti, isolamento, `--jobs`):** *Completato.*
 3. **M-21 → DONE (P2 — Catalogo diagnostici):**
-   - Formalizzare il catalogo strutturato di tutti i codici `E` / `W` / `I` / `FRM-P` con campi `data` tipizzati in `Diagnostic`, completando la localizzazione `en`/`it` anche per i messaggi interpolati e `help:`.
+  - Formalizzare il catalogo strutturato di tutti i codici `E` / `W` / `I` / `FRM-P` con campi `data` tipizzati in `Diagnostic`, completando la localizzazione `en`/`it` anche per i messaggi interpolati e `help:`.
 4. **M-22 → DONE (P2 — Docs generati):**
-   - Generare automaticamente la documentazione di riferimento (built-in stdlib, profili/materiali, regole DFAM `P0001`–`P0010` e catalogo diagnostici `M-21`) con verifica di sincronia in test/CI.
+  - Generare automaticamente la documentazione di riferimento (built-in stdlib, profili/materiali, regole DFAM `P0001`–`P0010` e catalogo diagnostici `M-21`) con verifica di sincronia in test/CI.
 5. **Opzionale, in parallelo:** ritentare lo spike WASM + Manifold (**M-00**) sulla macchina locale con rete attiva.
 
 **Fuori scope sprint 5:** M-12 (Testo + font), M-16 (Anteprima PNG), M-17 (`calibrate`), M-18 (Host JS), M-19 (Server MCP — pianificato Sprint 6 verso M3), M-23–M-24.

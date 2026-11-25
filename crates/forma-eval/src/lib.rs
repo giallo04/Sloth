@@ -1,4 +1,4 @@
-//! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08).
+//! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08 / M-20).
 
 pub mod features;
 pub mod stdlib;
@@ -14,6 +14,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use stdlib::{EvalArg, EvalContext, call_builtin};
 pub use stdlib::{ProcessInfo, ProcessParams, ToleranceRecord};
 pub use value::{BBoxVal, DimVal, FrameVal, PrintOrient, PrintSettings, SolidVal, UserFn, Value};
@@ -42,6 +43,7 @@ pub struct EvalOptions {
     pub process: ProcessParams,
     pub max_loop_iterations: usize,
     pub max_steps: usize,
+    pub timeout_ms: Option<u64>,
 }
 
 impl Default for EvalOptions {
@@ -51,6 +53,7 @@ impl Default for EvalOptions {
             process: ProcessParams::default(),
             max_loop_iterations: 2_000_000,
             max_steps: 20_000_000,
+            timeout_ms: None,
         }
     }
 }
@@ -79,6 +82,37 @@ pub struct ExportArtifact {
     pub plate_entries: Vec<PlateEntry>,
 }
 
+#[derive(Debug, Clone)]
+pub struct ArtifactTarget {
+    pub index: usize,
+    pub name: String,
+    pub kind: ExportKind,
+}
+
+#[derive(Debug, Clone)]
+pub struct GlobalEvalState {
+    pub base_arena: IrArena,
+    pub process_info: ProcessInfo,
+    pub process_params: ProcessParams,
+    pub global_scope: HashMap<Arc<str>, Value>,
+    pub meta: BTreeMap<String, String>,
+    pub params: Vec<ParamRecord>,
+    pub assumptions: Vec<String>,
+    pub inspections: Vec<InspectionRecord>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub targets: Vec<ArtifactTarget>,
+    pub steps_used: usize,
+}
+
+pub struct SingleArtifactOutput {
+    pub arena: IrArena,
+    pub kernel: forma_kernel::FallbackMeshKernel,
+    pub artifact: Option<ExportArtifact>,
+    pub inspections: Vec<InspectionRecord>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub steps_used: usize,
+}
+
 pub struct EvalOutput {
     pub process_info: ProcessInfo,
     pub process_params: ProcessParams,
@@ -93,7 +127,10 @@ pub struct EvalOutput {
     pub steps_used: usize,
 }
 
-pub fn evaluate(file: &SourceFile, module: &Module, opts: &EvalOptions) -> EvalOutput {
+fn new_base_evaluator<'a>(file: &'a SourceFile, opts: &'a EvalOptions) -> Evaluator<'a> {
+    let deadline = opts
+        .timeout_ms
+        .map(|ms| Instant::now() + Duration::from_millis(ms));
     let mut ev = Evaluator {
         f: file,
         opts,
@@ -108,6 +145,7 @@ pub fn evaluate(file: &SourceFile, module: &Module, opts: &EvalOptions) -> EvalO
         tolerances: Vec::new(),
         diags: Vec::new(),
         steps: 0,
+        deadline,
         process: opts.process,
         process_info: ProcessInfo::default(),
         active_print: None,
@@ -128,7 +166,77 @@ pub fn evaluate(file: &SourceFile, module: &Module, opts: &EvalOptions) -> EvalO
     {
         ev.define(b, Value::Builtin(b));
     }
+    ev
+}
 
+/// Valuta lo scope globale (`meta`, `process`, `param`, `const`, `fn`, `TopStmt`)
+/// e raccoglie l'elenco deterministico degli artefatti esportabili (`part`, `assembly`, `plate`).
+pub fn evaluate_globals(file: &SourceFile, module: &Module, opts: &EvalOptions) -> GlobalEvalState {
+    let mut ev = new_base_evaluator(file, opts);
+    let targets = ev.eval_globals_only(module);
+    let global_scope = ev.scopes.into_iter().next().unwrap_or_default();
+
+    GlobalEvalState {
+        base_arena: ev.arena,
+        process_info: ev.process_info,
+        process_params: ev.process,
+        global_scope,
+        meta: ev.meta,
+        params: ev.params,
+        assumptions: ev.assumptions,
+        inspections: ev.inspections,
+        diagnostics: ev.diags,
+        targets,
+        steps_used: ev.steps,
+    }
+}
+
+/// Valuta un singolo artefatto (`part`, `assembly` o `plate`) in un contesto completamente
+/// isolato (`IrArena` clonata dallo scope globale, `FallbackMeshKernel`, `steps`, `deadline`, `diagnostics` locali).
+pub fn evaluate_artifact(
+    file: &SourceFile,
+    module: &Module,
+    global: &GlobalEvalState,
+    target: &ArtifactTarget,
+    opts: &EvalOptions,
+) -> SingleArtifactOutput {
+    let deadline = opts
+        .timeout_ms
+        .map(|ms| Instant::now() + Duration::from_millis(ms));
+    let mut ev = Evaluator {
+        f: file,
+        opts,
+        arena: global.base_arena.clone(),
+        kernel: forma_kernel::FallbackMeshKernel::new(),
+        scopes: vec![global.global_scope.clone()],
+        artifacts: Vec::new(),
+        meta: BTreeMap::new(),
+        params: Vec::new(),
+        assumptions: Vec::new(),
+        inspections: Vec::new(),
+        tolerances: Vec::new(),
+        diags: Vec::new(),
+        steps: 0,
+        deadline,
+        process: global.process_params,
+        process_info: global.process_info.clone(),
+        active_print: None,
+    };
+
+    let artifact = ev.eval_single_item(module, target);
+
+    SingleArtifactOutput {
+        arena: ev.arena,
+        kernel: ev.kernel,
+        artifact,
+        inspections: ev.inspections,
+        diagnostics: ev.diags,
+        steps_used: ev.steps,
+    }
+}
+
+pub fn evaluate(file: &SourceFile, module: &Module, opts: &EvalOptions) -> EvalOutput {
+    let mut ev = new_base_evaluator(file, opts);
     ev.eval_module(module);
 
     EvalOutput {
@@ -160,6 +268,7 @@ struct Evaluator<'a> {
     tolerances: Vec<ToleranceRecord>,
     diags: Vec<Diagnostic>,
     steps: usize,
+    deadline: Option<Instant>,
     process: ProcessParams,
     process_info: ProcessInfo,
     active_print: Option<PrintSettings>,
@@ -196,6 +305,13 @@ impl<'a> Evaluator<'a> {
             );
             return Err(());
         }
+        if (self.steps & 1023) == 0
+            && let Some(dl) = self.deadline
+            && Instant::now() >= dl
+        {
+            self.err("E9004", "evaluation timeout (`timeout_ms`) exceeded", span);
+            return Err(());
+        }
         Ok(())
     }
 
@@ -228,10 +344,9 @@ impl<'a> Evaluator<'a> {
         None
     }
 
-    fn eval_module(&mut self, module: &Module) {
-        // Registra fn e part
-        let mut parts_to_export: Vec<(String, Arc<UserFn>, Span)> = Vec::new();
-        for item in &module.items {
+    fn eval_globals_only(&mut self, module: &Module) -> Vec<ArtifactTarget> {
+        let mut targets = Vec::new();
+        for (index, item) in module.items.iter().enumerate() {
             match &item.kind {
                 ItemKind::Fn {
                     name, params, body, ..
@@ -251,8 +366,26 @@ impl<'a> Evaluator<'a> {
                         body: body.clone(),
                         is_part: true,
                     });
-                    self.define(name.name.as_str(), Value::Fn(f.clone()));
-                    parts_to_export.push((name.name.clone(), f, item.span));
+                    self.define(name.name.as_str(), Value::Fn(f));
+                    targets.push(ArtifactTarget {
+                        index,
+                        name: name.name.clone(),
+                        kind: ExportKind::Part,
+                    });
+                }
+                ItemKind::Assembly { name, .. } => {
+                    targets.push(ArtifactTarget {
+                        index,
+                        name: name.name.clone(),
+                        kind: ExportKind::Assembly,
+                    });
+                }
+                ItemKind::Plate { name, .. } => {
+                    targets.push(ArtifactTarget {
+                        index,
+                        name: name.name.clone(),
+                        kind: ExportKind::Plate,
+                    });
                 }
                 _ => {}
             }
@@ -260,7 +393,6 @@ impl<'a> Evaluator<'a> {
 
         self.eval_process_blocks(module);
 
-        // Valuta meta, process, param, const e top statements in ordine
         for item in &module.items {
             match &item.kind {
                 ItemKind::Meta { fields } => {
@@ -338,7 +470,6 @@ impl<'a> Evaluator<'a> {
             }
         }
 
-        // Controlla override --set su parametri inesistenti (E5404)
         for k in self.opts.set_overrides.keys() {
             if self.lookup(k).is_none() {
                 self.err(
@@ -349,103 +480,123 @@ impl<'a> Evaluator<'a> {
             }
         }
 
-        // Valuta tutte le `part`
-        for (part_name, func, span) in parts_to_export {
-            self.tolerances.clear();
-            if let Ok(val) = self.call_user_fn(&func, &[], span)
-                && let Some(solid) = val.as_solid()
-            {
-                let ir = IrArtifact::from_arena(&part_name, &self.arena, solid.node);
-                self.artifacts.push(ExportArtifact {
-                    kind: ExportKind::Part,
-                    ir,
-                    tolerances: std::mem::take(&mut self.tolerances),
-                    print: solid.print.clone(),
-                    plate_entries: Vec::new(),
-                });
-            }
-        }
+        targets
+    }
 
-        // Valuta `assembly` e `plate`
-        for item in &module.items {
-            match &item.kind {
-                ItemKind::Assembly { name, stmts } => {
-                    self.tolerances.clear();
-                    self.push_scope();
-                    let mut nodes = Vec::new();
-                    for s in stmts {
-                        if let Ok(v) = self.eval_stmt(s)
-                            && matches!(s.kind, StmtKind::Instance { .. })
-                            && let Some(sol) = v.as_solid()
-                        {
-                            nodes.push(sol.node);
-                        }
-                    }
-                    self.pop_scope();
-                    if !nodes.is_empty() {
-                        let root = self.arena.union(nodes);
-                        self.artifacts.push(ExportArtifact {
-                            kind: ExportKind::Assembly,
-                            ir: IrArtifact::from_arena(&name.name, &self.arena, root),
-                            tolerances: std::mem::take(&mut self.tolerances),
-                            print: None,
-                            plate_entries: Vec::new(),
-                        });
+    fn eval_single_item(
+        &mut self,
+        module: &Module,
+        target: &ArtifactTarget,
+    ) -> Option<ExportArtifact> {
+        let item = module.items.get(target.index)?;
+        self.tolerances.clear();
+        match &item.kind {
+            ItemKind::Part { name, .. } => {
+                let Some(Value::Fn(func)) = self.lookup(&name.name) else {
+                    return None;
+                };
+                if let Ok(val) = self.call_user_fn(&func, &[], item.span)
+                    && let Some(solid) = val.as_solid()
+                {
+                    let ir = IrArtifact::from_arena(&name.name, &self.arena, solid.node);
+                    Some(ExportArtifact {
+                        kind: ExportKind::Part,
+                        ir,
+                        tolerances: std::mem::take(&mut self.tolerances),
+                        print: solid.print.clone(),
+                        plate_entries: Vec::new(),
+                    })
+                } else {
+                    None
+                }
+            }
+            ItemKind::Assembly { name, stmts } => {
+                self.push_scope();
+                let mut nodes = Vec::new();
+                for s in stmts {
+                    if let Ok(v) = self.eval_stmt(s)
+                        && matches!(s.kind, StmtKind::Instance { .. })
+                        && let Some(sol) = v.as_solid()
+                    {
+                        nodes.push(sol.node);
                     }
                 }
-                ItemKind::Plate { name, stmts } => {
-                    self.tolerances.clear();
-                    self.push_scope();
-                    let mut nodes = Vec::new();
-                    let mut entries = Vec::new();
-                    for (idx, s) in stmts.iter().enumerate() {
-                        if let StmtKind::Place { expr, copies } = &s.kind {
-                            let val = match self.eval_expr(expr) {
-                                Ok(v) => v,
+                self.pop_scope();
+                if nodes.is_empty() {
+                    None
+                } else {
+                    let root = self.arena.union(nodes);
+                    Some(ExportArtifact {
+                        kind: ExportKind::Assembly,
+                        ir: IrArtifact::from_arena(&name.name, &self.arena, root),
+                        tolerances: std::mem::take(&mut self.tolerances),
+                        print: None,
+                        plate_entries: Vec::new(),
+                    })
+                }
+            }
+            ItemKind::Plate { name, stmts } => {
+                self.push_scope();
+                let mut nodes = Vec::new();
+                let mut entries = Vec::new();
+                for (idx, s) in stmts.iter().enumerate() {
+                    if let StmtKind::Place { expr, copies } = &s.kind {
+                        let val = match self.eval_expr(expr) {
+                            Ok(v) => v,
+                            Err(()) => continue,
+                        };
+                        let n_copies = if let Some(c_expr) = copies {
+                            match self.eval_expr(c_expr) {
+                                Ok(cv) => cv.as_i64().unwrap_or(1).max(1) as u32,
                                 Err(()) => continue,
-                            };
-                            let n_copies = if let Some(c_expr) = copies {
-                                match self.eval_expr(c_expr) {
-                                    Ok(cv) => cv.as_i64().unwrap_or(1).max(1) as u32,
-                                    Err(()) => continue,
-                                }
-                            } else {
-                                1
-                            };
-                            if let Some(sol) = val.as_solid() {
-                                let label = match &expr.kind {
-                                    ExprKind::Call { callee, .. } => match &callee.kind {
-                                        ExprKind::Ident(n) => n.clone(),
-                                        _ => format!("item_{idx}"),
-                                    },
-                                    ExprKind::Ident(n) => n.clone(),
-                                    _ => format!("item_{idx}"),
-                                };
-                                nodes.push(sol.node);
-                                entries.push(PlateEntry {
-                                    name: label,
-                                    node: sol.node,
-                                    copies: n_copies,
-                                    print: sol.print.clone(),
-                                });
                             }
                         } else {
-                            let _ = self.eval_stmt(s);
+                            1
+                        };
+                        if let Some(sol) = val.as_solid() {
+                            let label = match &expr.kind {
+                                ExprKind::Call { callee, .. } => match &callee.kind {
+                                    ExprKind::Ident(n) => n.clone(),
+                                    _ => format!("item_{idx}"),
+                                },
+                                ExprKind::Ident(n) => n.clone(),
+                                _ => format!("item_{idx}"),
+                            };
+                            nodes.push(sol.node);
+                            entries.push(PlateEntry {
+                                name: label,
+                                node: sol.node,
+                                copies: n_copies,
+                                print: sol.print.clone(),
+                            });
                         }
-                    }
-                    self.pop_scope();
-                    if !entries.is_empty() {
-                        let root = self.arena.union(nodes);
-                        self.artifacts.push(ExportArtifact {
-                            kind: ExportKind::Plate,
-                            ir: IrArtifact::from_arena(&name.name, &self.arena, root),
-                            tolerances: std::mem::take(&mut self.tolerances),
-                            print: None,
-                            plate_entries: entries,
-                        });
+                    } else {
+                        let _ = self.eval_stmt(s);
                     }
                 }
-                _ => {}
+                self.pop_scope();
+                if entries.is_empty() {
+                    None
+                } else {
+                    let root = self.arena.union(nodes);
+                    Some(ExportArtifact {
+                        kind: ExportKind::Plate,
+                        ir: IrArtifact::from_arena(&name.name, &self.arena, root),
+                        tolerances: std::mem::take(&mut self.tolerances),
+                        print: None,
+                        plate_entries: entries,
+                    })
+                }
+            }
+            _ => None,
+        }
+    }
+
+    fn eval_module(&mut self, module: &Module) {
+        let targets = self.eval_globals_only(module);
+        for target in &targets {
+            if let Some(art) = self.eval_single_item(module, target) {
+                self.artifacts.push(art);
             }
         }
     }

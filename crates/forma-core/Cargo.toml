@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+forma-analysis.workspace = true
 forma-diag.workspace = true
 forma-eval.workspace = true
 forma-export.workspace = true
@@ -15,8 +16,8 @@ forma-resolve.workspace = true
 forma-syntax.workspace = true
 forma-typeck.workspace = true
 forma-units.workspace = true
+rayon.workspace = true
 serde_json.workspace = true
-forma-analysis = { workspace = true }
 
 [lints]
 workspace = true

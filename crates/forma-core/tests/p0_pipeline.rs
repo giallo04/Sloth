@@ -343,8 +343,14 @@ part bad_part() {
         .iter()
         .map(|d| d.code.as_str())
         .collect();
-    assert!(codes.contains(&"FRM-P0008"), "expected FRM-P0008 in {codes:?}");
-    assert!(codes.contains(&"FRM-P0009"), "expected FRM-P0009 in {codes:?}");
+    assert!(
+        codes.contains(&"FRM-P0008"),
+        "expected FRM-P0008 in {codes:?}"
+    );
+    assert!(
+        codes.contains(&"FRM-P0009"),
+        "expected FRM-P0009 in {codes:?}"
+    );
     assert!(
         codes.contains(&"FRM-P0002") || codes.contains(&"FRM-P0003"),
         "expected overhang/bridge finding in {codes:?}"
@@ -415,4 +421,72 @@ part tee_auto() {
         "expected FRM-P0002/P0003 Error in {:?}",
         bad_out.diagnostic_report.diagnostics
     );
+}
+#[test]
+fn m20_parallel_jobs_is_deterministic() {
+    let opts_1 = BuildOptions {
+        jobs: Some(1),
+        ..Default::default()
+    };
+    let opts_4 = BuildOptions {
+        jobs: Some(4),
+        ..Default::default()
+    };
+
+    let out_1 = build_source("arduino_1.forma", ARDUINO_ENCLOSURE_SRC, &opts_1);
+    let out_4 = build_source("arduino_4.forma", ARDUINO_ENCLOSURE_SRC, &opts_4);
+
+    assert_eq!(out_1.exit_code, 0);
+    assert_eq!(out_4.exit_code, 0);
+    assert_eq!(out_1.stl_files.len(), out_4.stl_files.len());
+    for (a, b) in out_1.stl_files.iter().zip(out_4.stl_files.iter()) {
+        assert_eq!(a.file_name, b.file_name);
+        assert_eq!(
+            a.bytes, b.bytes,
+            "STL output must be bit-identical across --jobs"
+        );
+    }
+    assert_eq!(
+        out_1.project_report.to_json_pretty().unwrap(),
+        out_4.project_report.to_json_pretty().unwrap()
+    );
+}
+
+#[test]
+fn m20_per_artifact_limit_isolation() {
+    let src = r#"
+forma 1.2;
+
+part heavy_part() {
+    let items = [for i in 0..500 { i }];
+    box([20mm, 20mm, 10mm], align: "bottom")
+}
+
+part healthy_part() {
+    box([15mm, 15mm, 10mm], align: "bottom")
+}
+"#;
+    let mut limits = forma_core::limits::LimitsConfig::new();
+    limits.set("max_steps", "120").expect("valid limit");
+
+    let opts = BuildOptions {
+        limits,
+        jobs: Some(2),
+        ..Default::default()
+    };
+    let out = build_source("isolation.forma", src, &opts);
+
+    // Il build complessivo riporta errore (E9001 su heavy_part),
+    // ma healthy_part viene isolatamente completato ed esportato.
+    assert_eq!(out.exit_code, 1);
+    assert!(
+        out.diagnostic_report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "FRM-E9001")
+    );
+    assert_eq!(out.stl_files.len(), 1);
+    assert_eq!(out.stl_files[0].file_name, "healthy_part.stl");
+    assert_eq!(out.project_report.parts.len(), 1);
+    assert_eq!(out.project_report.parts[0].name, "healthy_part");
 }

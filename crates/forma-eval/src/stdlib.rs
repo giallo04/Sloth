@@ -508,7 +508,7 @@ pub fn call_builtin(
                 .and_then(Value::as_vec3)
                 .ok_or("missing `by: Vec3` in `move`")?;
             let mat = Mat4::translation(by[0], by[1], by[2]);
-            let node = ctx.arena.transform(s.node, mat.clone());
+            let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "rotate" => {
@@ -517,7 +517,7 @@ pub fn call_builtin(
                 .and_then(Value::as_vec3)
                 .ok_or("missing `by: Vec3<Angle>` in `rotate`")?;
             let mat = mat4_rotation_xyz(by[0], by[1], by[2]);
-            let node = ctx.arena.transform(s.node, mat.clone());
+            let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "rotate_about" => {
@@ -530,7 +530,7 @@ pub fn call_builtin(
                 .and_then(Value::as_vec3)
                 .unwrap_or([0.0, 0.0, 0.0]);
             let mat = mat4_rotation_axis(axis, angle, pivot).map_err(str::to_string)?;
-            let node = ctx.arena.transform(s.node, mat.clone());
+            let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "scale" => {
@@ -547,7 +547,7 @@ pub fn call_builtin(
                 return Err("`scale` factors must be > 0 (use `mirror` to reflect)".into());
             }
             let mat = Mat4::scale(factors[0], factors[1], factors[2]);
-            let node = ctx.arena.transform(s.node, mat.clone());
+            let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "mirror" => {
@@ -556,7 +556,7 @@ pub fn call_builtin(
                 .and_then(Value::as_vec3)
                 .ok_or("missing `normal` in `mirror`")?;
             let mat = mat4_mirror(normal).map_err(str::to_string)?;
-            let node = ctx.arena.transform(s.node, mat.clone());
+            let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "symmetric" => {
@@ -585,7 +585,7 @@ pub fn call_builtin(
                 return Err("missing `at: Frame` in `to_frame`".into());
             };
             let mat = fr.to_world_mat4();
-            let node = ctx.arena.transform(s.node, mat.clone());
+            let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "bbox" => {
@@ -670,7 +670,7 @@ pub fn call_builtin(
                 .and_then(Value::as_f64)
                 .unwrap_or(0.0);
             let mat = compute_attach_mat4(&fc, to, is_face, offset, spin);
-            let node = ctx.arena.transform(child.node, mat.clone());
+            let node = ctx.arena.transform(child.node, mat);
             Ok(Value::Solid(child.transformed(node, &mat)))
         }
 

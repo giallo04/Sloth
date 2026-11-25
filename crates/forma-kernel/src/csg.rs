@@ -672,7 +672,7 @@ pub fn csg_hull(meshes: &[Mesh]) -> Mesh {
         }
 
         let mut horizon = Vec::new();
-        for (&(u, v), _) in &edge_counts {
+        for &(u, v) in edge_counts.keys() {
             if !edge_counts.contains_key(&(v, u)) {
                 horizon.push((u, v));
             }
@@ -731,7 +731,7 @@ pub fn csg_hull(meshes: &[Mesh]) -> Mesh {
             }
         }
         let mut next_edge: HashMap<u32, u32> = HashMap::new();
-        for (&(u, v), _) in &edge_cnt {
+        for &(u, v) in edge_cnt.keys() {
             if !edge_cnt.contains_key(&(v, u)) {
                 next_edge.insert(u, v);
             }

@@ -16,6 +16,7 @@ forma-syntax.workspace = true
 forma-typeck.workspace = true
 forma-units.workspace = true
 serde_json.workspace = true
+forma-analysis = { workspace = true }
 
 [lints]
 workspace = true

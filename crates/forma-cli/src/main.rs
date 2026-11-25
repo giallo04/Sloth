@@ -180,6 +180,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         set_overrides,
         only,
         deny_warnings,
+        ..Default::default()
     };
     let out = build_source(&file_name, &raw, &opts);
 

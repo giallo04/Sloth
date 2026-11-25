@@ -194,6 +194,7 @@ fn milestone_m1_nema17_bracket_builds_with_overrides_and_inspections() {
         set_overrides: overrides,
         only: Some(BTreeSet::from(["nema17_bracket".to_string()])),
         deny_warnings: false,
+        ..Default::default()
     };
 
     let out = build_source("nema17_bracket.forma", NEMA17_BRACKET_SRC, &opts);

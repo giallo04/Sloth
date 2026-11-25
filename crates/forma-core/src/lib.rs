@@ -2,6 +2,9 @@
 
 pub mod branding;
 
+pub mod dfam;
+
+use forma_analysis::{analyze, orient::{OrientMode, orient}};
 use branding::{COMPILER_VERSION, SPEC_VERSION};
 use forma_diag::{Diagnostic, Report, Severity, SourceFile, apply_machine_fixes};
 use forma_eval::{EvalOptions, ExportKind, Value, evaluate};
@@ -18,6 +21,7 @@ pub struct BuildOptions {
     pub set_overrides: HashMap<String, String>,
     pub only: Option<BTreeSet<String>>,
     pub deny_warnings: bool,
+    pub dfam: dfam::DfamConfig,
 }
 
 #[derive(Debug, Clone)]
@@ -183,15 +187,30 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         ));
     }
 
+    let dfam_params = dfam::params_for(
+        &eval_out.process_info.printer,
+        &eval_out.process_info.material,
+        eval_out.process_info.nozzle,
+    );
     for art in selected {
         match eval_out.kernel.evaluate(&eval_out.arena, art.ir.root) {
             Ok(mut mesh) => {
                 // Posa automatica delle part su z_min = 0 e centro XY in (0, 0) (§13.1)
                 if art.kind == ExportKind::Part {
+                    // S9: per ora as-modeled; `print { orient }` arriva con il passo successivo
+                    let (rotated, _orientation) = orient(&mesh, &OrientMode::AsModeled, &dfam_params);
+                    mesh = rotated;
                     mesh.place_on_bed_centered();
                 }
-                // Canonicalizzazione deterministica (§10.8)
                 mesh.canonicalize();
+
+                // S10: l'analisi va dopo canonicalize, perché i vertici saldati servono ai componenti
+                if art.kind == ExportKind::Part {
+                    let res = analyze(&mesh, &dfam_params);
+                    diagnostics.extend(dfam::findings_to_diagnostics(
+                        &sf, &art.ir.name, &res.findings, &opts.dfam,
+                    ));
+                }
 
                 let p_rep = PartReport::from_mesh(
                     &art.ir,

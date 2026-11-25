@@ -36,10 +36,12 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 - **M-00** — il sandbox dello sprint 1 non aveva Rust né wasi-sdk. Installato `rustc/cargo 1.89` via apt, ma apt offre lo std `wasm32` solo per Rust 1.97 e non `wasm32-wasip1` per 1.89; `static.rust-lang.org` (rustup) non era raggiungibile. Servono: toolchain con target `wasm32-wasip1`, wasi-sdk, sorgenti Manifold, wasmtime. Applicato il fallback nativo §20 in M-07 per sbloccare la pipeline end-to-end. In alternativa, per M3/M4 è valutabile il linking C++ statico di Manifold via `cc`/`cmake` in `build.rs` dietro lo stesso trait `GeometryKernel`.
   - **Nuovo (sprint 4):** la macchina locale dell'autore ha accesso di rete normale, quindi lo spike può essere ritentato fuori dal sandbox (`rustup target add wasm32-wasip1`, wasi-sdk da GitHub releases). Non bloccante per M-13/M-14/M-20.
 
-**CI / debito operativo (aggiornato)**
+**CI / debito operativo (aggiornato)** ↻
 - `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test --workspace` (debug): verdi in locale.
 - `cargo deny check`: **verde** in locale (advisories, bans, licenses, sources ok). Restano 4 warning `license-not-encountered` in `deny.toml` (`BSD-2-Clause`, `BSD-3-Clause`, `OFL-1.1`, `Unicode-DFS-2016` non usate): innocui, pulizia opzionale.
 - Primo run GitHub Actions: lo step `cargo fmt --check` era fallito per una riga vuota a fine di `crates/forma-eval/src/stdlib.rs` (formattazione non committata). Corretto; **run di verifica in corso**. Da confermare verde prima di chiudere il debito.
+- **↻ Fix (sprint 4, wiring M-13/M-14):** risolto il warning `cargo::unused_workspace_dependencies` (`forma-analysis` dichiarato in `[workspace.dependencies]` ma non consumato da nessun crate) aggiungendo `forma-analysis = { workspace = true }` in `crates/forma-core/Cargo.toml`. A cascata `BuildOptions` acquisisce `dfam: dfam::DfamConfig` (con `Default`) e i due call-site `BuildOptions { … }` in `crates/forma-cli/src/main.rs` e `crates/forma-core/tests/p0_pipeline.rs` usano `..Default::default()` per non rompersi ai prossimi campi.
+- **↻ Da confermare:** `cargo test --workspace` verde nel repo reale dopo il wiring. Se `DfamConfig::default()` produce findings `Error` sui due esempi M1 (`cubo_forato`, `nema17_bracket`), i test `milestone_m1_*` vanno adeguati — disabilitare Dfam esplicitamente in quei due test, oppure rivedere le asserzioni (solo se il comportamento è desiderato).
 - **Hardening CI (sprint 4, task S4-0):**
   - aggiungere `.gitattributes` (`* text=auto eol=lf`) e `rustfmt.toml` (`newline_style = "Unix"`) per evitare differenze CRLF/LF tra Windows e Linux;
   - aggiungere `rust-toolchain.toml` con versione fissa (es. `1.89`) per allineare locale e CI;
@@ -63,10 +65,22 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
   - **Per chiudere DONE**: `cd crates/forma-syntax/fuzz && cargo +nightly fuzz run fuzz_lexer -- -max_total_time=300 -dict=lexer.dict`, verificare «Done 300 seconds» senza crash. In alternativa, lanciare il workflow `fuzz` da GitHub (Actions → fuzz → Run workflow), che è l'opzione più comoda su Windows.
 - **Correzione collaterale** — risolto l'artefatto `[cite: 2]` in `crates/forma-eval/src/lib.rs`. Controllare con `Get-ChildItem -Recurse -Include *.rs | Select-String '\[cite:'` prima di ogni sessione.
 
-## Note sprint 4 (stato reale)
-- **M-13/M-14 WIP — crate `forma-analysis` consegnato** (dipende solo da `forma-kernel::Mesh`): `geom` (regioni per spigolo, inviluppo convesso, rettangolo minimo, baricentro), `bvh` (mediana, tie-break per indice, ordine fisso), `overhang` (P0002/P0003), `thin` (P0004/P0005), `base` (P0006–P0009), `P0001` e `P0010` in `analyze()`, `orient` (`as-modeled`/vettore/`auto`, punteggio §13.4), `plate` (shelf packing §13.5).
-  - Verifica: 11 test di integrazione su mesh sintetiche, `clippy -D warnings` e `fmt --check` verdi in un workspace di prova con `forma-kernel` ridotto alle API usate (Rust 1.91). **Da rieseguire nel repo reale.**
-  - **Da fare per DONE:** (1) wiring in `forma-core`; (2) estendere `ProcessParams`/`print {}` con `build_volume`, `overhang`, `max_bridge`, `min_wall`, `supports`, `bodies`, `orient`; (3) override severità da `forma.toml [dfam]`; (4) campi `orientation` e `dfam` in `PartReport`; (5) assemblaggio `plate` in `forma-core` con `P0001` + `data.plate`; (6) test sull'esempio Arduino.
+## Note sprint 4 (stato reale) ↻
+
+- **M-13/M-14 WIP — crate `forma-analysis` consegnato + wiring parziale in `forma-core`**.
+  - **Crate `forma-analysis`** (dipende solo da `forma-kernel::Mesh`): `geom` (regioni per spigolo, inviluppo convesso, rettangolo minimo, baricentro), `bvh` (mediana, tie-break per indice, ordine fisso), `overhang` (P0002/P0003), `thin` (P0004/P0005), `base` (P0006–P0009), `P0001` e `P0010` in `analyze()`, `orient` (`as-modeled`/vettore/`auto`, punteggio §13.4), `plate` (shelf packing §13.5). 11 test di integrazione su mesh sintetiche verdi in isolamento; da rieseguire nel repo reale.
+  - **↻ Wiring in `forma-core` (S9/S10) — fatto:**
+    - `forma-analysis = { workspace = true }` in `crates/forma-core/Cargo.toml` (elimina il warning «unused workspace dependency»);
+    - `BuildOptions` esteso con `pub dfam: dfam::DfamConfig` (crate `forma-core::dfam`, `Default`);
+    - `build_source` in `crates/forma-core/src/lib.rs` chiama `dfam::params_for(...)` → `orient(&mesh, &OrientMode::AsModeled, &dfam_params)` → `mesh.place_on_bed_centered()` → `mesh.canonicalize()` → `analyze(&mesh, &dfam_params)` → `dfam::findings_to_diagnostics(...)` sui diagnostici di build (S10 dopo `canonicalize`, come da commento);
+    - `crates/forma-cli/src/main.rs` e `crates/forma-core/tests/p0_pipeline.rs` aggiornati con `..Default::default()` nei due call-site di `BuildOptions`.
+  - **↻ Da fare per DONE:**
+    1. `print { orient }` configurabile: oggi `OrientMode` è cablato a `AsModeled`, e l'`orientation` restituita da `orient` è scartata (`_orientation`) — non è ancora propagata al `PartReport`;
+    2. estendere `ProcessParams` / `print {}` con `build_volume`, `overhang`, `max_bridge`, `min_wall`, `supports`, `bodies`, `orient`;
+    3. override severità da `forma.toml [dfam]`;
+    4. campi `orientation` e `dfam` in `PartReport`;
+    5. assemblaggio `plate` in `forma-core` con `P0001` + `data.plate` (oggi `plate` non è chiamato);
+    6. test sull'esempio Arduino che verifichino i diagnostici `P` attesi, non solo il build (oggi `milestone_m2_arduino_enclosure_builds_base_and_lid` verifica solo manifold/massa/STL).
   - Interpretazioni da confermare: A_sbalzo = area delle regioni che producono diagnostico; i candidati d'asse senza cluster hanno area 0 nell'ordinamento; P0003 non ha soglia di area minima (la specifica non la indica).
 
 ## Sprint 4 — piano
@@ -76,7 +90,7 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 **Ordine di lavoro**
 1. **S4-0 — CI verde e hardening** (vedi sezione sopra). Criterio: run `ci` verde su push e PR, con toolchain fissata.
 2. **M-02 → DONE.** Lanciare il fuzz (5 min). Criterio: nessun crash; rimuovere la nota «in attesa di run». Se emergono crash, aggiungere il caso come test di regressione in `tests/lexer.rs`.
-3. **M-13 → DONE + M-14 → DONE** (accoppiati, P1). Crate `forma-analysis`: **scritto e collaudato in isolamento** (vedi «Note sprint 4»); resta il wiring in `forma-core` tra S9 Orienter e S11 Exporter. Regole **P0001–P0010** secondo §12 (non `P0100`–`P0140`; «fori non compensati» rimossa: contraddice ADR-13).
+3. **M-13 → DONE + M-14 → DONE** (accoppiati, P1). Crate `forma-analysis`: **wiring in `forma-core` avviato** (vedi «Note sprint 4»); restano `print { orient }`, `plate` + `P0001`, `PartReport` esteso e fixture Arduino.
    - Criterio: ogni regola ha una fixture positiva e una negativa; `examples/arduino_enclosure.forma` produce un report con i diagnostici `P` attesi; il formato del report resta valido rispetto allo schema JSON.
    - Rischio: costo prestazionale su mesh grandi; misurare il BVH sull'esempio Arduino prima di fissare le soglie.
 4. **M-20 → DONE** (P1). `--jobs N` via `rayon` in `forma-host`, isolamento per-elemento, `--limit nome=valore` coerente con `[limits]`.

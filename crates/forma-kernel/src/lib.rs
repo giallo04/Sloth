@@ -4,6 +4,7 @@ pub mod bounds;
 pub mod csg;
 pub mod mesh;
 pub mod primitives;
+pub mod region;
 pub use forma_geom2 as shape2;
 pub mod trace;
 pub use bounds::{BoundsMemo, analytic_bounds};

@@ -146,6 +146,8 @@ pub enum IrOp {
     Offset2 {
         child: NodeId,
         delta: f64,
+        join: u8,
+        join_param: f64,
     },
     /// Affine 2D row-major `[a, b, tx, c, d, ty]`.
     Transform2 {
@@ -381,10 +383,17 @@ impl IrOp {
                 }
                 h.finalize()
             }
-            IrOp::Offset2 { child, delta } => {
+            IrOp::Offset2 {
+                child,
+                delta,
+                join,
+                join_param,
+            } => {
                 let mut h = IrHasher::new("Offset2");
                 h.update_hash(&child_hash(*child));
                 h.update_f64(*delta);
+                h.update_u32(u32::from(*join));
+                h.update_f64(*join_param);
                 h.finalize()
             }
             IrOp::Transform2 { child, m } => {

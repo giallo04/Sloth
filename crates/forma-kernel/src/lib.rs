@@ -5,6 +5,7 @@ pub mod csg;
 pub mod mesh;
 pub mod primitives;
 pub mod region;
+pub mod sweep;
 pub use forma_geom2 as shape2;
 pub mod trace;
 pub use bounds::{BoundsMemo, analytic_bounds};
@@ -208,6 +209,23 @@ impl FallbackMeshKernel {
                     _ => unreachable!(),
                 }
             }
+            IrOp::Extrude {
+                profile,
+                height,
+                twist_rad,
+                scale_top,
+            } => {
+                let region = region::realize_region(arena, *profile)?;
+                sweep::extrude_region(&region, *height, *twist_rad, *scale_top)?
+            }
+            IrOp::Revolve {
+                profile,
+                angle_rad,
+                segments,
+            } => {
+                let region = region::realize_region(arena, *profile)?;
+                sweep::revolve_region(&region, *angle_rad, *segments)?
+            }
             IrOp::Transform { child, matrix } => {
                 let child = self.eval_node(arena, *child)?;
                 let mut m = (*child).clone();
@@ -226,9 +244,6 @@ impl FallbackMeshKernel {
                 let base_box = self.bounds.bounds(arena, *base)?;
                 let mut subs = Vec::with_capacity(subtract.len());
                 for &sid in subtract {
-                    // Il bbox analitico della base è un limite superiore: un taglio che non lo
-                    // tocca non può intersecare la mesh. Si evita di tassellarlo e di eseguire
-                    // la booleana. Gli errori (dimensioni, op non supportate) restano identici.
                     let sub_box = self.bounds.bounds(arena, sid)?;
                     let touches = match (base_box, sub_box) {
                         (Some(b), Some(s)) => b.intersects(&expand(&s, 1e-3)),
@@ -241,7 +256,6 @@ impl FallbackMeshKernel {
                     subs.push(self.eval_node(arena, sid)?);
                 }
                 if subs.is_empty() {
-                    // Differenza no-op: stessa mesh condivisa, nessuna copia.
                     self.cache.insert(node.hash, Arc::clone(&base_mesh));
                     return Ok(base_mesh);
                 }
@@ -251,7 +265,6 @@ impl FallbackMeshKernel {
                 if children.is_empty() {
                     return Ok(Arc::new(Mesh::default()));
                 }
-                // Se l'intersezione dei bbox è vuota, il risultato è vuoto senza tassellare.
                 let mut common: Option<Aabb> = None;
                 let mut disjoint = false;
                 for &cid in children {
@@ -282,7 +295,6 @@ impl FallbackMeshKernel {
                         let next = self.eval_node(arena, cid)?;
                         acc = Arc::new(csg_intersection(&acc, &next));
                     }
-                    // `acc` può essere l'Arc del primo figlio (un solo operando): clone solo allora.
                     (*acc).clone()
                 }
             }
@@ -323,7 +335,6 @@ mod tests {
     use super::*;
     use forma_ir::Mat4;
 
-    // Soglie = misura corrente + ~25% di margine (taratura: `boolean_work_report`).
     const PLANE_TEST_BUDGET: u64 = 180_000;
     const BSP_POLYGON_BUDGET: u64 = 1_000;
 
@@ -347,7 +358,6 @@ mod tests {
             "expected closed 2-manifold, got {:?}",
             chk
         );
-        // Volume atteso: 20*20*10 - pi*4^2*10 ~= 4000 - 502.65 = 3497.35 mm^3
         let vol = mesh.volume_mm3();
         assert!((vol - 3497.35).abs() < 25.0, "unexpected volume: {vol}");
     }
@@ -373,11 +383,6 @@ mod tests {
         assert!(mesh.volume_mm3() > 800.0);
     }
 
-    // ---------------------------------------------------------------------------------------
-    // Guardie di regressione: contano lavoro (booleane, test piano-poligono), non tempo.
-    // ---------------------------------------------------------------------------------------
-
-    /// Piastra con griglia `nx × ny` di fori + `far` tagli lontani (no-op).
     fn drilled_plate(arena: &mut IrArena, nx: usize, ny: usize, far: usize) -> NodeId {
         let plate = arena.box3(10.0 * nx as f64 + 10.0, 10.0 * ny as f64 + 10.0, 5.0, true);
         let hole = arena.cylinder(2.0, 2.0, 8.0, 16, true);
@@ -408,7 +413,7 @@ mod tests {
         let nodes = [
             arena.box3(3.0, 4.0, 5.0, false),
             arena.box3(3.0, 4.0, 5.0, true),
-            arena.cylinder(2.0, 1.0, 6.0, 7, true), // segmenti dispari: estremi non simmetrici
+            arena.cylinder(2.0, 1.0, 6.0, 7, true),
             arena.cylinder(2.0, 2.0, 6.0, 24, false),
             arena.sphere(3.0, 10),
             arena.intern(IrOp::Torus {
@@ -438,7 +443,7 @@ mod tests {
     fn analytic_bounds_difference_is_base_and_intersection_is_upper_bound() {
         let mut arena = IrArena::new();
         let base = arena.box3(10.0, 10.0, 10.0, true);
-        let cut = arena.box3(4.0, 40.0, 4.0, true); // attraversa la base lungo Y
+        let cut = arena.box3(4.0, 40.0, 4.0, true);
         let diff = arena.difference(base, vec![cut]);
         assert_eq!(
             analytic_bounds(&arena, diff).unwrap(),
@@ -481,13 +486,11 @@ mod tests {
             "i 6 tagli lontani vanno scartati col bbox analitico"
         );
         assert_eq!(st.csg.booleans, 1, "i 4 fori disgiunti = un solo batch");
-        // Solo: scatola + cilindro + 4 trasformati + differenza (i 6 lontani non vengono valutati).
         assert_eq!(st.cache_misses, 1 + 1 + 4 + 1);
     }
 
     #[test]
     fn boolean_work_stays_under_budget() {
-        // Soglie sul lavoro (deterministico), non sul tempo. Misurato: vedi `boolean_work_report`.
         let mut arena = IrArena::new();
         let root = drilled_plate(&mut arena, 4, 3, 4);
         let mut k = FallbackMeshKernel::new();
@@ -519,17 +522,15 @@ mod tests {
             "seconda valutazione = stessa mesh condivisa"
         );
 
-        // Kernel indipendente: stessi byte, stesso ordine di vertici e triangoli.
         let mut k2 = FallbackMeshKernel::new();
         let m2 = k2.evaluate(&arena, root).unwrap();
         assert_eq!(*m1, *m2);
         assert_eq!(canonical(&m1), canonical(&m2));
 
-        // Cache congelata + overlay locale; arena *clonata* (NodeId diversi, stessi IrHash).
         let frozen = k1.freeze();
         assert!(!frozen.is_empty());
         let mut arena2 = IrArena::new();
-        let _padding = arena2.sphere(1.0, 8); // sfasa i NodeId rispetto ad `arena`
+        let _padding = arena2.sphere(1.0, 8);
         let root2 = drilled_plate(&mut arena2, 3, 2, 1);
         assert_ne!(root, root2);
         let mut k3 = FallbackMeshKernel::with_frozen(frozen.clone());
@@ -568,7 +569,6 @@ mod tests {
         }
     }
 
-    /// Ogni artefatto parte da un clone dell'arena e vi aggiunge il proprio nodo.
     fn arena_transform(arena: &IrArena, shared: NodeId) -> (IrArena, NodeId) {
         let mut a = arena.clone();
         let t = a.transform(shared, Mat4::translation(5.0, 0.0, 0.0));
@@ -586,7 +586,6 @@ mod tests {
         let mut k = FallbackMeshKernel::new();
         let m = canonical(&k.evaluate(&arena, u).unwrap());
         assert!(m.check_manifold().is_closed_manifold);
-        // 5 scatole 10x10x4 con passo 6: lunghezza totale 34 -> volume 34*10*4
         assert!((m.volume_mm3() - 1360.0).abs() < 1e-3, "{}", m.volume_mm3());
         assert!(k.stats().csg.booleans <= 4);
     }
@@ -602,6 +601,7 @@ mod tests {
             Err(KernelError::NotSolid("shape2"))
         ));
     }
+
     #[test]
     #[ignore = "stampa le metriche per tarare le soglie: cargo test boolean_work_report -- --ignored --nocapture"]
     fn boolean_work_report() {

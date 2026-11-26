@@ -51,8 +51,6 @@ pub fn validate_primitive(op: &IrOp) -> Result<(), KernelError> {
 
 pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
     match op {
-        IrOp::Extrude { .. } => Some("extrude"),
-        IrOp::Revolve { .. } => Some("revolve"),
         IrOp::Fillet { .. } => Some("fillet"),
         IrOp::Chamfer { .. } => Some("chamfer"),
         IrOp::Shell { .. } => Some("shell"),
@@ -171,6 +169,91 @@ fn torus_bounds(major_r: f64, minor_r: f64, maj: u32, min: u32) -> Aabb {
     acc.expect("torus has vertices").finish()
 }
 
+fn extrude_bounds(
+    region: &forma_geom2::Region,
+    height: f64,
+    twist_rad: f64,
+    scale_top: [f64; 2],
+) -> Result<Option<Aabb>, KernelError> {
+    if !height.is_finite()
+        || height <= 0.0
+        || !twist_rad.is_finite()
+        || !scale_top[0].is_finite()
+        || !scale_top[1].is_finite()
+        || scale_top[0] < 1e-6
+        || scale_top[1] < 1e-6
+    {
+        return Err(KernelError::InvalidDimensions(
+            "extrude requires height > 0 and positive finite scale",
+        ));
+    }
+    if region.is_empty() {
+        return Err(KernelError::InvalidDimensions(
+            "cannot sweep an empty 2D region",
+        ));
+    }
+    let steps = crate::sweep::extrude_steps(twist_rad, scale_top);
+    let mut acc: Option<Acc> = None;
+    for layer in 0..=steps {
+        let t = layer as f64 / steps as f64;
+        for ring in region.rings() {
+            for &pt in ring.points() {
+                let p = crate::sweep::extrude_point(pt, height, twist_rad, scale_top, t);
+                match acc.as_mut() {
+                    Some(a) => a.push(p),
+                    None => acc = Some(Acc::new(p)),
+                }
+            }
+        }
+    }
+    Ok(acc.map(Acc::finish))
+}
+
+fn revolve_bounds(
+    region: &forma_geom2::Region,
+    angle_rad: f64,
+    segments: u32,
+) -> Result<Option<Aabb>, KernelError> {
+    if !angle_rad.is_finite() || angle_rad <= 0.0 || angle_rad > TAU + 1e-9 {
+        return Err(KernelError::InvalidDimensions(
+            "revolve angle must be in (0, 2*PI]",
+        ));
+    }
+    if region.is_empty() {
+        return Err(KernelError::InvalidDimensions(
+            "cannot sweep an empty 2D region",
+        ));
+    }
+    let angle = angle_rad.min(TAU);
+    let is_full_turn = (TAU - angle).abs() <= 1e-9;
+    let steps = crate::sweep::revolve_steps(angle, segments);
+    let n_slices = if is_full_turn { steps } else { steps + 1 };
+
+    let mut acc: Option<Acc> = None;
+    for ring in region.rings() {
+        for &pt in ring.points() {
+            if pt[0] < 0 {
+                return Err(KernelError::InvalidDimensions(
+                    "revolve profile must have x >= 0",
+                ));
+            }
+            for s in 0..n_slices {
+                let theta = if is_full_turn {
+                    TAU * (s as f64) / (steps as f64)
+                } else {
+                    angle * (s as f64) / (steps as f64)
+                };
+                let p = crate::sweep::revolve_point(pt, theta);
+                match acc.as_mut() {
+                    Some(a) => a.push(p),
+                    None => acc = Some(Acc::new(p)),
+                }
+            }
+        }
+    }
+    Ok(acc.map(Acc::finish))
+}
+
 fn transform_bounds(b: &Aabb, m: &forma_ir::Mat4) -> Aabb {
     let mut acc: Option<Acc> = None;
     for i in 0..8 {
@@ -267,6 +350,23 @@ impl BoundsMemo {
                     } => torus_bounds(*major_r, *minor_r, *major_segments, *minor_segments),
                     _ => unreachable!(),
                 })
+            }
+            IrOp::Extrude {
+                profile,
+                height,
+                twist_rad,
+                scale_top,
+            } => {
+                let region = crate::region::realize_region(arena, *profile)?;
+                extrude_bounds(&region, *height, *twist_rad, *scale_top)?
+            }
+            IrOp::Revolve {
+                profile,
+                angle_rad,
+                segments,
+            } => {
+                let region = crate::region::realize_region(arena, *profile)?;
+                revolve_bounds(&region, *angle_rad, *segments)?
             }
             IrOp::Transform { child, matrix } => self
                 .bounds(arena, *child)?

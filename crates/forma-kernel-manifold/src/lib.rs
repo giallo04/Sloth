@@ -1,20 +1,4 @@
 //! Backend `GeometryKernel` basato su Manifold (M-00), con fallback BSP per singola operazione.
-//!
-//! Manifold gira come modulo WASM (`wasm32-wasi`, API C, single-thread) dentro `wasmtime`.
-//! Le primitive sono tassellate da `forma-kernel` (stessa geometria, quindi il bbox analitico di
-//! `forma_kernel::bounds` resta esatto) e importate in Manifold; trasformazioni, unioni,
-//! differenze, intersezioni e hull eseguono in Manifold.
-//!
-//! **Fallback per singola operazione.** Ogni nodo IR vale o un handle Manifold (`Slot::Solid`)
-//! o una mesh (`Slot::Mesh`). Se un'operazione fallisce in Manifold (mesh non importabile,
-//! `ManifoldError`, trap WASM), SOLO quel nodo viene rieseguito con il BSP di `forma-kernel`
-//! partendo dalle mesh dei figli; il risultato si prova a reimportare in Manifold, così i nodi
-//! padre tornano su Manifold. Se la reimportazione fallisce il nodo resta una mesh e i padri
-//! (che non hanno più tutti gli operandi come handle) ricadono a loro volta sul BSP.
-//!
-//! In modalità stretta (`with_fallback(false)`) nessun fallback: l'errore viene restituito come
-//! `KernelError::Backend(..)`. Gli errori di validazione (`InvalidDimensions`, `UnsupportedOp`)
-//! non sono mai ammessi al fallback: sono identici a quelli del kernel BSP.
 
 mod wasm;
 
@@ -148,18 +132,19 @@ impl ManifoldKernel {
         }
     }
 
+
     /// Mesh di un nodo (in cache per `IrHash`).
-    fn mesh_for(&mut self, hash: IrHash, slot: &Slot) -> Result<Arc<Mesh>, String> {
-        if let Some(m) = self.meshes.get(&hash) {
-            return Ok(Arc::clone(m));
+        fn mesh_for(&mut self, hash: IrHash, slot: &Slot) -> Result<Arc<Mesh>, String> {
+            if let Some(m) = self.meshes.get(&hash) {
+                return Ok(Arc::clone(m));
+            }
+            let m = match slot {
+                Slot::Mesh(m) => Arc::clone(m),
+                Slot::Solid(h) => Arc::new(self.wasm.export_mesh(*h)?),
+            };
+            self.meshes.insert(hash, Arc::clone(&m));
+            Ok(m)
         }
-        let m = match slot {
-            Slot::Mesh(m) => Arc::clone(m),
-            Slot::Solid(h) => Arc::new(self.wasm.export_mesh(*h)?),
-        };
-        self.meshes.insert(hash, Arc::clone(&m));
-        Ok(m)
-    }
 
     /// Operazione n-aria: prima Manifold (se tutti gli operandi sono handle), altrimenti BSP.
     fn combine<M, F>(
@@ -240,9 +225,43 @@ impl ManifoldKernel {
                     } => tessellate_torus(*major_r, *minor_r, *major_segments, *minor_segments),
                     _ => unreachable!(),
                 };
-                // Manifold importa per indici: i vertici coincidenti (es. l'apice di un cono,
-                // con r_top = 0) vanno saldati, altrimenti la mesh risulta aperta.
                 mesh.weld_vertices(1e-9);
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
+            IrOp::Extrude {
+                profile,
+                height,
+                twist_rad,
+                scale_top,
+            } => {
+                let region = forma_kernel::region::realize_region(arena, *profile)?;
+                let mesh =
+                    forma_kernel::sweep::extrude_region(&region, *height, *twist_rad, *scale_top)?;
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
+            IrOp::Revolve {
+                profile,
+                angle_rad,
+                segments,
+            } => {
+                let region = forma_kernel::region::realize_region(arena, *profile)?;
+                let mesh = forma_kernel::sweep::revolve_region(&region, *angle_rad, *segments)?;
                 self.conversions += 1;
                 match self.wasm.import_mesh(&mesh) {
                     Ok(h) => Slot::Solid(h),
@@ -316,8 +335,6 @@ impl ManifoldKernel {
                 let base_box = self.bounds.bounds(arena, *base)?;
                 let mut ids = vec![*base];
                 for &sid in subtract {
-                    // Stessa potatura del kernel BSP: un taglio fuori dal bbox (limite superiore)
-                    // della base non può intersecarla. Gli errori di validazione restano identici.
                     let sb = self.bounds.bounds(arena, sid)?;
                     let touches = matches!(
                         (base_box, sb),
@@ -328,7 +345,6 @@ impl ManifoldKernel {
                     }
                 }
                 if ids.len() == 1 {
-                    // Differenza no-op: stesso handle della base, nessun lavoro.
                     self.eval(arena, *base)?
                 } else {
                     self.combine(
@@ -350,7 +366,6 @@ impl ManifoldKernel {
 
 impl Drop for ManifoldKernel {
     fn drop(&mut self) {
-        // Handle condivisi (es. differenza no-op = handle della base): si cancellano una volta.
         let mut hs: Vec<Handle> = self
             .slots
             .values()
@@ -406,6 +421,7 @@ mod tests {
     use super::*;
     use forma_ir::Mat4;
     use forma_kernel::FallbackMeshKernel;
+    use forma_kernel::shape2::Region;
 
     fn drilled_plate(arena: &mut IrArena, nx: usize, ny: usize, far: usize) -> NodeId {
         let plate = arena.box3(10.0 * nx as f64 + 10.0, 10.0 * ny as f64 + 10.0, 5.0, true);
@@ -466,7 +482,6 @@ mod tests {
         let mut k = ManifoldKernel::new().expect("wasm");
         let m = k.evaluate(&arena, root).expect("manifold");
         assert!(m.check_manifold().is_closed_manifold);
-        // piastra forata 9265.248 + 3 rialzi (16-gon r=2, h=4: 48.99 ciascuno)
         assert!(
             (m.volume_mm3() - 9412.198).abs() < 1e-2,
             "{}",
@@ -538,13 +553,47 @@ mod tests {
 
     #[test]
     fn cone_imports_without_fallback() {
-        // r_top = 0: l'apice ha vertici coincidenti nella tassellazione; senza saldatura Manifold
-        // rifiuterebbe la mesh (NotManifold) e si andrebbe in fallback.
         let mut arena = IrArena::new();
         let cone = arena.cylinder(2.0, 0.0, 5.0, 16, false);
         let mut k = ManifoldKernel::new().expect("wasm");
         let m = k.evaluate(&arena, cone).expect("cone");
         assert_eq!(k.stats().fallback_ops, 0);
         assert!(m.volume_mm3() > 0.0);
+    }
+
+    #[test]
+    fn extrude_and_revolve_with_hole_match_fallback_without_fallback_ops() {
+        let mut arena = IrArena::new();
+        let outer = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        let hole = vec![[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0]];
+        let reg = Region::polygon(&outer, &[hole]).unwrap();
+        let prof = arena.shape2(reg);
+        let ext = arena.intern(IrOp::Extrude {
+            profile: prof,
+            height: 6.0,
+            twist_rad: 0.0,
+            scale_top: [1.0, 1.0],
+        });
+
+        let rev_reg =
+            Region::polygon(&[[2.0, 0.0], [8.0, 0.0], [8.0, 6.0], [2.0, 6.0]], &[]).unwrap();
+        let rev_prof = arena.shape2(rev_reg);
+        let rev = arena.intern(IrOp::Revolve {
+            profile: rev_prof,
+            angle_rad: std::f64::consts::TAU,
+            segments: 64,
+        });
+
+        let mut k = ManifoldKernel::new().expect("wasm");
+        let mut f = FallbackMeshKernel::new();
+
+        for node in [ext, rev] {
+            let km = k.evaluate(&arena, node).expect("manifold sweep");
+            let fm = f.evaluate(&arena, node).expect("fallback sweep");
+            assert!(km.check_manifold().is_closed_manifold);
+            assert!((km.volume_mm3() - fm.volume_mm3()).abs() < 1e-3);
+            assert_eq!(km.aabb(), fm.aabb());
+        }
+        assert_eq!(k.stats().fallback_ops, 0);
     }
 }

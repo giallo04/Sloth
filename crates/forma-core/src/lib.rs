@@ -680,12 +680,23 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             peak_triangles,
         },
     };
-
+    // E9910 = builtin dichiarato ma non implementato: bug del compilatore, exit 70.
+    let exit_code = if diag_report
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "FRM-E9910")
+    {
+        70
+    } else if has_err {
+        1
+    } else {
+        0
+    };
     BuildOutput {
         diagnostic_report: diag_report,
         project_report,
         stl_files,
-        exit_code: if has_err { 1 } else { 0 },
+        exit_code,
     }
 }
 

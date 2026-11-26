@@ -187,9 +187,27 @@ impl<'a> TypeChecker<'a> {
                     let got = self.check_expr(default);
                     self.expect_type(&expected, &got, default);
                     if let Some(r) = range {
-                        let rt = self.check_expr(&r.expr);
-                        if !matches!(rt, Ty::Range | Ty::List(_) | Ty::Error) {
-                            self.err("E4010", "parameter range must be `a..=b` or a list", r.span);
+                        match &r.expr.kind {
+                            // `a..=b`: gli estremi hanno il tipo dichiarato del param
+                            // (Length, Angle, Int, ...), non per forza `Int`.
+                            ExprKind::Range { start, end, .. } => {
+                                let st = self.check_expr(start);
+                                self.expect_type(&expected, &st, start);
+                                let et = self.check_expr(end);
+                                self.expect_type(&expected, &et, end);
+                            }
+                            // Lista di valori ammessi: ogni elemento ha il tipo del param.
+                            _ => match self.check_expr(&r.expr) {
+                                Ty::List(inner) => {
+                                    self.expect_type(&expected, &inner, &r.expr);
+                                }
+                                Ty::Error => {}
+                                _ => self.err(
+                                    "E4010",
+                                    "parameter range must be `a..=b` or a list",
+                                    r.span,
+                                ),
+                            },
                         }
                         if let Some(st) = &r.step {
                             let st_ty = self.check_expr(st);

@@ -1095,7 +1095,7 @@ pub fn call_builtin(
             let arg = get_arg(args, 0, "x").ok_or("missing `x`")?;
             let v = arg.as_f64().ok_or("non-numeric `x`")?;
             if v < 0.0 {
-                return Err("`sqrt` of negative number (E5103)".into());
+                return Err("E5103: `sqrt` of negative number".into());
             }
             let dim = arg
                 .as_dim()
@@ -1158,7 +1158,7 @@ pub fn call_builtin(
             let lo = req_f64(args, 1, "lo")?;
             let hi = req_f64(args, 2, "hi")?;
             if lo > hi {
-                return Err("`clamp` requires `lo <= hi` (E5103)".into());
+                return Err("E5103: `clamp` requires `lo <= hi`".into());
             }
             Ok(Value::from_dim(
                 x.as_f64().ok_or("bad `x`")?.clamp(lo, hi),
@@ -1175,6 +1175,11 @@ pub fn call_builtin(
         "str" => Ok(Value::Str(
             get_arg(args, 0, "x").ok_or("missing `x`")?.to_string(),
         )),
-        other => Err(format!("builtin `{other}` not yet implemented in runtime")),
+        other => match crate::core_fns::call_core(other, args) {
+            Some(result) => result,
+            None => Err(format!(
+                "E9910: builtin `{other}` not yet implemented in runtime"
+            )),
+        },
     }
 }

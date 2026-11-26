@@ -1,8 +1,11 @@
 //! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08 / M-20).
 
+mod core_fns;
 pub mod features;
 pub mod kernel_factory;
 pub mod stdlib;
+#[cfg(test)]
+mod sync_test;
 pub mod value;
 use forma_diag::{Diagnostic, SourceFile};
 use forma_ir::{IrArena, IrArtifact, NodeId};
@@ -1193,7 +1196,8 @@ impl<'a> Evaluator<'a> {
                     tolerances: &mut self.tolerances,
                 };
                 call_builtin(name, &eval_args, &mut ctx).map_err(|msg| {
-                    self.err("E5310", msg, span);
+                    let (code, text) = split_error_code(&msg);
+                    self.err(code, text, span);
                 })
             }
             Value::Fn(func) => self.call_user_fn(&func, &eval_args, span),
@@ -1506,5 +1510,14 @@ impl<'a> Evaluator<'a> {
             }
             BinaryOp::And | BinaryOp::Or => unreachable!(),
         }
+    }
+}
+/// Se `msg` inizia con `Exxxx: ` restituisce (codice, testo); altrimenti `E5310`.
+fn split_error_code(msg: &str) -> (&str, &str) {
+    let b = msg.as_bytes();
+    if b.len() >= 7 && b[0] == b'E' && b[1..5].iter().all(u8::is_ascii_digit) && &b[5..7] == b": " {
+        (&msg[..5], &msg[7..])
+    } else {
+        ("E5310", msg)
     }
 }

@@ -69,6 +69,7 @@ pub fn translated_codes_it() -> &'static [&'static str] {
         "FRM-W3001",
         "FRM-W5201",
         "FRM-W5401",
+        "FRM-E9910",
     ]
 }
 
@@ -88,6 +89,10 @@ fn lookup_it(code: &str) -> (Option<&'static str>, Option<&'static str>) {
         "FRM-W2001" => (
             Some("commento di documentazione `///` senza item successivo"),
             None,
+        ),
+        "FRM-E9910" => (
+            Some("funzione della libreria standard non ancora implementata nel runtime"),
+            Some("è un limite del compilatore, non del modello: vedi STATUS.md (M-25)"),
         ),
         "FRM-W3001" => (
             Some("il nome ombreggia un nome di primo livello o della prelude"),

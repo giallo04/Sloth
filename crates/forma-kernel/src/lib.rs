@@ -2,6 +2,7 @@
 
 pub mod bounds;
 pub mod csg;
+pub mod measure;
 pub mod mesh;
 pub mod primitives;
 pub mod region;

@@ -183,9 +183,31 @@ fn slot(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     Ok(Value::Solid(SolidVal::void(node)))
 }
 
-/// `pocket(size, depth)`: tasca rettangolare centrata in XY (nessuna compensazione foro).
+/// `pocket(size, depth)`: tasca centrata in XY (nessuna compensazione foro).
+/// `size` può essere `Vec2`/`Vec3`/`Length` (tasca rettangolare) oppure una `Shape2`
+/// (tasca con profilo arbitrario, estrusa verso il basso di `depth`).
 fn pocket(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let size_arg = get_arg(args, 0, "size").ok_or("missing `size` in `pocket`")?;
+
+    // Profilo arbitrario: `pocket(circle(d: 14mm), depth: 1.5mm)`.
+    if let Value::Shape2(profile) = size_arg {
+        let depth = req_f64(args, 1, "depth")?;
+        if depth <= 0.0 {
+            return Err("`pocket` dimensions must be > 0".into());
+        }
+        let ext = ctx.arena.intern(IrOp::Extrude {
+            profile: *profile,
+            height: depth + EPS,
+            twist_rad: 0.0,
+            scale_top: [1.0, 1.0],
+        });
+        // Stesso intervallo Z del ramo rettangolare: da -depth a +EPS.
+        let node = ctx
+            .arena
+            .transform(ext, Mat4::translation(0.0, 0.0, -depth));
+        return Ok(Value::Solid(SolidVal::void(node)));
+    }
+
     let (sx, sy) = if let Some(v) = size_arg.as_vec2() {
         (v[0], v[1])
     } else if let Some(v) = size_arg.as_vec3() {
@@ -193,7 +215,7 @@ fn pocket(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> 
     } else if let Some(s) = size_arg.as_f64() {
         (s, s)
     } else {
-        return Err("`pocket` `size` must be `Vec2` or `Length`".into());
+        return Err("`pocket` `size` must be `Vec2`, `Length` or `Shape2`".into());
     };
     let depth = req_f64(args, 1, "depth")?;
     if sx <= 0.0 || sy <= 0.0 || depth <= 0.0 {

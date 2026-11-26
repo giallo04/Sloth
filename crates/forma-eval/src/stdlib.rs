@@ -200,7 +200,7 @@ pub(crate) fn resolve_fit_gap(args: &[EvalArg], proc: &ProcessParams) -> Result<
 }
 
 /// Calcola l'allineamento di una primitiva centrata nell'origine (§6.6).
-fn align_offset(size: [f64; 3], align: &str) -> Result<[f64; 3], String> {
+pub(crate) fn align_offset(size: [f64; 3], align: &str) -> Result<[f64; 3], String> {
     let mut off = [0.0, 0.0, 0.0];
     let mut seen_x = false;
     let mut seen_y = false;
@@ -1387,6 +1387,9 @@ pub fn call_builtin(
             get_arg(args, 0, "x").ok_or("missing `x`")?.to_string(),
         )),
         other => {
+            if let Some(result) = crate::solid_fns::call_solid_ext(other, args, ctx) {
+                return result;
+            }
             if let Some(result) = crate::shape2_fns::call_shape2(other, args, ctx) {
                 return result;
             }

@@ -10,22 +10,7 @@ use forma_resolve::builtins::{
 
 /// Lista chiusa dei builtin dichiarati ma ancora mancanti nel runtime (M-25).
 /// Svuotare una voce alla volta man mano che vengono implementati; aggiungere non è permesso.
-const UNIMPLEMENTED: &[&str] = &[
-    "mesh",
-    "trim",
-    "project",
-    "rounded_box",
-    "chamfer_box",
-    "center_of_mass",
-    "min_distance",
-    "overlap_volume",
-    "no_overlap",
-    "contains",
-    "component_count",
-    "text",
-    "text2d",
-    "text_cut",
-];
+const UNIMPLEMENTED: &[&str] = &["mesh", "text", "text2d", "text_cut"];
 
 fn all_declared() -> Vec<&'static str> {
     PRELUDE_BUILTINS

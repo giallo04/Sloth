@@ -295,6 +295,20 @@ impl Value {
         }
     }
 
+    /// Dimensione di un vettore (`Vec2`/`Vec3`, o lista di 2-3 numeri); `None` negli altri casi.
+    pub fn vec_dim(&self) -> Option<Dim> {
+        match self {
+            Value::Vec2(_, d) | Value::Vec3(_, d) => Some(*d),
+            Value::List(items)
+                if (items.len() == 2 || items.len() == 3)
+                    && items.iter().all(|v| v.as_f64().is_some()) =>
+            {
+                Some(literal_dim(items))
+            }
+            _ => None,
+        }
+    }
+
     pub fn as_vec3(&self) -> Option<[f64; 3]> {
         match self {
             Value::Vec3(v, _) => Some(*v),
@@ -303,6 +317,35 @@ impl Value {
             }
             _ => None,
         }
+    }
+}
+
+/// Dimensione di un letterale vettoriale: quella comune degli elementi con dimensione
+/// (gli elementi adimensionali, p.es. lo zero, sono tollerati); tutti adimensionali -> `NUM`;
+/// dimensioni in conflitto -> `LENGTH` (comportamento storico).
+pub fn literal_dim(items: &[Value]) -> Dim {
+    let mut found: Option<Dim> = None;
+    for it in items {
+        let d = it.as_dim().unwrap_or(Dim::NUM);
+        if d == Dim::NUM {
+            continue;
+        }
+        match found {
+            None => found = Some(d),
+            Some(f) if f == d => {}
+            Some(_) => return Dim::LENGTH,
+        }
+    }
+    found.unwrap_or(Dim::NUM)
+}
+
+fn dim_suffix(d: Dim) -> String {
+    if d == Dim::NUM {
+        String::new()
+    } else if d == Dim::LENGTH {
+        "mm".to_string()
+    } else {
+        format!("<{d}>")
     }
 }
 
@@ -339,8 +382,14 @@ impl fmt::Display for Value {
                 "BBox(size: [{:.3}mm, {:.3}mm, {:.3}mm])",
                 b.size[0], b.size[1], b.size[2]
             ),
-            Value::Vec2([x, y], _) => write!(f, "[{x}mm, {y}mm]"),
-            Value::Vec3([x, y, z], _) => write!(f, "[{x}mm, {y}mm, {z}mm]"),
+            Value::Vec2([x, y], d) => {
+                let u = dim_suffix(*d);
+                write!(f, "[{x}{u}, {y}{u}]")
+            }
+            Value::Vec3([x, y, z], d) => {
+                let u = dim_suffix(*d);
+                write!(f, "[{x}{u}, {y}{u}, {z}{u}]")
+            }
             Value::List(items) => {
                 write!(f, "[")?;
                 for (i, it) in items.iter().enumerate() {
@@ -556,4 +605,56 @@ pub fn compute_attach_mat4(
     let off_mat = Mat4::translation(world_offset[0], world_offset[1], world_offset[2]);
 
     mat4_mul(&off_mat, &mat4_mul(&spin_mat, &base_mat))
+}
+
+#[cfg(test)]
+mod vec_dim_tests {
+    use super::*;
+
+    fn len(v: f64) -> Value {
+        Value::Qty {
+            value: v,
+            dim: Dim::LENGTH,
+        }
+    }
+
+    #[test]
+    fn literal_dim_rules() {
+        assert_eq!(literal_dim(&[Value::Num(1.0), Value::Num(2.0)]), Dim::NUM);
+        assert_eq!(literal_dim(&[len(1.0), Value::Num(0.0)]), Dim::LENGTH);
+        assert_eq!(
+            literal_dim(&[
+                Value::from_dim(1.0, Dim::AREA),
+                Value::from_dim(2.0, Dim::AREA)
+            ]),
+            Dim::AREA
+        );
+        assert_eq!(
+            literal_dim(&[len(1.0), Value::from_dim(2.0, Dim::AREA)]),
+            Dim::LENGTH,
+            "conflitto: ricade su LENGTH"
+        );
+    }
+
+    #[test]
+    fn vec_dim_reads_dimension() {
+        assert_eq!(
+            Value::Vec2([1.0, 2.0], Dim::AREA).vec_dim(),
+            Some(Dim::AREA)
+        );
+        assert_eq!(
+            Value::Vec3([1.0, 2.0, 3.0], Dim::NUM).vec_dim(),
+            Some(Dim::NUM)
+        );
+        assert_eq!(Value::Num(1.0).vec_dim(), None);
+    }
+
+    #[test]
+    fn display_uses_unit() {
+        assert_eq!(
+            format!("{}", Value::Vec2([1.0, 2.0], Dim::LENGTH)),
+            "[1mm, 2mm]"
+        );
+        assert_eq!(format!("{}", Value::Vec2([1.0, 2.0], Dim::NUM)), "[1, 2]");
+    }
 }

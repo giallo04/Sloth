@@ -1274,18 +1274,27 @@ pub fn call_builtin(
         }
 
         // --- std::core math & vettori ---
-        "vec2" => Ok(Value::Vec2(
-            [req_f64(args, 0, "x")?, req_f64(args, 1, "y")?],
-            Dim::LENGTH,
-        )),
-        "vec3" => Ok(Value::Vec3(
-            [
+        "vec2" => {
+            let (x, y) = (req_f64(args, 0, "x")?, req_f64(args, 1, "y")?);
+            let dim = crate::value::literal_dim(&[
+                get_arg(args, 0, "x").cloned().unwrap_or(Value::Num(0.0)),
+                get_arg(args, 1, "y").cloned().unwrap_or(Value::Num(0.0)),
+            ]);
+            Ok(Value::Vec2([x, y], dim))
+        }
+        "vec3" => {
+            let (x, y, z) = (
                 req_f64(args, 0, "x")?,
                 req_f64(args, 1, "y")?,
                 req_f64(args, 2, "z")?,
-            ],
-            Dim::LENGTH,
-        )),
+            );
+            let dim = crate::value::literal_dim(&[
+                get_arg(args, 0, "x").cloned().unwrap_or(Value::Num(0.0)),
+                get_arg(args, 1, "y").cloned().unwrap_or(Value::Num(0.0)),
+                get_arg(args, 2, "z").cloned().unwrap_or(Value::Num(0.0)),
+            ]);
+            Ok(Value::Vec3([x, y, z], dim))
+        }
         "sin" => Ok(Value::Num(req_f64(args, 0, "a")?.sin())),
         "cos" => Ok(Value::Num(req_f64(args, 0, "a")?.cos())),
         "tan" => Ok(Value::Num(req_f64(args, 0, "a")?.tan())),

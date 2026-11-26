@@ -89,14 +89,6 @@ fn vec_arg(args: &[EvalArg], pos: usize, name: &str) -> Result<Vec<f64>, String>
         .ok_or_else(|| format!("argument `{name}` must be a Vec2 or Vec3"))
 }
 
-fn vec_value(v: Vec<f64>) -> Value {
-    if v.len() == 2 {
-        Value::Vec2([v[0], v[1]], forma_units::Dim::LENGTH)
-    } else {
-        Value::Vec3([v[0], v[1], v[2]], forma_units::Dim::LENGTH)
-    }
-}
-
 fn vec_pair(args: &[EvalArg]) -> Result<(Vec<f64>, Vec<f64>), String> {
     let a = vec_arg(args, 0, "a")?;
     let b = vec_arg(args, 1, "b")?;
@@ -315,14 +307,34 @@ fn rand(args: &[EvalArg]) -> Result<Value, String> {
 }
 
 // ---------- vettori ----------
-// NB: `Value::Vec2/Vec3` non portano la dimensione: dot/norm/distance
-// restituiscono `Num` (vedi nota nella risposta).
+// Value::Vec2/Vec3 portano la dimensione: dot = prodotto delle dimensioni,\n// norm/distance = dimensione del vettore, normalize = adimensionale.
+
+/// Dimensione di un argomento vettoriale (`NUM` se non Ã¨ un vettore).
+fn arg_vec_dim(args: &[EvalArg], pos: usize, name: &str) -> Dim {
+    get_arg(args, pos, name)
+        .and_then(Value::vec_dim)
+        .unwrap_or(Dim::NUM)
+}
+
+/// Dimensione comune di due vettori: un operando adimensionale (p.es. `[0, 0]`) cede
+/// all'altro; due dimensioni diverse e non nulle sono un errore `E4001`.
+fn common_vec_dim(a: Dim, b: Dim, what: &str) -> Result<Dim, String> {
+    if a == Dim::NUM {
+        Ok(b)
+    } else if b == Dim::NUM || a == b {
+        Ok(a)
+    } else {
+        Err(coded("E4001", format!("dimension mismatch in `{what}`")))
+    }
+}
 
 fn dot(args: &[EvalArg]) -> Result<Value, String> {
     let (a, b) = vec_pair(args)?;
-    Ok(Value::Num(dot_raw(&a, &b)))
+    let dim = arg_vec_dim(args, 0, "a")
+        .checked_mul(arg_vec_dim(args, 1, "b"))
+        .map_err(|_| coded("E4003", "dimension exponent out of range"))?;
+    Ok(Value::from_dim(dot_raw(&a, &b), dim))
 }
-
 fn cross(args: &[EvalArg]) -> Result<Value, String> {
     let (Some(a), Some(b)) = (
         get_arg(args, 0, "a").and_then(Value::as_vec3),
@@ -342,24 +354,32 @@ fn cross(args: &[EvalArg]) -> Result<Value, String> {
 
 fn norm(args: &[EvalArg]) -> Result<Value, String> {
     let v = vec_arg(args, 0, "v")?;
-    Ok(Value::Num(norm_raw(&v)))
+    Ok(Value::from_dim(norm_raw(&v), arg_vec_dim(args, 0, "v")))
 }
-
 fn normalize(args: &[EvalArg]) -> Result<Value, String> {
     let v = vec_arg(args, 0, "v")?;
     let n = norm_raw(&v);
     if n == 0.0 {
         return Err(coded("E5103", "`normalize` of a zero vector"));
     }
-    Ok(vec_value(v.iter().map(|x| x / n).collect()))
+    let u: Vec<f64> = v.iter().map(|x| x / n).collect();
+    // il versore e' adimensionale
+    Ok(if u.len() == 2 {
+        Value::Vec2([u[0], u[1]], Dim::NUM)
+    } else {
+        Value::Vec3([u[0], u[1], u[2]], Dim::NUM)
+    })
 }
-
 fn distance(args: &[EvalArg]) -> Result<Value, String> {
     let (a, b) = vec_pair(args)?;
+    let dim = common_vec_dim(
+        arg_vec_dim(args, 0, "a"),
+        arg_vec_dim(args, 1, "b"),
+        "distance",
+    )?;
     let d: Vec<f64> = a.iter().zip(&b).map(|(x, y)| x - y).collect();
-    Ok(Value::Num(norm_raw(&d)))
+    Ok(Value::from_dim(norm_raw(&d), dim))
 }
-
 fn angle_between(args: &[EvalArg]) -> Result<Value, String> {
     let (a, b) = vec_pair(args)?;
     let (na, nb) = (norm_raw(&a), norm_raw(&b));
@@ -603,5 +623,94 @@ mod tests {
         let ang = call("angle_between", vec![x, y]).unwrap();
         assert_eq!(ang.as_dim(), Some(Dim::ANGLE));
         assert!((ang.as_f64().unwrap() - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod vec_dim_fn_tests {
+    use super::*;
+
+    fn arg(v: Value) -> EvalArg {
+        EvalArg {
+            name: None,
+            value: v,
+        }
+    }
+    fn call(name: &str, vs: Vec<Value>) -> Result<Value, String> {
+        let args: Vec<EvalArg> = vs.into_iter().map(arg).collect();
+        call_core(name, &args).expect("builtin handled")
+    }
+    fn dim_of(v: Result<Value, String>) -> Dim {
+        v.unwrap().as_dim().unwrap_or(Dim::NUM)
+    }
+
+    #[test]
+    fn dot_multiplies_dimensions() {
+        let a = Value::Vec3([1.0, 2.0, 3.0], Dim::LENGTH);
+        let b = Value::Vec3([4.0, 5.0, 6.0], Dim::LENGTH);
+        let r = call("dot", vec![a, b]).unwrap();
+        assert_eq!(r.as_f64().unwrap(), 32.0);
+        assert_eq!(r.as_dim(), Some(Dim::AREA));
+        let n = call(
+            "dot",
+            vec![
+                Value::Vec2([1.0, 2.0], Dim::NUM),
+                Value::Vec2([3.0, 4.0], Dim::NUM),
+            ],
+        );
+        assert_eq!(dim_of(n), Dim::NUM);
+    }
+
+    #[test]
+    fn norm_and_distance_keep_dimension() {
+        assert_eq!(
+            dim_of(call("norm", vec![Value::Vec2([3.0, 4.0], Dim::LENGTH)])),
+            Dim::LENGTH
+        );
+        assert_eq!(
+            dim_of(call("norm", vec![Value::Vec2([3.0, 4.0], Dim::NUM)])),
+            Dim::NUM
+        );
+        let d = call(
+            "distance",
+            vec![
+                Value::Vec2([0.0, 0.0], Dim::LENGTH),
+                Value::Vec2([3.0, 4.0], Dim::LENGTH),
+            ],
+        )
+        .unwrap();
+        assert_eq!(d.as_f64().unwrap(), 5.0);
+        assert_eq!(d.as_dim(), Some(Dim::LENGTH));
+    }
+
+    #[test]
+    fn distance_tolerates_dimensionless_operand_but_rejects_conflict() {
+        let ok = call(
+            "distance",
+            vec![
+                Value::Vec2([0.0, 0.0], Dim::NUM),
+                Value::Vec2([3.0, 4.0], Dim::LENGTH),
+            ],
+        );
+        assert_eq!(dim_of(ok), Dim::LENGTH);
+        let err = call(
+            "distance",
+            vec![
+                Value::Vec2([0.0, 0.0], Dim::AREA),
+                Value::Vec2([3.0, 4.0], Dim::LENGTH),
+            ],
+        );
+        assert!(err.unwrap_err().starts_with("E4001"));
+    }
+
+    #[test]
+    fn normalize_is_dimensionless() {
+        match call("normalize", vec![Value::Vec2([3.0, 4.0], Dim::LENGTH)]).unwrap() {
+            Value::Vec2(v, d) => {
+                assert_eq!(d, Dim::NUM);
+                assert!((v[0] - 0.6).abs() < 1e-12 && (v[1] - 0.8).abs() < 1e-12);
+            }
+            other => panic!("atteso Vec2, ottenuto {other:?}"),
+        }
     }
 }

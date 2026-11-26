@@ -24,6 +24,8 @@ pub const MAX_COORD_MM: f64 = 1.0e6;
 /// Punto sulla griglia intera.
 pub type IPoint = [i64; 2];
 
+pub mod boolean;
+
 /// Errori di costruzione e validazione.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shape2Error {

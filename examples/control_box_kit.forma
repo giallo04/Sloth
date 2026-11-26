@@ -43,7 +43,7 @@ assume "Nessun connettore: un solo passacavo posteriore da 9 mm";
 expect wall >= 2mm, "pareti sotto 2 mm: la scatola risulta flessibile";
 
 fn shell() -> { base: Solid, lid: Solid, lid_closed: Solid } {
-    box_with_lid(inner: cavity, wall: wall, corner_r: 4mm, lip_height: lip, fit: "slide")
+    box_with_lid(inner: cavity, wall: wall, lip_h: lip)
 }
 
 // -----------------------------------------------------------------------------
@@ -73,8 +73,8 @@ part Base {
         .move([0mm, outer.y / 2 + 0.5mm, wall + 12mm]);
 
     // Orecchia di fissaggio con foro M3 svasato, specchiata sui due lati.
-    let ear = extrude(rect([18mm, 12mm], r: 3mm), h: wall)
-        - screw_hole("M3", depth: wall + 1mm, kind: "countersunk").move([0mm, 0mm, wall]);
+    let ear = extrude(round2(rect([18mm, 12mm]), r: 3mm), h: wall)
+        - screw_hole("M3", depth: wall + 1mm, head: "countersink").move([0mm, 0mm, wall]);
     let ears = symmetric(ear.move([outer.x / 2 + 4mm, 0mm, 0mm]), "x");
 
     sh.base + posts + ears - vents - gland
@@ -119,7 +119,6 @@ part Knob(r_base: Length = 14mm, r_top: Length = 10mm, h: Length = 16mm) {
     let shaft = pocket(
         intersection([circle(d: 6mm), rect([6mm, 5.4mm])]),
         depth: 8mm,
-        fit: "snug",
     ).rotate([180deg, 0deg, 0deg]);
 
     blank - grooves - shaft

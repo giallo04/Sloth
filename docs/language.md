@@ -1,8 +1,8 @@
-# Forma: guida rapida (bozza v1.2)
+# Forma: guida rapida (bozza v1.4)
 
 > **Fonte:** solo codice e test attuali (AST, token, parser, evaluator, `forma-units`, diagnostici, CLI, esempi `arduino_enclosure.forma` e `control_box_kit.forma`). Il README e la spec precedente non sono usati.
 > Le forme non confermate sono in fondo («Da verificare»). `control_box_kit.forma` è ancora in verifica (esce con codice 1): ne uso la **sintassi**, non la garanzia che compili.
-> Novità rispetto alla v1.1: controllo di versione confermato; `screw_hole` usa `head:` (non `kind:`); default di `align` in `grid_pattern`; firme confermate di `ellipse`, `ngon`, `slot2d`, `round2`, `offset`, `trim`, `project`, `slice`, `rotate_about`, `attach`, `with_anchor`, `to_frame`, `counterbore`, `countersink`, `pocket`, `rib`; token di allineamento e ancore.
+> Novità rispetto alla v1.3: operatori su solidi, profili, liste e quantità; firme di `hole`, `drill`, `cut_at`, `standoff`, `tol`; `rotate` su solido; elenco completo dei campi di `process`; **ogni errore di builtin senza prefisso compare come `FRM-E5310`**.
 
 ## 1. Forma di un file
 
@@ -41,7 +41,7 @@ Regole del parser (confermate):
 
 ### Versione
 
-La riga `forma MAJOR.MINOR;` è obbligatoria (senza: `FRM-E2001`, con suggerimento e fix automatico che inserisce `forma 1.0;`). Il compilatore supporta la versione `1.2`: è accettato `MAJOR = 1` con `MINOR` da 0 a 2 (`1.0`, `1.1`, `1.2`). `1.3` o `2.0` danno errore di «incompatible pragma version». Negli esempi si usa `forma 1.2;`.
+La riga `forma MAJOR.MINOR;` è obbligatoria (senza: `FRM-E2001`, con suggerimento e fix automatico che inserisce `forma 1.0;`). Il compilatore supporta la versione `1.2`: è accettato `MAJOR = 1` con `MINOR` da 0 a 2 (`1.0`, `1.1`, `1.2`). `1.3` o `2.0` danno `FRM-E2001` «incompatible pragma version» (senza `help`). Negli esempi si usa `forma 1.2;`.
 
 ## 2. Lessico
 
@@ -73,9 +73,9 @@ Sommare lunghezze e angoli non compila. Il letterale intero `0` vale zero in qua
 
 `assume`, `expect` e `assert` sono ammessi anche a primo livello.
 
-**`print`:** campi ammessi e valori: `orient` (`auto`, `as-modeled` oppure un `Vec3` che indica la direzione «su»; altrimenti `FRM-E4010`/`FRM-E4013`), `supports` (`"allow"` | `"forbid"`), `bodies` (`"single"` | `"multiple"`), `material` (testo), `layer`, `min_wall`, `max_bridge` (lunghezze), `overhang` (angolo). Un campo sconosciuto è **ignorato con avviso** `FRM-W5301`.
+**`print`:** campi ammessi e valori: `orient` (`auto`, `as-modeled` oppure un `Vec3` che indica la direzione «su»; altrimenti `FRM-E4010`/`FRM-E4013`), `supports` (`"allow"` | `"forbid"`), `bodies` (`"single"` | `"multiple"`), `material` (testo), `layer`, `min_wall`, `max_bridge` (lunghezze), `overhang` (angolo). Un campo sconosciuto è **ignorato con avviso** `FRM-W5301`. `print` è ammesso solo direttamente nel corpo di una `part` (altrimenti `FRM-E2040`) e **al massimo uno per `part`** (altrimenti `FRM-E2041`).
 
-**`process { … }` (blocco di file):** il codice legge `material` (sceglie il profilo base; il confronto ignora maiuscole/minuscole), `printer`, `quality`. Stampanti riconosciute (elenco parziale): `bambu-a1-mini` (volume 180×180×180 mm); `bambu-a1`, `bambu-p1p`, `bambu-p1s`, `bambu-p2s`, `bambu-x1c`, `bambu-x1e`, `generic-256` (256×256×256 mm). **Una stampante o un materiale sconosciuti ricadono sui valori generici, senza errore.**
+**`process { … }` (blocco di file):** campi letti: `material`, `printer`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume` (`Vec3`), `overhang` (angolo), `max_bridge`, `min_wall`, `supports` (`"forbid"` o altro), `bodies` (`"multiple"` o altro). **Un campo sconosciuto dà l'avviso `FRM-W5301` ed è ignorato.** `material` seleziona il profilo base (confronto senza maiuscole): `pla`, `petg`, `abs`, `asa`, `tpu`, `generic`; **un materiale sconosciuto dà `FRM-W5301` e ricade su `pla`**. Stampanti con volume noto: `bambu-a1-mini` (180×180×180 mm); `bambu-a1`, `bambu-p1p`, `bambu-p1s`, `bambu-p2s`, `bambu-x1c`, `bambu-x1e`, `generic-256` (256³); `bambu-h2d`, `bambu-h2c` (300×320×325); `generic-220` (220×220×250). **Una stampante sconosciuta ricade su 256³ senza alcun avviso.**
 
 **`meta { … }`:** nel codice non risulta alcun riferimento ai campi `title`, `intent`, `author`: sono trattati come campi liberi, non letti.
 
@@ -101,10 +101,10 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 
 - Liste `[a, b, c]` (un `[x, y, z]` di lunghezze è un `Vec3`), record `{ chiave: valore }`, percorsi `a::b`, indici `v[0]`, campi `v.x`, `m3.tap_d`.
 - Chiamate con argomenti posizionali e/o **con nome**: `cylinder(h: 5mm, d: 4mm)`. Sintassi a metodo: `post.move([0mm, 0mm, 1mm])` passa `post` come primo argomento.
-- Solidi: `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`).
-- `if cond { … } else { … }` (anche `else if`): la condizione deve essere `Bool` (altrimenti `FRM-E4010`); senza `else` il valore è `Unit`. `for x in lista { … }` itera una lista, con filtro opzionale `where cond`. Intervalli `a..b` e `a..=b`. Anche un blocco `{ … }` è un'espressione.
+- Solidi: `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, con suggerimento di usare `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` il risultato perde le ancore, con `-` conserva quelle di `a`. Non esiste `*` o `/` tra solidi.
+- `if cond { … } else { … }` (anche `else if`): la condizione deve essere `Bool` (altrimenti `FRM-E4010`); senza `else` il valore è `Unit`. `for x in lista { … }` itera una lista o un intervallo (altro → `FRM-E4010`), con filtro opzionale `where cond` (un filtro non booleano vale «falso», senza errore). **Il valore del `for` è la lista dei valori del corpo, uno per iterazione non filtrata**; ogni iterazione ha il proprio ambito. Intervalli `a..b` e `a..=b`. Anche un blocco `{ … }` è un'espressione.
 - **`for` su `Vec2`/`Vec3`:** gli elementi arrivano **sempre come `Length`**, anche se il vettore contiene numeri puri.
-- Operatori binari disponibili: `+ - * / %`, `&& ||`, `== != < <= > >=`; unari `-` e `!`.
+- Operatori binari (letti in evaluator e type checker): `+` somma numeri e quantità **della stessa dimensione** (`Int`/`Num` si mescolano), concatena `Str`, unisce `Shape2`, somma `Vec2`/`Vec3` e concatena liste; `-` fa lo stesso senza stringhe e liste, e sottrae `Shape2`; `*` moltiplica numeri, quantità (la dimensione risultante è il prodotto: `Length * Length` è `Area`) e vettori per scalare; `/` divide numeri, quantità (anche fra quantità) e vettori per scalare; `&&` `||` richiedono `Bool` (`FRM-E4010`) e valutano a corto circuito. Operandi incompatibili → `FRM-E4001`; esponente di dimensione fuori intervallo → `FRM-E4003`. Operatori `%`, confronti e unari: non riletti, vedi «Da verificare».
 
 ## 6. Ruoli `body` e `void`
 
@@ -114,9 +114,9 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 
 > **Attenzione, confermato dal codice:**
 > 1. Un argomento **con nome sconosciuto non dà errore: viene ignorato in silenzio** (i builtin leggono solo i nomi che si aspettano). Esempi: `box_with_lid(corner_r: 4mm)` non fa nulla; `screw_hole(…, kind: "countersunk")` non fa nulla (il nome giusto è `head`). Anche gli argomenti posizionali in eccesso e i duplicati non danno errore (vince il primo).
-> 2. Molti parametri **opzionali con tipo sbagliato tornano al default senza errore** (si legge il valore, e se non ha il tipo atteso si usa il default). Esempio: un `lip_h` non numerico in `box_with_lid` vale 3 mm.
+> 2. Molti parametri **opzionali con tipo sbagliato tornano al default senza errore** (si legge il valore e, se non ha il tipo atteso, si usa il default). Esempio: un `lip_h` non numerico in `box_with_lid` vale 3 mm. Eccezione: `fit` (vedi sotto) dà errore se non è testo o lunghezza.
 > 3. Un argomento posizionale vale solo alla posizione prevista e solo se non ha nome; la posizione conta nella lista completa degli argomenti, quindi mescolare nominati e posizionali può lasciare scoperti i posizionali successivi. In caso di dubbio **usare sempre i nomi**.
-> 4. Gli errori dei builtin sono stringhe libere: alcune iniziano con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`), altre no.
+> 4. Gli errori dei builtin sono stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E4050`, `E5110`, `E5310`) quello è il codice del diagnostico; **se non inizia con un codice, il diagnostico esce comunque come `FRM-E5310`**, qualunque sia la causa (argomento mancante, tipo sbagliato, valore fuori intervallo). Con i builtin si legge il messaggio, non il codice.
 >
 > Usare solo i nomi elencati qui sotto.
 
@@ -124,7 +124,7 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 
 **Matematica:** `abs sign min max clamp sqrt pow sin cos tan asin acos atan atan2 floor ceil round round_to lerp`, costanti `PI`, `TAU`. **Liste:** `range`, `linspace`, `len`, `sum`, `reverse`, `slice(lista, a, b)` (sottolista; indici fuori intervallo → `E5110`); **altro:** `str`, `rand(seed, indice)` (deterministico, in [0, 1)). **Vettori:** `vec2 vec3 dot cross norm normalize distance angle_between`. Nota: `dot`, `norm`, `distance` restituiscono `Num`, non una grandezza con unità (limite noto, M-27).
 
-**Solidi:** `box(5mm)` o `box([x, y, z], align: "bottom")` · `cylinder(h:, d:)` · `sphere(d:)` · `torus(major_r:, minor_r:)` · `capsule(h:, d:)` · `polyhedron(vertici, triangoli)` · `rounded_box(size, r:)` · `chamfer_box(size, c:)`.
+**Solidi:** `box(size, align:)` con `size` = `Vec3` oppure `Length` (cubo); `cylinder(h, d)` con `d` o `r` (solo col nome `d2`/`r2` per il cono, altrimenti cilindro; `r2 = 0` dà un cono; `h > 0`, `r > 0`); `sphere(d)` o `sphere(r:)`; `torus(major_r, minor_r)` con `0 < minor_r < major_r`; `capsule(h, d)` con `h ≥ 2r`; `polyhedron(vertici, triangoli)`; `rounded_box(size, r:)`; `chamfer_box(size, c:)`. **Il secondo argomento posizionale di `cylinder` e `capsule` e il primo di `sphere` sono diametri: il raggio si passa solo col nome `r:`.** Passare insieme `d` e `r` è un errore. `cylinder`, `sphere`, `capsule` e `ellipse` accettano `segments:` (solo col nome, opzionale; di norma lo decide la tolleranza `sag`; minimo 3 per `cylinder`, 6 per `sphere`, 4 per `ellipse`). Dimensioni ≤ 0 → errore.
 
 **Allineamento (`align`).** Stringa di token separati da `-`: `center`; asse X `left` | `right`; asse Y `front` | `back`; asse Z `bottom` | `top`. Un token ripetuto sullo stesso asse o sconosciuto dà errore. Default: **`"bottom"`** per i solidi (base a z = 0, centrato in XY). `align` è posizionale in `box` (posizione 1) e `torus` (posizione 2); negli altri solidi si passa col nome.
 
@@ -132,7 +132,7 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 - `rect([w, h], align: "center", r:)`: `align` posizionale (posizione 1); per i profili 2D l'asse Y accetta `front`/`bottom` e `back`/`top`, quindi `align: "left-front"` è valido. Default `"center"`.
 - `circle(d:)` o `circle(r:)`.
 - `ellipse([a, b])`: **`a` e `b` sono le dimensioni totali** (diametri), i raggi sono la metà. Forma alternativa `ellipse(rx, ry)`: qui sono **raggi**. Opzionale `segments:` (intero, minimo 4). Raggi ≤ 0 → `E5310`.
-- `ngon(n, d:)` o `ngon(n, r:)`: `n ≥ 3`, primo vertice sull'asse +X. Con `circumscribed: true` il raggio indicato è quello del cerchio **inscritto** (il vertice è a `r / cos(π/n)`), altrimenti è quello del cerchio dei vertici. Default `false`.
+- `ngon(n, d:)` o `ngon(n, r:)`: `n ≥ 3`, primo vertice sull'asse +X. **Posizionalmente il secondo argomento è il diametro** (`ngon(6, 10mm)` ha diametro 10); il raggio solo con `r:`; `d` e `r` insieme → `E4050`. Con `circumscribed: true` il raggio indicato è quello del cerchio **inscritto** (il vertice è a `r / cos(π/n)`), altrimenti è quello dei vertici. Default `false`.
 - `polygon(punti, holes)`: `holes` è `List<List<Vec2<Length>>>`.
 - `slot2d(length, width, align: "center")`: `length` e `width` posizionali. Il lato maggiore decide l'orientamento (se `length ≥ width` è lungo X, altrimenti lungo Y); se sono uguali dà un cerchio.
 - `round2(profilo, r)`: arrotonda gli spigoli con doppio offset; `r > 0`, errore se troppo grande per la forma.
@@ -141,42 +141,43 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 - `extrude(profilo, h:, twist:, scale:)`: `h > 0`; `twist` (angolo) e `scale` (`Num` oppure `Vec2`, fattori > 0, applicato alla faccia superiore) si passano solo col nome. Il profilo è il parametro `profile`.
 - `revolve(forma)`.
 
-**Operazioni:** `union([…])`, `intersection([…])`, `hull([…])`, `move(s, by:)` o `s.move([…])`, `rotate([ax, ay, az])`, `symmetric(s, "x")`, `cutter(s)`.
+**Operazioni:** `union(lista)`, `intersection(lista)`, `hull(lista)`: l'argomento (`l`) è una **lista non vuota** di solidi (per `union` e `intersection` anche di profili; `hull` di profili dà `E4010`); il risultato non conserva ancore né impostazioni `print`. `move(s, by:)` o `s.move([…])`; `rotate(s, by:)` (su un solido `by` è un `Vec3` di tre angoli attorno a x, y, z); `symmetric(s, axis:)` con `axis` `"x"`, `"y"` o `"z"` (default `"x"`): unisce `s` con la sua copia specchiata; `cutter(s)`: rende `s` un utensile `void`. Su un profilo `move` accetta `Vec2` (o `Vec3`: si usano x e y) e `rotate` un `Angle` (o `Vec3`: si usa z).
 - `rotate_about(s, angle, axis, pivot)`: `angle` e `axis` (`Vec3`) obbligatori, `pivot` opzionale (default origine).
-- `scale(profilo, by)`: su `Shape2` `by` è `Num`, `Vec2` o `Vec3` (si usano x e y); i fattori devono essere > 0.
-- `mirror(profilo, normal)`: su `Shape2` `normal` è un vettore oppure `"x"` / `"y"` (altro → `E5310`).
+- `scale(s, by)`: su un solido `by` è `Num` o `Vec3`; su un profilo `Num`, `Vec2` o `Vec3` (si usano x e y); i fattori devono essere > 0 (per riflettere usare `mirror`).
+- `mirror(s, normal)`: su un solido `normal` è un `Vec3` (normale del piano di riflessione); su un profilo è un vettore oppure `"x"` / `"y"` (altro → `E5310`); normale nulla → errore.
 - `trim(s, plane, keep: "above"|"below")` con `plane: Frame` (tiene il lato verso cui punta lo z del frame con `"above"`, default). In alternativa `trim(s, normal: Vec3, offset:)`: si **rimuove** il lato verso cui punta la normale e si tiene l'altro (in questa forma `keep` non ha effetto). Esempio: `trim(box, normal: [0, 0, 1])` dimezza il box tenendo la metà inferiore.
 - `project(s, plane: Frame)`: ombra del solido come `Shape2` (default piano mondo).
-- `slice(s, z: quota)`: sezione di un solido come `Shape2`.
+- `slice(s, z: quota)` oppure `slice(s, plane: Frame)`: sezione di un solido come `Shape2`; il secondo argomento può essere posizionale (quota o frame). Senza `z` né `plane` → `E4010`.
 
-**Frame:** `frame(origin:, x:, z:)`, `shift(frame, by:)`.
+**Frame:** `frame(origin, x, z)`: tutti opzionali (default origine, `[1,0,0]`, `[0,0,1]`; un valore non vettoriale è sostituito in silenzio dal default); `shift(f, by: Vec3)`.
 - `anchor(s, nome)`: `s` e `nome` possono essere posizionali o con nome. `nome` usa gli stessi token di `align` (`top`, `left-front`, …): con **un solo** asse diverso da `center` dà una faccia (frame orientato), con due o tre assi un punto (spigolo o vertice). Le ancore personalizzate hanno la precedenza su quelle del bounding box; un token sconosciuto dà errore.
 - `with_anchor(s, name, at: Frame)`: errore se l'ancora esiste già.
 - `to_frame(s, at: Frame)`: porta `s` nel frame.
 - `attach(child, to: Frame, from: Frame|"nome", offset)`: `from` è un frame oppure il nome di un'ancora (default `"bottom"`).
 
 **Fori e parti** (nomi dei parametri confermati dal codice o dagli esempi):
-- `hole(d:, depth:)`
-- `slot(w:, l:, depth:, comp:)`: foro oblungo lungo X, `l ≥ w`, `w` può essere una `Dim`; `comp` opzionale (default `true`)
+- `hole(d, depth, fit:, comp:)`: `d` è una `Length` o una `Dim` (si usa il valore obiettivo); `comp` default `true`
+- `slot(w:, l:, depth:, fit:, comp:)`: foro oblungo lungo X, `l ≥ w`, `w` può essere una `Dim`; `comp` opzionale (default `true`)
 - `pocket(size: …, depth:)` oppure `pocket(profilo2d, depth:)`: tasca centrata in XY, nessuna compensazione foro; `size` può essere `Vec2`, `Vec3`, `Length` (tasca quadrata) o un profilo
-- `counterbore(d:, depth:, head_d:, head_depth:)`
-- `countersink(d:, depth:, head_d:, angle:)`: `angle` default 90deg
+- `counterbore(d, depth, head_d, head_depth, fit:, comp:)`
+- `countersink(d, depth, head_d, angle, fit:, comp:)`: `angle` (posizione 3) default 90deg
+- **`fit`** (solo col nome; letto da `slot`, `counterbore`, `countersink`, `nut_trap`, `heat_insert_hole`): nome di accoppiamento (come in `fit_gap`) oppure `Length`; default 0; un valore di altro tipo → errore `invalid fit argument`.
 - `screw_hole("M3", depth:, clearance: "normal", head: "none"|"counterbore"|"countersink")`: `size` e `depth` posizionali; `clearance` è `"close"|"normal"|"loose"`; `clearance` e `head` si passano **solo col nome**. **Non esiste un parametro `kind`.**
-- `nut_trap("M3", depth:)`, `heat_insert_hole("M3", depth:)` (`depth` opzionale per questi due)
-- `drill(s, at:, d:, depth:, fit:)`, `cut_at(s, utensile, at:)`
-- `standoff(h:, d:, hole_d:, hole_depth:)`
+- `nut_trap(size, depth, fit:, comp:)`, `heat_insert_hole(size, depth, fit:, comp:)`: `size` è la vite (`"M3"`); `depth` opzionale (default: altezza dado + 0,4 mm; profondità inserto + 1 mm); `nut_trap` è esagonale con vertici su ±X
+- `drill(target, at, d, depth)`: `at` è un `Frame` o una lista di `Frame`; `depth` è una lunghezza oppure `"through"` (passante). Altri argomenti (probabilmente `fit`) non letti. `cut_at(target, cutter, at)`: `cutter` deve essere `void` (altrimenti errore), `at` come sopra; il risultato è un `body` che conserva le ancore di `target`.
+- `standoff(h, d, hole_d, hole_depth, fit:)`: `d` è il diametro esterno; `hole_d` (default 0 = nessun foro) e `hole_depth` (default `h`) sono opzionali e, se non numerici, valgono il default
 - `rib(length, height, thickness, taper = 0mm)`: nervatura lungo X, base a `z = 0`, centrata in XY; `taper` accorcia ciascuna estremità in cima (`taper ≥ 0` e `< length / 2`)
 - `hollow(s, wall:, open: "none"|"top"|"bottom")`: scala rispetto al bounding box, la parete è corretta solo per forme prismatiche
 - `grid_pattern(s, nx:, ny:, dx:, dy:, align:)`: **default `"corner"`**; solo il valore `"center"` centra la griglia, qualunque altro valore equivale a `"corner"`
-- `linear_pattern(s, count:, step:)` (`count ≥ 1`), `polar_pattern(s, count:)`
+- `linear_pattern(s, count, step)`: `count ≥ 1`, `step` è un `Vec3` obbligatorio; `polar_pattern(s, count, angle)`: `count ≥ 1`, `angle` opzionale (default giro completo)
 - `fastener("M3")` → record con `.d`, `.tap_d`, …
 - `box_with_lid(inner:, wall: 2.4mm, lid_t: =wall, lip_h: 3mm, screw: "M3", insert: false)` → record con `.base`, `.lid`, `.lid_closed` (`lid` è in posa di stampa, `lid_closed` è capovolto e chiuso sulla base). `inner` (`Vec3`) e `wall` sono posizionali; `lid_t`, `lip_h`, `screw`, `insert` solo col nome. **Gli unici nomi letti sono questi:** `corner_r`, `lip_height` e `fit` (usati in `control_box_kit.forma`) sono ignorati. Condizioni di validità: tutte le misure > 0; `inner.z > lip_h + 3.5mm`; `inner.x` e `inner.y` abbastanza grandi per le quattro torrette (più di `2 × (diametro foro + 3.2mm)`) e per il labbro; altrimenti errore.
 
-**Misure:** `volume area mass center_of_mass min_distance overlap_volume no_overlap contains component_count`, `bbox(s).size`, `bbox(s).center` (un altro campo dà `FRM-E4040`).
-**Tolleranze:** `tol(6mm, plus: 0.05mm)`, `fit_gap("slide")`, `hole_comp()`, `process_capability()`, `in_tol(v, t)`, `target(t)`.
+**Misure:** `volume area mass center_of_mass min_distance overlap_volume no_overlap contains component_count`. `bbox(s)` ha i campi `.min`, `.max`, `.size`, `.center` (tutti `Vec3`; altro → `FRM-E4040`). Una `Dim` ha i campi `.nominal`, `.plus`, `.minus`, `.lo`, `.hi`, `.target`. Un campo inesistente di un record dà `FRM-E4040`.
+**Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) oppure `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (che compare come `FRM-E5310`); negli esempi `tol(6mm, plus: 0.05mm)`; `fit_gap(kind)` (lunghezza); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (Bool, `d` deve essere una `Dim`); `target(d)`.
 
-### Presenti in `probe_builtins.forma`, firme ancora da confermare
-`scale` e `mirror` applicati a un **solido** (le firme sui profili sono confermate sopra), `slice` con parametri diversi da `z`. Per la sonda: controlla solo l'assenza di `FRM-E9910`, quindi i suoi nomi non provano nulla (per `slot` usa `length:`/`width:` mentre il codice legge `w` e `l`; per `rib` usa `base:`/`thick:` mentre il codice legge `length`, `height`, `thickness`).
+### Sulla sonda `probe_builtins.forma`
+La sonda controlla solo l'assenza di `FRM-E9910`, quindi i suoi nomi non provano nulla (per `slot` usa `length:`/`width:` mentre il codice legge `w` e `l`; per `rib` usa `base:`/`thick:` mentre il codice legge `length`, `height`, `thickness`).
 
 ### Non implementate oggi
 `mesh` (`FRM-E9910`); `text`, `text2d`, `text_cut` sono fuori scope.
@@ -220,12 +221,7 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 
 ## Da verificare (non ancora confermato dal codice)
 
-1. Valore prodotto da `for` (lista dei valori del corpo? ultimo valore?): il codice visto si interrompe prima del corpo del ciclo.
-2. Se `*` e altri operatori valgono tra solidi e quantità; elenco dei tipi accettati da `+` e `-` sui solidi.
-3. `scale` e `mirror` su solidi; `slice(s, …)` oltre al parametro `z`.
-4. Nome del parametro di tolleranza letto da `resolve_fit_gap` (usato da `slot`, `counterbore`, `countersink`, `drill`, `pocket`): negli esempi compare `fit:`, il nome nel codice non è stato visto.
-5. Campi ammessi in `process { … }` oltre a `material`, `printer`, `quality`, e che cosa succede con un campo sconosciuto; elenco completo delle stampanti riconosciute.
-6. Se un blocco può contenere più di un `print { … }` (il parser conta le occorrenze).
-7. Codice dell'errore di versione incompatibile.
-8. Campi di `BBox` oltre a `size` e `center`; `.origin` su `Frame` dà `FRM-E4040`.
-9. Se `d`/`r` di `ngon` ammettono la forma posizionale come diametro o come raggio (posizione 1).
+1. Operatori `%`, di confronto e unari: i rami dopo `Mul`/`Div` non sono stati letti; divisione `Vec2`/`Vec3` per scalare (visto solo `Vec3`).
+2. `drill`: argomenti oltre `depth` (probabili `fit` e `comp`).
+3. Ordine delle rotazioni di `rotate` su solido (`mat4_rotation_xyz`).
+4. `target(d)`: come tratta una `Dim` (il codice legge un valore numerico e restituisce una `Length`); campi di `Frame` (`.origin` dà `FRM-E4040`).

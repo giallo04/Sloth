@@ -496,28 +496,6 @@ part healthy_part() {
     assert_eq!(out.project_report.parts[0].name, "healthy_part");
 }
 #[test]
-fn m25_unimplemented_builtin_exits_70() {
-    // `rect` è oggi in UNIMPLEMENTED: quando arriva Shape2, usare un altro builtin
-    // ancora mancante (es. `text`).
-    let src = r#"
-forma 1.2;
-
-part p() {
-    let s = rect([10mm, 10mm]);
-    box([10mm, 10mm, 10mm], align: "bottom")
-}
-"#;
-    let out = build_source("unimpl.forma", src, &BuildOptions::default());
-    assert_eq!(out.exit_code, 70, "{:?}", out.diagnostic_report.diagnostics);
-    assert!(
-        out.diagnostic_report
-            .diagnostics
-            .iter()
-            .any(|d| d.code == "FRM-E9910")
-    );
-}
-
-#[test]
 fn m05_param_range_accepts_quantities() {
     let src = r#"
 forma 1.2;

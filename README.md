@@ -1,33 +1,55 @@
+<div align="center">
+
 # Forma
 
-**A typed language and compiler for 3D-printable parts, designed to be written by LLM agents.**
+**Un linguaggio tipizzato per modelli 3D stampabili, pensato per essere scritto da LLM.**
 
-Forma turns a short, readable `.forma` source into a print-ready binary STL plus a machine-readable `report.json`. Every mistake an LLM (or a human) typically makes in CAD code (missing units, ambiguous origins, forgotten tolerances, unprintable geometry) is turned into a **structured diagnostic with a stable code, a plain-language hint and, where possible, a machine-applicable fix**.
+Descrivi l'oggetto, ottieni STL pronti per Bambu Studio e un report JSON con misure e verifiche di stampabilità.
 
-[![ci](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
-![license](https://img.shields.io/badge/license-Apache--2.0-blue)
-![status](https://img.shields.io/badge/status-pre--release-orange)
+[![CI](https://github.com/OWNER/forma/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/forma/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/badge/rust-1.89-orange.svg)](rust-toolchain.toml)
+[![Licenza](https://img.shields.io/badge/licenza-DA_DEFINIRE-lightgrey.svg)](#licenza)
+[![Stato](https://img.shields.io/badge/stato-pre--release-yellow.svg)](STATUS.md)
 
-> **Status: pre-release (spec v1.2).** The core pipeline works end to end (source → STL + report), but the project is under active development. See [Project status](#project-status) for exactly what exists today. APIs, diagnostics codes and file formats may still change.
+[Perché Forma](#perché-forma) ·
+[Esempio](#esempio) ·
+[Installazione](#installazione) ·
+[Uso](#uso) ·
+[Architettura](#architettura) ·
+[Stato](#stato-del-progetto) ·
+[Contribuire](#contribuire)
+
+</div>
 
 ---
 
-## Why Forma
+## Perché Forma
 
-| Typical failure | How Forma handles it |
+I CAD a codice esistenti funzionano bene per le persone, ma gli LLM sbagliano sempre negli stessi modi: unità implicite, origini ambigue, tolleranze dimenticate, geometria non stampabile, errori che non si riescono a riparare. Forma risponde a ciascuno di questi problemi nel linguaggio stesso.
+
+| Problema tipico degli LLM | Contromisura in Forma |
 | --- | --- |
-| Implicit units, magic numbers | Units are mandatory (`12.5mm`, `45deg`). A bare number is an error with a one-click fix. |
-| Ambiguous origin, hand-computed coordinates | Explicit `align:`, named anchors and frames. |
-| Computed values silently dropped | An unused value is an error; shapes carry explicit `body` / `void` roles. |
-| Geometry that cannot be printed | Built-in DFAM validators (overhangs, bridges, thin walls, build volume, …). |
-| Ignored tolerances | First-class `tol`, `fit` and calibratable printer/material/quality profiles. |
-| Unfixable text errors | JSON-first diagnostics, stable `FRM-Xnnnn` codes, machine fixes (`check --fix`). |
-| Huge APIs, I/O, non-determinism | One way to do things, a total language (no recursion, no I/O), bit-for-bit reproducible output. |
-| Requirements nobody checks | `assert`, `expect`, `assume` and measurement functions (`bbox`, `volume`, `min_distance`, …). |
+| Numeri senza unità | Le unità sono obbligatorie (`12.5mm`, `45deg`). Un numero nudo è un errore con fix automatico |
+| Origine e allineamento ambigui | `align:` esplicito, ancore nominate, frame |
+| Risultati calcolati e dimenticati | I valori sono immutabili e un valore non usato è un errore. Gli utensili `void` si sottraggono e non si sommano |
+| Geometria non stampabile | Validatori DFAM: sbalzi, pareti sottili, base d'appoggio, corpi disconnessi |
+| Tolleranze ignorate | `tol(...)`, `fit: "slide"`, giochi da profilo stampante/materiale |
+| Errori non riparabili | Diagnostici JSON con codici stabili (`FRM-Exxxx`) e fix meccanici |
+| API vaste e non deterministiche | Una sola via per ogni operazione, niente ricorsione né I/O, output identico bit per bit |
+| Requisiti non verificabili | `assert`, `expect`, `assume`, funzioni di misura (`volume`, `no_overlap`, `min_distance`, …) |
 
-The design goal is that an agent reaches a correct, printable model in **three or fewer "compile → read diagnostics → fix" cycles**, while a human can still read and edit the source without knowing the compiler.
+## Caratteristiche
 
-## A taste of Forma
+- **Linguaggio tipizzato con dimensioni fisiche**: `Length`, `Angle`, `Area`, `Volume`, `Mass`. Sommare mm e gradi non compila.
+- **Kernel geometrico Manifold** compilato in WASM, con fallback BSP per singola operazione.
+- **Strato 2D → 3D**: profili `Shape2` (booleani, offset, raccordi) con `extrude` (anche con `twist` e `scale`) e `revolve`.
+- **Libreria standard**: primitive, booleani, pattern, foratura con compensazione, viteria (`M2`–`M8`), scatole con coperchio.
+- **Analisi DFAM** con orientamento automatico e disposizione sul piatto (`plate`).
+- **Build riproducibile**: IR con hash-consing BLAKE3, STL canonicalizzato, `project_hash` nel report.
+- **Esecuzione parallela e isolata** per elemento esportabile (`--jobs N`), con limiti di tempo, passi e triangoli.
+- **Messaggi in italiano e inglese** (`--lang it|en`).
+
+## Esempio
 
 ```forma
 forma 1.0;
@@ -40,136 +62,157 @@ part Cube {
 }
 ```
 
-```text
+```console
 $ forma build cube.forma --set side=50mm --out out/
-out/Cube.stl      (binary, <n> triangles, bbox 50.000 x 50.000 x 50.000 mm)
-out/report.json   (metrics, diagnostics, project hash)
+out/Cube.stl      (STL binario, bbox 50.000 x 50.000 x 50.000 mm)
+out/report.json   (metriche, diagnostici, hash del progetto)
 ```
 
-`d: 8mm` is the *desired printed* diameter: the compiler enlarges the hole by the `slide` fit gap and the process hole compensation, and records what it did in the report. Bodies are never silently compensated.
+Esempi più completi in [`examples/`](examples/):
 
-A larger example, a lidded Arduino Uno enclosure, lives in [`examples/arduino_enclosure.forma`](examples/arduino_enclosure.forma).
+- [`arduino_enclosure.forma`](examples/arduino_enclosure.forma): scatola con coperchio per Arduino Uno, con report DFAM.
+- [`control_box_kit.forma`](examples/control_box_kit.forma): scatola ventilata, manopola rivoluzionata e pignone elicoidale, con `assembly` e `plate`.
 
-## Features
+Un errore tipico e la sua correzione automatica:
 
-- **Typed, dimensional language**: `Length`, `Angle`, … are distinct types; mixing them is a compile-time error.
-- **Declarative geometry**: primitives, booleans, transforms, hull, patterns, drilling features, fasteners and enclosures in the standard library.
-- **Tolerances and profiles**: printer / material / quality profiles as TOML data (built-ins for Bambu Lab printers and PLA, PETG, ABS, ASA, TPU), with a calibration workflow planned.
-- **Structured diagnostics**: stable codes (`E` error, `W` warning, `I` info, `P` DFAM), spans, labels, help text, fixes and extra `data`. Output as text or JSON; messages in English and Italian (`--lang en|it`).
-- **Reproducible builds**: hash-consed IR, canonicalized meshes, deterministic algorithms. The same input yields the same STL, byte for byte.
-- **Report for tools and agents**: `report.json` with parameters, assumptions, inspections, per-part metrics (volume, mass, bounding box, center of mass), applied tolerances and diagnostics. Its JSON Schema is available via `forma schema report`.
-
-## Project status
-
-Forma is implemented as a Rust workspace following [the specification](Forma_Linguaggio_e_compilatore_v1_2.md) (Italian). Live progress is tracked in [`STATUS.md`](STATUS.md).
-
-| Area | State |
-| --- | --- |
-| Lexer, parser, formatter, resolver, type checker | Working (lexer fuzzing run pending) |
-| IR with hash-consing, evaluator, standard library | Working |
-| Geometry kernel | Working with a pure-Rust fallback CSG kernel; the Manifold/WASM backend (spike M-00) is still open |
-| Profiles, tolerances, features, fasteners, enclosures | Working |
-| STL exporter and `report.json` | Working |
-| CLI: `build`, `check` (with `--fix`), `fmt`, `schema` | Working |
-| DFAM analysis, auto-orientation, `plate` packing | In progress (analysis crate written, pipeline wiring pending) |
-| `inspect`, `preview` (PNG), `calibrate`, `explain`, text/fonts | Planned |
-| MCP server, JS/npm host and WASM sandbox, generated docs, LLM benchmark | Planned |
-
-Milestones reached: **M1** (drilled cube and NEMA-17 bracket compile to STL + report) and **M2** (the Arduino enclosure compiles to base and lid STLs).
-
-## Getting started
-
-Requirements: a Rust toolchain (edition 2024, MSRV **1.85**).
-
-```bash
-git clone https://github.com/OWNER/REPO.git
-cd REPO
-cargo build --release
-
-# Check a file (diagnostics only)
-cargo run --release -p forma-cli -- check examples/arduino_enclosure.forma
-
-# Build STL files and report.json
-cargo run --release -p forma-cli -- build examples/arduino_enclosure.forma --out out/
-
-# Format a file / inspect the JSON Schemas
-cargo run --release -p forma-cli -- fmt examples/arduino_enclosure.forma
-cargo run --release -p forma-cli -- schema report
+```forma
+part P { box([10, 10, 5]) }
 ```
 
-### Useful options
-
-| Option | Meaning |
-| --- | --- |
-| `--set name=value` | override a `param` (units required, e.g. `--set wall=2.4mm`) |
-| `--only Name,…` | export only the named parts |
-| `--lang en\|it` | diagnostic language (also `FORMA_LANG`) |
-| `--format text\|json` | human-readable or JSON diagnostics |
-| `--deny-warnings` | treat warnings as errors |
-
-Exit codes: `0` success, `1` source errors, `2` CLI misuse, `3` configuration errors, `4` I/O or sandbox errors, `5` resource limit exceeded, `70` internal bug.
-
-## DFAM validation
-
-Diagnostics `P0001`–`P0010` analyze the *oriented, placed* mesh of each `part`:
-
-| Code | Rule |
-| --- | --- |
-| P0001 | oriented bounding box exceeds the build volume |
-| P0002 | overhang steeper than the material limit |
-| P0003 | bridge longer than the allowed span |
-| P0004 | wall thinner than the minimum |
-| P0005 | gap narrower than the minimum |
-| P0006 | first-layer contact area too small or missing |
-| P0007 | part likely to tip over (center of mass / slenderness) |
-| P0008 | floating body |
-| P0009 | multiple bodies where one is expected |
-| P0010 | triangle budget exceeded |
-
-Severities can be overridden in `forma.toml` under `[dfam]`. The algorithms are deterministic (median-split BVH, fixed traversal order) and documented in §12 of the specification.
-
-## Repository layout
-
-```text
-crates/
-  forma-diag      structured diagnostics, i18n, JSON Schema
-  forma-units     units and dimensions
-  forma-syntax    lexer, parser, AST, canonical formatter
-  forma-resolve   name resolution
-  forma-typeck    type and dimension checking
-  forma-ir        intermediate representation, hash-consing
-  forma-kernel    geometry kernel and tessellation
-  forma-eval      evaluator and standard library
-  forma-export    binary STL and report.json
-  forma-core      end-to-end pipeline orchestration
-  forma-cli       command-line interface
-  forma-analysis  DFAM analysis, orientation, plate (in progress)
-examples/         sample .forma programs
-STATUS.md         module-by-module progress
+```console
+$ forma check p.forma --fix
+# FRM-E4012 × 3 → box([10mm, 10mm, 5mm])
 ```
 
-## Development
+## Installazione
 
-```bash
-cargo fmt --all --check
+Servono Rust (la versione è fissata in [`rust-toolchain.toml`](rust-toolchain.toml)) e Git.
+
+```console
+git clone https://github.com/OWNER/forma.git
+cd forma
+cargo build --release -p forma-cli
+```
+
+Per usare il kernel Manifold (WASM) al posto del solo fallback BSP:
+
+```console
+cargo build --release -p forma-cli --features manifold
+```
+
+## Uso
+
+```console
+# verifica sintassi, tipi e asserzioni
+cargo run -p forma-cli -- check examples/arduino_enclosure.forma
+
+# genera STL e report
+cargo run -p forma-cli -- build examples/control_box_kit.forma --out out/
+
+# esporta solo il piatto di stampa
+cargo run -p forma-cli -- build examples/control_box_kit.forma --only Print --out out/
+```
+
+Opzioni principali:
+
+| Opzione | Effetto |
+| --- | --- |
+| `--set nome=valore` | sovrascrive un `param` (`--set wall=3mm`) |
+| `--only Nome,…` | esporta solo le `part`, `plate` o `assembly` indicate |
+| `--out <dir>` | cartella di output |
+| `--kernel auto\|manifold\|fallback` | sceglie il backend geometrico (anche `FORMA_KERNEL` o `[kernel]` in `forma.toml`) |
+| `--jobs <N>` | elementi compilati in parallelo, con risultato deterministico |
+| `--lang it\|en` | lingua dei messaggi |
+| `--format text\|json` | formato dei diagnostici |
+
+Altri sottocomandi, come `forma schema diagnostic|report`, sono descritti nella specifica.
+
+### Configurazione
+
+Un file `forma.toml` nella radice del progetto imposta i valori di default:
+
+```toml
+[process]
+printer = "bambu-a1"
+material = "pla"
+quality = "standard"
+
+[limits]
+timeout_ms = 60000
+
+[kernel]
+# vedi la specifica per le chiavi disponibili
+```
+
+## Architettura
+
+```mermaid
+flowchart LR
+    SRC[".forma"] --> LEX["Lexer"]
+    LEX --> PAR["Parser + AST"]
+    PAR --> RES["Resolver"]
+    RES --> TYP["Type checker"]
+    TYP --> EVA["Evaluator"]
+    EVA --> IR["IR + hash-consing"]
+    IR --> KER{"Kernel"}
+    KER -->|"Manifold WASM"| MESH["Mesh"]
+    KER -->|"fallback BSP"| MESH
+    MESH --> ORI["Orienter + plate"]
+    ORI --> DFAM["Analyzer DFAM"]
+    DFAM --> EXP["Exporter"]
+    EXP --> STL["STL"]
+    EXP --> REP["report.json"]
+```
+
+Il repository è un workspace Cargo; ogni crate ha un compito preciso:
+
+| Crate | Ruolo |
+| --- | --- |
+| `forma-diag` | diagnostici, catalogo dei codici, traduzioni `it`/`en` |
+| `forma-units` | algebra delle dimensioni e conversione di unità |
+| `forma-syntax` | lexer, parser, AST, formatter |
+| `forma-resolve` | risoluzione dei nomi e dei moduli |
+| `forma-typeck` | tipi, dimensioni, ruoli `body`/`void` |
+| `forma-ir` | nodi IR e hash-consing BLAKE3 |
+| `forma-geom2` | geometria 2D (booleani, offset, triangolazione) |
+| `forma-kernel` | kernel BSP e fallback, tassellazione |
+| `forma-kernel-manifold` | backend Manifold in WASM (`wasmtime`) |
+| `forma-eval` | valutatore e libreria standard |
+| `forma-analysis` | validatori DFAM, orientamento, disposizione sul piatto |
+| `forma-export` | STL binario e `report.json` |
+| `forma-core` | pipeline completa, limiti di esecuzione, profili |
+| `forma-cli` | comando `forma` |
+
+Dettagli e motivazioni delle scelte di progetto sono nella specifica
+([`Forma_Linguaggio_e_compilatore_v1_2.md`](docs/Forma_Linguaggio_e_compilatore_v1_2.md)) e in [`crates/forma-kernel/KERNEL.md`](crates/forma-kernel/KERNEL.md).
+
+## Stato del progetto
+
+Forma è in sviluppo attivo e non ha ancora una release. Lo stato dettagliato per modulo è in [`STATUS.md`](STATUS.md).
+
+| Milestone | Contenuto | Stato |
+| --- | --- | --- |
+| M0 | Backend Manifold/WASM con fallback BSP | ✅ completata |
+| M1 | Cubo forato e staffa NEMA-17 con STL e report verificati | ✅ completata |
+| M2 | Scatola per Arduino con coperchio e report DFAM | ✅ completata |
+| M3 | CLI, server MCP, documentazione generata | 🚧 in corso (manca il server MCP) |
+| M4 | Rilascio | ⏳ da fare |
+
+Non ancora disponibili: testo e font (`text`, `text2d`, `text_cut`), import di mesh (`mesh`), anteprima PNG, `forma calibrate`, server MCP.
+
+## Contribuire
+
+Il progetto è sviluppato con il contributo di agenti LLM e di persone. Prima di aprire una pull request esegui gli stessi controlli della CI:
+
+```console
+cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check
 ```
 
-These four checks run in CI on every push and pull request. The lexer has a deterministic fuzz test and a `cargo-fuzz` harness in `crates/forma-syntax/fuzz/`, run weekly (and on demand) by the `fuzz` workflow.
+Una modifica che aggiunge un diagnostico deve registrarlo nel catalogo di `forma-diag` con le traduzioni `it` e `en`.
 
-Before opening a pull request, update the relevant row and notes in `STATUS.md`.
+## Licenza
 
-## Roadmap
-
-1. Finish DFAM analysis, auto-orientation and `plate` (M-13, M-14), then limits and parallel builds (`--jobs`, M-20).
-2. Diagnostic catalog and generated documentation (M-21, M-22).
-3. Preview rendering, calibration, MCP server and the JS/WASM distribution (M3).
-4. Release hardening (M4); later 3MF export, general fillets/shells and `std::mech`.
-
-Non-goals for v1: slicing and G-code, STEP/B-rep, organic modeling, simulation, a GUI editor.
-
-## License
-
-Licensed under the [Apache License 2.0](LICENSE).
+Da definire. Il kernel Manifold incluso è distribuito con la propria licenza: vedi [`crates/forma-kernel-manifold/NOTICE`](crates/forma-kernel-manifold/NOTICE).

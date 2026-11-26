@@ -223,12 +223,89 @@ pub struct IrArtifact {
 }
 
 impl IrArtifact {
+    /// Versione compatta: SOLO per chi valuta `nodes` da soli. `root` e gli id sono rimappati e
+    /// NON sono più validi sull'arena originale.
+    ///
+    /// Costruisce l'artefatto con i soli nodi raggiungibili da `root`.
+    ///
+    /// L'arena contiene i nodi di *tutti* gli artefatti del modulo: copiarla intera in ogni
+    /// artefatto costa O(artefatti × nodi). Qui si tengono solo i nodi raggiungibili,
+    /// nell'ordine originale (quindi figli sempre prima dei genitori) e con `NodeId`
+    /// rinumerati in modo denso; `root` è rimappato di conseguenza. Gli `IrHash` non cambiano,
+    /// perciò cache e `root_hash` restano validi.
+    pub fn from_arena_compact(name: impl Into<String>, arena: &IrArena, root: NodeId) -> Self {
+        let mut reachable = vec![false; arena.nodes().len()];
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            if std::mem::replace(&mut reachable[id.0 as usize], true) {
+                continue;
+            }
+            arena.get(id).op.for_each_child(|c| stack.push(c));
+        }
+
+        let mut remap = vec![u32::MAX; reachable.len()];
+        let mut nodes = Vec::new();
+        for node in arena.nodes() {
+            if !reachable[node.id.0 as usize] {
+                continue;
+            }
+            let new_id = NodeId(nodes.len() as u32);
+            remap[node.id.0 as usize] = new_id.0;
+            let mut n = node.clone();
+            n.id = new_id;
+            n.op.map_children(|c| NodeId(remap[c.0 as usize]));
+            nodes.push(n);
+        }
+
+        Self {
+            name: name.into(),
+            root: NodeId(remap[root.0 as usize]),
+            root_hash: arena.hash_of(root),
+            nodes,
+        }
+    }
+
+    /// Copia l'intera arena, `root` invariato (comportamento storico): `root` resta un id valido
+    /// per l'arena originale.
     pub fn from_arena(name: impl Into<String>, arena: &IrArena, root: NodeId) -> Self {
         Self {
             name: name.into(),
             root,
             root_hash: arena.hash_of(root),
             nodes: arena.nodes().to_vec(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn artifact_keeps_only_reachable_nodes_and_remaps_ids() {
+        let mut a = IrArena::new();
+        let _unused = a.box3(1.0, 1.0, 1.0, false);
+        let b = a.box3(2.0, 2.0, 2.0, true);
+        let c = a.cylinder(1.0, 1.0, 3.0, 12, true);
+        let _unused2 = a.sphere(5.0, 8);
+        let d = a.difference(b, vec![c]);
+        let t = a.transform(d, Mat4::translation(1.0, 0.0, 0.0));
+
+        let full = IrArtifact::from_arena("p", &a, t);
+        let lean = IrArtifact::from_arena_compact("p", &a, t);
+        assert_eq!(full.nodes.len(), a.nodes().len());
+        assert_eq!(lean.nodes.len(), 4); // box, cylinder, difference, transform
+        assert_eq!(lean.root_hash, full.root_hash);
+        assert_eq!(lean.nodes[lean.root.0 as usize].hash, lean.root_hash);
+        // ids densi, figli prima dei genitori, hash invariati
+        for (i, n) in lean.nodes.iter().enumerate() {
+            assert_eq!(n.id.0 as usize, i);
+            n.op.for_each_child(|c| assert!((c.0 as usize) < i));
+        }
+        // gli hash ricalcolati dai figli rimappati coincidono con quelli memorizzati
+        for n in &lean.nodes {
+            let h = n.op.compute_hash(|c| lean.nodes[c.0 as usize].hash);
+            assert_eq!(h, n.hash);
         }
     }
 }

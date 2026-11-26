@@ -2,6 +2,7 @@
 
 pub mod branding;
 pub mod dfam;
+pub mod kernel;
 pub mod limits;
 
 use branding::{COMPILER_VERSION, SPEC_VERSION};
@@ -19,11 +20,13 @@ use forma_export::{
     DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport, ProjectReport,
     encode_stl_binary,
 };
-use forma_kernel::{GeometryKernel, Mesh, Vec3};
+use forma_kernel::{Mesh, Vec3};
 use forma_resolve::resolve;
 use forma_syntax::{format_module, normalize_source, parse};
 use forma_typeck::typecheck;
 use forma_units::{lookup_unit, to_canonical};
+pub use kernel::{KernelChoice, default_kernel_name};
+use kernel::{kernel_factory, note_kernel};
 use rayon::prelude::*;
 use serde_json::json;
 use std::collections::{BTreeSet, HashMap};
@@ -36,6 +39,7 @@ pub struct BuildOptions {
     pub dfam: dfam::DfamConfig,
     pub limits: limits::LimitsConfig,
     pub jobs: Option<usize>,
+    pub kernel: KernelChoice,
 }
 
 #[derive(Debug, Clone)]
@@ -264,6 +268,7 @@ fn build_single_target(
             }
         }
 
+        note_kernel(sf, &art.ir.name, &*single.kernel, &mut local_diags);
         let bed = [
             base_dfam_params.build_volume[0],
             base_dfam_params.build_volume[1],
@@ -379,8 +384,9 @@ fn build_single_target(
         };
     }
 
-    match single.kernel.evaluate(&single.arena, art.ir.root) {
+    match single.kernel.evaluate_owned(&single.arena, art.ir.root) {
         Ok(mut mesh) => {
+            note_kernel(sf, &art.ir.name, &*single.kernel, &mut local_diags);
             if mesh.triangles.len() > opts.limits.max_triangles {
                 local_diags.push(Diagnostic::new(
                     "E9003",
@@ -539,6 +545,10 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
 
     let mut eval_opts = EvalOptions::default();
     opts.limits.apply_to_eval(&mut eval_opts);
+    match kernel_factory(opts.kernel) {
+        Ok(f) => eval_opts.kernel = f,
+        Err(msg) => diagnostics.push(Diagnostic::new("E6106", msg, sf.span(0, 0))),
+    }
     for (k, raw_v) in &opts.set_overrides {
         match parse_set_value(raw_v) {
             Ok(v) => {

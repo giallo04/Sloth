@@ -13,6 +13,7 @@ members = [
     "crates/forma-core",
     "crates/forma-cli",
     "crates/forma-analysis",
+    "crates/forma-kernel-manifold",
 ]
 
 [workspace.package]
@@ -38,6 +39,7 @@ forma-eval = { path = "crates/forma-eval" }
 forma-export = { path = "crates/forma-export" }
 forma-core = { path = "crates/forma-core" }
 forma-analysis = { path = "crates/forma-analysis" }
+forma-kernel-manifold = { path = "crates/forma-kernel-manifold" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

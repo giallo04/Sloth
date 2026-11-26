@@ -1,6 +1,7 @@
 //! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08 / M-20).
 
 pub mod features;
+pub mod kernel_factory;
 pub mod stdlib;
 pub mod value;
 use forma_diag::{Diagnostic, SourceFile};
@@ -10,6 +11,7 @@ use forma_resolve::builtins::{
 };
 use forma_syntax::ast::*;
 use forma_units::{Dim, lookup_unit, to_canonical};
+pub use kernel_factory::KernelFactory;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use std::f64::consts::{PI, TAU};
@@ -44,6 +46,7 @@ pub struct EvalOptions {
     pub max_loop_iterations: usize,
     pub max_steps: usize,
     pub timeout_ms: Option<u64>,
+    pub kernel: KernelFactory,
 }
 
 impl Default for EvalOptions {
@@ -54,6 +57,7 @@ impl Default for EvalOptions {
             max_loop_iterations: 2_000_000,
             max_steps: 20_000_000,
             timeout_ms: None,
+            kernel: KernelFactory::default(),
         }
     }
 }
@@ -106,7 +110,7 @@ pub struct GlobalEvalState {
 
 pub struct SingleArtifactOutput {
     pub arena: IrArena,
-    pub kernel: forma_kernel::FallbackMeshKernel,
+    pub kernel: Box<dyn forma_kernel::GeometryKernel>,
     pub artifact: Option<ExportArtifact>,
     pub inspections: Vec<InspectionRecord>,
     pub diagnostics: Vec<Diagnostic>,
@@ -117,7 +121,7 @@ pub struct EvalOutput {
     pub process_info: ProcessInfo,
     pub process_params: ProcessParams,
     pub arena: IrArena,
-    pub kernel: forma_kernel::FallbackMeshKernel,
+    pub kernel: Box<dyn forma_kernel::GeometryKernel>,
     pub artifacts: Vec<ExportArtifact>,
     pub meta: BTreeMap<String, String>,
     pub params: Vec<ParamRecord>,
@@ -135,7 +139,7 @@ fn new_base_evaluator<'a>(file: &'a SourceFile, opts: &'a EvalOptions) -> Evalua
         f: file,
         opts,
         arena: IrArena::new(),
-        kernel: forma_kernel::FallbackMeshKernel::new(),
+        kernel: opts.kernel.create(),
         scopes: vec![HashMap::with_capacity(128)],
         artifacts: Vec::new(),
         meta: BTreeMap::new(),
@@ -207,7 +211,7 @@ pub fn evaluate_artifact(
         f: file,
         opts,
         arena: global.base_arena.clone(),
-        kernel: forma_kernel::FallbackMeshKernel::new(),
+        kernel: opts.kernel.create(),
         scopes: vec![global.global_scope.clone()],
         artifacts: Vec::new(),
         meta: BTreeMap::new(),
@@ -258,7 +262,7 @@ struct Evaluator<'a> {
     f: &'a SourceFile,
     opts: &'a EvalOptions,
     arena: IrArena,
-    kernel: forma_kernel::FallbackMeshKernel,
+    kernel: Box<dyn forma_kernel::GeometryKernel>,
     scopes: Vec<HashMap<Arc<str>, Value>>,
     artifacts: Vec<ExportArtifact>,
     meta: BTreeMap<String, String>,
@@ -1184,7 +1188,7 @@ impl<'a> Evaluator<'a> {
             Value::Builtin(name) => {
                 let mut ctx = EvalContext {
                     arena: &mut self.arena,
-                    kernel: &mut self.kernel,
+                    kernel: &mut *self.kernel,
                     process: &self.process,
                     tolerances: &mut self.tolerances,
                 };

@@ -1,0 +1,552 @@
+//! Backend `GeometryKernel` basato su Manifold (M-00), con fallback BSP per singola operazione.
+//!
+//! Manifold gira come modulo WASM (`wasm32-wasi`, API C, single-thread) dentro `wasmtime`.
+//! Le primitive sono tassellate da `forma-kernel` (stessa geometria, quindi il bbox analitico di
+//! `forma_kernel::bounds` resta esatto) e importate in Manifold; trasformazioni, unioni,
+//! differenze, intersezioni e hull eseguono in Manifold.
+//!
+//! **Fallback per singola operazione.** Ogni nodo IR vale o un handle Manifold (`Slot::Solid`)
+//! o una mesh (`Slot::Mesh`). Se un'operazione fallisce in Manifold (mesh non importabile,
+//! `ManifoldError`, trap WASM), SOLO quel nodo viene rieseguito con il BSP di `forma-kernel`
+//! partendo dalle mesh dei figli; il risultato si prova a reimportare in Manifold, così i nodi
+//! padre tornano su Manifold. Se la reimportazione fallisce il nodo resta una mesh e i padri
+//! (che non hanno più tutti gli operandi come handle) ricadono a loro volta sul BSP.
+//!
+//! In modalità stretta (`with_fallback(false)`) nessun fallback: l'errore viene restituito come
+//! `KernelError::Backend(..)`. Gli errori di validazione (`InvalidDimensions`, `UnsupportedOp`)
+//! non sono mai ammessi al fallback: sono identici a quelli del kernel BSP.
+
+mod wasm;
+
+use forma_ir::{IrArena, IrHash, IrOp, NodeId};
+use forma_kernel::bounds::{expand, unsupported_name, validate_primitive};
+use forma_kernel::csg::{csg_difference_many, csg_hull, csg_intersection, csg_union_many};
+use forma_kernel::primitives::{
+    tessellate_box, tessellate_cylinder, tessellate_sphere, tessellate_torus,
+};
+use forma_kernel::{BoundsMemo, GeometryKernel, KernelError, KernelStats, Mesh};
+use std::collections::HashMap;
+use std::sync::Arc;
+use wasm::{Handle, Op, Wasm};
+
+/// Verifica che `manifold.wasm` si compili e si istanzi (da chiamare una volta all'avvio).
+pub fn probe() -> Result<(), String> {
+    Wasm::new().map(|_| ())
+}
+
+/// Valore di un nodo IR valutato.
+#[derive(Clone)]
+enum Slot {
+    /// Handle Manifold (vive nello `Store` WASM di questo kernel).
+    Solid(Handle),
+    /// Mesh prodotta dal fallback BSP e non reimportabile in Manifold.
+    Mesh(Arc<Mesh>),
+}
+
+enum Fail {
+    Kernel(KernelError),
+    Backend(String),
+}
+
+impl From<KernelError> for Fail {
+    fn from(e: KernelError) -> Self {
+        Fail::Kernel(e)
+    }
+}
+
+pub struct ManifoldKernel {
+    wasm: Wasm,
+    slots: HashMap<IrHash, Slot>,
+    meshes: HashMap<IrHash, Arc<Mesh>>,
+    bounds: BoundsMemo,
+    allow_fallback: bool,
+    /// Ultimo errore del backend (anche quando assorbito dal fallback).
+    pub last_error: Option<String>,
+    /// Solo per i test: simula un errore di Manifold su trasformazioni e booleane.
+    #[doc(hidden)]
+    pub inject_failure: bool,
+    pub cache_hits: u64,
+    pub cache_misses: u64,
+    manifold_ops: u64,
+    fallback_ops: u64,
+    conversions: u64,
+}
+
+impl ManifoldKernel {
+    /// Kernel con fallback BSP per singola operazione. Fallisce solo se `manifold.wasm`
+    /// non si compila o non si istanzia.
+    pub fn new() -> Result<Self, String> {
+        Ok(Self {
+            wasm: Wasm::new()?,
+            slots: HashMap::new(),
+            meshes: HashMap::new(),
+            bounds: BoundsMemo::new(),
+            allow_fallback: true,
+            last_error: None,
+            inject_failure: false,
+            cache_hits: 0,
+            cache_misses: 0,
+            manifold_ops: 0,
+            fallback_ops: 0,
+            conversions: 0,
+        })
+    }
+
+    /// Abilita o disabilita il fallback BSP (disabilitato = modalità stretta).
+    pub fn with_fallback(mut self, on: bool) -> Self {
+        self.allow_fallback = on;
+        self
+    }
+
+    /// Registra l'errore; in modalità stretta lo propaga, altrimenti autorizza il fallback.
+    fn degrade(&mut self, e: String) -> Result<(), Fail> {
+        self.last_error = Some(e.clone());
+        if self.allow_fallback {
+            Ok(())
+        } else {
+            Err(Fail::Backend(e))
+        }
+    }
+
+    fn kerr(&mut self, f: Fail) -> KernelError {
+        match f {
+            Fail::Kernel(k) => k,
+            Fail::Backend(e) => {
+                self.last_error = Some(e.clone());
+                KernelError::Backend(e)
+            }
+        }
+    }
+
+    /// Verifica lo `status` di Manifold dopo un'operazione (cancella l'handle se non valido).
+    fn check(&mut self, h: Handle) -> Result<Handle, String> {
+        match self.wasm.status(h) {
+            Ok(0) => Ok(h),
+            Ok(s) => {
+                self.wasm.delete(h);
+                Err(format!("ManifoldError={s}"))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Riporta in Manifold una mesh prodotta dal BSP; se non è importabile resta una mesh.
+    fn reimport(&mut self, mesh: Mesh) -> Slot {
+        if mesh.is_empty() {
+            return match self.wasm.empty() {
+                Ok(h) => Slot::Solid(h),
+                Err(_) => Slot::Mesh(Arc::new(mesh)),
+            };
+        }
+        self.conversions += 1;
+        match self.wasm.import_mesh(&mesh) {
+            Ok(h) => Slot::Solid(h),
+            Err(e) => {
+                self.last_error = Some(e);
+                Slot::Mesh(Arc::new(mesh))
+            }
+        }
+    }
+
+    /// Mesh di un nodo (in cache per `IrHash`).
+    fn mesh_for(&mut self, hash: IrHash, slot: &Slot) -> Result<Arc<Mesh>, String> {
+        if let Some(m) = self.meshes.get(&hash) {
+            return Ok(Arc::clone(m));
+        }
+        let m = match slot {
+            Slot::Mesh(m) => Arc::clone(m),
+            Slot::Solid(h) => Arc::new(self.wasm.export_mesh(*h)?),
+        };
+        self.meshes.insert(hash, Arc::clone(&m));
+        Ok(m)
+    }
+
+    /// Operazione n-aria: prima Manifold (se tutti gli operandi sono handle), altrimenti BSP.
+    fn combine<M, F>(
+        &mut self,
+        arena: &IrArena,
+        ids: &[NodeId],
+        manifold: M,
+        fallback: F,
+    ) -> Result<Slot, Fail>
+    where
+        M: FnOnce(&mut Wasm, &[Handle]) -> Result<Handle, String>,
+        F: FnOnce(&[Arc<Mesh>]) -> Mesh,
+    {
+        let mut slots = Vec::with_capacity(ids.len());
+        for &id in ids {
+            slots.push(self.eval(arena, id)?);
+        }
+        let handles: Option<Vec<Handle>> = slots
+            .iter()
+            .map(|s| match s {
+                Slot::Solid(h) => Some(*h),
+                Slot::Mesh(_) => None,
+            })
+            .collect();
+
+        if let Some(hs) = handles {
+            let r = if self.inject_failure {
+                Err("injected failure".to_string())
+            } else {
+                manifold(&mut self.wasm, &hs).and_then(|h| self.check(h))
+            };
+            match r {
+                Ok(h) => {
+                    self.manifold_ops += 1;
+                    return Ok(Slot::Solid(h));
+                }
+                Err(e) => self.degrade(e)?,
+            }
+        }
+
+        let mut meshes = Vec::with_capacity(ids.len());
+        for (&id, slot) in ids.iter().zip(&slots) {
+            meshes.push(
+                self.mesh_for(arena.get(id).hash, slot)
+                    .map_err(Fail::Backend)?,
+            );
+        }
+        self.fallback_ops += 1;
+        Ok(self.reimport(fallback(&meshes)))
+    }
+
+    fn eval(&mut self, arena: &IrArena, id: NodeId) -> Result<Slot, Fail> {
+        let node = arena.get(id);
+        if let Some(s) = self.slots.get(&node.hash) {
+            return Ok(s.clone());
+        }
+        let slot = match &node.op {
+            op @ (IrOp::Box { .. }
+            | IrOp::Cylinder { .. }
+            | IrOp::Sphere { .. }
+            | IrOp::Torus { .. }) => {
+                validate_primitive(op)?;
+                let mut mesh = match op {
+                    IrOp::Box { x, y, z, center } => tessellate_box(*x, *y, *z, *center),
+                    IrOp::Cylinder {
+                        r_bottom,
+                        r_top,
+                        h,
+                        segments,
+                        center,
+                    } => tessellate_cylinder(*r_bottom, *r_top, *h, *segments, *center),
+                    IrOp::Sphere { r, segments } => tessellate_sphere(*r, *segments),
+                    IrOp::Torus {
+                        major_r,
+                        minor_r,
+                        major_segments,
+                        minor_segments,
+                    } => tessellate_torus(*major_r, *minor_r, *major_segments, *minor_segments),
+                    _ => unreachable!(),
+                };
+                // Manifold importa per indici: i vertici coincidenti (es. l'apice di un cono,
+                // con r_top = 0) vanno saldati, altrimenti la mesh risulta aperta.
+                mesh.weld_vertices(1e-9);
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
+            IrOp::Transform { child, matrix } => {
+                let child_hash = arena.get(*child).hash;
+                let slot = self.eval(arena, *child)?;
+                let attempt = if let Slot::Solid(h) = &slot {
+                    let r = if self.inject_failure {
+                        Err("injected failure".to_string())
+                    } else {
+                        self.wasm.transform(*h, &matrix.0)
+                    };
+                    Some(r.and_then(|n| self.check(n)))
+                } else {
+                    None
+                };
+                match attempt {
+                    Some(Ok(n)) => {
+                        self.manifold_ops += 1;
+                        Slot::Solid(n)
+                    }
+                    other => {
+                        if let Some(Err(e)) = other {
+                            self.degrade(e)?;
+                        }
+                        let m = self.mesh_for(child_hash, &slot).map_err(Fail::Backend)?;
+                        let mut m = (*m).clone();
+                        m.transform(matrix);
+                        self.fallback_ops += 1;
+                        self.reimport(m)
+                    }
+                }
+            }
+            IrOp::Union(children) => {
+                if children.len() == 1 {
+                    self.eval(arena, children[0])?
+                } else {
+                    self.combine(
+                        arena,
+                        children,
+                        |w, hs| w.boolean(hs, Op::Add),
+                        csg_union_many,
+                    )?
+                }
+            }
+            IrOp::Hull(children) => self.combine(arena, children, |w, hs| w.hull(hs), csg_hull)?,
+            IrOp::Intersection(children) => match children.len() {
+                0 => self.reimport(Mesh::default()),
+                1 => self.eval(arena, children[0])?,
+                _ => self.combine(
+                    arena,
+                    children,
+                    |w, hs| w.boolean(hs, Op::Intersect),
+                    |ms| {
+                        let mut acc = (*ms[0]).clone();
+                        for m in &ms[1..] {
+                            acc = csg_intersection(&acc, m);
+                        }
+                        acc
+                    },
+                )?,
+            },
+            IrOp::Difference { base, subtract } => {
+                let base_box = self.bounds.bounds(arena, *base)?;
+                let mut ids = vec![*base];
+                for &sid in subtract {
+                    // Stessa potatura del kernel BSP: un taglio fuori dal bbox (limite superiore)
+                    // della base non può intersecarla. Gli errori di validazione restano identici.
+                    let sb = self.bounds.bounds(arena, sid)?;
+                    let touches = matches!(
+                        (base_box, sb),
+                        (Some(b), Some(s)) if b.intersects(&expand(&s, 1e-3))
+                    );
+                    if touches {
+                        ids.push(sid);
+                    }
+                }
+                if ids.len() == 1 {
+                    // Differenza no-op: stesso handle della base, nessun lavoro.
+                    self.eval(arena, *base)?
+                } else {
+                    self.combine(
+                        arena,
+                        &ids,
+                        |w, hs| w.boolean(hs, Op::Subtract),
+                        |ms| csg_difference_many((*ms[0]).clone(), &ms[1..]),
+                    )?
+                }
+            }
+            other => {
+                return Err(Fail::Kernel(KernelError::UnsupportedOp(
+                    unsupported_name(other).unwrap_or("unknown"),
+                )));
+            }
+        };
+        self.slots.insert(node.hash, slot.clone());
+        Ok(slot)
+    }
+}
+
+impl Drop for ManifoldKernel {
+    fn drop(&mut self) {
+        // Handle condivisi (es. differenza no-op = handle della base): si cancellano una volta.
+        let mut hs: Vec<Handle> = self
+            .slots
+            .values()
+            .filter_map(|s| match s {
+                Slot::Solid(h) => Some(*h),
+                Slot::Mesh(_) => None,
+            })
+            .collect();
+        hs.sort_unstable();
+        hs.dedup();
+        for h in hs {
+            self.wasm.delete(h);
+        }
+    }
+}
+
+impl GeometryKernel for ManifoldKernel {
+    fn backend_name(&self) -> &'static str {
+        if self.allow_fallback {
+            "manifold-wasm+bsp-fallback"
+        } else {
+            "manifold-wasm"
+        }
+    }
+
+    fn evaluate(&mut self, arena: &IrArena, root: NodeId) -> Result<Arc<Mesh>, KernelError> {
+        let hash = arena.get(root).hash;
+        if let Some(m) = self.meshes.get(&hash) {
+            self.cache_hits += 1;
+            return Ok(Arc::clone(m));
+        }
+        self.cache_misses += 1;
+        let r = self.eval(arena, root);
+        let slot = r.map_err(|f| self.kerr(f))?;
+        let r = self.mesh_for(hash, &slot);
+        r.map_err(|e| self.kerr(Fail::Backend(e)))
+    }
+
+    fn stats(&self) -> KernelStats {
+        KernelStats {
+            cache_hits: self.cache_hits,
+            cache_misses: self.cache_misses,
+            manifold_ops: self.manifold_ops,
+            fallback_ops: self.fallback_ops,
+            conversions: self.conversions,
+            ..KernelStats::default()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use forma_ir::Mat4;
+    use forma_kernel::FallbackMeshKernel;
+
+    fn drilled_plate(arena: &mut IrArena, nx: usize, ny: usize, far: usize) -> NodeId {
+        let plate = arena.box3(10.0 * nx as f64 + 10.0, 10.0 * ny as f64 + 10.0, 5.0, true);
+        let hole = arena.cylinder(2.0, 2.0, 8.0, 16, true);
+        let mut cutters = Vec::new();
+        for i in 0..nx {
+            for j in 0..ny {
+                let x = (i as f64 - (nx as f64 - 1.0) / 2.0) * 10.0;
+                let y = (j as f64 - (ny as f64 - 1.0) / 2.0) * 10.0;
+                cutters.push(arena.transform(hole, Mat4::translation(x, y, 0.0)));
+            }
+        }
+        for k in 0..far {
+            cutters
+                .push(arena.transform(hole, Mat4::translation(500.0 + 20.0 * k as f64, 0.0, 0.0)));
+        }
+        arena.difference(plate, cutters)
+    }
+
+    fn with_bosses(arena: &mut IrArena, drilled: NodeId) -> NodeId {
+        let boss = arena.cylinder(2.0, 2.0, 4.0, 16, false);
+        let mut parts = vec![drilled];
+        for i in 0..3 {
+            parts.push(arena.transform(boss, Mat4::translation(i as f64 * 10.0 - 5.0, 5.0, 2.5)));
+        }
+        arena.union(parts)
+    }
+
+    #[test]
+    fn drilled_plate_matches_fallback_volume_and_is_closed() {
+        let mut arena = IrArena::new();
+        let root = drilled_plate(&mut arena, 4, 3, 4);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        let m = k.evaluate(&arena, root).expect("manifold");
+        let mut f = FallbackMeshKernel::new();
+        let fm = f.evaluate(&arena, root).expect("fallback");
+        assert!(m.check_manifold().is_closed_manifold);
+        assert!(
+            (m.volume_mm3() - fm.volume_mm3()).abs() < 1e-3,
+            "{} vs {}",
+            m.volume_mm3(),
+            fm.volume_mm3()
+        );
+        assert_eq!(m.aabb(), fm.aabb());
+        assert_eq!(
+            k.stats().fallback_ops,
+            0,
+            "nessun fallback sul percorso normale"
+        );
+        assert!(k.stats().manifold_ops > 0);
+    }
+
+    #[test]
+    fn multi_boss_union_is_closed_manifold_with_exact_volume() {
+        let mut arena = IrArena::new();
+        let d = drilled_plate(&mut arena, 4, 3, 0);
+        let root = with_bosses(&mut arena, d);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        let m = k.evaluate(&arena, root).expect("manifold");
+        assert!(m.check_manifold().is_closed_manifold);
+        // piastra forata 9265.248 + 3 rialzi (16-gon r=2, h=4: 48.99 ciascuno)
+        assert!(
+            (m.volume_mm3() - 9412.198).abs() < 1e-2,
+            "{}",
+            m.volume_mm3()
+        );
+    }
+
+    #[test]
+    fn evaluation_is_deterministic_and_cached() {
+        let mut arena = IrArena::new();
+        let d = drilled_plate(&mut arena, 3, 2, 1);
+        let root = with_bosses(&mut arena, d);
+        let mut a = ManifoldKernel::new().expect("wasm");
+        let mut b = ManifoldKernel::new().expect("wasm");
+        let (ma, mb) = (
+            a.evaluate(&arena, root).unwrap(),
+            b.evaluate(&arena, root).unwrap(),
+        );
+        assert_eq!(*ma, *mb);
+        assert!(Arc::ptr_eq(&ma, &a.evaluate(&arena, root).unwrap()));
+        assert_eq!(a.cache_hits, 1);
+    }
+
+    #[test]
+    fn errors_match_fallback_kernel() {
+        let mut arena = IrArena::new();
+        let bad = arena.box3(0.0, 1.0, 1.0, false);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        let mut f = FallbackMeshKernel::new();
+        assert_eq!(
+            k.evaluate(&arena, bad).unwrap_err(),
+            f.evaluate(&arena, bad).unwrap_err()
+        );
+    }
+
+    #[test]
+    fn injected_manifold_failure_falls_back_per_operation() {
+        let mut arena = IrArena::new();
+        let d = drilled_plate(&mut arena, 3, 2, 0);
+        let root = with_bosses(&mut arena, d);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        k.inject_failure = true;
+        let m = k
+            .evaluate(&arena, root)
+            .expect("il fallback deve coprire l'errore");
+        let mut f = FallbackMeshKernel::new();
+        let fm = f.evaluate(&arena, root).expect("fallback puro");
+        assert!(k.stats().fallback_ops > 0);
+        assert!(k.last_error.is_some());
+        assert!(
+            (m.volume_mm3() - fm.volume_mm3()).abs() < 1e-3,
+            "{} vs {}",
+            m.volume_mm3(),
+            fm.volume_mm3()
+        );
+    }
+
+    #[test]
+    fn strict_mode_reports_the_backend_error() {
+        let mut arena = IrArena::new();
+        let root = drilled_plate(&mut arena, 2, 2, 0);
+        let mut k = ManifoldKernel::new().expect("wasm").with_fallback(false);
+        k.inject_failure = true;
+        assert!(matches!(
+            k.evaluate(&arena, root),
+            Err(KernelError::Backend(_))
+        ));
+    }
+
+    #[test]
+    fn cone_imports_without_fallback() {
+        // r_top = 0: l'apice ha vertici coincidenti nella tassellazione; senza saldatura Manifold
+        // rifiuterebbe la mesh (NotManifold) e si andrebbe in fallback.
+        let mut arena = IrArena::new();
+        let cone = arena.cylinder(2.0, 0.0, 5.0, 16, false);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        let m = k.evaluate(&arena, cone).expect("cone");
+        assert_eq!(k.stats().fallback_ops, 0);
+        assert!(m.volume_mm3() > 0.0);
+    }
+}

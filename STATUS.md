@@ -4,7 +4,7 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 
 | ID | Modulo | Pri | Stato | Agente | Dipende da |
 | --- | --- | --- | --- | --- | --- |
-| M-00 | Spike WASM + Manifold | P0 | BLOCKED | — | — |
+| M-00 | Spike WASM + Manifold | P0 | DONE | Claude (sprint 5) | — |
 | M-01 | Workspace, CI, diag, units | P0 | DONE | Claude (sprint 3) | M-00 |
 | M-02 | Lexer | P0 | WIP | Claude (sprint 3) | M-01 |
 | M-03 | Parser, AST, formatter | P0 | DONE | Gemini (sprint 2) | M-02 |
@@ -30,18 +30,19 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 | M-23 | Valutazione LLM, benchmark | P3 | TODO | — | M-19, M-20, M-22 |
 | M-24 | Hardening di release | P3 | TODO | — | tutti |
 
-**Milestone:** M0 = M-00 · **M1 = DONE** (cubo forato + staffa NEMA-17 compilano con STL binario e report JSON verificati via `cargo test --release --workspace`) · **M2 = DONE** (`examples/arduino_enclosure.forma` compila e genera `arduino_base.stl` + `arduino_lid.stl` + report JSON verificato con analisi DFAM) · M3 = CLI+MCP+docs · M4 = rilascio.
+**Milestone:** **M0 = DONE** (backend Manifold/WASM con fallback BSP per singola operazione integrato; fmt, clippy, test e deny verdi) · **M1 = DONE** (cubo forato + staffa NEMA-17 compilano con STL binario e report JSON verificati via `cargo test --release --workspace`) · **M2 = DONE** (`examples/arduino_enclosure.forma` compila e genera `arduino_base.stl` + `arduino_lid.stl` + report JSON verificato con analisi DFAM) · M3 = CLI+MCP+docs · M4 = rilascio.
 
 **Blocchi:**
-- **M-00** — il sandbox dello sprint 1 non aveva Rust né wasi-sdk. Installato `rustc/cargo 1.89` via apt, ma apt offre lo std `wasm32` solo per Rust 1.97 e non `wasm32-wasip1` per 1.89; `static.rust-lang.org` (rustup) non era raggiungibile. Servono: toolchain con target `wasm32-wasip1`, wasi-sdk, sorgenti Manifold, wasmtime. Applicato il fallback nativo §20 in M-07 per sbloccare la pipeline end-to-end. In alternativa, per M3/M4 è valutabile il linking C++ statico di Manifold via `cc`/`cmake` in `build.rs` dietro lo stesso trait `GeometryKernel`.
-  - **Nota locale:** la macchina locale dell'autore ha accesso di rete normale, quindi lo spike può essere ritentato fuori dal sandbox (`rustup target add wasm32-wasip1`, wasi-sdk da GitHub releases). Non bloccante per M-21/M-22.
+- Nessun blocco aperto. **M-00 chiuso in sprint 5** (era BLOCKED): vedi «Note sprint 5 — M-00».
 
 **CI / debito operativo**
-- `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` e `cargo deny check`: **verdi** in locale (restano solo 4 warning innocui `license-not-encountered` in `deny.toml` per `BSD-2-Clause`, `BSD-3-Clause`, `OFL-1.1`, `Unicode-DFS-2016`).
+- Ultima verifica verde (dopo l'integrazione M-00): `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (81 test passati, 0 falliti; 2 ignorati: `boolean_work_report` e un doctest di `trace.rs`) e `cargo deny check`. L'aggiunta di `wasmtime` 17.0.3 porta molte dipendenze transitive (disponibile la 51.0.0: valutare l'aggiornamento).
 - **Chiusura wiring M-13/M-14 (sprint 4):** completati tutti i 6 punti residui di M-13 e M-14 (`print { orient, supports, bodies, material, layer, min_wall, overhang, max_bridge }`, `process { plate_gap, build_volume, … }`, `PartReport` con `orientation` e `dfam`, `plate` shelf packing con `FRM-P0001` (`Severity::Error`) e `data.plate`, override `forma.toml [dfam]` nella CLI, fixture e test end-to-end su `arduino_enclosure.forma`).
 - **Hardening CI (residuo S4-0 → Sprint 5):**
   - verificare/consolidare `.gitattributes` (`* text=auto eol=lf`), `rustfmt.toml` (`newline_style = "Unix"`) e `rust-toolchain.toml` (versione fissa, es. `1.89`) per allineare Windows e CI Linux;
   - opzionale: `Swatinem/rust-cache@v2` nel workflow `ci`.
+- **CI e Manifold (residuo):** decidere se il workflow `ci` compila anche con `--features manifold` (richiede `manifold.wasm` disponibile in CI) o solo in un job dedicato.
+- **Lint con toolchain recente:** clippy (rust 1.100) ha segnalato `collapsible_match` in `forma-kernel/src/bounds.rs`, corretto con guardie sul `match`. Fissare la versione in `rust-toolchain.toml` per evitare nuovi lint a ogni aggiornamento.
 
 **Note sprint 1**
 - **M-01 DONE (chiuso in sprint 3)** — vedi «Note sprint 3».
@@ -74,24 +75,41 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 **Note sprint 5**
 - **M-20 DONE — Limiti di esecuzione, isolamento per-artefatto ed esecuzione parallela `--jobs`**:
   - **`forma-core` (`limits.rs` + `build_source`):** aggiunta configurazione `LimitsConfig` (`max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`) con validazione CLI/TOML; parallelizzazione per-artefatto tramite `rayon` con thread pool configurabile via `--jobs <N>` e raccolta ordinata per indice di dichiarazione (output STL, `report.json` e diagnostici bit-per-bit deterministici al variare di `--jobs`).
-  - **`forma-eval` (`evaluate_globals` + `evaluate_artifact`):** separazione tra valutazione dello scope globale (`GlobalEvalState` con `base_arena: IrArena` condivisa in sola lettura) ed esecuzione isolata per singolo artefatto (`SingleArtifactOutput` con `IrArena` clonata, `FallbackMeshKernel` dedicato, contatori `steps`, `deadline` per `timeout_ms` → `E9004` e diagnostici locali). Un artefatto che supera i limiti fallisce isolatamente senza abortire gli altri artefatti del modulo.
+  - **`forma-eval` (`evaluate_globals` + `evaluate_artifact`):** separazione tra valutazione dello scope globale (`GlobalEvalState` con `base_arena: IrArena` condivisa in sola lettura) ed esecuzione isolata per singolo artefatto (`SingleArtifactOutput` con `IrArena` clonata, kernel dedicato creato da `KernelFactory`, contatori `steps`, `deadline` per `timeout_ms` → `E9004` e diagnostici locali). Un artefatto che supera i limiti fallisce isolatamente senza abortire gli altri artefatti del modulo.
   - **`forma-cli`:** supporto ai flag `--jobs <N>` (`-j`) e `--limit <k>=<v>` e lettura della sezione `[limits]` da `forma.toml` (`FRM-E8001` su chiavi/valori invalidi).
   - **Test:** verifiche end-to-end verdi in `crates/forma-core/tests/p0_pipeline.rs` (`m20_parallel_jobs_is_deterministic`, `m20_per_artifact_limit_isolation`).
+- **M-00 DONE — Backend Manifold (WASM) integrato e verificato**:
+  - **Nuovo crate `forma-kernel-manifold`:** `ManifoldKernel` esegue Manifold come modulo WASM (`wasm32-wasi`, API C, single-thread) dentro `wasmtime`. Le primitive sono tassellate da `forma-kernel` (bbox analitico invariato) e importate con saldatura dei vertici coincidenti (`weld_vertices`, necessaria per l'apice dei coni); trasformazioni, unione, differenza, intersezione e hull girano in Manifold. `probe()` verifica all'avvio che il modulo si compili e si istanzi.
+  - **Fallback BSP per singola operazione:** se un'operazione fallisce in Manifold (mesh non importabile, `ManifoldError`, trap WASM), solo quel nodo IR viene rieseguito con il BSP partendo dalle mesh dei figli e il risultato è reimportato in Manifold. Gli errori di validazione (`InvalidDimensions`, `UnsupportedOp`) non vanno mai in fallback e coincidono con quelli del kernel BSP. Modalità stretta con `with_fallback(false)` → `KernelError::Backend(..)`.
+  - **`forma-kernel`:** aggiunti `KernelError::Backend(String)`, i contatori `KernelStats { manifold_ops, fallback_ops, conversions }` e il metodo `GeometryKernel::stats()` (default a zero).
+  - **`forma-eval`:** nuovo modulo `kernel_factory` (`KernelFactory`: `Clone + Send + Sync`, un kernel nuovo per artefatto, quindi compatibile con `--jobs`); `EvalOptions.kernel`; `EvalContext.kernel` ora è `&mut dyn GeometryKernel`.
+  - **`forma-core`:** nuovo modulo `kernel` con `KernelChoice { Auto, Manifold, Fallback }`, `default_kernel_name()` e `note_kernel()`; `BuildOptions.kernel`; feature Cargo `manifold` (senza feature la build usa solo il BSP). Nuovi diagnostici: `I9901` (operazioni ricadute da Manifold su BSP, per parte e per plate) e `E6106` (backend richiesto non disponibile).
+  - **`forma-cli`:** flag `--kernel auto|manifold|fallback`, variabile `FORMA_KERNEL`, sezione `[kernel] backend = ...` in `forma.toml` (precedenza: flag > env > `forma.toml` > default `auto`); `forma version` riporta il backend effettivo della build; valori invalidi → `FRM-E8001` (exit code 3 per `FORMA_KERNEL`, 2 per il flag).
+  - **Applicazione delle modifiche:** tramite `apply_manifold_patches.py` (tutto o niente, LF/CRLF).
+  - **Esito test (`cargo test` workspace):** tutto verde, inclusi i 7 test di `forma-kernel-manifold` e le 11 prove di `p0_pipeline.rs`. `m20_parallel_jobs_is_deterministic` era fallito solo perché i due build usavano nomi file diversi (`arduino_1.forma`/`arduino_4.forma`), che finiscono negli span dei diagnostici; corretto usando lo stesso nome file. STL, volumi e ordine dei diagnostici erano già identici tra `--jobs 1` e `--jobs 4`.
+  - **Correzioni clippy:** `wasm.rs` — `from_mesh`/`to_mesh` rinominati `import_mesh`/`export_mesh` (`wrong_self_convention`); `lib.rs` — closure ridondanti rimosse (`csg_union_many`, `csg_hull`); `forma-kernel/src/bounds.rs` — `validate_primitive` riscritto con guardie sul `match` (`collapsible_match`, comportamento invariato); import `GeometryKernel` inutilizzato rimosso da `forma-core`.
+  - **Test nel crate** (`forma-kernel-manifold`): volume e chiusura della piastra forata identici al BSP, unione con rialzi (volume esatto 9412.198 mm³), determinismo e cache, errori identici al BSP, fallback per singola operazione con guasto iniettato, modalità stretta, cono senza fallback.
+  - **Chiusura:** `cargo test` workspace verde, `wasm.rs` e `manifold.wasm` nel crate, `Cargo.toml` collegati, fmt/clippy/deny verdi.
+  - **Residui non bloccanti (da fare):**
+    1. verificare l'equivalenza dei risultati su `examples/arduino_enclosure.forma` tra `--kernel fallback` e `--kernel manifold` (volumi, report, determinismo al variare di `--jobs`);
+    2. aggiungere test end-to-end in `p0_pipeline.rs` per `--kernel`, `FORMA_KERNEL`, `[kernel]` e `I9901`;
+    3. valutare l'aggiornamento di `wasmtime` (17.0.3 → 51.0.0) e un job CI con `--features manifold`.
+  - **Debito:** `I9901` ed `E6106` vanno inseriti nel catalogo diagnostici (M-21) con traduzione `it`.
 
 ## Sprint 5 — piano
 
-**Obiettivo:** completato **M-20** (ultimo modulo P1 aperto); restano la chiusura del debito residuo di CI/fuzz (**S4-0**, **M-02**) e la strutturazione del catalogo diagnostici con documentazione generata (**M-21**, **M-22**) per preparare la milestone **M3 (CLI + MCP + docs)**.
+**Obiettivo:** completato **M-20** (ultimo modulo P1 aperto); completato il backend **M-00** (milestone **M0** chiusa); restano la chiusura del debito residuo di CI/fuzz (**S4-0**, **M-02**) e la strutturazione del catalogo diagnostici con documentazione generata (**M-21**, **M-22**) per preparare la milestone **M3 (CLI + MCP + docs)**.
 
 **Ordine di lavoro**
 1. **Chiusura debito CI e fuzz (`S4-0` + `M-02 → DONE`):**
   - Verificare verde il workflow GitHub Actions (`ci`) e finalizzare `.gitattributes` / `rustfmt.toml` / `rust-toolchain.toml` se mancanti.
   - Eseguire il run di 5 minuti di `fuzz_lexer` (locale o via workflow GitHub Actions `fuzz`) e portare `M-02` a `DONE`.
 2. **M-20 → DONE (P1 — Limiti, isolamento, `--jobs`):** *Completato.*
-3. **M-21 → DONE (P2 — Catalogo diagnostici):**
-  - Formalizzare il catalogo strutturato di tutti i codici `E` / `W` / `I` / `FRM-P` con campi `data` tipizzati in `Diagnostic`, completando la localizzazione `en`/`it` anche per i messaggi interpolati e `help:`.
-4. **M-22 → DONE (P2 — Docs generati):**
-  - Generare automaticamente la documentazione di riferimento (built-in stdlib, profili/materiali, regole DFAM `P0001`–`P0010` e catalogo diagnostici `M-21`) con verifica di sincronia in test/CI.
-5. **Opzionale, in parallelo:** ritentare lo spike WASM + Manifold (**M-00**) sulla macchina locale con rete attiva.
+3. **M-00 → DONE (P0 — Spike WASM + Manifold):** *Completato* (residui non bloccanti in «Note sprint 5 — M-00»).
+4. **M-21 → DONE (P2 — Catalogo diagnostici):**
+  - Formalizzare il catalogo strutturato di tutti i codici `E` / `W` / `I` / `FRM-P` (inclusi `I9901` ed `E6106`) con campi `data` tipizzati in `Diagnostic`, completando la localizzazione `en`/`it` anche per i messaggi interpolati e `help:`.
+5. **M-22 → DONE (P2 — Docs generati):**
+  - Generare automaticamente la documentazione di riferimento (built-in stdlib, profili/materiali, regole DFAM `P0001`–`P0010`, catalogo diagnostici `M-21`, opzioni `--kernel` / `[kernel]`) con verifica di sincronia in test/CI.
 
 **Fuori scope sprint 5:** M-12 (Testo + font), M-16 (Anteprima PNG), M-17 (`calibrate`), M-18 (Host JS), M-19 (Server MCP — pianificato Sprint 6 verso M3), M-23–M-24.
 

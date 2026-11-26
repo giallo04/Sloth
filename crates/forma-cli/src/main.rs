@@ -3,7 +3,7 @@
 use forma_core::branding::{COMPILER_NAME, COMPILER_VERSION};
 use forma_core::dfam::DfamConfig;
 use forma_core::limits::LimitsConfig;
-use forma_core::{BuildOptions, build_source, check_source, format_source};
+use forma_core::{BuildOptions, KernelChoice, build_source, check_source, format_source};
 use forma_diag::{Lang, Report, SourceFile};
 use std::collections::{BTreeSet, HashMap};
 use std::env;
@@ -17,7 +17,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings]
+    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
@@ -26,6 +26,7 @@ USAGE:
 ENV:
     FORMA_FORMAT=json     default --format
     FORMA_LANG=en|it      default --lang
+    FORMA_KERNEL=auto|manifold|fallback   default --kernel
 "
     );
 }
@@ -57,9 +58,16 @@ fn emit_diagnostics(file_name: &str, source: &str, report: &Report, json_format:
     }
 }
 
-fn load_project_config(source_path: &Path) -> Result<(DfamConfig, LimitsConfig), String> {
+struct ProjectConfig {
+    dfam: DfamConfig,
+    limits: LimitsConfig,
+    kernel: Option<KernelChoice>,
+}
+
+fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
     let mut dfam_cfg = DfamConfig::new();
     let mut limits_cfg = LimitsConfig::new();
+    let mut kernel_cfg: Option<KernelChoice> = None;
     let candidate = source_path
         .parent()
         .map(|p| p.join("forma.toml"))
@@ -69,7 +77,11 @@ fn load_project_config(source_path: &Path) -> Result<(DfamConfig, LimitsConfig),
             p.is_file().then_some(p)
         });
     let Some(toml_path) = candidate else {
-        return Ok((dfam_cfg, limits_cfg));
+        return Ok(ProjectConfig {
+            dfam: dfam_cfg,
+            limits: limits_cfg,
+            kernel: None,
+        });
     };
     let content = fs::read_to_string(&toml_path)
         .map_err(|e| format!("failed to read `{}`: {e}", toml_path.display()))?;
@@ -78,6 +90,7 @@ fn load_project_config(source_path: &Path) -> Result<(DfamConfig, LimitsConfig),
         Other,
         Dfam,
         Limits,
+        Kernel,
     }
     let mut section = Section::Other;
 
@@ -90,6 +103,7 @@ fn load_project_config(source_path: &Path) -> Result<(DfamConfig, LimitsConfig),
             section = match trimmed {
                 "[dfam]" => Section::Dfam,
                 "[limits]" => Section::Limits,
+                "[kernel]" => Section::Kernel,
                 _ => Section::Other,
             };
             continue;
@@ -99,11 +113,29 @@ fn load_project_config(source_path: &Path) -> Result<(DfamConfig, LimitsConfig),
             match section {
                 Section::Dfam => dfam_cfg.set(k.trim(), val)?,
                 Section::Limits => limits_cfg.set(k.trim(), val)?,
+                Section::Kernel => match k.trim() {
+                    "backend" => {
+                        kernel_cfg = Some(KernelChoice::parse(val).ok_or_else(|| {
+                            format!(
+                                "invalid kernel backend `{val}` (expected auto|manifold|fallback)"
+                            )
+                        })?)
+                    }
+                    other => {
+                        return Err(format!(
+                            "unknown kernel option `{other}` (expected backend)"
+                        ));
+                    }
+                },
                 Section::Other => {}
             }
         }
     }
-    Ok((dfam_cfg, limits_cfg))
+    Ok(ProjectConfig {
+        dfam: dfam_cfg,
+        limits: limits_cfg,
+        kernel: kernel_cfg,
+    })
 }
 
 fn main() -> ExitCode {
@@ -121,7 +153,10 @@ fn main() -> ExitCode {
         "fmt" => cmd_fmt(&args[1..]),
         "schema" => cmd_schema(&args[1..]),
         "version" | "--version" | "-V" => {
-            println!("{COMPILER_NAME} {COMPILER_VERSION} (kernel: fallback-bsp-rust)");
+            println!(
+                "{COMPILER_NAME} {COMPILER_VERSION} (kernel: {})",
+                forma_core::default_kernel_name()
+            );
             ExitCode::SUCCESS
         }
         "-h" | "--help" | "help" => {
@@ -142,6 +177,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut set_overrides = HashMap::new();
     let mut limit_overrides: Vec<(String, String)> = Vec::new();
     let mut jobs: Option<usize> = None;
+    let mut kernel_flag: Option<KernelChoice> = None;
     let mut only: Option<BTreeSet<String>> = None;
     let mut json_format = default_json;
     let mut deny_warnings = false;
@@ -196,6 +232,20 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                     }
                 }
             }
+            "--kernel" => {
+                i += 1;
+                let Some(s) = args.get(i) else {
+                    eprintln!("missing `auto|manifold|fallback` after `--kernel`");
+                    return ExitCode::from(2);
+                };
+                let Some(c) = KernelChoice::parse(s) else {
+                    eprintln!(
+                        "invalid `--kernel` value `{s}`: expected auto, manifold or fallback"
+                    );
+                    return ExitCode::from(2);
+                };
+                kernel_flag = Some(c);
+            }
             "--only" => {
                 i += 1;
                 let Some(list) = args.get(i) else {
@@ -246,13 +296,36 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         return ExitCode::from(2);
     };
 
-    let (dfam, mut limits) = match load_project_config(&path) {
+    let project_cfg = match load_project_config(&path) {
         Ok(cfg) => cfg,
         Err(msg) => {
             eprintln!("error[FRM-E8001]: {msg}");
             return ExitCode::from(3);
         }
     };
+
+    let ProjectConfig {
+        dfam,
+        mut limits,
+        kernel: cfg_kernel,
+    } = project_cfg;
+
+    let env_kernel = match env::var("FORMA_KERNEL") {
+        Ok(s) if !s.trim().is_empty() => match KernelChoice::parse(&s) {
+            Some(c) => Some(c),
+            None => {
+                eprintln!(
+                    "error[FRM-E8001]: invalid FORMA_KERNEL `{s}` (expected auto|manifold|fallback)"
+                );
+                return ExitCode::from(3);
+            }
+        },
+        _ => None,
+    };
+    let kernel = kernel_flag
+        .or(env_kernel)
+        .or(cfg_kernel)
+        .unwrap_or_default();
 
     for (k, v) in &limit_overrides {
         if let Err(msg) = limits.set(k, v) {
@@ -277,6 +350,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         dfam,
         limits,
         jobs,
+        kernel,
     };
     let out = build_source(&file_name, &raw, &opts);
 

@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[features]
+default = ["manifold"]
+manifold = ["dep:forma-kernel-manifold"]
+
 [dependencies]
 forma-analysis.workspace = true
 forma-diag.workspace = true
@@ -12,6 +16,7 @@ forma-eval.workspace = true
 forma-export.workspace = true
 forma-ir.workspace = true
 forma-kernel.workspace = true
+forma-kernel-manifold = { workspace = true, optional = true }
 forma-resolve.workspace = true
 forma-syntax.workspace = true
 forma-typeck.workspace = true

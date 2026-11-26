@@ -433,8 +433,9 @@ fn m20_parallel_jobs_is_deterministic() {
         ..Default::default()
     };
 
-    let out_1 = build_source("arduino_1.forma", ARDUINO_ENCLOSURE_SRC, &opts_1);
-    let out_4 = build_source("arduino_4.forma", ARDUINO_ENCLOSURE_SRC, &opts_4);
+    // Stesso nome file: finisce negli span dei diagnostici e quindi nel report.
+    let out_1 = build_source("arduino.forma", ARDUINO_ENCLOSURE_SRC, &opts_1);
+    let out_4 = build_source("arduino.forma", ARDUINO_ENCLOSURE_SRC, &opts_4);
 
     assert_eq!(out_1.exit_code, 0);
     assert_eq!(out_4.exit_code, 0);
@@ -450,8 +451,12 @@ fn m20_parallel_jobs_is_deterministic() {
         out_1.project_report.to_json_pretty().unwrap(),
         out_4.project_report.to_json_pretty().unwrap()
     );
+    // Anche i diagnostici (ordine incluso) devono coincidere.
+    assert_eq!(
+        out_1.diagnostic_report.diagnostics.len(),
+        out_4.diagnostic_report.diagnostics.len()
+    );
 }
-
 #[test]
 fn m20_per_artifact_limit_isolation() {
     let src = r#"

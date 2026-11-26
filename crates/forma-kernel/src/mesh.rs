@@ -123,6 +123,12 @@ pub struct Mesh {
     pub triangles: Vec<[u32; 3]>,
 }
 
+impl AsRef<Mesh> for Mesh {
+    fn as_ref(&self) -> &Mesh {
+        self
+    }
+}
+
 impl Mesh {
     /// Stampa su stderr i dettagli geometrici degli spigoli non-manifold e di bordo.
     pub fn debug_topology(&self, label: &str) {
@@ -263,7 +269,13 @@ impl Mesh {
             return;
         }
         let eps_sq = eps * eps;
-        let cell_size = (eps * 10.0).max(0.05);
+        // Cella adattiva alla scala della mesh (diagonale/64, minimo 0.05 mm): con celle fisse da
+        // 0.05 mm uno spigolo da 50 mm attraversa ~1000 celle per asse.
+        let diag = {
+            let b = self.aabb();
+            b.max.sub(b.min).length()
+        };
+        let cell_size = (diag / 64.0).max(eps * 10.0).max(0.05);
         let inv_cell = 1.0 / cell_size;
 
         let mut grid: HashMap<(i64, i64, i64), Vec<u32>> =
@@ -277,6 +289,7 @@ impl Mesh {
             grid.entry(key).or_default().push(idx as u32);
         }
 
+        let mut cells: Vec<(i64, i64, i64)> = Vec::new();
         for _pass in 0..4 {
             let mut split_count = 0usize;
             let mut next_tris = Vec::with_capacity(self.triangles.len());
@@ -309,41 +322,77 @@ impl Mesh {
                     let gz0 = (min_z * inv_cell).floor() as i64;
                     let gz1 = (max_z * inv_cell).floor() as i64;
 
+                    // Celle da visitare. Il bbox dello spigolo è O(L³/cella³) per spigoli lunghi e
+                    // diagonali (1000³ celle per 50 mm a 0.05 mm): si cammina invece lungo il
+                    // segmento (passo = mezza cella, ±1 cella attorno a ogni campione; eps <= cella/10
+                    // quindi nessun candidato viene perso), in ordine fisso.
+                    cells.clear();
+                    let bbox_cells = (gx1 - gx0 + 1)
+                        .saturating_mul(gy1 - gy0 + 1)
+                        .saturating_mul(gz1 - gz0 + 1);
+                    if bbox_cells <= 64 {
+                        for gx in gx0..=gx1 {
+                            for gy in gy0..=gy1 {
+                                for gz in gz0..=gz1 {
+                                    cells.push((gx, gy, gz));
+                                }
+                            }
+                        }
+                    } else {
+                        let steps = ((len_sq.sqrt() / (cell_size * 0.5)).ceil() as usize).max(1);
+                        // raggio di ricerca attorno al campione: copre la distanza dal campione più
+                        // vicino lungo il segmento (cella/4) più eps
+                        let r = cell_size * 0.25 + eps;
+                        for s in 0..=steps {
+                            let q = pu.add(uv.scale(s as f64 / steps as f64));
+                            let lo = |c: f64| ((c - r) * inv_cell).floor() as i64;
+                            let hi = |c: f64| ((c + r) * inv_cell).floor() as i64;
+                            for cx in lo(q.x)..=hi(q.x) {
+                                for cy in lo(q.y)..=hi(q.y) {
+                                    for cz in lo(q.z)..=hi(q.z) {
+                                        cells.push((cx, cy, cz));
+                                    }
+                                }
+                            }
+                        }
+                        cells.sort_unstable();
+                        cells.dedup();
+                    }
+
                     let mut best_p: Option<(f64, u32)> = None;
-                    for gx in gx0..=gx1 {
-                        for gy in gy0..=gy1 {
-                            for gz in gz0..=gz1 {
-                                let Some(bucket) = grid.get(&(gx, gy, gz)) else {
-                                    continue;
-                                };
-                                for &idx in bucket {
-                                    if idx == u || idx == v || idx == w {
-                                        continue;
-                                    }
-                                    let p = self.vertices[idx as usize];
-                                    if p.x < min_x
-                                        || p.x > max_x
-                                        || p.y < min_y
-                                        || p.y > max_y
-                                        || p.z < min_z
-                                        || p.z > max_z
-                                    {
-                                        continue;
-                                    }
-                                    let up = p.sub(pu);
-                                    let t = up.dot(uv) * inv_len_sq;
-                                    if t <= 1e-6 || t >= 1.0 - 1e-6 {
-                                        continue;
-                                    }
-                                    let proj = pu.add(uv.scale(t));
-                                    let d_vec = p.sub(proj);
-                                    if d_vec.dot(d_vec) <= eps_sq
-                                        && best_p.is_none_or(|(bt, _)| {
-                                            (t - 0.5).abs() < (bt - 0.5).abs()
-                                        })
-                                    {
-                                        best_p = Some((t, idx));
-                                    }
+                    for cell in &cells {
+                        let Some(bucket) = grid.get(cell) else {
+                            continue;
+                        };
+                        for &idx in bucket {
+                            if idx == u || idx == v || idx == w {
+                                continue;
+                            }
+                            let p = self.vertices[idx as usize];
+                            if p.x < min_x
+                                || p.x > max_x
+                                || p.y < min_y
+                                || p.y > max_y
+                                || p.z < min_z
+                                || p.z > max_z
+                            {
+                                continue;
+                            }
+                            let up = p.sub(pu);
+                            let t = up.dot(uv) * inv_len_sq;
+                            if t <= 1e-6 || t >= 1.0 - 1e-6 {
+                                continue;
+                            }
+                            let proj = pu.add(uv.scale(t));
+                            let d_vec = p.sub(proj);
+                            if d_vec.dot(d_vec) <= eps_sq {
+                                // tie-break deterministico: distanza dal centro, poi indice minore
+                                let better = best_p.is_none_or(|(bt, bi)| {
+                                    let (a, b) = ((t - 0.5).abs(), (bt - 0.5).abs());
+                                    a < b || (a == b && idx < bi)
+                                });
+                                if better {
+                                    best_p = Some((t, idx));
                                 }
                             }
                         }
@@ -521,18 +570,49 @@ impl Mesh {
 
             let mut remap: Vec<u32> = (0..self.vertices.len() as u32).collect();
             let mut merged_any = false;
-            for i in 0..boundary_verts.len() {
-                let vi = boundary_verts[i];
+            // Griglia uniforme (cella = soglia di fusione) al posto del confronto O(b²).
+            // Stesso risultato: i candidati di ogni `vi` sono visitati in ordine di indice
+            // crescente, come nella scansione lineare su `boundary_verts` (ordinato).
+            const MERGE_DIST: f64 = 2e-3;
+            let inv = 1.0 / MERGE_DIST;
+            let cell_of = |p: Vec3| {
+                (
+                    (p.x * inv).floor() as i64,
+                    (p.y * inv).floor() as i64,
+                    (p.z * inv).floor() as i64,
+                )
+            };
+            let mut bgrid: HashMap<(i64, i64, i64), Vec<u32>> = HashMap::new();
+            for &v in &boundary_verts {
+                bgrid
+                    .entry(cell_of(self.vertices[v as usize]))
+                    .or_default()
+                    .push(v);
+            }
+            let mut cand: Vec<u32> = Vec::new();
+            for &vi in &boundary_verts {
                 if remap[vi as usize] != vi {
                     continue;
                 }
                 let pi = self.vertices[vi as usize];
-                for &vj in &boundary_verts[(i + 1)..] {
+                let (cx, cy, cz) = cell_of(pi);
+                cand.clear();
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        for dz in -1..=1 {
+                            if let Some(list) = bgrid.get(&(cx + dx, cy + dy, cz + dz)) {
+                                cand.extend(list.iter().copied().filter(|&vj| vj > vi));
+                            }
+                        }
+                    }
+                }
+                cand.sort_unstable();
+                for &vj in &cand {
                     if remap[vj as usize] != vj {
                         continue;
                     }
                     let pj = self.vertices[vj as usize];
-                    if pi.sub(pj).length() < 2e-3 {
+                    if pi.sub(pj).length() < MERGE_DIST {
                         remap[vj as usize] = vi;
                         merged_any = true;
                     }

@@ -122,6 +122,46 @@ pub struct IrNode {
 }
 
 impl IrOp {
+    /// Visita i figli in ordine fisso (quello di dichiarazione).
+    pub fn for_each_child(&self, mut f: impl FnMut(NodeId)) {
+        match self {
+            IrOp::Box { .. } | IrOp::Cylinder { .. } | IrOp::Sphere { .. } | IrOp::Torus { .. } => {
+            }
+            IrOp::Extrude { profile, .. } | IrOp::Revolve { profile, .. } => f(*profile),
+            IrOp::Union(c) | IrOp::Intersection(c) | IrOp::Hull(c) => c.iter().for_each(|&x| f(x)),
+            IrOp::Difference { base, subtract } => {
+                f(*base);
+                subtract.iter().for_each(|&x| f(x));
+            }
+            IrOp::Transform { child, .. }
+            | IrOp::Fillet { child, .. }
+            | IrOp::Chamfer { child, .. }
+            | IrOp::Shell { child, .. }
+            | IrOp::Offset { child, .. } => f(*child),
+        }
+    }
+
+    /// Riscrive gli id dei figli (senza toccare l'ordine, quindi senza alterare l'hash).
+    pub fn map_children(&mut self, mut f: impl FnMut(NodeId) -> NodeId) {
+        match self {
+            IrOp::Box { .. } | IrOp::Cylinder { .. } | IrOp::Sphere { .. } | IrOp::Torus { .. } => {
+            }
+            IrOp::Extrude { profile, .. } | IrOp::Revolve { profile, .. } => *profile = f(*profile),
+            IrOp::Union(c) | IrOp::Intersection(c) | IrOp::Hull(c) => {
+                c.iter_mut().for_each(|x| *x = f(*x))
+            }
+            IrOp::Difference { base, subtract } => {
+                *base = f(*base);
+                subtract.iter_mut().for_each(|x| *x = f(*x));
+            }
+            IrOp::Transform { child, .. }
+            | IrOp::Fillet { child, .. }
+            | IrOp::Chamfer { child, .. }
+            | IrOp::Shell { child, .. }
+            | IrOp::Offset { child, .. } => *child = f(*child),
+        }
+    }
+
     pub fn compute_hash<F>(&self, child_hash: F) -> IrHash
     where
         F: Fn(NodeId) -> IrHash,

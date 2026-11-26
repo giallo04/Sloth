@@ -1,0 +1,265 @@
+//! Ponte verso `manifold.wasm` (wasm32-wasi, API C di Manifold, single-thread).
+//!
+//! Il modulo importa solo `fd_close`, `fd_seek`, `fd_write` (stdio di libc): li forniamo come
+//! stub che falliscono, così non serve nessuna dipendenza WASI e il modulo non può toccare il
+//! sistema host.
+
+use std::sync::OnceLock;
+use wasmtime::{
+    Engine, Instance, Linker, Memory, Module, Store, TypedFunc, WasmParams, WasmResults,
+};
+
+pub(crate) const WASM_BYTES: &[u8] = include_bytes!("../wasm/manifold.wasm");
+
+/// Il modulo si compila una sola volta per processo (la compilazione Cranelift è costosa);
+/// `Module` e `Engine` sono `Send + Sync` e si condividono tra i kernel dei job paralleli.
+static COMPILED: OnceLock<Result<(Engine, Module), String>> = OnceLock::new();
+
+fn compiled() -> Result<&'static (Engine, Module), String> {
+    COMPILED
+        .get_or_init(|| {
+            let engine = Engine::default();
+            Module::new(&engine, WASM_BYTES)
+                .map(|m| (engine, m))
+                .map_err(|e| format!("manifold.wasm: {e}"))
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+/// Operazioni booleane di `ManifoldOpType`.
+#[derive(Clone, Copy)]
+pub(crate) enum Op {
+    Add = 0,
+    Subtract = 1,
+    Intersect = 2,
+}
+
+pub(crate) type Handle = i32;
+
+pub(crate) struct Wasm {
+    store: Store<()>,
+    instance: Instance,
+    memory: Memory,
+}
+
+impl Wasm {
+    pub(crate) fn new() -> Result<Self, String> {
+        let (engine, module) = compiled()?;
+        let mut linker: Linker<()> = Linker::new(engine);
+        const WASI: &str = "wasi_snapshot_preview1";
+        // errno WASI: 8 = EBADF, 70 = ESPIPE
+        let e = |e: wasmtime::Error| e.to_string();
+        linker
+            .func_wrap(WASI, "fd_close", |_fd: i32| -> i32 { 0 })
+            .map_err(e)?;
+        linker
+            .func_wrap(
+                WASI,
+                "fd_seek",
+                |_fd: i32, _off: i64, _wh: i32, _out: i32| -> i32 { 70 },
+            )
+            .map_err(e)?;
+        linker
+            .func_wrap(
+                WASI,
+                "fd_write",
+                |_fd: i32, _iov: i32, _n: i32, _out: i32| -> i32 { 8 },
+            )
+            .map_err(e)?;
+        let mut store = Store::new(engine, ());
+        let instance = linker.instantiate(&mut store, module).map_err(e)?;
+        let memory = instance
+            .get_memory(&mut store, "memory")
+            .ok_or("manifold.wasm non esporta `memory`")?;
+        let mut w = Self {
+            store,
+            instance,
+            memory,
+        };
+        // Modulo "reactor": va inizializzato prima di ogni altra chiamata.
+        w.call::<(), ()>("_initialize", ())?;
+        Ok(w)
+    }
+
+    fn call<P: WasmParams, R: WasmResults>(&mut self, name: &str, p: P) -> Result<R, String> {
+        let f: TypedFunc<P, R> = self
+            .instance
+            .get_typed_func(&mut self.store, name)
+            .map_err(|e| format!("{name}: {e}"))?;
+        f.call(&mut self.store, p)
+            .map_err(|e| format!("{name}: {e}"))
+    }
+
+    fn malloc(&mut self, n: usize) -> Result<i32, String> {
+        let p: i32 = self.call("malloc", n as i32)?;
+        if p == 0 {
+            return Err("malloc: memoria esaurita".into());
+        }
+        Ok(p)
+    }
+
+    fn free(&mut self, p: i32) {
+        let _ = self.call::<i32, ()>("free", p);
+    }
+
+    fn write(&mut self, ptr: i32, bytes: &[u8]) -> Result<(), String> {
+        self.memory
+            .write(&mut self.store, ptr as usize, bytes)
+            .map_err(|e| e.to_string())
+    }
+
+    fn read(&mut self, ptr: i32, len: usize) -> Result<Vec<u8>, String> {
+        let mut buf = vec![0u8; len];
+        self.memory
+            .read(&self.store, ptr as usize, &mut buf)
+            .map_err(|e| e.to_string())?;
+        Ok(buf)
+    }
+
+    fn alloc_manifold(&mut self) -> Result<Handle, String> {
+        self.call("manifold_alloc_manifold", ())
+    }
+
+    /// `0` = nessun errore (`ManifoldError::NoError`).
+    pub(crate) fn status(&mut self, h: Handle) -> Result<i32, String> {
+        self.call("manifold_status", h)
+    }
+
+    pub(crate) fn delete(&mut self, h: Handle) {
+        let _ = self.call::<i32, ()>("manifold_delete_manifold", h);
+    }
+
+    pub(crate) fn empty(&mut self) -> Result<Handle, String> {
+        let mem = self.alloc_manifold()?;
+        self.call("manifold_empty", mem)
+    }
+
+    /// Importa una mesh indicizzata (f64, nessuna perdita di precisione).
+    /// Fallisce se non è una 2-varietà chiusa (lo `status` non è 0).
+    pub(crate) fn import_mesh(&mut self, m: &forma_kernel::Mesh) -> Result<Handle, String> {
+        let (nv, nt) = (m.vertices.len(), m.triangles.len());
+        let mut props = Vec::with_capacity(nv * 24);
+        for v in &m.vertices {
+            for c in [v.x, v.y, v.z] {
+                props.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        let mut tris = Vec::with_capacity(nt * 24);
+        for t in &m.triangles {
+            for &i in t {
+                tris.extend_from_slice(&u64::from(i).to_le_bytes());
+            }
+        }
+        let (pp, tp) = (
+            self.malloc(props.len().max(8))?,
+            self.malloc(tris.len().max(8))?,
+        );
+        self.write(pp, &props)?;
+        self.write(tp, &tris)?;
+        let gl_mem: i32 = self.call("manifold_alloc_meshgl64", ())?;
+        let gl: i32 = self.call(
+            "manifold_meshgl64",
+            (gl_mem, pp, nv as i32, 3i32, tp, nt as i32),
+        )?;
+        let mem = self.alloc_manifold()?;
+        let h: Handle = self.call("manifold_of_meshgl64", (mem, gl))?;
+        // MeshGL64 copia i buffer: si possono liberare subito.
+        self.call::<i32, ()>("manifold_delete_meshgl64", gl)?;
+        self.free(pp);
+        self.free(tp);
+        let st = self.status(h)?;
+        if st != 0 {
+            self.delete(h);
+            return Err(format!("mesh non valida per Manifold (ManifoldError={st})"));
+        }
+        Ok(h)
+    }
+
+    /// Trasformazione affine; `a` è la matrice 4×4 row-major di `forma_ir::Mat4`.
+    pub(crate) fn transform(&mut self, h: Handle, a: &[f64; 16]) -> Result<Handle, String> {
+        if a[12] != 0.0 || a[13] != 0.0 || a[14] != 0.0 || a[15] != 1.0 {
+            return Err("trasformazione non affine non supportata da Manifold".into());
+        }
+        let mem = self.alloc_manifold()?;
+        // colonne: asse x, asse y, asse z, traslazione
+        self.call(
+            "manifold_transform",
+            (
+                mem, h, a[0], a[4], a[8], a[1], a[5], a[9], a[2], a[6], a[10], a[3], a[7], a[11],
+            ),
+        )
+    }
+
+    fn vec_of(&mut self, items: &[Handle]) -> Result<i32, String> {
+        let raw: i32 = self.call("manifold_alloc_manifold_vec", ())?;
+        let v: i32 = self.call("manifold_manifold_empty_vec", raw)?;
+        for &h in items {
+            self.call::<(i32, i32), ()>("manifold_manifold_vec_push_back", (v, h))?;
+        }
+        Ok(v)
+    }
+
+    pub(crate) fn boolean(&mut self, items: &[Handle], op: Op) -> Result<Handle, String> {
+        let v = self.vec_of(items)?;
+        let mem = self.alloc_manifold()?;
+        let h = self.call("manifold_batch_boolean", (mem, v, op as i32));
+        let _ = self.call::<i32, ()>("manifold_delete_manifold_vec", v);
+        h
+    }
+
+    pub(crate) fn hull(&mut self, items: &[Handle]) -> Result<Handle, String> {
+        let v = self.vec_of(items)?;
+        let mem = self.alloc_manifold()?;
+        let h = self.call("manifold_batch_hull", (mem, v));
+        let _ = self.call::<i32, ()>("manifold_delete_manifold_vec", v);
+        h
+    }
+
+    /// Estrae la mesh (f64) di un solido.
+    pub(crate) fn export_mesh(&mut self, h: Handle) -> Result<forma_kernel::Mesh, String> {
+        let gl_mem: i32 = self.call("manifold_alloc_meshgl64", ())?;
+        let gl: i32 = self.call("manifold_get_meshgl64", (gl_mem, h))?;
+        let np: i32 = self.call("manifold_meshgl64_num_prop", gl)?;
+        let nv: i32 = self.call("manifold_meshgl64_num_vert", gl)?;
+        let nt: i32 = self.call("manifold_meshgl64_num_tri", gl)?;
+        let (np, nv, nt) = (np as usize, nv as usize, nt as usize);
+        let props_len = nv * np;
+        let pbuf = self.malloc(props_len * 8)?;
+        let tbuf = self.malloc(nt * 3 * 8)?;
+        let pp: i32 = self.call("manifold_meshgl64_vert_properties", (pbuf, gl))?;
+        let tp: i32 = self.call("manifold_meshgl64_tri_verts", (tbuf, gl))?;
+        let pbytes = self.read(pp, props_len * 8)?;
+        let tbytes = self.read(tp, nt * 3 * 8)?;
+        self.free(pbuf);
+        self.free(tbuf);
+        let _ = self.call::<i32, ()>("manifold_delete_meshgl64", gl);
+
+        let f = |b: &[u8]| f64::from_le_bytes(b.try_into().expect("8 byte"));
+        let vertices = (0..nv)
+            .map(|i| {
+                let o = i * np * 8;
+                forma_kernel::Vec3::new(
+                    f(&pbytes[o..o + 8]),
+                    f(&pbytes[o + 8..o + 16]),
+                    f(&pbytes[o + 16..o + 24]),
+                )
+            })
+            .collect();
+        let u = |b: &[u8]| u64::from_le_bytes(b.try_into().expect("8 byte")) as u32;
+        let triangles = (0..nt)
+            .map(|i| {
+                let o = i * 24;
+                [
+                    u(&tbytes[o..o + 8]),
+                    u(&tbytes[o + 8..o + 16]),
+                    u(&tbytes[o + 16..o + 24]),
+                ]
+            })
+            .collect();
+        Ok(forma_kernel::Mesh {
+            vertices,
+            triangles,
+        })
+    }
+}

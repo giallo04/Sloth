@@ -1,21 +1,29 @@
 //! Kernel geometrico e tassellazione per Forma (M-07, §20 fallback nativo).
 
+pub mod bounds;
 pub mod csg;
 pub mod mesh;
 pub mod primitives;
+pub mod trace;
 
+pub use bounds::{BoundsMemo, analytic_bounds};
+pub use csg::counters::CsgCounters;
 pub use mesh::{Aabb, ManifoldCheck, Mesh, MeshStats, Vec3};
 
+use bounds::{expand, intersect_aabb, unsupported_name, validate_primitive};
 use csg::{csg_difference_many, csg_hull, csg_intersection, csg_union_many};
 use forma_ir::{IrArena, IrHash, IrOp, NodeId};
 use primitives::{tessellate_box, tessellate_cylinder, tessellate_sphere, tessellate_torus};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum KernelError {
     InvalidDimensions(&'static str),
     UnsupportedOp(&'static str),
     NonManifoldResult(ManifoldCheck),
+    /// Errore del backend geometrico (es. Manifold), non dovuto a input invalido.
+    Backend(String),
 }
 
 impl std::fmt::Display for KernelError {
@@ -28,6 +36,7 @@ impl std::fmt::Display for KernelError {
                     "operation `{op}` requires the full Manifold WASM backend (M-00)"
                 )
             }
+            KernelError::Backend(msg) => write!(f, "geometry backend error: {msg}"),
             KernelError::NonManifoldResult(chk) => write!(
                 f,
                 "resulting mesh is not a closed 2-manifold (boundary_edges={}, non_manifold_edges={})",
@@ -42,15 +51,70 @@ impl std::error::Error for KernelError {}
 /// Astrazione del kernel geometrico (supporta sia backend nativo §20 sia Manifold WASM M-00).
 pub trait GeometryKernel {
     fn backend_name(&self) -> &'static str;
-    fn evaluate(&mut self, arena: &IrArena, root: NodeId) -> Result<Mesh, KernelError>;
+
+    /// Contatori deterministici (default: tutti a zero).
+    fn stats(&self) -> KernelStats {
+        KernelStats::default()
+    }
+
+    /// Restituisce la mesh condivisa: nessuna copia se il nodo è in cache.
+    fn evaluate(&mut self, arena: &IrArena, root: NodeId) -> Result<Arc<Mesh>, KernelError>;
+
+    /// Comodità per chi deve mutare la mesh (`place_on_bed_centered`, `canonicalize`, ...):
+    /// copia solo se la mesh è ancora condivisa con la cache.
+    fn evaluate_owned(&mut self, arena: &IrArena, root: NodeId) -> Result<Mesh, KernelError> {
+        self.evaluate(arena, root)
+            .map(|m| Arc::try_unwrap(m).unwrap_or_else(|shared| (*shared).clone()))
+    }
+}
+
+/// Cache di sola lettura, condivisibile tra artefatti/thread (`Arc`): mappa `IrHash -> Arc<Mesh>`.
+/// L'hash è stabile tra arene clonate, il `NodeId` no. Si legge soltanto (mai iterata per
+/// produrre output), quindi non introduce non-determinismo e non richiede lock.
+#[derive(Debug, Clone, Default)]
+pub struct FrozenCache(Arc<HashMap<IrHash, Arc<Mesh>>>);
+
+impl FrozenCache {
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// Contatori deterministici (non dipendono dal tempo) per i test di regressione.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct KernelStats {
+    pub cache_hits: u64,
+    pub frozen_hits: u64,
+    pub cache_misses: u64,
+    /// Tagli o intersezioni risolti col bbox analitico senza tassellare né eseguire booleane.
+    pub bounds_skips: u64,
+    pub csg: CsgCounters,
+    /// Operazioni eseguite da Manifold.
+    pub manifold_ops: u64,
+    /// Operazioni ricadute sul BSP.
+    pub fallback_ops: u64,
+    /// Importazioni di mesh in Manifold.
+    pub conversions: u64,
 }
 
 /// Kernel CSG puro Rust con caching automatico tramite `IrHash` BLAKE3.
+///
+/// Uso con artefatti: valuta i globali con un kernel, chiama [`freeze`](Self::freeze), poi crea
+/// un kernel per artefatto con [`with_frozen`](Self::with_frozen): ognuno ha un overlay locale
+/// privato sopra la base condivisa.
 #[derive(Debug, Default)]
 pub struct FallbackMeshKernel {
-    cache: HashMap<IrHash, Mesh>,
+    base: FrozenCache,
+    cache: HashMap<IrHash, Arc<Mesh>>,
+    bounds: BoundsMemo,
     pub cache_hits: u64,
     pub cache_misses: u64,
+    pub frozen_hits: u64,
+    pub bounds_skips: u64,
+    pub csg: CsgCounters,
 }
 
 impl FallbackMeshKernel {
@@ -58,58 +122,86 @@ impl FallbackMeshKernel {
         Self::default()
     }
 
-    fn eval_node(&mut self, arena: &IrArena, id: NodeId) -> Result<Mesh, KernelError> {
+    /// Kernel con overlay vuoto sopra una cache congelata.
+    pub fn with_frozen(base: FrozenCache) -> Self {
+        Self {
+            base,
+            ..Self::default()
+        }
+    }
+
+    /// Congela base + overlay in una struttura `Arc` di sola lettura.
+    pub fn freeze(self) -> FrozenCache {
+        if self.cache.is_empty() {
+            return self.base;
+        }
+        let mut merged: HashMap<IrHash, Arc<Mesh>> =
+            HashMap::with_capacity(self.base.0.len() + self.cache.len());
+        merged.extend(self.base.0.iter().map(|(k, v)| (*k, Arc::clone(v))));
+        merged.extend(self.cache);
+        FrozenCache(Arc::new(merged))
+    }
+
+    pub fn stats(&self) -> KernelStats {
+        KernelStats {
+            cache_hits: self.cache_hits,
+            frozen_hits: self.frozen_hits,
+            cache_misses: self.cache_misses,
+            bounds_skips: self.bounds_skips,
+            csg: self.csg,
+            ..KernelStats::default()
+        }
+    }
+
+    /// Bbox analitico del nodo (O(nodi), nessuna mesh). Vedi [`bounds`] per la semantica.
+    pub fn analytic_bounds(
+        &mut self,
+        arena: &IrArena,
+        id: NodeId,
+    ) -> Result<Option<Aabb>, KernelError> {
+        self.bounds.bounds(arena, id)
+    }
+
+    fn eval_node(&mut self, arena: &IrArena, id: NodeId) -> Result<Arc<Mesh>, KernelError> {
         let node = arena.get(id);
         if let Some(cached) = self.cache.get(&node.hash) {
             self.cache_hits += 1;
-            return Ok(cached.clone());
+            return Ok(Arc::clone(cached));
+        }
+        if let Some(cached) = self.base.0.get(&node.hash) {
+            self.frozen_hits += 1;
+            return Ok(Arc::clone(cached));
         }
         self.cache_misses += 1;
 
         let mesh = match &node.op {
-            IrOp::Box { x, y, z, center } => {
-                if *x <= 0.0 || *y <= 0.0 || *z <= 0.0 {
-                    return Err(KernelError::InvalidDimensions("box dimensions must be > 0"));
+            op @ (IrOp::Box { .. }
+            | IrOp::Cylinder { .. }
+            | IrOp::Sphere { .. }
+            | IrOp::Torus { .. }) => {
+                validate_primitive(op)?;
+                match op {
+                    IrOp::Box { x, y, z, center } => tessellate_box(*x, *y, *z, *center),
+                    IrOp::Cylinder {
+                        r_bottom,
+                        r_top,
+                        h,
+                        segments,
+                        center,
+                    } => tessellate_cylinder(*r_bottom, *r_top, *h, *segments, *center),
+                    IrOp::Sphere { r, segments } => tessellate_sphere(*r, *segments),
+                    IrOp::Torus {
+                        major_r,
+                        minor_r,
+                        major_segments,
+                        minor_segments,
+                    } => tessellate_torus(*major_r, *minor_r, *major_segments, *minor_segments),
+                    _ => unreachable!(),
                 }
-                tessellate_box(*x, *y, *z, *center)
-            }
-            IrOp::Cylinder {
-                r_bottom,
-                r_top,
-                h,
-                segments,
-                center,
-            } => {
-                if *h <= 0.0
-                    || *r_bottom < 0.0
-                    || *r_top < 0.0
-                    || (*r_bottom == 0.0 && *r_top == 0.0)
-                {
-                    return Err(KernelError::InvalidDimensions(
-                        "cylinder height and at least one radius must be > 0",
-                    ));
-                }
-                tessellate_cylinder(*r_bottom, *r_top, *h, *segments, *center)
-            }
-            IrOp::Sphere { r, segments } => {
-                if *r <= 0.0 {
-                    return Err(KernelError::InvalidDimensions("sphere radius must be > 0"));
-                }
-                tessellate_sphere(*r, *segments)
-            }
-            IrOp::Torus {
-                major_r,
-                minor_r,
-                major_segments,
-                minor_segments,
-            } => {
-                if *major_r <= 0.0 || *minor_r <= 0.0 {
-                    return Err(KernelError::InvalidDimensions("torus radii must be > 0"));
-                }
-                tessellate_torus(*major_r, *minor_r, *major_segments, *minor_segments)
             }
             IrOp::Transform { child, matrix } => {
-                let mut m = self.eval_node(arena, *child)?;
+                let child = self.eval_node(arena, *child)?;
+                let mut m = (*child).clone();
                 m.transform(matrix);
                 m
             }
@@ -118,27 +210,72 @@ impl FallbackMeshKernel {
                 for &cid in children {
                     inputs.push(self.eval_node(arena, cid)?);
                 }
-                csg_union_many(inputs)
+                csg_union_many(&inputs)
             }
             IrOp::Difference { base, subtract } => {
-                let acc = self.eval_node(arena, *base)?;
+                let base_mesh = self.eval_node(arena, *base)?;
+                let base_box = self.bounds.bounds(arena, *base)?;
                 let mut subs = Vec::with_capacity(subtract.len());
                 for &sid in subtract {
+                    // Il bbox analitico della base è un limite superiore: un taglio che non lo
+                    // tocca non può intersecare la mesh. Si evita di tassellarlo e di eseguire
+                    // la booleana. Gli errori (dimensioni, op non supportate) restano identici.
+                    let sub_box = self.bounds.bounds(arena, sid)?;
+                    let touches = match (base_box, sub_box) {
+                        (Some(b), Some(s)) => b.intersects(&expand(&s, 1e-3)),
+                        _ => false,
+                    };
+                    if !touches {
+                        self.bounds_skips += 1;
+                        continue;
+                    }
                     subs.push(self.eval_node(arena, sid)?);
                 }
-                csg_difference_many(acc, subs)
+                if subs.is_empty() {
+                    // Differenza no-op: stessa mesh condivisa, nessuna copia.
+                    self.cache.insert(node.hash, Arc::clone(&base_mesh));
+                    return Ok(base_mesh);
+                }
+                csg_difference_many((*base_mesh).clone(), &subs)
             }
             IrOp::Intersection(children) => {
-                let mut iter = children.iter();
-                let Some(&first) = iter.next() else {
-                    return Ok(Mesh::default());
-                };
-                let mut acc = self.eval_node(arena, first)?;
-                for &cid in iter {
-                    let next = self.eval_node(arena, cid)?;
-                    acc = csg_intersection(&acc, &next);
+                if children.is_empty() {
+                    return Ok(Arc::new(Mesh::default()));
                 }
-                acc
+                // Se l'intersezione dei bbox è vuota, il risultato è vuoto senza tassellare.
+                let mut common: Option<Aabb> = None;
+                let mut disjoint = false;
+                for &cid in children {
+                    match self.bounds.bounds(arena, cid)? {
+                        None => disjoint = true,
+                        Some(b) => {
+                            common = match common {
+                                None => Some(b),
+                                Some(c) => {
+                                    let i = intersect_aabb(&c, &b);
+                                    if i.is_none() {
+                                        disjoint = true;
+                                    }
+                                    i.or(Some(c))
+                                }
+                            }
+                        }
+                    }
+                }
+                if disjoint {
+                    self.bounds_skips += 1;
+                    Mesh::default()
+                } else {
+                    let mut iter = children.iter();
+                    let first = *iter.next().expect("non-empty");
+                    let mut acc = self.eval_node(arena, first)?;
+                    for &cid in iter {
+                        let next = self.eval_node(arena, cid)?;
+                        acc = Arc::new(csg_intersection(&acc, &next));
+                    }
+                    // `acc` può essere l'Arc del primo figlio (un solo operando): clone solo allora.
+                    (*acc).clone()
+                }
             }
             IrOp::Hull(children) => {
                 let mut inputs = Vec::with_capacity(children.len());
@@ -147,15 +284,15 @@ impl FallbackMeshKernel {
                 }
                 csg_hull(&inputs)
             }
-            IrOp::Extrude { .. } => return Err(KernelError::UnsupportedOp("extrude")),
-            IrOp::Revolve { .. } => return Err(KernelError::UnsupportedOp("revolve")),
-            IrOp::Fillet { .. } => return Err(KernelError::UnsupportedOp("fillet")),
-            IrOp::Chamfer { .. } => return Err(KernelError::UnsupportedOp("chamfer")),
-            IrOp::Shell { .. } => return Err(KernelError::UnsupportedOp("shell")),
-            IrOp::Offset { .. } => return Err(KernelError::UnsupportedOp("offset")),
+            other => {
+                return Err(KernelError::UnsupportedOp(
+                    unsupported_name(other).unwrap_or("unknown"),
+                ));
+            }
         };
 
-        self.cache.insert(node.hash, mesh.clone());
+        let mesh = Arc::new(mesh);
+        self.cache.insert(node.hash, Arc::clone(&mesh));
         Ok(mesh)
     }
 }
@@ -165,8 +302,12 @@ impl GeometryKernel for FallbackMeshKernel {
         "fallback-bsp-rust"
     }
 
-    fn evaluate(&mut self, arena: &IrArena, root: NodeId) -> Result<Mesh, KernelError> {
-        self.eval_node(arena, root)
+    fn evaluate(&mut self, arena: &IrArena, root: NodeId) -> Result<Arc<Mesh>, KernelError> {
+        let _p = trace::Phase::new("kernel.evaluate");
+        let before = csg::counters::snapshot();
+        let out = self.eval_node(arena, root);
+        self.csg.accumulate(csg::counters::snapshot().since(before));
+        out
     }
 }
 
@@ -174,6 +315,10 @@ impl GeometryKernel for FallbackMeshKernel {
 mod tests {
     use super::*;
     use forma_ir::Mat4;
+
+    // Soglie = misura corrente + ~25% di margine (taratura: `boolean_work_report`).
+    const PLANE_TEST_BUDGET: u64 = 180_000;
+    const BSP_POLYGON_BUDGET: u64 = 1_000;
 
     #[test]
     fn milestone_m1_drilled_cube_is_closed_manifold() {
@@ -183,7 +328,9 @@ mod tests {
         let drilled = arena.difference(cube, vec![hole]);
 
         let mut kernel = FallbackMeshKernel::new();
-        let mut mesh = kernel.evaluate(&arena, drilled).expect("eval drilled cube");
+        let mut mesh = kernel
+            .evaluate_owned(&arena, drilled)
+            .expect("eval drilled cube");
         mesh.place_on_bed_centered();
         mesh.canonicalize();
 
@@ -207,7 +354,7 @@ mod tests {
         let hull_node = arena.intern(IrOp::Hull(vec![c0, c1, c2]));
 
         let mut kernel = FallbackMeshKernel::new();
-        let mut mesh = kernel.evaluate(&arena, hull_node).expect("eval hull");
+        let mut mesh = kernel.evaluate_owned(&arena, hull_node).expect("eval hull");
         mesh.canonicalize();
 
         let chk = mesh.check_manifold();
@@ -217,5 +364,233 @@ mod tests {
             chk
         );
         assert!(mesh.volume_mm3() > 800.0);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Guardie di regressione: contano lavoro (booleane, test piano-poligono), non tempo.
+    // ---------------------------------------------------------------------------------------
+
+    /// Piastra con griglia `nx × ny` di fori + `far` tagli lontani (no-op).
+    fn drilled_plate(arena: &mut IrArena, nx: usize, ny: usize, far: usize) -> NodeId {
+        let plate = arena.box3(10.0 * nx as f64 + 10.0, 10.0 * ny as f64 + 10.0, 5.0, true);
+        let hole = arena.cylinder(2.0, 2.0, 8.0, 16, true);
+        let mut cutters = Vec::new();
+        for i in 0..nx {
+            for j in 0..ny {
+                let x = (i as f64 - (nx as f64 - 1.0) / 2.0) * 10.0;
+                let y = (j as f64 - (ny as f64 - 1.0) / 2.0) * 10.0;
+                cutters.push(arena.transform(hole, Mat4::translation(x, y, 0.0)));
+            }
+        }
+        for k in 0..far {
+            let x = 500.0 + 20.0 * k as f64;
+            cutters.push(arena.transform(hole, Mat4::translation(x, 0.0, 0.0)));
+        }
+        arena.difference(plate, cutters)
+    }
+
+    fn canonical(mesh: &Mesh) -> Mesh {
+        let mut m = mesh.clone();
+        m.canonicalize();
+        m
+    }
+
+    #[test]
+    fn analytic_bounds_match_mesh_aabb_for_primitives_and_transforms() {
+        let mut arena = IrArena::new();
+        let nodes = [
+            arena.box3(3.0, 4.0, 5.0, false),
+            arena.box3(3.0, 4.0, 5.0, true),
+            arena.cylinder(2.0, 1.0, 6.0, 7, true), // segmenti dispari: estremi non simmetrici
+            arena.cylinder(2.0, 2.0, 6.0, 24, false),
+            arena.sphere(3.0, 10),
+            arena.intern(IrOp::Torus {
+                major_r: 5.0,
+                minor_r: 1.0,
+                major_segments: 12,
+                minor_segments: 7,
+            }),
+        ];
+        let mut all = nodes.to_vec();
+        for &n in &nodes {
+            all.push(arena.transform(n, Mat4::translation(1.0, -2.0, 3.0)));
+            all.push(arena.transform(n, Mat4::scale(2.0, 1.0, 0.5)));
+        }
+        let u = arena.union(vec![nodes[0], all[7]]);
+        all.push(u);
+
+        let mut k = FallbackMeshKernel::new();
+        for id in all {
+            let mesh = k.evaluate(&arena, id).unwrap();
+            let got = analytic_bounds(&arena, id).unwrap().expect("non-empty");
+            assert_eq!(got, mesh.aabb(), "bbox mismatch for node {id:?}");
+        }
+    }
+
+    #[test]
+    fn analytic_bounds_difference_is_base_and_intersection_is_upper_bound() {
+        let mut arena = IrArena::new();
+        let base = arena.box3(10.0, 10.0, 10.0, true);
+        let cut = arena.box3(4.0, 40.0, 4.0, true); // attraversa la base lungo Y
+        let diff = arena.difference(base, vec![cut]);
+        assert_eq!(
+            analytic_bounds(&arena, diff).unwrap(),
+            analytic_bounds(&arena, base).unwrap()
+        );
+        let far = arena.transform(base, Mat4::translation(100.0, 0.0, 0.0));
+        let inter = arena.intersection(vec![base, far]);
+        assert_eq!(analytic_bounds(&arena, inter).unwrap(), None);
+        let touching = arena.intersection(vec![base, cut]);
+        let b = analytic_bounds(&arena, touching).unwrap().unwrap();
+        assert_eq!((b.min.x, b.max.x, b.min.y, b.max.y), (-2.0, 2.0, -5.0, 5.0));
+    }
+
+    #[test]
+    fn analytic_bounds_report_same_errors_as_mesh_kernel() {
+        let mut arena = IrArena::new();
+        let bad = arena.box3(0.0, 1.0, 1.0, false);
+        let fillet = arena.intern(IrOp::Fillet {
+            child: arena.nodes()[0].id,
+            radius: 1.0,
+        });
+        let mut k = FallbackMeshKernel::new();
+        for id in [bad, fillet] {
+            assert_eq!(
+                analytic_bounds(&arena, id).unwrap_err(),
+                k.evaluate(&arena, id).unwrap_err()
+            );
+        }
+    }
+
+    #[test]
+    fn far_cutters_cost_no_boolean_and_no_tessellation() {
+        let mut arena = IrArena::new();
+        let root = drilled_plate(&mut arena, 2, 2, 6);
+        let mut k = FallbackMeshKernel::new();
+        k.evaluate(&arena, root).unwrap();
+        let st = k.stats();
+        assert_eq!(
+            st.bounds_skips, 6,
+            "i 6 tagli lontani vanno scartati col bbox analitico"
+        );
+        assert_eq!(st.csg.booleans, 1, "i 4 fori disgiunti = un solo batch");
+        // Solo: scatola + cilindro + 4 trasformati + differenza (i 6 lontani non vengono valutati).
+        assert_eq!(st.cache_misses, 1 + 1 + 4 + 1);
+    }
+
+    #[test]
+    fn boolean_work_stays_under_budget() {
+        // Soglie sul lavoro (deterministico), non sul tempo. Misurato: vedi `boolean_work_report`.
+        let mut arena = IrArena::new();
+        let root = drilled_plate(&mut arena, 4, 3, 4);
+        let mut k = FallbackMeshKernel::new();
+        k.evaluate(&arena, root).unwrap();
+        let st = k.stats();
+        assert!(st.csg.booleans <= 1, "booleane: {}", st.csg.booleans);
+        assert!(
+            st.csg.plane_tests <= PLANE_TEST_BUDGET,
+            "test piano-poligono: {} > {PLANE_TEST_BUDGET}",
+            st.csg.plane_tests
+        );
+        assert!(
+            st.csg.bsp_polygons <= BSP_POLYGON_BUDGET,
+            "{}",
+            st.csg.bsp_polygons
+        );
+    }
+
+    #[test]
+    fn evaluation_is_deterministic_and_shares_cache_by_hash() {
+        let mut arena = IrArena::new();
+        let root = drilled_plate(&mut arena, 3, 2, 1);
+
+        let mut k1 = FallbackMeshKernel::new();
+        let m1 = k1.evaluate(&arena, root).unwrap();
+        let again = k1.evaluate(&arena, root).unwrap();
+        assert!(
+            Arc::ptr_eq(&m1, &again),
+            "seconda valutazione = stessa mesh condivisa"
+        );
+
+        // Kernel indipendente: stessi byte, stesso ordine di vertici e triangoli.
+        let mut k2 = FallbackMeshKernel::new();
+        let m2 = k2.evaluate(&arena, root).unwrap();
+        assert_eq!(*m1, *m2);
+        assert_eq!(canonical(&m1), canonical(&m2));
+
+        // Cache congelata + overlay locale; arena *clonata* (NodeId diversi, stessi IrHash).
+        let frozen = k1.freeze();
+        assert!(!frozen.is_empty());
+        let mut arena2 = IrArena::new();
+        let _padding = arena2.sphere(1.0, 8); // sfasa i NodeId rispetto ad `arena`
+        let root2 = drilled_plate(&mut arena2, 3, 2, 1);
+        assert_ne!(root, root2);
+        let mut k3 = FallbackMeshKernel::with_frozen(frozen.clone());
+        let m3 = k3.evaluate(&arena2, root2).unwrap();
+        assert_eq!(*m1, *m3);
+        let st = k3.stats();
+        assert_eq!(st.cache_misses, 0);
+        assert_eq!(st.frozen_hits, 1);
+        assert_eq!(st.csg.booleans, 0);
+    }
+
+    #[test]
+    fn parallel_artifacts_over_frozen_cache_are_byte_identical() {
+        let mut arena = IrArena::new();
+        let shared = drilled_plate(&mut arena, 2, 2, 0);
+        let mut globals = FallbackMeshKernel::new();
+        globals.evaluate(&arena, shared).unwrap();
+        let frozen = globals.freeze();
+
+        let results: Vec<Mesh> = std::thread::scope(|s| {
+            let handles: Vec<_> = (0..4)
+                .map(|_| {
+                    let frozen = frozen.clone();
+                    let arena = &arena;
+                    s.spawn(move || {
+                        let mut k = FallbackMeshKernel::with_frozen(frozen);
+                        let t = arena_transform(arena, shared);
+                        canonical(&k.evaluate(&t.0, t.1).unwrap())
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        for r in &results[1..] {
+            assert_eq!(*r, results[0]);
+        }
+    }
+
+    /// Ogni artefatto parte da un clone dell'arena e vi aggiunge il proprio nodo.
+    fn arena_transform(arena: &IrArena, shared: NodeId) -> (IrArena, NodeId) {
+        let mut a = arena.clone();
+        let t = a.transform(shared, Mat4::translation(5.0, 0.0, 0.0));
+        (a, t)
+    }
+
+    #[test]
+    fn k_operand_union_of_overlapping_solids_is_closed_manifold() {
+        let mut arena = IrArena::new();
+        let b = arena.box3(10.0, 10.0, 4.0, true);
+        let parts: Vec<NodeId> = (0..5)
+            .map(|i| arena.transform(b, Mat4::translation(i as f64 * 6.0, 0.0, 0.0)))
+            .collect();
+        let u = arena.union(parts);
+        let mut k = FallbackMeshKernel::new();
+        let m = canonical(&k.evaluate(&arena, u).unwrap());
+        assert!(m.check_manifold().is_closed_manifold);
+        // 5 scatole 10x10x4 con passo 6: lunghezza totale 34 -> volume 34*10*4
+        assert!((m.volume_mm3() - 1360.0).abs() < 1e-3, "{}", m.volume_mm3());
+        assert!(k.stats().csg.booleans <= 4);
+    }
+
+    #[test]
+    #[ignore = "stampa le metriche per tarare le soglie: cargo test boolean_work_report -- --ignored --nocapture"]
+    fn boolean_work_report() {
+        let mut arena = IrArena::new();
+        let root = drilled_plate(&mut arena, 4, 3, 4);
+        let mut k = FallbackMeshKernel::new();
+        k.evaluate(&arena, root).unwrap();
+        eprintln!("{:?}", k.stats());
     }
 }

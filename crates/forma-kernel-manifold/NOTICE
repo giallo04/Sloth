@@ -1,0 +1,4 @@
+wasm/manifold.wasm contiene codice di:
+  - Manifold, Copyright The Manifold Authors, Apache License 2.0 (https://github.com/elalish/manifold)
+  - Clipper2, Copyright Angus Johnson, Boost Software License 1.0 (https://github.com/AngusJohnson/Clipper2)
+  - wasi-libc / libc++ (LLVM), con le rispettive licenze (Apache-2.0 con LLVM exception, MIT/BSD).

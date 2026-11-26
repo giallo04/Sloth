@@ -1,0 +1,17 @@
+[package]
+name = "forma-kernel-manifold"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Backend GeometryKernel basato su Manifold (WASM, wasm32-wasi) eseguito con wasmtime"
+
+[dependencies]
+forma-ir.workspace = true
+forma-kernel.workspace = true
+# Provato con 17 (unica versione compilabile nel mio ambiente di test, rustc 1.75).
+# Usa solo l'API stabile (Engine/Module/Store/Linker/Memory/TypedFunc): alza alla versione corrente.
+wasmtime = { version = "17", default-features = false, features = ["cranelift"] }
+
+[lints]
+workspace = true

@@ -2,7 +2,7 @@
 
 use crate::value::*;
 use forma_ir::{IrArena, Mat4, NodeId};
-use forma_kernel::{FallbackMeshKernel, GeometryKernel};
+use forma_kernel::GeometryKernel;
 use forma_typeck::SolidRole;
 use forma_units::Dim;
 use serde::Serialize;
@@ -126,7 +126,7 @@ impl ProcessParams {
 
 pub struct EvalContext<'a> {
     pub arena: &'a mut IrArena,
-    pub kernel: &'a mut FallbackMeshKernel,
+    pub kernel: &'a mut dyn GeometryKernel,
     pub process: &'a ProcessParams,
     pub tolerances: &'a mut Vec<ToleranceRecord>,
 }

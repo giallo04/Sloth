@@ -5,6 +5,177 @@ use std::collections::HashMap;
 
 const EPS: f64 = 1e-5;
 
+/// Contatori deterministici del lavoro CSG (thread-local: nessun lock, nessuna interferenza
+/// tra job paralleli). Non dipendono dal tempo, quindi sono adatti ai test di regressione.
+pub mod counters {
+    use std::cell::Cell;
+
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    pub struct CsgCounters {
+        /// Booleane che hanno eseguito davvero il BSP (union/difference/intersection).
+        pub booleans: u64,
+        /// Booleane risolte con un early-return (AABB disgiunti, operando vuoto).
+        pub boolean_noops: u64,
+        /// Tagli scartati perché il loro AABB non tocca la base.
+        pub cutters_skipped: u64,
+        /// Test poligono-contro-piano nel BSP (build, clip, scelta del piano).
+        pub plane_tests: u64,
+        /// Poligoni entrati nel BSP dopo il filtro per regioni.
+        pub bsp_polygons: u64,
+    }
+
+    impl CsgCounters {
+        pub fn since(self, before: CsgCounters) -> CsgCounters {
+            CsgCounters {
+                booleans: self.booleans - before.booleans,
+                boolean_noops: self.boolean_noops - before.boolean_noops,
+                cutters_skipped: self.cutters_skipped - before.cutters_skipped,
+                plane_tests: self.plane_tests - before.plane_tests,
+                bsp_polygons: self.bsp_polygons - before.bsp_polygons,
+            }
+        }
+        pub fn accumulate(&mut self, d: CsgCounters) {
+            self.booleans += d.booleans;
+            self.boolean_noops += d.boolean_noops;
+            self.cutters_skipped += d.cutters_skipped;
+            self.plane_tests += d.plane_tests;
+            self.bsp_polygons += d.bsp_polygons;
+        }
+    }
+
+    thread_local! {
+        static C: Cell<CsgCounters> = const { Cell::new(CsgCounters {
+            booleans: 0, boolean_noops: 0, cutters_skipped: 0, plane_tests: 0, bsp_polygons: 0,
+        }) };
+    }
+
+    pub fn snapshot() -> CsgCounters {
+        C.with(Cell::get)
+    }
+
+    pub(crate) fn bump(f: impl FnOnce(&mut CsgCounters)) {
+        C.with(|c| {
+            let mut v = c.get();
+            f(&mut v);
+            c.set(v);
+        });
+    }
+}
+
+/// Indice spaziale statico su un piccolo insieme di regioni (BVH con split mediano sull'asse
+/// più lungo, tie-break per indice: costruzione deterministica). `any_intersects` risponde
+/// esattamente come `regions.iter().any(|r| r.intersects(q))`, ma in O(log k) invece di O(k).
+struct RegionIndex {
+    boxes: Vec<Aabb>,
+    nodes: Vec<BvhNode>,
+}
+
+struct BvhNode {
+    bbox: Aabb,
+    /// Foglia: `left == u32::MAX`, `start..start+count` indicizza `order`.
+    left: u32,
+    right: u32,
+    start: u32,
+    count: u32,
+}
+
+impl RegionIndex {
+    const LEAF: usize = 4;
+
+    fn new(regions: &[Aabb]) -> Self {
+        let mut idx = Self {
+            boxes: regions.to_vec(),
+            nodes: Vec::new(),
+        };
+        if !regions.is_empty() {
+            let mut order: Vec<u32> = (0..regions.len() as u32).collect();
+            idx.build(&mut order, 0);
+            // riordina i box secondo `order` finale: le foglie puntano a posizioni contigue
+            let reordered: Vec<Aabb> = order.iter().map(|&i| regions[i as usize]).collect();
+            idx.boxes = reordered;
+        }
+        idx
+    }
+
+    fn build(&mut self, order: &mut [u32], offset: usize) -> u32 {
+        let slice_boxes: Vec<Aabb> = order.iter().map(|&i| self.boxes[i as usize]).collect();
+        let mut bbox = slice_boxes[0];
+        for b in &slice_boxes[1..] {
+            bbox = crate::bounds::union_aabb(&bbox, b);
+        }
+        let me = self.nodes.len() as u32;
+        if order.len() <= Self::LEAF {
+            self.nodes.push(BvhNode {
+                bbox,
+                left: u32::MAX,
+                right: u32::MAX,
+                start: offset as u32,
+                count: order.len() as u32,
+            });
+            return me;
+        }
+        self.nodes.push(BvhNode {
+            bbox,
+            left: 0,
+            right: 0,
+            start: 0,
+            count: 0,
+        });
+        let ext = bbox.size();
+        let axis = if ext.x >= ext.y && ext.x >= ext.z {
+            0
+        } else if ext.y >= ext.z {
+            1
+        } else {
+            2
+        };
+        let key = |b: &Aabb| match axis {
+            0 => b.min.x + b.max.x,
+            1 => b.min.y + b.max.y,
+            _ => b.min.z + b.max.z,
+        };
+        let boxes = self.boxes.clone();
+        order.sort_by(|&a, &b| {
+            key(&boxes[a as usize])
+                .total_cmp(&key(&boxes[b as usize]))
+                .then(a.cmp(&b))
+        });
+        let mid = order.len() / 2;
+        let (lo, hi) = order.split_at_mut(mid);
+        let l = self.build(lo, offset);
+        let r = self.build(hi, offset + mid);
+        self.nodes[me as usize].left = l;
+        self.nodes[me as usize].right = r;
+        me
+    }
+
+    fn any_intersects(&self, q: &Aabb) -> bool {
+        if self.nodes.is_empty() {
+            return false;
+        }
+        let mut stack = [0u32; 64];
+        let mut sp = 1usize;
+        while sp > 0 {
+            sp -= 1;
+            let n = &self.nodes[stack[sp] as usize];
+            if !n.bbox.intersects(q) {
+                continue;
+            }
+            if n.left == u32::MAX {
+                let (s, c) = (n.start as usize, n.count as usize);
+                if self.boxes[s..s + c].iter().any(|b| b.intersects(q)) {
+                    return true;
+                }
+            } else {
+                stack[sp] = n.left;
+                stack[sp + 1] = n.right;
+                sp += 2;
+            }
+        }
+        false
+    }
+}
+
 #[derive(Debug, Clone)]
 struct Plane {
     normal: Vec3,
@@ -31,6 +202,7 @@ impl Plane {
     }
 
     fn classify_polygon(&self, poly: &Polygon) -> u8 {
+        counters::bump(|c| c.plane_tests += 1);
         const FRONT: u8 = 1;
         const BACK: u8 = 2;
         let mut mask = 0u8;
@@ -56,6 +228,7 @@ impl Plane {
         front: &mut Vec<Polygon>,
         back: &mut Vec<Polygon>,
     ) {
+        counters::bump(|c| c.plane_tests += 1);
         const COPLANAR: u8 = 0;
         const FRONT: u8 = 1;
         const BACK: u8 = 2;
@@ -365,11 +538,12 @@ fn mesh_to_polygons(mesh: &Mesh) -> Vec<Polygon> {
 }
 
 fn partition_by_regions(polys: Vec<Polygon>, regions: &[Aabb]) -> (Vec<Polygon>, Vec<Polygon>) {
+    let index = RegionIndex::new(regions);
     let mut active = Vec::with_capacity(polys.len());
     let mut untouched = Vec::new();
     for p in polys {
         let pb = p.aabb();
-        if regions.iter().any(|r| pb.intersects(r)) {
+        if index.any_intersects(&pb) {
             active.push(p);
         } else {
             untouched.push(p);
@@ -398,12 +572,15 @@ fn polygons_to_mesh(polys: Vec<Polygon>) -> Mesh {
 
 pub fn csg_union(a_mesh: &Mesh, b_mesh: &Mesh) -> Mesh {
     if a_mesh.is_empty() {
+        counters::bump(|c| c.boolean_noops += 1);
         return b_mesh.clone();
     }
     if b_mesh.is_empty() {
+        counters::bump(|c| c.boolean_noops += 1);
         return a_mesh.clone();
     }
     let Some(region) = overlap_aabb(&a_mesh.aabb(), &b_mesh.aabb(), 1e-3) else {
+        counters::bump(|c| c.boolean_noops += 1);
         let mut out = a_mesh.clone();
         out.append(b_mesh);
         return out;
@@ -412,6 +589,10 @@ pub fn csg_union(a_mesh: &Mesh, b_mesh: &Mesh) -> Mesh {
     let (active_a, mut untouched) = partition_by_regions(mesh_to_polygons(a_mesh), &[region]);
     let (active_b, untouched_b) = partition_by_regions(mesh_to_polygons(b_mesh), &[region]);
     untouched.extend(untouched_b);
+    counters::bump(|c| {
+        c.booleans += 1;
+        c.bsp_polygons += (active_a.len() + active_b.len()) as u64;
+    });
 
     let mut a = BspNode::new(active_a);
     let mut b = BspNode::new(active_b);
@@ -429,20 +610,34 @@ pub fn csg_union(a_mesh: &Mesh, b_mesh: &Mesh) -> Mesh {
 
 pub fn csg_difference(a_mesh: &Mesh, b_mesh: &Mesh) -> Mesh {
     if a_mesh.is_empty() || b_mesh.is_empty() {
+        counters::bump(|c| c.boolean_noops += 1);
         return a_mesh.clone();
     }
     let Some(region) = overlap_aabb(&a_mesh.aabb(), &b_mesh.aabb(), 1e-3) else {
+        counters::bump(|c| c.boolean_noops += 1);
         return a_mesh.clone();
     };
-    csg_difference_with_regions(a_mesh, b_mesh, &[region])
+    csg_difference_with_regions(a_mesh.clone(), b_mesh, &[region])
 }
 
-fn csg_difference_with_regions(a_mesh: &Mesh, b_mesh: &Mesh, regions: &[Aabb]) -> Mesh {
-    let (active_a, mut untouched_a) = partition_by_regions(mesh_to_polygons(a_mesh), regions);
+/// Prende `a_mesh` per valore: nel caso no-op lo restituisce senza copiarlo.
+fn csg_difference_with_regions(a_mesh: Mesh, b_mesh: &Mesh, regions: &[Aabb]) -> Mesh {
+    // Broadphase: se nessuna regione tocca il bbox di A, nessun poligono di A è attivo.
+    let a_box = a_mesh.aabb();
+    if a_mesh.is_empty() || !regions.iter().any(|r| r.intersects(&a_box)) {
+        counters::bump(|c| c.boolean_noops += 1);
+        return a_mesh;
+    }
+    let (active_a, mut untouched_a) = partition_by_regions(mesh_to_polygons(&a_mesh), regions);
     let (active_b, _) = partition_by_regions(mesh_to_polygons(b_mesh), regions);
     if active_a.is_empty() || active_b.is_empty() {
-        return a_mesh.clone();
+        counters::bump(|c| c.boolean_noops += 1);
+        return a_mesh;
     }
+    counters::bump(|c| {
+        c.booleans += 1;
+        c.bsp_polygons += (active_a.len() + active_b.len()) as u64;
+    });
 
     let mut a = BspNode::new(active_a);
     let mut b = BspNode::new(active_b);
@@ -462,17 +657,24 @@ fn csg_difference_with_regions(a_mesh: &Mesh, b_mesh: &Mesh, regions: &[Aabb]) -
 
 pub fn csg_intersection(a_mesh: &Mesh, b_mesh: &Mesh) -> Mesh {
     if a_mesh.is_empty() || b_mesh.is_empty() {
+        counters::bump(|c| c.boolean_noops += 1);
         return Mesh::default();
     }
     let Some(region) = overlap_aabb(&a_mesh.aabb(), &b_mesh.aabb(), 1e-3) else {
+        counters::bump(|c| c.boolean_noops += 1);
         return Mesh::default();
     };
 
     let (active_a, _) = partition_by_regions(mesh_to_polygons(a_mesh), &[region]);
     let (active_b, _) = partition_by_regions(mesh_to_polygons(b_mesh), &[region]);
     if active_a.is_empty() || active_b.is_empty() {
+        counters::bump(|c| c.boolean_noops += 1);
         return Mesh::default();
     }
+    counters::bump(|c| {
+        c.booleans += 1;
+        c.bsp_polygons += (active_a.len() + active_b.len()) as u64;
+    });
 
     let mut a = BspNode::new(active_a);
     let mut b = BspNode::new(active_b);
@@ -490,50 +692,186 @@ pub fn csg_intersection(a_mesh: &Mesh, b_mesh: &Mesh) -> Mesh {
     polygons_to_mesh(out)
 }
 
-/// Raggruppa solidi mutuamente disgiunti mantenendo la lista delle AABB individuali.
-fn merge_disjoint_batches(meshes: Vec<Mesh>) -> Vec<(Vec<Aabb>, Mesh)> {
-    let mut batches: Vec<(Vec<Aabb>, Mesh)> = Vec::new();
-    for m in meshes {
-        if m.is_empty() {
-            continue;
+/// Griglia uniforme incrementale per un batch di AABB: risponde "questo box tocca uno di quelli
+/// già nel batch?" in ~O(1) invece di scandirli tutti. Stesso risultato di una scansione lineare
+/// (due box che si intersecano condividono sempre almeno una cella).
+struct BatchGrid {
+    inv_cell: f64,
+    cells: HashMap<(i64, i64, i64), Vec<u32>>,
+    /// Box che coprirebbero troppe celle: controllati linearmente.
+    big: Vec<u32>,
+    boxes: Vec<Aabb>,
+}
+
+impl BatchGrid {
+    const MAX_CELLS: i64 = 512;
+
+    fn new(cell: f64) -> Self {
+        Self {
+            inv_cell: 1.0 / cell,
+            cells: HashMap::new(),
+            big: Vec::new(),
+            boxes: Vec::new(),
         }
-        let m_box = expand_aabb(&m.aabb(), 1e-3);
-        if let Some((boxes, b_mesh)) = batches
-            .iter_mut()
-            .find(|(existing_boxes, _)| existing_boxes.iter().all(|eb| !eb.intersects(&m_box)))
+    }
+
+    fn range(&self, b: &Aabb) -> [(i64, i64); 3] {
+        let f = |lo: f64, hi: f64| {
+            (
+                (lo * self.inv_cell).floor() as i64,
+                (hi * self.inv_cell).floor() as i64,
+            )
+        };
+        [
+            f(b.min.x, b.max.x),
+            f(b.min.y, b.max.y),
+            f(b.min.z, b.max.z),
+        ]
+    }
+
+    fn span(r: &[(i64, i64); 3]) -> i64 {
+        r.iter()
+            .map(|(lo, hi)| (hi - lo + 1).max(1))
+            .fold(1i64, |a, n| a.saturating_mul(n))
+    }
+
+    fn intersects_any(&self, q: &Aabb) -> bool {
+        if self
+            .big
+            .iter()
+            .any(|&i| self.boxes[i as usize].intersects(q))
         {
-            b_mesh.append(&m);
+            return true;
+        }
+        let r = self.range(q);
+        if Self::span(&r) > Self::MAX_CELLS {
+            return self.boxes.iter().any(|b| b.intersects(q));
+        }
+        for x in r[0].0..=r[0].1 {
+            for y in r[1].0..=r[1].1 {
+                for z in r[2].0..=r[2].1 {
+                    if let Some(list) = self.cells.get(&(x, y, z)) {
+                        if list.iter().any(|&i| self.boxes[i as usize].intersects(q)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    fn insert(&mut self, b: Aabb) {
+        let id = self.boxes.len() as u32;
+        let r = self.range(&b);
+        self.boxes.push(b);
+        if Self::span(&r) > Self::MAX_CELLS {
+            self.big.push(id);
+            return;
+        }
+        for x in r[0].0..=r[0].1 {
+            for y in r[1].0..=r[1].1 {
+                for z in r[2].0..=r[2].1 {
+                    self.cells.entry((x, y, z)).or_default().push(id);
+                }
+            }
+        }
+    }
+}
+
+/// Raggruppa solidi mutuamente disgiunti mantenendo la lista delle AABB individuali.
+/// Semantica "first-fit" nell'ordine di ingresso (invariata): il risultato è identico alla
+/// scansione lineare originale, ma ogni inserimento costa ~O(1) grazie a [`BatchGrid`].
+fn merge_disjoint_batches<M: AsRef<Mesh>>(meshes: &[M]) -> Vec<(Vec<Aabb>, Mesh)> {
+    let boxes: Vec<Option<Aabb>> = meshes
+        .iter()
+        .map(|m| {
+            let m = m.as_ref();
+            (!m.is_empty()).then(|| expand_aabb(&m.aabb(), 1e-3))
+        })
+        .collect();
+    // Dimensione cella = estensione massima media (deterministica, dipende solo dall'input).
+    let (sum, n) = boxes.iter().flatten().fold((0.0f64, 0usize), |(s, n), b| {
+        let e = b.size();
+        (s + e.x.max(e.y).max(e.z), n + 1)
+    });
+    let cell = if n > 0 {
+        (sum / n as f64).max(1e-2)
+    } else {
+        1.0
+    };
+
+    let mut grids: Vec<BatchGrid> = Vec::new();
+    let mut batches: Vec<(Vec<Aabb>, Mesh)> = Vec::new();
+    for (m, mb) in meshes.iter().zip(&boxes) {
+        let Some(m_box) = *mb else { continue };
+        if let Some(pos) = grids.iter().position(|g| !g.intersects_any(&m_box)) {
+            grids[pos].insert(m_box);
+            let (boxes, b_mesh) = &mut batches[pos];
+            b_mesh.append(m.as_ref());
             boxes.push(m_box);
         } else {
-            batches.push((vec![m_box], m));
+            let mut g = BatchGrid::new(cell);
+            g.insert(m_box);
+            grids.push(g);
+            batches.push((vec![m_box], m.as_ref().clone()));
         }
     }
     batches
 }
 
-/// Unione booleana multipla con batching automatico degli operandi disgiunti.
-pub fn csg_union_many(meshes: Vec<Mesh>) -> Mesh {
-    let batches = merge_disjoint_batches(meshes);
-    let mut iter = batches.into_iter();
-    let Some((_, mut acc)) = iter.next() else {
+/// Unione booleana multipla: batching degli operandi disgiunti (una sola passata) e poi
+/// riduzione ad albero bilanciato con ordine fisso (coppie adiacenti, l'ultimo dispari passa
+/// al livello successivo): O(n log k) invece della catena sinistra O(n·k).
+pub fn csg_union_many<M: AsRef<Mesh>>(meshes: &[M]) -> Mesh {
+    let mut level: Vec<Mesh> = merge_disjoint_batches(meshes)
+        .into_iter()
+        .map(|(_, m)| m)
+        .collect();
+    if level.is_empty() {
         return Mesh::default();
-    };
-    for (_, next) in iter {
-        acc = csg_union(&acc, &next);
     }
+    while level.len() > 1 {
+        let mut next = Vec::with_capacity(level.len().div_ceil(2));
+        let mut it = level.into_iter();
+        while let Some(a) = it.next() {
+            match it.next() {
+                Some(b) => next.push(csg_union(&a, &b)),
+                None => next.push(a),
+            }
+        }
+        level = next;
+    }
+    let mut acc = level.pop().expect("non-empty");
     acc.stitch_t_junctions(1e-4);
     acc
 }
 
-/// Differenza booleana multipla con filtro AABB per singolo cutter.
-pub fn csg_difference_many(base: Mesh, subtractors: Vec<Mesh>) -> Mesh {
+/// Differenza booleana multipla: scarta subito i cutter il cui AABB non tocca la base
+/// (la differenza sarebbe un no-op), poi sottrae per batch di cutter disgiunti.
+pub fn csg_difference_many<M: AsRef<Mesh>>(base: Mesh, subtractors: &[M]) -> Mesh {
     if base.is_empty() || subtractors.is_empty() {
         return base;
     }
-    let batches = merge_disjoint_batches(subtractors);
+    let base_box = expand_aabb(&base.aabb(), 1e-3);
+    let relevant: Vec<&Mesh> = subtractors
+        .iter()
+        .map(AsRef::as_ref)
+        .filter(|m| {
+            let keep = !m.is_empty() && base_box.intersects(&m.aabb());
+            if !keep {
+                counters::bump(|c| c.cutters_skipped += 1);
+            }
+            keep
+        })
+        .collect();
+    if relevant.is_empty() {
+        return base;
+    }
+    let batches = merge_disjoint_batches(&relevant);
     let mut acc = base;
     for (sub_boxes, sub) in batches {
-        acc = csg_difference_with_regions(&acc, &sub, &sub_boxes);
+        acc = csg_difference_with_regions(acc, &sub, &sub_boxes);
     }
     acc.stitch_t_junctions(1e-4);
     acc
@@ -557,10 +895,10 @@ fn get_or_insert_v(
 }
 
 /// Calcola il guscio convesso 3D (Convex Hull) unendo le facce coplanari in poligoni convessi puliti.
-pub fn csg_hull(meshes: &[Mesh]) -> Mesh {
+pub fn csg_hull<M: AsRef<Mesh>>(meshes: &[M]) -> Mesh {
     let mut cloud = Mesh::default();
     for m in meshes {
-        cloud.append(m);
+        cloud.append(m.as_ref());
     }
     cloud.weld_vertices(1e-5);
     let pts = &cloud.vertices;
@@ -677,6 +1015,8 @@ pub fn csg_hull(meshes: &[Mesh]) -> Mesh {
                 horizon.push((u, v));
             }
         }
+        // HashMap ha ordine di iterazione casuale: ordina per avere facce in ordine fisso.
+        horizon.sort_unstable();
 
         let mut next_faces = Vec::with_capacity(faces.len() + horizon.len());
         for (fi, f) in faces.into_iter().enumerate() {
@@ -736,7 +1076,7 @@ pub fn csg_hull(meshes: &[Mesh]) -> Mesh {
                 next_edge.insert(u, v);
             }
         }
-        let Some(&start) = next_edge.keys().next() else {
+        let Some(&start) = next_edge.keys().min() else {
             continue;
         };
         let mut loop_verts = Vec::with_capacity(next_edge.len());

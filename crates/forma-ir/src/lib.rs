@@ -154,6 +154,63 @@ impl IrArena {
                     IrOp::Transform { child, matrix }
                 }
             }
+            IrOp::Union2(children) => {
+                let mut flat = Vec::with_capacity(children.len());
+                for id in children {
+                    match &self.nodes[id.0 as usize].op {
+                        IrOp::Union2(inner) => flat.extend_from_slice(inner),
+                        _ => flat.push(id),
+                    }
+                }
+                flat.sort_by_key(|&id| self.hash_of(id));
+                flat.dedup();
+                if flat.len() == 1 {
+                    self.dedup_hits += 1;
+                    return flat[0];
+                }
+                IrOp::Union2(flat)
+            }
+            IrOp::Intersection2(children) => {
+                let mut flat = Vec::with_capacity(children.len());
+                for id in children {
+                    match &self.nodes[id.0 as usize].op {
+                        IrOp::Intersection2(inner) => flat.extend_from_slice(inner),
+                        _ => flat.push(id),
+                    }
+                }
+                flat.sort_by_key(|&id| self.hash_of(id));
+                flat.dedup();
+                if flat.len() == 1 {
+                    self.dedup_hits += 1;
+                    return flat[0];
+                }
+                IrOp::Intersection2(flat)
+            }
+            IrOp::Difference2 { base, subtract } => {
+                let (real_base, mut flat_sub) = match &self.nodes[base.0 as usize].op {
+                    IrOp::Difference2 {
+                        base: inner_base,
+                        subtract: inner_sub,
+                    } => (*inner_base, inner_sub.clone()),
+                    _ => (base, Vec::with_capacity(subtract.len())),
+                };
+                for id in subtract {
+                    match &self.nodes[id.0 as usize].op {
+                        IrOp::Union2(inner) => flat_sub.extend_from_slice(inner),
+                        _ => flat_sub.push(id),
+                    }
+                }
+                flat_sub.sort_by_key(|&id| self.hash_of(id));
+                flat_sub.dedup();
+                if flat_sub.is_empty() {
+                    self.dedup_hits += 1;
+                    return real_base;
+                }
+                IrOp::Difference2 {
+                    base: real_base,
+                    subtract: flat_sub,
+                }
+            }
             other => other,
         };
 
@@ -170,6 +227,22 @@ impl IrArena {
     }
 
     // --- Helper ergonomici per l'Evaluator (M-08) ---
+
+    pub fn shape2(&mut self, r: forma_geom2::Region) -> NodeId {
+        self.intern(IrOp::Shape2(r))
+    }
+
+    pub fn union2(&mut self, c: Vec<NodeId>) -> NodeId {
+        self.intern(IrOp::Union2(c))
+    }
+
+    pub fn intersection2(&mut self, c: Vec<NodeId>) -> NodeId {
+        self.intern(IrOp::Intersection2(c))
+    }
+
+    pub fn difference2(&mut self, base: NodeId, subtract: Vec<NodeId>) -> NodeId {
+        self.intern(IrOp::Difference2 { base, subtract })
+    }
 
     pub fn box3(&mut self, x: f64, y: f64, z: f64, center: bool) -> NodeId {
         self.intern(IrOp::Box { x, y, z, center })

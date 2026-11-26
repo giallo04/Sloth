@@ -61,6 +61,18 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
     }
 }
 
+pub fn unsupported_error(op: &IrOp) -> KernelError {
+    match op {
+        IrOp::Shape2(_) => KernelError::NotSolid("shape2"),
+        IrOp::Union2(_) => KernelError::NotSolid("union2"),
+        IrOp::Intersection2(_) => KernelError::NotSolid("intersection2"),
+        IrOp::Difference2 { .. } => KernelError::NotSolid("difference2"),
+        IrOp::Offset2 { .. } => KernelError::NotSolid("offset2"),
+        IrOp::Transform2 { .. } => KernelError::NotSolid("transform2"),
+        _ => KernelError::UnsupportedOp(unsupported_name(op).unwrap_or("unknown")),
+    }
+}
+
 struct Acc {
     min: Vec3,
     max: Vec3,
@@ -291,9 +303,7 @@ impl BoundsMemo {
                 out.unwrap_or(None)
             }
             other => {
-                return Err(KernelError::UnsupportedOp(
-                    unsupported_name(other).unwrap_or("unknown"),
-                ));
+                return Err(unsupported_error(other));
             }
         };
         self.memo.insert(node.hash, b);

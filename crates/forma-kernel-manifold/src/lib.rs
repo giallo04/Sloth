@@ -19,7 +19,7 @@
 mod wasm;
 
 use forma_ir::{IrArena, IrHash, IrOp, NodeId};
-use forma_kernel::bounds::{expand, unsupported_name, validate_primitive};
+use forma_kernel::bounds::{expand, unsupported_error, validate_primitive};
 use forma_kernel::csg::{csg_difference_many, csg_hull, csg_intersection, csg_union_many};
 use forma_kernel::primitives::{
     tessellate_box, tessellate_cylinder, tessellate_sphere, tessellate_torus,
@@ -340,9 +340,7 @@ impl ManifoldKernel {
                 }
             }
             other => {
-                return Err(Fail::Kernel(KernelError::UnsupportedOp(
-                    unsupported_name(other).unwrap_or("unknown"),
-                )));
+                return Err(Fail::Kernel(unsupported_error(other)));
             }
         };
         self.slots.insert(node.hash, slot.clone());

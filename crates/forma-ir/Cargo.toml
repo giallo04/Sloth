@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+forma-geom2.workspace = true
 blake3.workspace = true
 serde = { version = "1", features = ["derive"] }
 

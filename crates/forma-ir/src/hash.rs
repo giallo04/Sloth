@@ -75,6 +75,10 @@ impl IrHasher {
         self.inner.update(&v.to_le_bytes());
     }
 
+    pub fn update_i64(&mut self, v: i64) {
+        self.inner.update(&v.to_le_bytes());
+    }
+
     pub fn update_bool(&mut self, v: bool) {
         self.inner.update(&[u8::from(v)]);
     }

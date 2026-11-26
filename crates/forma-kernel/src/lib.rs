@@ -4,13 +4,13 @@ pub mod bounds;
 pub mod csg;
 pub mod mesh;
 pub mod primitives;
-pub mod shape2;
+pub use forma_geom2 as shape2;
 pub mod trace;
 pub use bounds::{BoundsMemo, analytic_bounds};
 pub use csg::counters::CsgCounters;
 pub use mesh::{Aabb, ManifoldCheck, Mesh, MeshStats, Vec3};
 
-use bounds::{expand, intersect_aabb, unsupported_name, validate_primitive};
+use bounds::{expand, intersect_aabb, unsupported_error, validate_primitive};
 use csg::{csg_difference_many, csg_hull, csg_intersection, csg_union_many};
 use forma_ir::{IrArena, IrHash, IrOp, NodeId};
 use primitives::{tessellate_box, tessellate_cylinder, tessellate_sphere, tessellate_torus};
@@ -21,6 +21,8 @@ use std::sync::Arc;
 pub enum KernelError {
     InvalidDimensions(&'static str),
     UnsupportedOp(&'static str),
+    /// Nodo 2D (regione) usato dove serve un solido.
+    NotSolid(&'static str),
     NonManifoldResult(ManifoldCheck),
     /// Errore del backend geometrico (es. Manifold), non dovuto a input invalido.
     Backend(String),
@@ -34,6 +36,12 @@ impl std::fmt::Display for KernelError {
                 write!(
                     f,
                     "operation `{op}` requires the full Manifold WASM backend (M-00)"
+                )
+            }
+            KernelError::NotSolid(op) => {
+                write!(
+                    f,
+                    "node `{op}` is a 2D region, not a solid (use extrude/revolve)"
                 )
             }
             KernelError::Backend(msg) => write!(f, "geometry backend error: {msg}"),
@@ -285,9 +293,7 @@ impl FallbackMeshKernel {
                 csg_hull(&inputs)
             }
             other => {
-                return Err(KernelError::UnsupportedOp(
-                    unsupported_name(other).unwrap_or("unknown"),
-                ));
+                return Err(unsupported_error(other));
             }
         };
 
@@ -584,6 +590,17 @@ mod tests {
         assert!(k.stats().csg.booleans <= 4);
     }
 
+    #[test]
+    fn shape2_node_as_solid_is_not_solid_error() {
+        let mut arena = IrArena::new();
+        let r = forma_geom2::Region::polygon(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]], &[]).unwrap();
+        let n = arena.shape2(r);
+        let mut k = FallbackMeshKernel::new();
+        assert!(matches!(
+            k.evaluate(&arena, n),
+            Err(KernelError::NotSolid("shape2"))
+        ));
+    }
     #[test]
     #[ignore = "stampa le metriche per tarare le soglie: cargo test boolean_work_report -- --ignored --nocapture"]
     fn boolean_work_report() {

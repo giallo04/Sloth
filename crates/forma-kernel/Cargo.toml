@@ -7,7 +7,7 @@ license.workspace = true
 
 [dependencies]
 forma-ir.workspace = true
-i_overlay = "4.5.2"
+forma-geom2.workspace = true
 serde.workspace = true
 
 [lints]

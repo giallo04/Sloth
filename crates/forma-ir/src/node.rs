@@ -1,6 +1,7 @@
 //! Nodi dell'Intermediate Representation geometrica (CSG DAG) di Forma (M-06).
 
 use crate::hash::{IrHash, IrHasher};
+use forma_geom2::Region;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -73,7 +74,10 @@ pub enum IrOp {
         center: bool,
     },
     /// Sfera di raggio `r` in mm.
-    Sphere { r: f64, segments: u32 },
+    Sphere {
+        r: f64,
+        segments: u32,
+    },
     /// Toro con raggio maggiore e minore in mm.
     Torus {
         major_r: f64,
@@ -97,21 +101,57 @@ pub enum IrOp {
     /// Unione booleana (commutativa: figli ordinati per `IrHash` nell'arena).
     Union(Vec<NodeId>),
     /// Differenza booleana (`base \ subtract`).
-    Difference { base: NodeId, subtract: Vec<NodeId> },
+    Difference {
+        base: NodeId,
+        subtract: Vec<NodeId>,
+    },
     /// Intersezione booleana (commutativa: figli ordinati per `IrHash` nell'arena).
     Intersection(Vec<NodeId>),
     /// Inviluppo convesso (convex hull).
     Hull(Vec<NodeId>),
     /// Trasformazione affine 4x4.
-    Transform { child: NodeId, matrix: Mat4 },
+    Transform {
+        child: NodeId,
+        matrix: Mat4,
+    },
     /// Raccordo (fillet) sugli spigoli.
-    Fillet { child: NodeId, radius: f64 },
+    Fillet {
+        child: NodeId,
+        radius: f64,
+    },
     /// Smusso (chamfer) sugli spigoli.
-    Chamfer { child: NodeId, distance: f64 },
+    Chamfer {
+        child: NodeId,
+        distance: f64,
+    },
     /// Svuotamento (shell) con spessore parete in mm.
-    Shell { child: NodeId, thickness: f64 },
+    Shell {
+        child: NodeId,
+        thickness: f64,
+    },
     /// Offset 3D uniforme.
-    Offset { child: NodeId, delta: f64 },
+    Offset {
+        child: NodeId,
+        delta: f64,
+    },
+    /// Regione 2D canonica (foglia; griglia intera 1e-6 mm).
+    Shape2(Region),
+    Union2(Vec<NodeId>),
+    Intersection2(Vec<NodeId>),
+    Difference2 {
+        base: NodeId,
+        subtract: Vec<NodeId>,
+    },
+    /// Offset 2D (delta in mm; positivo = espande).
+    Offset2 {
+        child: NodeId,
+        delta: f64,
+    },
+    /// Affine 2D row-major `[a, b, tx, c, d, ty]`.
+    Transform2 {
+        child: NodeId,
+        m: [f64; 6],
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -127,6 +167,13 @@ impl IrOp {
         match self {
             IrOp::Box { .. } | IrOp::Cylinder { .. } | IrOp::Sphere { .. } | IrOp::Torus { .. } => {
             }
+            IrOp::Shape2(_) => {}
+            IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter().for_each(|&x| f(x)),
+            IrOp::Difference2 { base, subtract } => {
+                f(*base);
+                subtract.iter().for_each(|&x| f(x));
+            }
+            IrOp::Offset2 { child, .. } | IrOp::Transform2 { child, .. } => f(*child),
             IrOp::Extrude { profile, .. } | IrOp::Revolve { profile, .. } => f(*profile),
             IrOp::Union(c) | IrOp::Intersection(c) | IrOp::Hull(c) => c.iter().for_each(|&x| f(x)),
             IrOp::Difference { base, subtract } => {
@@ -146,6 +193,13 @@ impl IrOp {
         match self {
             IrOp::Box { .. } | IrOp::Cylinder { .. } | IrOp::Sphere { .. } | IrOp::Torus { .. } => {
             }
+            IrOp::Shape2(_) => {}
+            IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter_mut().for_each(|x| *x = f(*x)),
+            IrOp::Difference2 { base, subtract } => {
+                *base = f(*base);
+                subtract.iter_mut().for_each(|x| *x = f(*x));
+            }
+            IrOp::Offset2 { child, .. } | IrOp::Transform2 { child, .. } => *child = f(*child),
             IrOp::Extrude { profile, .. } | IrOp::Revolve { profile, .. } => *profile = f(*profile),
             IrOp::Union(c) | IrOp::Intersection(c) | IrOp::Hull(c) => {
                 c.iter_mut().for_each(|x| *x = f(*x))
@@ -288,6 +342,55 @@ impl IrOp {
                 let mut h = IrHasher::new("Shell");
                 h.update_hash(&child_hash(*child));
                 h.update_f64(*thickness);
+                h.finalize()
+            }
+            IrOp::Shape2(region) => {
+                let mut h = IrHasher::new("Shape2");
+                h.update_u32(region.rings().len() as u32);
+                for ring in region.rings() {
+                    h.update_u32(ring.points().len() as u32);
+                    for p in ring.points() {
+                        h.update_i64(p[0]);
+                        h.update_i64(p[1]);
+                    }
+                }
+                h.finalize()
+            }
+            IrOp::Union2(children) => {
+                let mut h = IrHasher::new("Union2");
+                h.update_u32(children.len() as u32);
+                for &id in children {
+                    h.update_hash(&child_hash(id));
+                }
+                h.finalize()
+            }
+            IrOp::Intersection2(children) => {
+                let mut h = IrHasher::new("Intersection2");
+                h.update_u32(children.len() as u32);
+                for &id in children {
+                    h.update_hash(&child_hash(id));
+                }
+                h.finalize()
+            }
+            IrOp::Difference2 { base, subtract } => {
+                let mut h = IrHasher::new("Difference2");
+                h.update_hash(&child_hash(*base));
+                h.update_u32(subtract.len() as u32);
+                for &id in subtract {
+                    h.update_hash(&child_hash(id));
+                }
+                h.finalize()
+            }
+            IrOp::Offset2 { child, delta } => {
+                let mut h = IrHasher::new("Offset2");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*delta);
+                h.finalize()
+            }
+            IrOp::Transform2 { child, m } => {
+                let mut h = IrHasher::new("Transform2");
+                h.update_hash(&child_hash(*child));
+                h.update_f64_slice(m);
                 h.finalize()
             }
             IrOp::Offset { child, delta } => {

@@ -14,6 +14,7 @@ members = [
     "crates/forma-cli",
     "crates/forma-analysis",
     "crates/forma-kernel-manifold",
+    "crates/forma-geom2",
 ]
 
 [workspace.package]
@@ -34,6 +35,7 @@ forma-syntax = { path = "crates/forma-syntax" }
 forma-resolve = { path = "crates/forma-resolve" }
 forma-typeck = { path = "crates/forma-typeck" }
 forma-ir = { path = "crates/forma-ir" }
+forma-geom2 = { path = "crates/forma-geom2" }
 forma-kernel = { path = "crates/forma-kernel" }
 forma-eval = { path = "crates/forma-eval" }
 forma-export = { path = "crates/forma-export" }

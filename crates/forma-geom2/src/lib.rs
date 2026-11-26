@@ -11,6 +11,7 @@
 //!
 //! Questo modulo non dipende da nulla del resto del workspace.
 
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// Unità di griglia per millimetro (1e-6 mm).
@@ -104,7 +105,7 @@ fn segments_intersect(a: IPoint, b: IPoint, c: IPoint, d: IPoint) -> bool {
 }
 
 /// Anello chiuso di vertici interi (l'ultimo vertice non ripete il primo).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Ring(Vec<IPoint>);
 
 impl Ring {
@@ -220,7 +221,7 @@ impl Ring {
 }
 
 /// Regione piana: insieme di anelli in forma canonica.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Region {
     rings: Vec<Ring>,
 }

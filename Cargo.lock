@@ -369,10 +369,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "forma-geom2"
+version = "1.2.0"
+dependencies = [
+ "i_overlay",
+ "serde",
+]
+
+[[package]]
 name = "forma-ir"
 version = "1.2.0"
 dependencies = [
  "blake3",
+ "forma-geom2",
  "serde",
 ]
 
@@ -380,8 +389,8 @@ dependencies = [
 name = "forma-kernel"
 version = "1.2.0"
 dependencies = [
+ "forma-geom2",
  "forma-ir",
- "i_overlay",
  "serde",
 ]
 

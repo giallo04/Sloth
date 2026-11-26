@@ -4,8 +4,8 @@ pub mod bounds;
 pub mod csg;
 pub mod mesh;
 pub mod primitives;
+pub mod shape2;
 pub mod trace;
-
 pub use bounds::{BoundsMemo, analytic_bounds};
 pub use csg::counters::CsgCounters;
 pub use mesh::{Aabb, ManifoldCheck, Mesh, MeshStats, Vec3};

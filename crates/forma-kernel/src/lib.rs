@@ -121,13 +121,13 @@ pub fn build_polyhedron_mesh(
         .map(|v| Vec3::new(v[0], v[1], v[2]))
         .collect();
     let mut mesh = Mesh::new(verts, triangles.to_vec());
-    if mesh.volume_mm3() < 0.0 {
+    if mesh.signed_volume_mm3() < 0.0 {
         for tri in &mut mesh.triangles {
             tri.swap(1, 2);
         }
     }
     let chk = mesh.check_manifold();
-    if !chk.is_closed_manifold {
+    if !chk.is_valid_solid() {
         return Err(KernelError::NonManifoldResult(chk));
     }
     Ok(mesh)

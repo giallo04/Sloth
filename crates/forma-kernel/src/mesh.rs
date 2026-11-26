@@ -105,6 +105,15 @@ pub struct ManifoldCheck {
     pub is_closed_manifold: bool,
     pub boundary_edges: usize,
     pub non_manifold_edges: usize,
+    /// Volume con segno > 0: le normali puntano verso l'esterno.
+    pub is_outward_oriented: bool,
+}
+
+impl ManifoldCheck {
+    /// Chiusa, 2-manifold e con normali uscenti.
+    pub fn is_valid_solid(&self) -> bool {
+        self.is_closed_manifold && self.is_outward_oriented
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -440,7 +449,7 @@ impl Mesh {
     }
 
     /// Volume firmato in mm³ (teorema della divergenza).
-    pub fn volume_mm3(&self) -> f64 {
+    pub fn signed_volume_mm3(&self) -> f64 {
         let mut vol6 = 0.0;
         for &[i0, i1, i2] in &self.triangles {
             let a = self.vertices[i0 as usize];
@@ -448,7 +457,12 @@ impl Mesh {
             let c = self.vertices[i2 as usize];
             vol6 += a.dot(b.cross(c));
         }
-        (vol6 / 6.0).abs()
+        vol6 / 6.0
+    }
+
+    /// Volume assoluto in mm^3 (invariato per i chiamanti esistenti).
+    pub fn volume_mm3(&self) -> f64 {
+        self.signed_volume_mm3().abs()
     }
 
     /// Area superficiale totale in mm².
@@ -487,6 +501,7 @@ impl Mesh {
                 && non_manifold_edges == 0,
             boundary_edges,
             non_manifold_edges,
+            is_outward_oriented: self.signed_volume_mm3() > 0.0,
         }
     }
 

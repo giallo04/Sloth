@@ -518,3 +518,46 @@ part p() {
     );
     assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
 }
+
+#[test]
+fn sprint8_named_argument_checks() {
+    let run = |src: &str| {
+        let out = build_source("named_args.forma", src, &BuildOptions::default());
+        let diags: Vec<(String, String)> = out
+            .diagnostic_report
+            .diagnostics
+            .iter()
+            .map(|d| (d.code.to_string(), d.message.to_string()))
+            .collect();
+        (out.exit_code, diags)
+    };
+
+    // Nome sconosciuto: errore con suggerimento.
+    let (code, diags) = run(r#"
+forma 1.2;
+part T { box(size: 10mm, algin: "center") }
+"#);
+    assert_eq!(code, 1, "{diags:?}");
+    assert!(
+        diags
+            .iter()
+            .any(|(c, m)| c.contains("E5311") && m.contains("did you mean `align`?")),
+        "{diags:?}"
+    );
+
+    // Nome duplicato.
+    let (code, diags) = run(r#"
+forma 1.2;
+part T { box(size: 10mm, size: 20mm) }
+"#);
+    assert_eq!(code, 1, "{diags:?}");
+    assert!(diags.iter().any(|(c, _)| c.contains("E5312")), "{diags:?}");
+
+    // Chiamata corretta: nessun errore.
+    let (code, diags) = run(r#"
+forma 1.2;
+part T { box(size: 10mm, align: "center") }
+"#);
+    assert_eq!(code, 0, "{diags:?}");
+    assert!(!diags.iter().any(|(c, _)| c.contains("E531")), "{diags:?}");
+}

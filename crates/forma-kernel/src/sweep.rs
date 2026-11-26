@@ -271,10 +271,10 @@ pub fn revolve_region(region: &Region, angle_rad: f64, segments: u32) -> Result<
                     continue;
                 }
                 if a0 != b0 && b0 != b1 && b1 != a0 {
-                    triangles.push([a0, b0, b1]);
+                    triangles.push([a0, b1, b0]);
                 }
                 if a0 != b1 && b1 != a1 && a1 != a0 {
-                    triangles.push([a0, b1, a1]);
+                    triangles.push([a0, a1, b1]);
                 }
             }
         }
@@ -287,7 +287,7 @@ pub fn revolve_region(region: &Region, angle_rad: f64, segments: u32) -> Result<
             let vb = slice_map[0][b as usize];
             let vc = slice_map[0][c as usize];
             if va != vb && vb != vc && vc != va {
-                triangles.push([va, vc, vb]);
+                triangles.push([va, vb, vc]);
             }
         }
         let last = steps;
@@ -296,7 +296,7 @@ pub fn revolve_region(region: &Region, angle_rad: f64, segments: u32) -> Result<
             let vb = slice_map[last][b as usize];
             let vc = slice_map[last][c as usize];
             if va != vb && vb != vc && vc != va {
-                triangles.push([va, vb, vc]);
+                triangles.push([va, vc, vb]);
             }
         }
     }

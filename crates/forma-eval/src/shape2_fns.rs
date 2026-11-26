@@ -1,4 +1,4 @@
-//! Costruttori 2D (`Shape2`) e operazioni di estrusione/rivoluzione (M-25, fase 2d).
+//! Costruttori 2D (`Shape2`) e operazioni 2D/estrusione/rivoluzione (M-25, fasi 2d e 2f).
 
 use crate::stdlib::{EvalArg, EvalContext, auto_segments, get_arg, req_f64};
 use crate::value::{SolidVal, Value};
@@ -108,6 +108,8 @@ pub fn call_shape2(
         "ngon" => eval_ngon(args, ctx),
         "polygon" => eval_polygon(args, ctx),
         "slot2d" => eval_slot2d(args, ctx),
+        "offset" => eval_offset2(args, ctx),
+        "round2" => eval_round2(args, ctx),
         "extrude" => eval_extrude(args, ctx),
         "revolve" => eval_revolve(args, ctx),
         _ => return None,
@@ -296,6 +298,73 @@ fn eval_slot2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
     intern_polygon(ctx, &pts, &[])
 }
 
+fn eval_offset2(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let child = req_shape2(args, 0, "shape")?;
+    let delta = req_f64(args, 1, "delta")?;
+    if !delta.is_finite() {
+        return Err("E5310: `offset` delta must be finite".into());
+    }
+    if delta.abs() <= 1e-12 {
+        return Ok(Value::Shape2(child));
+    }
+    let join_kind = get_arg(args, 2, "join")
+        .and_then(Value::as_str)
+        .unwrap_or("miter");
+    let (join, join_param) = match join_kind {
+        "bevel" => (0u8, 0.0),
+        "miter" => {
+            let limit = get_arg(args, usize::MAX, "miter_limit")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.1);
+            (1u8, limit)
+        }
+        "round" => {
+            let tol = (ctx.process.sag / delta.abs()).clamp(0.02, 0.25);
+            (2u8, tol)
+        }
+        other => return Err(format!("E4013: unknown `offset` join `{other}`")),
+    };
+    let node = ctx.arena.intern(IrOp::Offset2 {
+        child,
+        delta,
+        join,
+        join_param,
+    });
+    let reg =
+        forma_kernel::region::realize_region(ctx.arena, node).map_err(|e| format!("E5310: {e}"))?;
+    reg.validate().map_err(|e| format!("{}: {e}", e.code()))?;
+    Ok(Value::Shape2(node))
+}
+
+/// Arrotonda gli spigoli di una `Shape2` con raggio `r` tramite doppio offset (`-r` poi `+r`).
+fn eval_round2(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let child = req_shape2(args, 0, "shape")?;
+    let r = req_f64(args, 1, "r")?;
+    if !r.is_finite() || r <= 0.0 {
+        return Err("E5310: `round2` radius `r` must be > 0".into());
+    }
+    let tol = (ctx.process.sag / r).clamp(0.02, 0.25);
+    let shrunk = ctx.arena.intern(IrOp::Offset2 {
+        child,
+        delta: -r,
+        join: 1,
+        join_param: 0.1,
+    });
+    let rounded = ctx.arena.intern(IrOp::Offset2 {
+        child: shrunk,
+        delta: r,
+        join: 2,
+        join_param: tol,
+    });
+    let reg = forma_kernel::region::realize_region(ctx.arena, rounded)
+        .map_err(|e| format!("E5310: {e}"))?;
+    if reg.is_empty() {
+        return Err("E5310: `round2` radius is too large for the 2D shape".into());
+    }
+    reg.validate().map_err(|e| format!("{}: {e}", e.code()))?;
+    Ok(Value::Shape2(rounded))
+}
+
 fn eval_extrude(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let profile = req_shape2(args, 0, "profile")?;
     let height = req_f64(args, 1, "h")?;
@@ -428,6 +497,32 @@ part ring() {
         // Pappo-Guldino: A = 20 mm^2, R_bar = 12.5 mm => V = 2 * pi * 12.5 * 20 = 500 * pi
         let expected = 500.0 * PI;
         assert!(((mesh.volume_mm3() - expected) / expected).abs() < 5e-3);
+    }
+
+    #[test]
+    fn shape2_booleans_transforms_offset_round2_and_area() {
+        let out = eval_str(
+            r#"
+part plate2d() {
+    let base = rect([20mm, 10mm], align: "left-front");
+    let cutout = move(circle(d: 4mm), [10mm, 5mm]);
+    let ring = base - cutout;
+    let rounded = round2(ring, 1mm);
+    let grown = offset(rounded, 1mm, join: "miter");
+    let a = area(base);
+    assert a == 200mm2, "rect area must be 200 mm2";
+    extrude(grown, 2mm)
+}
+"#,
+        )
+        .expect("2f operations ok");
+        assert_eq!(out.artifacts.len(), 1);
+        let mut kernel = FallbackMeshKernel::new();
+        let mesh = kernel
+            .evaluate(&out.arena, out.artifacts[0].ir.root)
+            .expect("mesh ok");
+        assert!(mesh.check_manifold().is_closed_manifold);
+        assert!(mesh.volume_mm3() > 0.0);
     }
 
     #[test]

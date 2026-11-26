@@ -18,9 +18,6 @@ use forma_resolve::builtins::{
 /// Limite noto: l'overload `slice(Solid)` non è rilevabile chiamando senza argomenti
 /// (vedi `core_fns::slice`, che risponde `E9910` solo con un argomento `Solid`).
 const UNIMPLEMENTED: &[&str] = &[
-    // Shape2: operazioni
-    "offset",
-    "round2",
     // solidi e operazioni 3D
     "capsule",
     "polyhedron",

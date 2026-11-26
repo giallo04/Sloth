@@ -485,10 +485,28 @@ pub fn call_builtin(
         }
         "union" | "intersection" | "hull" => {
             let Some(Value::List(items)) = get_arg(args, 0, "l") else {
-                return Err(format!("`{name}` expects a non-empty list of solids"));
+                return Err(format!("`{name}` expects a non-empty list"));
             };
             if items.is_empty() {
                 return Err(format!("`{name}` cannot take an empty list"));
+            }
+            if items[0].as_shape2().is_some() {
+                if name == "hull" {
+                    return Err("E4010: `hull` expects `List<Solid>`, not `List<Shape2>`".into());
+                }
+                let mut nodes = Vec::with_capacity(items.len());
+                for item in items {
+                    let id = item
+                        .as_shape2()
+                        .ok_or("E4010: expected `Shape2` inside list")?;
+                    nodes.push(id);
+                }
+                let out_node = match name {
+                    "union" => ctx.arena.union2(nodes),
+                    "intersection" => ctx.arena.intersection2(nodes),
+                    _ => unreachable!(),
+                };
+                return Ok(Value::Shape2(out_node));
             }
             let mut nodes = Vec::with_capacity(items.len());
             let mut role = None;
@@ -519,6 +537,21 @@ pub fn call_builtin(
             }))
         }
         "move" => {
+            if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
+                let by_val = get_arg(args, 1, "by").ok_or("missing `by` in `move`")?;
+                let [dx, dy] = if let Some(v2) = by_val.as_vec2() {
+                    v2
+                } else if let Some(v3) = by_val.as_vec3() {
+                    [v3[0], v3[1]]
+                } else {
+                    return Err("E4010: `move` on `Shape2` expects `Vec2<Length>`".into());
+                };
+                let out = ctx.arena.intern(forma_ir::IrOp::Transform2 {
+                    child: id,
+                    m: [1.0, 0.0, dx, 0.0, 1.0, dy],
+                });
+                return Ok(Value::Shape2(out));
+            }
             let s = req_solid(args, 0, "s")?;
             let by = get_arg(args, 1, "by")
                 .and_then(Value::as_vec3)
@@ -528,6 +561,22 @@ pub fn call_builtin(
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "rotate" => {
+            if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
+                let by_val = get_arg(args, 1, "by").ok_or("missing `by` in `rotate`")?;
+                let angle = if let Some(a) = by_val.as_f64() {
+                    a
+                } else if let Some(v3) = by_val.as_vec3() {
+                    v3[2]
+                } else {
+                    return Err("E4010: `rotate` on `Shape2` expects `Angle`".into());
+                };
+                let (sin_a, cos_a) = angle.sin_cos();
+                let out = ctx.arena.intern(forma_ir::IrOp::Transform2 {
+                    child: id,
+                    m: [cos_a, -sin_a, 0.0, sin_a, cos_a, 0.0],
+                });
+                return Ok(Value::Shape2(out));
+            }
             let s = req_solid(args, 0, "s")?;
             let by = get_arg(args, 1, "by")
                 .and_then(Value::as_vec3)
@@ -550,6 +599,28 @@ pub fn call_builtin(
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "scale" => {
+            if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
+                let by_arg = get_arg(args, 1, "by").ok_or("missing `by` in `scale`")?;
+                let [sx, sy] = if let Some(v2) = by_arg.as_vec2() {
+                    v2
+                } else if let Some(v3) = by_arg.as_vec3() {
+                    [v3[0], v3[1]]
+                } else if let Some(k) = by_arg.as_f64() {
+                    [k, k]
+                } else {
+                    return Err("E4010: `scale` on `Shape2` expects `Num` or `Vec2<Num>`".into());
+                };
+                if sx <= 0.0 || sy <= 0.0 {
+                    return Err(
+                        "E5310: `scale` factors must be > 0 (use `mirror` to reflect)".into(),
+                    );
+                }
+                let out = ctx.arena.intern(forma_ir::IrOp::Transform2 {
+                    child: id,
+                    m: [sx, 0.0, 0.0, 0.0, sy, 0.0],
+                });
+                return Ok(Value::Shape2(out));
+            }
             let s = req_solid(args, 0, "s")?;
             let by_arg = get_arg(args, 1, "by").ok_or("missing `by` in `scale`")?;
             let factors = if let Some(v) = by_arg.as_vec3() {
@@ -567,6 +638,41 @@ pub fn call_builtin(
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "mirror" => {
+            if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
+                let normal_arg =
+                    get_arg(args, 1, "normal").ok_or("missing `normal` in `mirror`")?;
+                let [nx, ny] = if let Some(v2) = normal_arg.as_vec2() {
+                    v2
+                } else if let Some(v3) = normal_arg.as_vec3() {
+                    [v3[0], v3[1]]
+                } else if let Some(axis) = normal_arg.as_str() {
+                    match axis {
+                        "x" => [1.0, 0.0],
+                        "y" => [0.0, 1.0],
+                        other => return Err(format!("E5310: invalid 2D mirror axis `{other}`")),
+                    }
+                } else {
+                    return Err("E4010: `mirror` on `Shape2` expects `Vec2` or axis".into());
+                };
+                let len2 = nx * nx + ny * ny;
+                if len2 <= 1e-18 {
+                    return Err("E5310: `mirror` normal cannot be zero".into());
+                }
+                let ux = nx / len2.sqrt();
+                let uy = ny / len2.sqrt();
+                let out = ctx.arena.intern(forma_ir::IrOp::Transform2 {
+                    child: id,
+                    m: [
+                        1.0 - 2.0 * ux * ux,
+                        -2.0 * ux * uy,
+                        0.0,
+                        -2.0 * ux * uy,
+                        1.0 - 2.0 * uy * uy,
+                        0.0,
+                    ],
+                });
+                return Ok(Value::Shape2(out));
+            }
             let s = req_solid(args, 0, "s")?;
             let normal = get_arg(args, 1, "normal")
                 .and_then(Value::as_vec3)
@@ -982,6 +1088,14 @@ pub fn call_builtin(
             })
         }
         "area" => {
+            if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
+                let reg = forma_kernel::region::realize_region(ctx.arena, id)
+                    .map_err(|e| e.to_string())?;
+                return Ok(Value::Qty {
+                    value: reg.area_mm2(),
+                    dim: Dim::AREA,
+                });
+            }
             let s = req_solid(args, 0, "s")?;
             let m = ctx
                 .kernel

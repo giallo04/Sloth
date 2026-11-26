@@ -1379,6 +1379,9 @@ impl<'a> Evaluator<'a> {
                         print: None,
                     }))
                 }
+                (Value::Shape2(a), Value::Shape2(b)) => {
+                    Ok(Value::Shape2(self.arena.union2(vec![*a, *b])))
+                }
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_add(*b))),
                 (Value::Str(a), Value::Str(b)) => Ok(Value::Str(format!("{a}{b}"))),
                 (Value::Vec2(a), Value::Vec2(b)) => Ok(Value::Vec2([a[0] + b[0], a[1] + b[1]])),
@@ -1408,6 +1411,9 @@ impl<'a> Evaluator<'a> {
                         anchors: a.anchors.clone(),
                         print: None,
                     }))
+                }
+                (Value::Shape2(a), Value::Shape2(b)) => {
+                    Ok(Value::Shape2(self.arena.difference2(*a, vec![*b])))
                 }
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_sub(*b))),
                 (Value::Vec2(a), Value::Vec2(b)) => Ok(Value::Vec2([a[0] - b[0], a[1] - b[1]])),

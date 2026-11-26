@@ -110,6 +110,28 @@ pub struct KernelStats {
     pub conversions: u64,
 }
 
+/// Costruisce e valida una mesh poliedrica chiusa 2-manifold con orientamento esterno positivo.
+pub fn build_polyhedron_mesh(
+    vertices: &[[f64; 3]],
+    triangles: &[[u32; 3]],
+) -> Result<Mesh, KernelError> {
+    let verts = vertices
+        .iter()
+        .map(|v| Vec3::new(v[0], v[1], v[2]))
+        .collect();
+    let mut mesh = Mesh::new(verts, triangles.to_vec());
+    if mesh.volume_mm3() < 0.0 {
+        for tri in &mut mesh.triangles {
+            tri.swap(1, 2);
+        }
+    }
+    let chk = mesh.check_manifold();
+    if !chk.is_closed_manifold {
+        return Err(KernelError::NonManifoldResult(chk));
+    }
+    Ok(mesh)
+}
+
 /// Kernel CSG puro Rust con caching automatico tramite `IrHash` BLAKE3.
 ///
 /// Uso con artefatti: valuta i globali con un kernel, chiama [`freeze`](Self::freeze), poi crea
@@ -188,7 +210,8 @@ impl FallbackMeshKernel {
             op @ (IrOp::Box { .. }
             | IrOp::Cylinder { .. }
             | IrOp::Sphere { .. }
-            | IrOp::Torus { .. }) => {
+            | IrOp::Torus { .. }
+            | IrOp::Polyhedron { .. }) => {
                 validate_primitive(op)?;
                 match op {
                     IrOp::Box { x, y, z, center } => tessellate_box(*x, *y, *z, *center),
@@ -206,6 +229,10 @@ impl FallbackMeshKernel {
                         major_segments,
                         minor_segments,
                     } => tessellate_torus(*major_r, *minor_r, *major_segments, *minor_segments),
+                    IrOp::Polyhedron {
+                        vertices,
+                        triangles,
+                    } => build_polyhedron_mesh(vertices, triangles)?,
                     _ => unreachable!(),
                 }
             }
@@ -422,13 +449,22 @@ mod tests {
                 major_segments: 12,
                 minor_segments: 7,
             }),
+            arena.intern(IrOp::Polyhedron {
+                vertices: vec![
+                    [0.0, 0.0, 0.0],
+                    [10.0, 0.0, 0.0],
+                    [0.0, 10.0, 0.0],
+                    [0.0, 0.0, 10.0],
+                ],
+                triangles: vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]],
+            }),
         ];
         let mut all = nodes.to_vec();
         for &n in &nodes {
             all.push(arena.transform(n, Mat4::translation(1.0, -2.0, 3.0)));
             all.push(arena.transform(n, Mat4::scale(2.0, 1.0, 0.5)));
         }
-        let u = arena.union(vec![nodes[0], all[7]]);
+        let u = arena.union(vec![nodes[0], all[8]]);
         all.push(u);
 
         let mut k = FallbackMeshKernel::new();

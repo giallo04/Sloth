@@ -85,6 +85,11 @@ pub enum IrOp {
         major_segments: u32,
         minor_segments: u32,
     },
+    /// Poliedro esplicito definito da vertici in mm e triangoli orientati CCW.
+    Polyhedron {
+        vertices: Vec<[f64; 3]>,
+        triangles: Vec<[u32; 3]>,
+    },
     /// Estrusione lineare lungo Z di un profilo 2D/solido planare.
     Extrude {
         profile: NodeId,
@@ -167,8 +172,11 @@ impl IrOp {
     /// Visita i figli in ordine fisso (quello di dichiarazione).
     pub fn for_each_child(&self, mut f: impl FnMut(NodeId)) {
         match self {
-            IrOp::Box { .. } | IrOp::Cylinder { .. } | IrOp::Sphere { .. } | IrOp::Torus { .. } => {
-            }
+            IrOp::Box { .. }
+            | IrOp::Cylinder { .. }
+            | IrOp::Sphere { .. }
+            | IrOp::Torus { .. }
+            | IrOp::Polyhedron { .. } => {}
             IrOp::Shape2(_) => {}
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter().for_each(|&x| f(x)),
             IrOp::Difference2 { base, subtract } => {
@@ -193,8 +201,11 @@ impl IrOp {
     /// Riscrive gli id dei figli (senza toccare l'ordine, quindi senza alterare l'hash).
     pub fn map_children(&mut self, mut f: impl FnMut(NodeId) -> NodeId) {
         match self {
-            IrOp::Box { .. } | IrOp::Cylinder { .. } | IrOp::Sphere { .. } | IrOp::Torus { .. } => {
-            }
+            IrOp::Box { .. }
+            | IrOp::Cylinder { .. }
+            | IrOp::Sphere { .. }
+            | IrOp::Torus { .. }
+            | IrOp::Polyhedron { .. } => {}
             IrOp::Shape2(_) => {}
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter_mut().for_each(|x| *x = f(*x)),
             IrOp::Difference2 { base, subtract } => {
@@ -263,6 +274,23 @@ impl IrOp {
                 h.update_f64(*minor_r);
                 h.update_u32(*major_segments);
                 h.update_u32(*minor_segments);
+                h.finalize()
+            }
+            IrOp::Polyhedron {
+                vertices,
+                triangles,
+            } => {
+                let mut h = IrHasher::new("Polyhedron");
+                h.update_u32(vertices.len() as u32);
+                for v in vertices {
+                    h.update_f64_slice(v);
+                }
+                h.update_u32(triangles.len() as u32);
+                for t in triangles {
+                    h.update_u32(t[0]);
+                    h.update_u32(t[1]);
+                    h.update_u32(t[2]);
+                }
                 h.finalize()
             }
             IrOp::Extrude {

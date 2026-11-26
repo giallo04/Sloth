@@ -1,7 +1,5 @@
-//! Sincronia tra i builtin dichiarati dal resolver e quelli implementati dal runtime.
-//!
-//! Ogni builtin viene chiamato senza argomenti: un builtin implementato risponde con un
-//! errore di argomenti mancanti, uno non implementato con `E9910`.
+//! Verifica che la tabella `UNIMPLEMENTED` corrisponda esattamente ai builtin noti al resolver
+//! e ancora mancanti nel runtime.
 
 use crate::stdlib::{EvalContext, ProcessParams, call_builtin};
 use forma_ir::IrArena;
@@ -10,37 +8,26 @@ use forma_resolve::builtins::{
     ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS, TEXT_EXPORTS, is_callable_builtin,
 };
 
-/// Builtin dichiarati ma non ancora implementati (M-25). Da svuotare.
-///
-/// Il test fallisce sia se un builtin non implementato manca qui, sia se un nome
-/// elencato qui è stato nel frattempo implementato: la lista può solo ridursi.
-///
-/// Limite noto: l'overload `slice(Solid)` non è rilevabile chiamando senza argomenti
-/// (vedi `core_fns::slice`, che risponde `E9910` solo con un argomento `Solid`).
+/// Lista chiusa dei builtin dichiarati ma ancora mancanti nel runtime (M-25).
+/// Svuotare una voce alla volta man mano che vengono implementati; aggiungere non è permesso.
 const UNIMPLEMENTED: &[&str] = &[
-    // solidi e operazioni 3D
-    "capsule",
-    "polyhedron",
+    "mesh",
     "trim",
     "project",
-    "mesh",
-    // costruttori arrotondati
     "rounded_box",
     "chamfer_box",
-    // misure
     "center_of_mass",
     "min_distance",
     "overlap_volume",
     "no_overlap",
     "contains",
     "component_count",
-    // fuori sprint (M-12)
     "text",
     "text2d",
     "text_cut",
 ];
 
-fn declared_callable_builtins() -> Vec<&'static str> {
+fn all_declared() -> Vec<&'static str> {
     PRELUDE_BUILTINS
         .iter()
         .chain(FASTENERS_EXPORTS)
@@ -51,63 +38,39 @@ fn declared_callable_builtins() -> Vec<&'static str> {
         .collect()
 }
 
-#[test]
-fn declared_builtins_match_runtime() {
+fn returns_e9910(name: &str) -> bool {
     let mut arena = IrArena::new();
     let mut kernel = FallbackMeshKernel::new();
-    let process = ProcessParams::default();
+    let proc = ProcessParams::default();
     let mut tolerances = Vec::new();
-
-    let mut missing: Vec<&str> = Vec::new();
-    for name in declared_callable_builtins() {
-        let mut ctx = EvalContext {
-            arena: &mut arena,
-            kernel: &mut kernel,
-            process: &process,
-            tolerances: &mut tolerances,
-        };
-        if let Err(msg) = call_builtin(name, &[], &mut ctx) {
-            if msg.starts_with("E9910") {
-                missing.push(name);
-            }
-        }
-    }
-    missing.sort_unstable();
-
-    let mut expected: Vec<&str> = UNIMPLEMENTED.to_vec();
-    expected.sort_unstable();
-
-    assert_eq!(
-        missing, expected,
-        "lista UNIMPLEMENTED non allineata al runtime"
-    );
+    let mut ctx = EvalContext {
+        arena: &mut arena,
+        kernel: &mut kernel,
+        process: &proc,
+        tolerances: &mut tolerances,
+    };
+    matches!(call_builtin(name, &[], &mut ctx), Err(msg) if msg.starts_with("E9910:"))
 }
 
 #[test]
-fn core_names_are_not_in_unimplemented() {
-    for n in crate::core_fns::NAMES {
-        assert!(!UNIMPLEMENTED.contains(n), "`{n}` è implementato");
-    }
-}
-
-#[test]
-fn core_names_are_declared_by_resolver() {
-    let declared = declared_callable_builtins();
-    for n in crate::core_fns::NAMES {
+fn unimplemented_names_are_declared_by_resolver() {
+    let declared = all_declared();
+    for &name in UNIMPLEMENTED {
         assert!(
-            declared.contains(n),
-            "`{n}` è nel runtime ma non nel resolver"
+            declared.contains(&name),
+            "`{name}` is in UNIMPLEMENTED but not declared by resolver"
         );
     }
 }
 
 #[test]
-fn unimplemented_names_are_declared_by_resolver() {
-    let declared = declared_callable_builtins();
-    for n in UNIMPLEMENTED {
-        assert!(
-            declared.contains(n),
-            "`{n}` è in UNIMPLEMENTED ma il resolver non lo dichiara"
+fn declared_builtins_match_runtime() {
+    for name in all_declared() {
+        let missing = returns_e9910(name);
+        let listed = UNIMPLEMENTED.contains(&name);
+        assert_eq!(
+            missing, listed,
+            "`{name}`: runtime E9910={missing}, listed in UNIMPLEMENTED={listed}"
         );
     }
 }

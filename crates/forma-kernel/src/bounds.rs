@@ -45,6 +45,27 @@ pub fn validate_primitive(op: &IrOp) -> Result<(), KernelError> {
         } if *major_r <= 0.0 || *minor_r <= 0.0 => {
             Err(KernelError::InvalidDimensions("torus radii must be > 0"))
         }
+        IrOp::Polyhedron {
+            vertices,
+            triangles,
+        } if vertices.len() < 4
+            || triangles.len() < 4
+            || vertices
+                .iter()
+                .any(|v| !v[0].is_finite() || !v[1].is_finite() || !v[2].is_finite())
+            || triangles.iter().any(|t| {
+                (t[0] as usize) >= vertices.len()
+                    || (t[1] as usize) >= vertices.len()
+                    || (t[2] as usize) >= vertices.len()
+                    || t[0] == t[1]
+                    || t[1] == t[2]
+                    || t[2] == t[0]
+            }) =>
+        {
+            Err(KernelError::InvalidDimensions(
+                "polyhedron requires valid manifold vertices and triangles",
+            ))
+        }
         _ => Ok(()),
     }
 }
@@ -167,6 +188,14 @@ fn torus_bounds(major_r: f64, minor_r: f64, maj: u32, min: u32) -> Aabb {
         }
     }
     acc.expect("torus has vertices").finish()
+}
+
+fn polyhedron_bounds(vertices: &[[f64; 3]]) -> Aabb {
+    let mut acc = Acc::new(Vec3::new(vertices[0][0], vertices[0][1], vertices[0][2]));
+    for v in &vertices[1..] {
+        acc.push(Vec3::new(v[0], v[1], v[2]));
+    }
+    acc.finish()
 }
 
 fn extrude_bounds(
@@ -330,7 +359,8 @@ impl BoundsMemo {
             op @ (IrOp::Box { .. }
             | IrOp::Cylinder { .. }
             | IrOp::Sphere { .. }
-            | IrOp::Torus { .. }) => {
+            | IrOp::Torus { .. }
+            | IrOp::Polyhedron { .. }) => {
                 validate_primitive(op)?;
                 Some(match op {
                     IrOp::Box { x, y, z, center } => box_bounds(*x, *y, *z, *center),
@@ -348,6 +378,7 @@ impl BoundsMemo {
                         major_segments,
                         minor_segments,
                     } => torus_bounds(*major_r, *minor_r, *major_segments, *minor_segments),
+                    IrOp::Polyhedron { vertices, .. } => polyhedron_bounds(vertices),
                     _ => unreachable!(),
                 })
             }

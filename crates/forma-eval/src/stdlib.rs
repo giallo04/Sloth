@@ -472,6 +472,103 @@ pub fn call_builtin(
             }
             Ok(Value::Solid(SolidVal::body(node)))
         }
+        "capsule" => {
+            let h = req_f64(args, 0, "h")?;
+            let r = get_diam_or_radius(args, Some(1), None)?;
+            if h <= 0.0 || r <= 0.0 {
+                return Err("E5310: `capsule` requires h > 0 and r > 0".into());
+            }
+            if h < 2.0 * r - 1e-9 {
+                return Err("E5310: `capsule` requires total height `h >= 2 * r`".into());
+            }
+            let segs = get_arg(args, usize::MAX, "segments")
+                .and_then(Value::as_i64)
+                .map(|s| s.max(6) as u32)
+                .unwrap_or_else(|| auto_segments(r, ctx.process.sag));
+            let align = get_arg(args, usize::MAX, "align")
+                .and_then(Value::as_str)
+                .unwrap_or("bottom");
+            let cyl_h = h - 2.0 * r;
+            let mut node = if cyl_h <= 1e-9 {
+                ctx.arena.sphere(r, segs)
+            } else {
+                // Leggero sormonto alle giunzioni emisferiche per evitare facce tangenti nel CSG
+                let overlap = (1e-3_f64).min(cyl_h * 0.25);
+                let cyl = ctx.arena.cylinder(r, r, cyl_h + 2.0 * overlap, segs, true);
+                let sph = ctx.arena.sphere(r, segs);
+                let top = ctx
+                    .arena
+                    .transform(sph, Mat4::translation(0.0, 0.0, cyl_h * 0.5));
+                let bot = ctx
+                    .arena
+                    .transform(sph, Mat4::translation(0.0, 0.0, -cyl_h * 0.5));
+                ctx.arena.union(vec![cyl, top, bot])
+            };
+            let off = align_offset([r * 2.0, r * 2.0, h], align)?;
+            if off != [0.0, 0.0, 0.0] {
+                node = ctx
+                    .arena
+                    .transform(node, Mat4::translation(off[0], off[1], off[2]));
+            }
+            Ok(Value::Solid(SolidVal::body(node)))
+        }
+        "polyhedron" => {
+            let Some(Value::List(pts_list)) = get_arg(args, 0, "points") else {
+                return Err("E4010: `polyhedron` expects `points: List<Vec3<Length>>`".into());
+            };
+            let Some(Value::List(faces_list)) = get_arg(args, 1, "faces") else {
+                return Err("E4010: `polyhedron` expects `faces: List<List<Int>>`".into());
+            };
+            if pts_list.len() < 4 || faces_list.len() < 4 {
+                return Err("E5310: `polyhedron` requires at least 4 vertices and 4 faces".into());
+            }
+            let mut vertices = Vec::with_capacity(pts_list.len());
+            for p in pts_list {
+                let v = p
+                    .as_vec3()
+                    .ok_or("E4010: `polyhedron` points must be `Vec3<Length>`")?;
+                if !v[0].is_finite() || !v[1].is_finite() || !v[2].is_finite() {
+                    return Err("E5310: `polyhedron` vertex coordinates must be finite".into());
+                }
+                vertices.push(v);
+            }
+            let n_verts = vertices.len() as i64;
+            let mut triangles = Vec::new();
+            for face in faces_list {
+                let Value::List(idx_list) = face else {
+                    return Err("E4010: `polyhedron` faces must be `List<Int>`".into());
+                };
+                if idx_list.len() < 3 {
+                    return Err(
+                        "E5310: each face in `polyhedron` must have at least 3 vertices".into(),
+                    );
+                }
+                let mut idxs = Vec::with_capacity(idx_list.len());
+                for item in idx_list {
+                    let i = item
+                        .as_i64()
+                        .ok_or("E4010: `polyhedron` face indices must be `Int`")?;
+                    if i < 0 || i >= n_verts {
+                        return Err(format!(
+                            "E5310: `polyhedron` vertex index {i} out of bounds (0..{n_verts})"
+                        ));
+                    }
+                    idxs.push(i as u32);
+                }
+                for k in 1..(idxs.len() - 1) {
+                    let tri = [idxs[0], idxs[k], idxs[k + 1]];
+                    if tri[0] == tri[1] || tri[1] == tri[2] || tri[2] == tri[0] {
+                        return Err("E5310: degenerate triangle in `polyhedron`".into());
+                    }
+                    triangles.push(tri);
+                }
+            }
+            let node = ctx.arena.intern(forma_ir::IrOp::Polyhedron {
+                vertices,
+                triangles,
+            });
+            Ok(Value::Solid(SolidVal::body(node)))
+        }
 
         // --- std::ops ---
         "cutter" => {

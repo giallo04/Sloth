@@ -235,6 +235,23 @@ impl ManifoldKernel {
                     }
                 }
             }
+            IrOp::Polyhedron {
+                vertices,
+                triangles,
+            } => {
+                validate_primitive(&node.op)?;
+                let mut mesh = forma_kernel::build_polyhedron_mesh(vertices, triangles)?;
+                mesh.weld_vertices(1e-9);
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
             IrOp::Extrude {
                 profile,
                 height,
@@ -593,6 +610,27 @@ mod tests {
             assert!((km.volume_mm3() - fm.volume_mm3()).abs() < 1e-3);
             assert_eq!(km.aabb(), fm.aabb());
         }
+        assert_eq!(k.stats().fallback_ops, 0);
+    }
+
+    #[test]
+    fn polyhedron_tetrahedron_imports_without_fallback() {
+        let mut arena = IrArena::new();
+        let poly = arena.intern(IrOp::Polyhedron {
+            vertices: vec![
+                [0.0, 0.0, 0.0],
+                [10.0, 0.0, 0.0],
+                [0.0, 10.0, 0.0],
+                [0.0, 0.0, 10.0],
+            ],
+            triangles: vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]],
+        });
+        let mut k = ManifoldKernel::new().expect("wasm");
+        let mut f = FallbackMeshKernel::new();
+        let km = k.evaluate(&arena, poly).expect("manifold polyhedron");
+        let fm = f.evaluate(&arena, poly).expect("fallback polyhedron");
+        assert!(km.check_manifold().is_closed_manifold);
+        assert!((km.volume_mm3() - fm.volume_mm3()).abs() < 1e-3);
         assert_eq!(k.stats().fallback_ops, 0);
     }
 }

@@ -447,7 +447,7 @@ fn eval_center_of_mass(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Va
     let s = req_solid(args, 0, "s")?;
     let m = mesh_of(ctx, s.node)?;
     let c = measure::center_of_mass(&m);
-    Ok(Value::Vec3([c.x, c.y, c.z]))
+    Ok(Value::Vec3([c.x, c.y, c.z], forma_units::Dim::LENGTH))
 }
 
 fn eval_component_count(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
@@ -566,13 +566,19 @@ mod tests {
             self.call(
                 "box",
                 vec![
-                    arg(Value::Vec3(size)),
+                    arg(Value::Vec3(size, forma_units::Dim::LENGTH)),
                     named("align", Value::Str("center".into())),
                 ],
             )
         }
         fn mv(&mut self, s: &Value, by: [f64; 3]) -> Value {
-            self.call("move", vec![arg(s.clone()), arg(Value::Vec3(by))])
+            self.call(
+                "move",
+                vec![
+                    arg(s.clone()),
+                    arg(Value::Vec3(by, forma_units::Dim::LENGTH)),
+                ],
+            )
         }
         fn volume(&mut self, s: &Value) -> f64 {
             self.num("volume", vec![arg(s.clone())])
@@ -586,7 +592,7 @@ mod tests {
         let s = h.call(
             "rounded_box",
             vec![
-                arg(Value::Vec3([x, y, z])),
+                arg(Value::Vec3([x, y, z], forma_units::Dim::LENGTH)),
                 named("r", Value::Num(r)),
                 named("segments", Value::Int(32)),
             ],
@@ -610,7 +616,10 @@ mod tests {
         let (x, y, z, c) = (20.0, 12.0, 10.0, 2.0);
         let s = h.call(
             "chamfer_box",
-            vec![arg(Value::Vec3([x, y, z])), named("c", Value::Num(c))],
+            vec![
+                arg(Value::Vec3([x, y, z], forma_units::Dim::LENGTH)),
+                named("c", Value::Num(c)),
+            ],
         );
         let expected = x * y * z - 2.0 * c * c * (x + y + z) + 16.0 / 3.0 * c.powi(3);
         let got = h.volume(&s);
@@ -625,7 +634,10 @@ mod tests {
             "trim",
             vec![
                 arg(b.clone()),
-                named("normal", Value::Vec3([0.0, 0.0, 1.0])),
+                named(
+                    "normal",
+                    Value::Vec3([0.0, 0.0, 1.0], forma_units::Dim::LENGTH),
+                ),
             ],
         );
         assert!((h.volume(&half) - 120.0).abs() < 1e-6);
@@ -662,14 +674,20 @@ mod tests {
         assert!(matches!(
             h.call(
                 "contains",
-                vec![arg(a.clone()), arg(Value::Vec3([0.0, 0.0, 0.0]))]
+                vec![
+                    arg(a.clone()),
+                    arg(Value::Vec3([0.0, 0.0, 0.0], forma_units::Dim::LENGTH))
+                ]
             ),
             Value::Bool(true)
         ));
         assert!(matches!(
             h.call(
                 "contains",
-                vec![arg(a.clone()), arg(Value::Vec3([9.0, 0.0, 0.0]))]
+                vec![
+                    arg(a.clone()),
+                    arg(Value::Vec3([9.0, 0.0, 0.0], forma_units::Dim::LENGTH))
+                ]
             ),
             Value::Bool(false)
         ));
@@ -678,7 +696,7 @@ mod tests {
             h.call("component_count", vec![arg(both)]),
             Value::Int(2)
         ));
-        let Value::Vec3(c) = h.call("center_of_mass", vec![arg(a)]) else {
+        let Value::Vec3(c, _) = h.call("center_of_mass", vec![arg(a)]) else {
             panic!("expected Vec3");
         };
         assert!(c.iter().all(|v| v.abs() < 1e-6));

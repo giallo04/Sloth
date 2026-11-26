@@ -212,8 +212,8 @@ pub enum Value {
     Solid(SolidVal),
     Frame(FrameVal),
     BBox(BBoxVal),
-    Vec2([f64; 2]),
-    Vec3([f64; 3]),
+    Vec2([f64; 2], Dim),
+    Vec3([f64; 3], Dim),
     List(Vec<Value>),
     Record(BTreeMap<String, Value>),
     Fn(Arc<UserFn>),
@@ -287,7 +287,7 @@ impl Value {
 
     pub fn as_vec2(&self) -> Option<[f64; 2]> {
         match self {
-            Value::Vec2(v) => Some(*v),
+            Value::Vec2(v, _) => Some(*v),
             Value::List(items) if items.len() == 2 => {
                 Some([items[0].as_f64()?, items[1].as_f64()?])
             }
@@ -297,7 +297,7 @@ impl Value {
 
     pub fn as_vec3(&self) -> Option<[f64; 3]> {
         match self {
-            Value::Vec3(v) => Some(*v),
+            Value::Vec3(v, _) => Some(*v),
             Value::List(items) if items.len() == 3 => {
                 Some([items[0].as_f64()?, items[1].as_f64()?, items[2].as_f64()?])
             }
@@ -339,8 +339,8 @@ impl fmt::Display for Value {
                 "BBox(size: [{:.3}mm, {:.3}mm, {:.3}mm])",
                 b.size[0], b.size[1], b.size[2]
             ),
-            Value::Vec2([x, y]) => write!(f, "[{x}mm, {y}mm]"),
-            Value::Vec3([x, y, z]) => write!(f, "[{x}mm, {y}mm, {z}mm]"),
+            Value::Vec2([x, y], _) => write!(f, "[{x}mm, {y}mm]"),
+            Value::Vec3([x, y, z], _) => write!(f, "[{x}mm, {y}mm, {z}mm]"),
             Value::List(items) => {
                 write!(f, "[")?;
                 for (i, it) in items.iter().enumerate() {

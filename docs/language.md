@@ -227,9 +227,3 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `FRM-E2001 expected …` su `assert`/`expect`/`inspect`/`fn` | manca `, "messaggio"` o `-> Tipo` | completare la sintassi (sezione 1) |
 | nessun errore, ma l'effetto manca | argomento con nome sconosciuto (ignorato), per esempio `kind:` invece di `head:` in `screw_hole` | usare i nomi della sezione 7 |
 | nessun errore, ma il valore è quello di default | argomento opzionale con tipo sbagliato | passare il tipo atteso (lunghezza con unità, testo tra virgolette) |
-
-## Limiti della bozza
-
-Tutto quanto sopra è stato letto sul codice. Non sono state riverificate in questa passata:
-- le firme delle funzioni matematiche e di lista della sezione 7 (elencate dalle versioni precedenti);
-- i casi di errore di `part`/`fn` utente: `call_user_fn` lega gli argomenti per nome o per posizione e usa i default, ma il comportamento con argomenti mancanti o in eccesso non è stato letto.

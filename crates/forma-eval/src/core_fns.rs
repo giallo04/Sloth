@@ -91,9 +91,9 @@ fn vec_arg(args: &[EvalArg], pos: usize, name: &str) -> Result<Vec<f64>, String>
 
 fn vec_value(v: Vec<f64>) -> Value {
     if v.len() == 2 {
-        Value::Vec2([v[0], v[1]])
+        Value::Vec2([v[0], v[1]], forma_units::Dim::LENGTH)
     } else {
-        Value::Vec3([v[0], v[1], v[2]])
+        Value::Vec3([v[0], v[1], v[2]], forma_units::Dim::LENGTH)
     }
 }
 
@@ -330,11 +330,14 @@ fn cross(args: &[EvalArg]) -> Result<Value, String> {
     ) else {
         return Err("`cross` expects two `Vec3` arguments".to_string());
     };
-    Ok(Value::Vec3([
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]))
+    Ok(Value::Vec3(
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ],
+        forma_units::Dim::LENGTH,
+    ))
 }
 
 fn norm(args: &[EvalArg]) -> Result<Value, String> {
@@ -543,26 +546,40 @@ mod tests {
 
     #[test]
     fn vectors() {
-        let x = Value::Vec3([1.0, 0.0, 0.0]);
-        let y = Value::Vec3([0.0, 1.0, 0.0]);
+        let x = Value::Vec3([1.0, 0.0, 0.0], forma_units::Dim::LENGTH);
+        let y = Value::Vec3([0.0, 1.0, 0.0], forma_units::Dim::LENGTH);
         assert_eq!(f(call("dot", vec![x.clone(), y.clone()])), 0.0);
         assert_eq!(
             f(call(
                 "dot",
-                vec![Value::Vec2([1.0, 2.0]), Value::Vec2([3.0, 4.0])]
+                vec![
+                    Value::Vec2([1.0, 2.0], forma_units::Dim::LENGTH),
+                    Value::Vec2([3.0, 4.0], forma_units::Dim::LENGTH)
+                ]
             )),
             11.0
         );
         match call("cross", vec![x.clone(), y.clone()]).unwrap() {
-            Value::Vec3(v) => assert_eq!(v, [0.0, 0.0, 1.0]),
+            Value::Vec3(v, _) => assert_eq!(v, [0.0, 0.0, 1.0]),
             other => panic!("{other:?}"),
         }
-        assert_eq!(f(call("norm", vec![Value::Vec2([3.0, 4.0])])), 5.0);
-        match call("normalize", vec![Value::Vec2([3.0, 4.0])]).unwrap() {
-            Value::Vec2(v) => assert!((v[0] - 0.6).abs() < 1e-12 && (v[1] - 0.8).abs() < 1e-12),
+        assert_eq!(
+            f(call(
+                "norm",
+                vec![Value::Vec2([3.0, 4.0], forma_units::Dim::LENGTH)]
+            )),
+            5.0
+        );
+        match call(
+            "normalize",
+            vec![Value::Vec2([3.0, 4.0], forma_units::Dim::LENGTH)],
+        )
+        .unwrap()
+        {
+            Value::Vec2(v, _) => assert!((v[0] - 0.6).abs() < 1e-12 && (v[1] - 0.8).abs() < 1e-12),
             other => panic!("{other:?}"),
         }
-        let z = Value::Vec3([0.0; 3]);
+        let z = Value::Vec3([0.0; 3], forma_units::Dim::LENGTH);
         assert!(
             call("normalize", vec![z.clone()])
                 .unwrap_err()
@@ -576,7 +593,10 @@ mod tests {
         assert_eq!(
             f(call(
                 "distance",
-                vec![Value::Vec3([1.0, 2.0, 3.0]), Value::Vec3([4.0, 6.0, 3.0])]
+                vec![
+                    Value::Vec3([1.0, 2.0, 3.0], forma_units::Dim::LENGTH),
+                    Value::Vec3([4.0, 6.0, 3.0], forma_units::Dim::LENGTH)
+                ]
             )),
             5.0
         );

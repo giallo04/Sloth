@@ -1274,15 +1274,18 @@ pub fn call_builtin(
         }
 
         // --- std::core math & vettori ---
-        "vec2" => Ok(Value::Vec2([
-            req_f64(args, 0, "x")?,
-            req_f64(args, 1, "y")?,
-        ])),
-        "vec3" => Ok(Value::Vec3([
-            req_f64(args, 0, "x")?,
-            req_f64(args, 1, "y")?,
-            req_f64(args, 2, "z")?,
-        ])),
+        "vec2" => Ok(Value::Vec2(
+            [req_f64(args, 0, "x")?, req_f64(args, 1, "y")?],
+            Dim::LENGTH,
+        )),
+        "vec3" => Ok(Value::Vec3(
+            [
+                req_f64(args, 0, "x")?,
+                req_f64(args, 1, "y")?,
+                req_f64(args, 2, "z")?,
+            ],
+            Dim::LENGTH,
+        )),
         "sin" => Ok(Value::Num(req_f64(args, 0, "a")?.sin())),
         "cos" => Ok(Value::Num(req_f64(args, 0, "a")?.cos())),
         "tan" => Ok(Value::Num(req_f64(args, 0, "a")?.tan())),
@@ -1379,8 +1382,8 @@ pub fn call_builtin(
         "len" => match get_arg(args, 0, "x").ok_or("missing `x`")? {
             Value::List(l) => Ok(Value::Int(l.len() as i64)),
             Value::Str(s) => Ok(Value::Int(s.chars().count() as i64)),
-            Value::Vec2(_) => Ok(Value::Int(2)),
-            Value::Vec3(_) => Ok(Value::Int(3)),
+            Value::Vec2(..) => Ok(Value::Int(2)),
+            Value::Vec3(..) => Ok(Value::Int(3)),
             _ => Err("`len` expects `List` or `Str`".into()),
         },
         "str" => Ok(Value::Str(

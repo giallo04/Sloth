@@ -711,7 +711,7 @@ impl<'a> Evaluator<'a> {
                         }
                     }
                     "build_volume" => {
-                        if let Ok(Value::Vec3(bv)) = self.eval_expr(e) {
+                        if let Ok(Value::Vec3(bv, _)) = self.eval_expr(e) {
                             self.process_info.build_volume = Some(bv);
                         }
                     }
@@ -829,7 +829,7 @@ impl<'a> Evaluator<'a> {
                                     Value::Str(s) if s == "as-modeled" => {
                                         ps.orient = PrintOrient::AsModeled
                                     }
-                                    Value::Vec3(vec) => ps.orient = PrintOrient::Up(vec),
+                                    Value::Vec3(vec, _) => ps.orient = PrintOrient::Up(vec),
                                     _ => self.err(
                                         "E4010",
                                         "`orient` expects `\"as-modeled\"`, `\"auto\"`, or `Vec3`",
@@ -957,16 +957,19 @@ impl<'a> Evaluator<'a> {
                 }
                 if (out.len() == 2 || out.len() == 3) && out.iter().all(|v| v.as_f64().is_some()) {
                     if out.len() == 2 {
-                        return Ok(Value::Vec2([
-                            out[0].as_f64().unwrap(),
-                            out[1].as_f64().unwrap(),
-                        ]));
+                        return Ok(Value::Vec2(
+                            [out[0].as_f64().unwrap(), out[1].as_f64().unwrap()],
+                            Dim::LENGTH,
+                        ));
                     } else {
-                        return Ok(Value::Vec3([
-                            out[0].as_f64().unwrap(),
-                            out[1].as_f64().unwrap(),
-                            out[2].as_f64().unwrap(),
-                        ]));
+                        return Ok(Value::Vec3(
+                            [
+                                out[0].as_f64().unwrap(),
+                                out[1].as_f64().unwrap(),
+                                out[2].as_f64().unwrap(),
+                            ],
+                            Dim::LENGTH,
+                        ));
                     }
                 }
                 Ok(Value::List(out))
@@ -985,8 +988,8 @@ impl<'a> Evaluator<'a> {
                         Value::Int(i) => Ok(Value::Int(-i)),
                         Value::Num(n) => Ok(Value::Num(-n)),
                         Value::Qty { value, dim } => Ok(Value::Qty { value: -value, dim }),
-                        Value::Vec2([x, y]) => Ok(Value::Vec2([-x, -y])),
-                        Value::Vec3([x, y, z]) => Ok(Value::Vec3([-x, -y, -z])),
+                        Value::Vec2([x, y], d) => Ok(Value::Vec2([-x, -y], d)),
+                        Value::Vec3([x, y, z], d) => Ok(Value::Vec3([-x, -y, -z], d)),
                         _ => {
                             self.err("E4010", "cannot negate value", expr.span);
                             Err(())
@@ -1047,7 +1050,7 @@ impl<'a> Evaluator<'a> {
                         }
                         Ok(items[iv as usize].clone())
                     }
-                    Value::Vec2(v) => v
+                    Value::Vec2(v, _) => v
                         .get(iv as usize)
                         .map(|&val| Value::Qty {
                             value: val,
@@ -1056,7 +1059,7 @@ impl<'a> Evaluator<'a> {
                         .ok_or_else(|| {
                             self.err("E5110", format!("Vec2 index {iv} out of bounds"), expr.span)
                         }),
-                    Value::Vec3(v) => v
+                    Value::Vec3(v, _) => v
                         .get(iv as usize)
                         .map(|&val| Value::Qty {
                             value: val,
@@ -1096,7 +1099,7 @@ impl<'a> Evaluator<'a> {
                 let iter_val = self.eval_expr(iter)?;
                 let items = match iter_val {
                     Value::List(l) => l,
-                    Value::Vec2([x, y]) => vec![
+                    Value::Vec2([x, y], _) => vec![
                         Value::Qty {
                             value: x,
                             dim: Dim::LENGTH,
@@ -1106,7 +1109,7 @@ impl<'a> Evaluator<'a> {
                             dim: Dim::LENGTH,
                         },
                     ],
-                    Value::Vec3([x, y, z]) => vec![
+                    Value::Vec3([x, y, z], _) => vec![
                         Value::Qty {
                             value: x,
                             dim: Dim::LENGTH,
@@ -1220,10 +1223,10 @@ impl<'a> Evaluator<'a> {
                 self.err("E4040", format!("unknown record field `{field}`"), span);
             }),
             Value::BBox(b) => match field {
-                "min" => Ok(Value::Vec3(b.min)),
-                "max" => Ok(Value::Vec3(b.max)),
-                "size" => Ok(Value::Vec3(b.size)),
-                "center" => Ok(Value::Vec3(b.center)),
+                "min" => Ok(Value::Vec3(b.min, Dim::LENGTH)),
+                "max" => Ok(Value::Vec3(b.max, Dim::LENGTH)),
+                "size" => Ok(Value::Vec3(b.size, Dim::LENGTH)),
+                "center" => Ok(Value::Vec3(b.center, Dim::LENGTH)),
                 _ => {
                     self.err("E4040", format!("unknown BBox field `{field}`"), span);
                     Err(())
@@ -1259,7 +1262,7 @@ impl<'a> Evaluator<'a> {
                     Err(())
                 }
             },
-            Value::Vec2([x, y]) => match field {
+            Value::Vec2([x, y], _) => match field {
                 "x" => Ok(Value::Qty {
                     value: x,
                     dim: Dim::LENGTH,
@@ -1273,7 +1276,7 @@ impl<'a> Evaluator<'a> {
                     Err(())
                 }
             },
-            Value::Vec3([x, y, z]) => match field {
+            Value::Vec3([x, y, z], _) => match field {
                 "x" => Ok(Value::Qty {
                     value: x,
                     dim: Dim::LENGTH,
@@ -1385,9 +1388,11 @@ impl<'a> Evaluator<'a> {
                 }
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_add(*b))),
                 (Value::Str(a), Value::Str(b)) => Ok(Value::Str(format!("{a}{b}"))),
-                (Value::Vec2(a), Value::Vec2(b)) => Ok(Value::Vec2([a[0] + b[0], a[1] + b[1]])),
-                (Value::Vec3(a), Value::Vec3(b)) => {
-                    Ok(Value::Vec3([a[0] + b[0], a[1] + b[1], a[2] + b[2]]))
+                (Value::Vec2(a, d), Value::Vec2(b, _)) => {
+                    Ok(Value::Vec2([a[0] + b[0], a[1] + b[1]], *d))
+                }
+                (Value::Vec3(a, d), Value::Vec3(b, _)) => {
+                    Ok(Value::Vec3([a[0] + b[0], a[1] + b[1], a[2] + b[2]], *d))
                 }
                 (Value::List(a), Value::List(b)) => {
                     let mut out = Vec::with_capacity(a.len() + b.len());
@@ -1417,9 +1422,11 @@ impl<'a> Evaluator<'a> {
                     Ok(Value::Shape2(self.arena.difference2(*a, vec![*b])))
                 }
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_sub(*b))),
-                (Value::Vec2(a), Value::Vec2(b)) => Ok(Value::Vec2([a[0] - b[0], a[1] - b[1]])),
-                (Value::Vec3(a), Value::Vec3(b)) => {
-                    Ok(Value::Vec3([a[0] - b[0], a[1] - b[1], a[2] - b[2]]))
+                (Value::Vec2(a, d), Value::Vec2(b, _)) => {
+                    Ok(Value::Vec2([a[0] - b[0], a[1] - b[1]], *d))
+                }
+                (Value::Vec3(a, d), Value::Vec3(b, _)) => {
+                    Ok(Value::Vec3([a[0] - b[0], a[1] - b[1], a[2] - b[2]], *d))
                 }
                 _ => {
                     let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
@@ -1431,13 +1438,13 @@ impl<'a> Evaluator<'a> {
             },
             BinaryOp::Mul => match (&lv, &rv) {
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_mul(*b))),
-                (Value::Vec3(v), _) if rv.as_f64().is_some() => {
+                (Value::Vec3(v, d), _) if rv.as_f64().is_some() => {
                     let k = rv.as_f64().unwrap();
-                    Ok(Value::Vec3([v[0] * k, v[1] * k, v[2] * k]))
+                    Ok(Value::Vec3([v[0] * k, v[1] * k, v[2] * k], *d))
                 }
-                (_, Value::Vec3(v)) if lv.as_f64().is_some() => {
+                (_, Value::Vec3(v, d)) if lv.as_f64().is_some() => {
                     let k = lv.as_f64().unwrap();
-                    Ok(Value::Vec3([k * v[0], k * v[1], k * v[2]]))
+                    Ok(Value::Vec3([k * v[0], k * v[1], k * v[2]], *d))
                 }
                 _ => {
                     let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
@@ -1453,13 +1460,13 @@ impl<'a> Evaluator<'a> {
                 }
             },
             BinaryOp::Div => match (&lv, &rv) {
-                (Value::Vec3(v), _) if rv.as_f64().is_some() => {
+                (Value::Vec3(v, d), _) if rv.as_f64().is_some() => {
                     let k = rv.as_f64().unwrap();
                     if k == 0.0 {
                         self.err("E5102", "division by zero", span);
                         return Err(());
                     }
-                    Ok(Value::Vec3([v[0] / k, v[1] / k, v[2] / k]))
+                    Ok(Value::Vec3([v[0] / k, v[1] / k, v[2] / k], *d))
                 }
                 _ => {
                     let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {

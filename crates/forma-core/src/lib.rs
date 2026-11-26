@@ -452,6 +452,16 @@ fn build_single_target(
             let tri_count = p_rep.triangles;
 
             let chk = mesh.check_manifold();
+            if chk.is_closed_manifold && !chk.is_outward_oriented {
+                local_diags.push(Diagnostic::new(
+                    "E9900",
+                    format!(
+                        "generated mesh for `{}` is closed but inverted (signed volume <= 0): normals point inward",
+                        art.ir.name
+                    ),
+                    sf.span(0, 0),
+                ));
+            }
             if !chk.is_closed_manifold {
                 if !mesh.triangles.is_empty()
                     && chk.non_manifold_edges == 0

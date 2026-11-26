@@ -1,8 +1,8 @@
-# Forma: guida rapida (bozza v1.4)
+# Forma: guida rapida (bozza v1.5)
 
 > **Fonte:** solo codice e test attuali (AST, token, parser, evaluator, `forma-units`, diagnostici, CLI, esempi `arduino_enclosure.forma` e `control_box_kit.forma`). Il README e la spec precedente non sono usati.
 > Le forme non confermate sono in fondo («Da verificare»). `control_box_kit.forma` è ancora in verifica (esce con codice 1): ne uso la **sintassi**, non la garanzia che compili.
-> Novità rispetto alla v1.3: operatori su solidi, profili, liste e quantità; firme di `hole`, `drill`, `cut_at`, `standoff`, `tol`; `rotate` su solido; elenco completo dei campi di `process`; **ogni errore di builtin senza prefisso compare come `FRM-E5310`**.
+> Novità rispetto alla v1.4: tutti gli operatori (`%`, confronti, unari), `drill` completo (profondità di default = passante), ordine delle rotazioni, `target`, campi di `Frame`/`Vec2`/`Vec3`. Non ci sono più punti aperti sui builtin; i limiti residui sono in fondo.
 
 ## 1. Forma di un file
 
@@ -104,7 +104,16 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 - Solidi: `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, con suggerimento di usare `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` il risultato perde le ancore, con `-` conserva quelle di `a`. Non esiste `*` o `/` tra solidi.
 - `if cond { … } else { … }` (anche `else if`): la condizione deve essere `Bool` (altrimenti `FRM-E4010`); senza `else` il valore è `Unit`. `for x in lista { … }` itera una lista o un intervallo (altro → `FRM-E4010`), con filtro opzionale `where cond` (un filtro non booleano vale «falso», senza errore). **Il valore del `for` è la lista dei valori del corpo, uno per iterazione non filtrata**; ogni iterazione ha il proprio ambito. Intervalli `a..b` e `a..=b`. Anche un blocco `{ … }` è un'espressione.
 - **`for` su `Vec2`/`Vec3`:** gli elementi arrivano **sempre come `Length`**, anche se il vettore contiene numeri puri.
-- Operatori binari (letti in evaluator e type checker): `+` somma numeri e quantità **della stessa dimensione** (`Int`/`Num` si mescolano), concatena `Str`, unisce `Shape2`, somma `Vec2`/`Vec3` e concatena liste; `-` fa lo stesso senza stringhe e liste, e sottrae `Shape2`; `*` moltiplica numeri, quantità (la dimensione risultante è il prodotto: `Length * Length` è `Area`) e vettori per scalare; `/` divide numeri, quantità (anche fra quantità) e vettori per scalare; `&&` `||` richiedono `Bool` (`FRM-E4010`) e valutano a corto circuito. Operandi incompatibili → `FRM-E4001`; esponente di dimensione fuori intervallo → `FRM-E4003`. Operatori `%`, confronti e unari: non riletti, vedi «Da verificare».
+- Operatori (letti in evaluator e type checker).
+  - `+`: numeri e quantità **della stessa dimensione** (`Int` e `Num` si mescolano), concatenazione di `Str`, unione di `Shape2`, `Vec2`/`Vec3` componente per componente, concatenazione di liste. `-`: come `+` senza stringhe e liste, più la differenza fra `Shape2`.
+  - `*` e `/`: numeri e quantità (la dimensione risultante è il prodotto o il quoziente: `Length * Length` è `Area`, `Length / Length` è `Num`) e **`Vec3` per scalare**. Divisione o resto per zero → `FRM-E5102`.
+  - `%`: solo numeri e quantità, con operandi **dello stesso tipo** (altrimenti `FRM-E4001`).
+  - `==`, `!=`: confronto fra `Bool`, fra `Str` e fra grandezze (tolleranza relativa 1e-9, a runtime la dimensione non conta); fra altri tipi (solidi, liste, …) il risultato è «falso» senza errore. Il type checker però segnala `FRM-E4001` se i tipi differiscono (`Int` e `Num` esclusi).
+  - `<`, `<=`, `>`, `>=`: solo grandezze, stesso tipo su entrambi i lati.
+  - `&&`, `||`: richiedono `Bool` (`FRM-E4010`) e valutano a corto circuito.
+  - Unari: `-` su `Int`, `Num`, quantità, `Vec2`, `Vec3` (altro → `FRM-E4010`); `!` solo su `Bool`.
+  - Operandi incompatibili → `FRM-E4001`; esponente di dimensione fuori intervallo → `FRM-E4003`; un intervallo `a..b` richiede estremi `Int`.
+  - **Attenzione:** il type checker accetta `Vec2 * Num` e `Vec2 / Num`, ma a runtime solo `Vec3` supporta moltiplicazione e divisione per scalare: con un `Vec2` si ottiene `FRM-E4001`.
 
 ## 6. Ruoli `body` e `void`
 
@@ -141,7 +150,7 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 - `extrude(profilo, h:, twist:, scale:)`: `h > 0`; `twist` (angolo) e `scale` (`Num` oppure `Vec2`, fattori > 0, applicato alla faccia superiore) si passano solo col nome. Il profilo è il parametro `profile`.
 - `revolve(forma)`.
 
-**Operazioni:** `union(lista)`, `intersection(lista)`, `hull(lista)`: l'argomento (`l`) è una **lista non vuota** di solidi (per `union` e `intersection` anche di profili; `hull` di profili dà `E4010`); il risultato non conserva ancore né impostazioni `print`. `move(s, by:)` o `s.move([…])`; `rotate(s, by:)` (su un solido `by` è un `Vec3` di tre angoli attorno a x, y, z); `symmetric(s, axis:)` con `axis` `"x"`, `"y"` o `"z"` (default `"x"`): unisce `s` con la sua copia specchiata; `cutter(s)`: rende `s` un utensile `void`. Su un profilo `move` accetta `Vec2` (o `Vec3`: si usano x e y) e `rotate` un `Angle` (o `Vec3`: si usa z).
+**Operazioni:** `union(lista)`, `intersection(lista)`, `hull(lista)`: l'argomento (`l`) è una **lista non vuota** di solidi (per `union` e `intersection` anche di profili; `hull` di profili dà `E4010`); il risultato non conserva ancore né impostazioni `print`. `move(s, by:)` o `s.move([…])`; `rotate(s, by:)` (su un solido `by` è un `Vec3` di tre angoli attorno a x, y, z; la matrice è Rz·Ry·Rx, cioè si ruota prima attorno a X, poi Y, poi Z); `symmetric(s, axis:)` con `axis` `"x"`, `"y"` o `"z"` (default `"x"`): unisce `s` con la sua copia specchiata; `cutter(s)`: rende `s` un utensile `void`. Su un profilo `move` accetta `Vec2` (o `Vec3`: si usano x e y) e `rotate` un `Angle` (o `Vec3`: si usa z).
 - `rotate_about(s, angle, axis, pivot)`: `angle` e `axis` (`Vec3`) obbligatori, `pivot` opzionale (default origine).
 - `scale(s, by)`: su un solido `by` è `Num` o `Vec3`; su un profilo `Num`, `Vec2` o `Vec3` (si usano x e y); i fattori devono essere > 0 (per riflettere usare `mirror`).
 - `mirror(s, normal)`: su un solido `normal` è un `Vec3` (normale del piano di riflessione); su un profilo è un vettore oppure `"x"` / `"y"` (altro → `E5310`); normale nulla → errore.
@@ -164,7 +173,7 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 - **`fit`** (solo col nome; letto da `slot`, `counterbore`, `countersink`, `nut_trap`, `heat_insert_hole`): nome di accoppiamento (come in `fit_gap`) oppure `Length`; default 0; un valore di altro tipo → errore `invalid fit argument`.
 - `screw_hole("M3", depth:, clearance: "normal", head: "none"|"counterbore"|"countersink")`: `size` e `depth` posizionali; `clearance` è `"close"|"normal"|"loose"`; `clearance` e `head` si passano **solo col nome**. **Non esiste un parametro `kind`.**
 - `nut_trap(size, depth, fit:, comp:)`, `heat_insert_hole(size, depth, fit:, comp:)`: `size` è la vite (`"M3"`); `depth` opzionale (default: altezza dado + 0,4 mm; profondità inserto + 1 mm); `nut_trap` è esagonale con vertici su ±X
-- `drill(target, at, d, depth)`: `at` è un `Frame` o una lista di `Frame`; `depth` è una lunghezza oppure `"through"` (passante). Altri argomenti (probabilmente `fit`) non letti. `cut_at(target, cutter, at)`: `cutter` deve essere `void` (altrimenti errore), `at` come sopra; il risultato è un `body` che conserva le ancore di `target`.
+- `drill(target, at, d, depth, fit:, comp:)`: `at` è un `Frame` o una lista di `Frame`; `d` è una `Length` o una `Dim`; il foro entra nel solido lungo **−z del frame** (lo z del frame punta fuori dalla faccia, come per `anchor(s, "top")`). `depth` è una lunghezza oppure `"through"`; **se manca, il foro è passante** (diagonale del bounding box + 1 mm). Un'altra stringa → errore. `cut_at(target, cutter, at)`: `cutter` deve essere `void` (altrimenti errore), `at` come sopra; il risultato è un `body` che conserva le ancore di `target`.
 - `standoff(h, d, hole_d, hole_depth, fit:)`: `d` è il diametro esterno; `hole_d` (default 0 = nessun foro) e `hole_depth` (default `h`) sono opzionali e, se non numerici, valgono il default
 - `rib(length, height, thickness, taper = 0mm)`: nervatura lungo X, base a `z = 0`, centrata in XY; `taper` accorcia ciascuna estremità in cima (`taper ≥ 0` e `< length / 2`)
 - `hollow(s, wall:, open: "none"|"top"|"bottom")`: scala rispetto al bounding box, la parete è corretta solo per forme prismatiche
@@ -173,8 +182,8 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 - `fastener("M3")` → record con `.d`, `.tap_d`, …
 - `box_with_lid(inner:, wall: 2.4mm, lid_t: =wall, lip_h: 3mm, screw: "M3", insert: false)` → record con `.base`, `.lid`, `.lid_closed` (`lid` è in posa di stampa, `lid_closed` è capovolto e chiuso sulla base). `inner` (`Vec3`) e `wall` sono posizionali; `lid_t`, `lip_h`, `screw`, `insert` solo col nome. **Gli unici nomi letti sono questi:** `corner_r`, `lip_height` e `fit` (usati in `control_box_kit.forma`) sono ignorati. Condizioni di validità: tutte le misure > 0; `inner.z > lip_h + 3.5mm`; `inner.x` e `inner.y` abbastanza grandi per le quattro torrette (più di `2 × (diametro foro + 3.2mm)`) e per il labbro; altrimenti errore.
 
-**Misure:** `volume area mass center_of_mass min_distance overlap_volume no_overlap contains component_count`. `bbox(s)` ha i campi `.min`, `.max`, `.size`, `.center` (tutti `Vec3`; altro → `FRM-E4040`). Una `Dim` ha i campi `.nominal`, `.plus`, `.minus`, `.lo`, `.hi`, `.target`. Un campo inesistente di un record dà `FRM-E4040`.
-**Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) oppure `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (che compare come `FRM-E5310`); negli esempi `tol(6mm, plus: 0.05mm)`; `fit_gap(kind)` (lunghezza); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (Bool, `d` deve essere una `Dim`); `target(d)`.
+**Misure:** `volume area mass center_of_mass min_distance overlap_volume no_overlap contains component_count`. `bbox(s)` ha i campi `.min`, `.max`, `.size`, `.center` (tutti `Vec3`; altro → `FRM-E4040`). Una `Dim` ha i campi `.nominal`, `.plus`, `.minus`, `.lo`, `.hi`, `.target`. Un campo inesistente di un record dà `FRM-E4040`. **Un `Frame` non ha campi accessibili**: `.origin` e simili danno `FRM-E4040`. `Vec2` e `Vec3` hanno `.x`, `.y` (e `.z`), **sempre di tipo `Length`** anche se contengono numeri puri.
+**Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) oppure `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (che compare come `FRM-E5310`); negli esempi `tol(6mm, plus: 0.05mm)`; `fit_gap(kind)` (lunghezza); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (Bool, `d` deve essere una `Dim`); `target(d)` (valore obiettivo di una `Dim`, come `Length`; un numero qualunque viene restituito come `Length`).
 
 ### Sulla sonda `probe_builtins.forma`
 La sonda controlla solo l'assenza di `FRM-E9910`, quindi i suoi nomi non provano nulla (per `slot` usa `length:`/`width:` mentre il codice legge `w` e `l`; per `rib` usa `base:`/`thick:` mentre il codice legge `length`, `height`, `thickness`).
@@ -219,9 +228,8 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | nessun errore, ma l'effetto manca | argomento con nome sconosciuto (ignorato), per esempio `kind:` invece di `head:` in `screw_hole` | usare i nomi della sezione 7 |
 | nessun errore, ma il valore è quello di default | argomento opzionale con tipo sbagliato | passare il tipo atteso (lunghezza con unità, testo tra virgolette) |
 
-## Da verificare (non ancora confermato dal codice)
+## Limiti della bozza
 
-1. Operatori `%`, di confronto e unari: i rami dopo `Mul`/`Div` non sono stati letti; divisione `Vec2`/`Vec3` per scalare (visto solo `Vec3`).
-2. `drill`: argomenti oltre `depth` (probabili `fit` e `comp`).
-3. Ordine delle rotazioni di `rotate` su solido (`mat4_rotation_xyz`).
-4. `target(d)`: come tratta una `Dim` (il codice legge un valore numerico e restituisce una `Length`); campi di `Frame` (`.origin` dà `FRM-E4040`).
+Tutto quanto sopra è stato letto sul codice. Non sono state riverificate in questa passata:
+- le firme delle funzioni matematiche e di lista della sezione 7 (elencate dalle versioni precedenti);
+- i casi di errore di `part`/`fn` utente: `call_user_fn` lega gli argomenti per nome o per posizione e usa i default, ma il comportamento con argomenti mancanti o in eccesso non è stato letto.

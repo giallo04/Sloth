@@ -817,10 +817,14 @@ impl<'a> TypeChecker<'a> {
                     Ty::Solid(SolidRole::Body)
                 }
             }
-            "torus" | "capsule" | "polyhedron" | "mesh" | "rounded_box" | "chamfer_box"
-            | "hollow" | "standoff" | "rib" | "extrude" | "revolve" | "text" => {
+            "extrude" | "revolve" => {
+                if let Some((_, got, Some(expr))) = arg_tys.first() {
+                    self.expect_type(&Ty::Shape2, got, expr);
+                }
                 Ty::Solid(SolidRole::Body)
             }
+            "torus" | "capsule" | "polyhedron" | "mesh" | "rounded_box" | "chamfer_box"
+            | "hollow" | "standoff" | "rib" | "text" => Ty::Solid(SolidRole::Body),
             "rect" | "ellipse" | "polygon" | "slot2d" | "offset" | "round2" | "project"
             | "slice" | "text2d" => Ty::Shape2,
             "hole" | "slot" | "pocket" | "counterbore" | "countersink" | "screw_hole"

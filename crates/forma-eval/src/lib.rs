@@ -3,6 +3,7 @@
 mod core_fns;
 pub mod features;
 pub mod kernel_factory;
+pub mod shape2_fns;
 pub mod stdlib;
 #[cfg(test)]
 mod sync_test;
@@ -1512,6 +1513,7 @@ impl<'a> Evaluator<'a> {
         }
     }
 }
+
 /// Se `msg` inizia con `Exxxx: ` restituisce (codice, testo); altrimenti `E5310`.
 fn split_error_code(msg: &str) -> (&str, &str) {
     let b = msg.as_bytes();

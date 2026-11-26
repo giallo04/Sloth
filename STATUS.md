@@ -9,10 +9,10 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 | M-02 | Lexer | P0 | WIP | Claude (sprint 3) | M-01 |
 | M-03 | Parser, AST, formatter | P0 | DONE | Gemini (sprint 2) | M-02 |
 | M-04 | Resolver | P0 | DONE | Gemini (sprint 2) | M-03 |
-| M-05 | Type checker | P0 | DONE (debito: vedi «Note prova aereo»; fix `ParamRange` da confermare) | Gemini (sprint 2) | M-04 |
+| M-05 | Type checker | P0 | DONE (debito: vedi «Note prova aereo»; check `extrude`/`revolve` → `Shape2` fatto in 2d; fix `ParamRange` da confermare) | Gemini (sprint 2) | M-04 |
 | M-06 | IR, hash-consing | P0 | DONE | Gemini (sprint 2) | M-01 |
 | M-07 | Kernel Manifold, tassellazione | P0 | DONE | Gemini (sprint 2) | M-00, M-06 |
-| M-08 | Evaluator + stdlib base | P0 | **WIP** (riaperto 26/11/2026: 26 builtin ancora non implementati dopo il gruppo A, vedi M-25) | Gemini (sprint 2) | M-05, M-06, M-07 |
+| M-08 | Evaluator + stdlib base | P0 | **WIP** (riaperto 26/11/2026: 18 builtin ancora non implementati dopo gruppo A e 2d, vedi M-25) | Gemini (sprint 2) | M-05, M-06, M-07 |
 | M-09 | Profili, tolleranze | P1 | DONE | Gemini (sprint 2) | M-08 |
 | M-10 | Features, fasteners, enclosure | P1 | DONE | Gemini (sprint 2) | M-08, M-09 |
 | M-11 | Exporter STL + report | P0 | DONE | Gemini (sprint 2) | M-07, M-08 |
@@ -29,7 +29,7 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 | M-22 | Docs generati | P2 | TODO | — (pianificato sprint 5) | M-21 |
 | M-23 | Valutazione LLM, benchmark | P3 | TODO | — | M-19, M-20, M-22 |
 | M-24 | Hardening di release | P3 | TODO | — | tutti |
-| M-25 | Completamento runtime stdlib (strato Shape2, core, misure, rounded/chamfer, trim/capsule/polyhedron) | P0 | **WIP** (fase 0 quasi chiusa, gruppo A fatto; fase 2: 2a–2c e 2e fatti; restano 2d e 2f) | Claude + Gemini (sprint 6) | M-07, M-08 |
+| M-25 | Completamento runtime stdlib (strato Shape2, core, misure, rounded/chamfer, trim/capsule/polyhedron) | P0 | **WIP** (fase 0 quasi chiusa, gruppo A fatto; fase 2: 2a–2e fatti; resta 2f) | Claude + Gemini (sprint 6) | M-07, M-08 |
 
 **Milestone:** **M0 = DONE** (backend Manifold/WASM con fallback BSP per singola operazione integrato; fmt, clippy, test e deny verdi) · **M1 = DONE** (cubo forato + staffa NEMA-17 compilano con STL binario e report JSON verificati via `cargo test --release --workspace`) · **M2 = DONE** (`examples/arduino_enclosure.forma` compila e genera `arduino_base.stl` + `arduino_lid.stl` + report JSON verificato con analisi DFAM) · M3 = CLI+MCP+docs · M4 = rilascio.
 
@@ -45,14 +45,15 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
   - Gruppo A, `E9910`, sync test: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test --workspace` verdi (forma-eval: 12 test).
   - Aggiunta del nuovo crate `forma-geom2` e aggiornamento `deny.toml` (ammessa `Apache-2.0 WITH LLVM-exception`): `cargo deny check licenses bans` verde.
   - Commit 2e (`forma-kernel/src/sweep.rs`, `bounds.rs`, cablaggio `extrude`/`revolve` in `forma-kernel` e `forma-kernel-manifold`): `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test -p forma-kernel -p forma-kernel-manifold` verdi (22 passati + 1 ignorato in `forma-kernel`; 8 passati in `forma-kernel-manifold`).
-  - **Da rieseguire `cargo deny check` completo (incl. `advisories` e `sources`)** e la suite completa del workspace dopo l'integrazione di exit code 70, `ParamRange` e strato `shape2` (2d e 2f).
+  - Commit 2d (`Value::Shape2`, `forma-eval/src/shape2_fns.rs` con `rect`/`circle`/`ellipse`/`ngon`/`polygon`/`slot2d` + `extrude`/`revolve` e controllo `Shape2` in `forma-typeck/src/lib.rs`): `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test -p forma-typeck -p forma-eval` verdi (16 test passati in `forma-eval`, `UNIMPLEMENTED` ridotta da 26 a 18 voci).
+  - **Da rieseguire `cargo deny check` completo (incl. `advisories` e `sources`)** e `cargo test --workspace` completo dopo l'integrazione di exit code 70, `ParamRange` e strato `shape2` (2f).
 - **Chiusura wiring M-13/M-14 (sprint 4):** completati tutti i 6 punti residui di M-13 e M-14 (`print { orient, supports, bodies, material, layer, min_wall, overhang, max_bridge }`, `process { plate_gap, build_volume, … }`, `PartReport` con `orientation` e `dfam`, `plate` shelf packing con `FRM-P0001` (`Severity::Error`) e `data.plate`, override `forma.toml [dfam]` nella CLI, fixture e test end-to-end su `arduino_enclosure.forma`).
 - **Hardening CI (residuo S4-0 → Sprint 5):**
   - verificare/consolidare `.gitattributes` (`* text=auto eol=lf`), `rustfmt.toml` (`newline_style = "Unix"`) e `rust-toolchain.toml` (versione fissa, es. `1.89`) per allineare Windows e CI Linux;
   - opzionale: `Swatinem/rust-cache@v2` nel workflow `ci`.
 - **CI e Manifold (residuo):** decidere se il workflow `ci` compila anche con `--features manifold` (richiede `manifold.wasm` disponibile in CI) o solo in un job dedicato.
 - **Lint con toolchain recente:** clippy (rust 1.100) ha segnalato `collapsible_match` in `forma-kernel/src/bounds.rs`, corretto con guardie sul `match`. Fissare la versione in `rust-toolchain.toml` per evitare nuovi lint a ogni aggiornamento.
-- **Test di sincronia resolver/typeck/runtime:** **scritto** (`forma-eval/src/sync_test.rs`, lista `UNIMPLEMENTED` con 26 nomi da svuotare). Resta da collegarlo ai docs generati (M-22). Il typeck non è ancora confrontato con il resolver: solo resolver ↔ runtime.
+- **Test di sincronia resolver/typeck/runtime:** **scritto** (`forma-eval/src/sync_test.rs`, lista `UNIMPLEMENTED` aggiornata a 18 nomi da svuotare). Resta da collegarlo ai docs generati (M-22). Il typeck non è ancora confrontato con il resolver: solo resolver ↔ runtime.
 - **Sonda dei builtin in CI (da fare):** aggiungere `probe_builtins.forma` (121 `part`, una per funzione) a `tests/` e creare il relativo job in CI; criterio: nessun `FRM-E9910` e tutti gli STL 2-manifold.
 
 **Note sprint 1**
@@ -111,11 +112,12 @@ Stati: TODO · WIP · REVIEW · DONE · BLOCKED. Priorità: P0 > P1 > P2 > P3.
 - **Prova:** `examples/aereo.forma` (aereo ad elica, 7 parti: fusoliera `revolve`, ala/coda `extrude` con `offset`/`scale`, elica con `twist` e `polar_pattern`, carrello, ruote, `assembly` con asserzioni di interferenza, `plate`). `forma check` passa; `forma build` fallisce con `FRM-E5310: builtin … not yet implemented in runtime`.
 - **Sonda:** `probe_builtins.forma` (121 `part`, una per funzione o variante) elencava **33 funzioni (34 overload) non implementate nel runtime**, benché note a resolver e typeck:
   - **core (15):** `sign`, `round_to`, `lerp`, `range`, `linspace`, `sum`, `reverse`, `slice` (lista), `rand`, `dot`, `cross`, `norm`, `normalize`, `distance`, `angle_between` — **implementate in sprint 6 (gruppo A)**;
-  - **Shape2 (6):** `rect`, `circle`, `ellipse`, `ngon`, `polygon`, `slot2d`;
+  - **Shape2 (6):** `rect`, `circle`, `ellipse`, `ngon`, `polygon`, `slot2d` — **implementate in sprint 6 (commit 2d)**;
+  - **operazioni 2D (4):** `extrude`, `revolve` — **implementate in sprint 6 (commit 2d + 2e)**; `offset`, `round2` — **da fare in commit 2f**;
   - **solidi e operazioni 3D (5):** `capsule`, `polyhedron`, `trim`, `project`, `slice` (solido);
   - **arrotondati (2):** `rounded_box`, `chamfer_box`;
   - **misure (6):** `center_of_mass`, `min_distance`, `overlap_volume`, `no_overlap`, `contains`, `component_count`.
-- **Corretto dal test di sincronia (26/11/2026):** `extrude`, `revolve`, `offset`, `round2` **non sono «da riverificare»: nel runtime non esistono**. Il test `sync_test::declared_builtins_match_runtime` mostra 26 builtin dichiarati e non implementati (non 33 né 18): Shape2 (`rect`, `circle`, `ellipse`, `ngon`, `polygon`, `slot2d`), operazioni 2D (`extrude`, `revolve`, `offset`, `round2`), solidi (`capsule`, `polyhedron`, `trim`, `project`, `mesh`), arrotondati (`rounded_box`, `chamfer_box`), misure (6), testo (`text`, `text2d`, `text_cut`, fuori sprint, M-12). `slice(Solid)` non è rilevabile dal test (risponde `E9910` solo con un argomento `Solid`).
+- **Corretto dal test di sincronia (26/11/2026):** dopo gruppo A e commit 2d restano **18 builtin** in `UNIMPLEMENTED`: `offset`, `round2`, `capsule`, `polyhedron`, `trim`, `project`, `mesh`, `rounded_box`, `chamfer_box`, misure (6), testo (`text`, `text2d`, `text_cut`, fuori sprint, M-12). `slice(Solid)` non è rilevabile dal test (risponde `E9910` solo con un argomento `Solid`).
 - **Ancora da riverificare dopo lo sblocco:** `pocket`, `area(Shape2)`, trasformazioni/booleani su `Shape2`, `hollow`, `symmetric`, `torus`, `hull` con un elemento, `box_with_lid`. Rilanciare la sonda leggendo **tutti** i diagnostici.
 - **Debito emerso (non funzioni):**
   - **M-05:** `param Length … in a..=b [step s]` produceva `FRM-E4010` («expected Int»). **Causa localizzata nel typeck** (`ExprKind::Range` impone `Int` agli estremi); l'evaluator (`forma-eval/src/lib.rs`, ramo `ItemKind::Param`) valuta già `start` ed `end` direttamente e controlla il valore nel range con `E5402`, quindi non richiede modifiche. Patch typeck pronta, vedi «Sprint 6 — avanzamento».
@@ -165,7 +167,7 @@ Le fasi 1, 2 e 6 sono indipendenti.
 ### Sprint 6 — avanzamento (26/11/2026)
 
 **Fase 0 (parziale)**
-- **Fatto e verificato (workspace verde):** convenzione `"Exxxx: messaggio"` negli `Err(String)` di `call_builtin` (`split_error_code` in `forma-eval/src/lib.rs`); i builtin non implementati escono come `E9910`; `forma-eval/src/sync_test.rs` con lista `UNIMPLEMENTED` (26 nomi, da svuotare) e 3 controlli di coerenza con il resolver.
+- **Fatto e verificato (workspace verde):** convenzione `"Exxxx: messaggio"` negli `Err(String)` di `call_builtin` (`split_error_code` in `forma-eval/src/lib.rs`); i builtin non implementati escono come `E9910`; `forma-eval/src/sync_test.rs` con lista `UNIMPLEMENTED` (ridotta a 18 nomi dopo gruppo A e commit 2d) e 3 controlli di coerenza con il resolver.
 - **Patch consegnate, da applicare e verificare:**
   - exit code 70 in `build_source` (`forma-core/src/lib.rs`): calcolato prima di `BuildOutput`, `70` se compare `FRM-E9910`, altrimenti `1`/`0`; test `m25_unimplemented_builtin_exits_70`. Il ramo `check_source` non cambia (`E9910` nasce solo nell'evaluator);
   - `sqrt`/`clamp` con prefisso `E5103:` e traduzione `it` di `FRM-E9910` in `i18n.rs` (non verificabile dall'output incollato: confermare con `g 'E5103:' crates` e `g 'E9910' crates/forma-diag`);
@@ -173,7 +175,7 @@ Le fasi 1, 2 e 6 sono indipendenti.
   - sonda `tests/probe_builtins.forma` + `crates/forma-core/tests/probe_builtins.rs` (un test `#[ignore]` che stampa tutti i diagnostici per codice e uno `#[ignore]` da abilitare a fine M-25: nessun `FRM-E9910`).
 - **Da fare:** job CI per la sonda; inserimento di `E9910` nel catalogo M-21.
 
-**Gruppo A (core, 15 funzioni): fatto** in `forma-eval/src/core_fns.rs`, 8 test verdi (10 con quelli di sincronia), clippy `-D warnings` verde sul crate. Assunzioni da confermare con la spec §9.1:
+**Gruppo A (core, 15 funzioni): fatto** in `forma-eval/src/core_fns.rs`, 8 test verdi (16 totali in `forma-eval` dopo 2d), clippy `-D warnings` verde sul crate. Assunzioni da confermare con la spec §9.1:
 - costanti di splitmix32 in `rand` (`0x9E3779B9`, `0x21F0AAAD`, `0x735A2D97`): gli hash dipendono da esse; i vettori di test **non** sono ancora fissati da un riferimento indipendente (script Python pronto, valori da incollare nel test al posto del `TODO`);
 - `slice` semi-aperto `[from, to)` base 0, errore `E5110`;
 - `sum([])` → `E5111` (proposta del piano); limite lista 1 000 000 (provvisorio, §5.5);
@@ -184,8 +186,7 @@ Le fasi 1, 2 e 6 sono indipendenti.
 **`ParamRange` (M-05)**
 - Causa: `ExprKind::Range` nel typeck (righe 510-516) impone `Int` a entrambi gli estremi; `ItemKind::Param` passa da lì.
 - Evaluator: **nessuna modifica necessaria.** Il ramo `ItemKind::Param` valuta `start`/`end` direttamente, salva `range: Option<[f64; 2]>` e segnala `E5402` se il valore è fuori range.
-- **Stato: da confermare per nome.** Il test `m05_param_range_accepts_quantities` non compariva nella suite `p0_pipeline` incollata il 26/11/2026 (11 test) e `forma-typeck` aveva 0 test.
-- Patch typeck: nel ramo `ItemKind::Param`, se `r.expr` è `ExprKind::Range` tipizzare `start` ed `end` contro il tipo dichiarato del param; se è una lista, tipizzare gli elementi; `step` contro il tipo del param (già così).
+- **Stato: patch applicata in `forma-typeck/src/lib.rs`, test nominale da confermare.** Il test `m05_param_range_accepts_quantities` non compariva nella suite `p0_pipeline` incollata il 26/11/2026 (11 test) e `forma-typeck` aveva 0 test.
 - Test: `m05_param_range_accepts_quantities` in `p0_pipeline.rs` (da confrontare il formato `in a..=b step s` con §7.1).
 - Limite noto: `ParamRecord.range` salva solo `[lo, hi]`; una lista di valori ammessi non è rappresentata (si salva min/max, o nulla).
 
@@ -196,9 +197,9 @@ Le fasi 1, 2 e 6 sono indipendenti.
 | 2a | `forma-kernel/src/shape2.rs` in Rust puro: `Ring`, `Region`, forma canonica, area, bbox, `validate` (E6104) | — | **fatto** (integrato nel workspace) |
 | 2b | Booleani 2D (unione, differenza, intersezione) e `offset` nel nuovo crate `forma-geom2` | 2a | **fatto** (su griglia fissa 1e-6 mm, limite ±2147 mm in `i32`; `deny.toml` aggiornato con `Apache-2.0 WITH LLVM-exception`, `cargo deny check licenses bans` verde) |
 | 2c | Nodi IR 2D e hash-consing in `forma-ir` + triangolazione in casa (con auto-verifica) e realizzatore regioni | 2a, 2b | **fatto** |
-| 2d | `Value::Shape2`, costruttori `rect`/`circle`/`ellipse`/`ngon`/`polygon`/`slot2d`, `extrude`/`revolve` nel runtime e aggiornamento tipo `Shape2` nel typeck | 2a, 2c, 2e | **prossimo passo** |
+| 2d | `Value::Shape2`, costruttori `rect`/`circle`/`ellipse`/`ngon`/`polygon`/`slot2d`, `extrude`/`revolve` nel runtime e controllo `Shape2` in `forma-typeck/src/lib.rs` | 2a, 2c, 2e | **fatto** (16 test passati in `forma-eval`, `UNIMPLEMENTED` ridotta a 18 voci) |
 | 2e | `extrude` con fori/twist/scale (triangolazione coperchi + pareti, `check_manifold()`) e `revolve` (totale/parziale con saldatura poli) in `forma-kernel/src/sweep.rs`, cablati in entrambi i backend (`forma-kernel` e `forma-kernel-manifold`) + `bounds.rs` | 2c | **fatto** (22 test + 1 ignorato in `forma-kernel`, 8 test in `forma-kernel-manifold` verdi) |
-| 2f | Trasformazioni 2D, `+`/`-` tra `Shape2`, `offset`/`round2`, `area(Shape2)` | 2b, 2d | non iniziato |
+| 2f | Trasformazioni 2D (`move`, `rotate`, `scale`, `mirror`), `+`/`-` tra `Shape2`, `union`/`intersection` su `List<Shape2>`, `offset`/`round2`, `area(Shape2)` | 2b, 2d | **prossimo passo** |
 
 **Decisioni architetturali prese (fase 2):**
 - **Griglia fissa e booleani/offset (`forma-geom2`):** booleani e offset 2D operano su griglia intera fissa da `1e-6 mm` (`GRID`), con limite `±2147 mm` in `i32` (prodotti incrociati e aree in `i128`). Rende il determinismo tra `--kernel` e `--jobs` una proprietà strutturale e resta compatibile con `wasm32-wasip1`.
@@ -208,12 +209,17 @@ Le fasi 1, 2 e 6 sono indipendenti.
 - **Sweep e rivoluzione (`forma-kernel/src/sweep.rs`):** coperchi e pareti condividono gli indici vertice della regione triangolata; `extrude` suddivide gli strati quando `twist_rad != 0`; `revolve` salda i vertici sull'asse $r = 0$ e chiude i tappi per rivoluzioni parziali $< 2\pi$; `ManifoldKernel` importa la mesh risultante senza ricadere sul BSP (`fallback_ops == 0`).
 
 **Debito tecnico aggiunto / residuo fase 2:**
-- `extrude`/`revolve` nel typeck (`forma-typeck/src/builtins.rs`, righe 71 e 76) accettano ancora `Solid` come `profile`; da cambiare in `Shape2` insieme a `Value::Shape2` e ai costruttori 2D (commit 2d).
+- `forma-typeck/src/builtins.rs` (modulo non montato) riporta ancora `Solid` come `profile` di `extrude`/`revolve` alle righe 71 e 76 (in `forma-typeck/src/lib.rs` il check statico `Shape2` è già attivo); allineare anche `builtins.rs` se mantenuto.
 - `m05_param_range_accepts_quantities` non ancora confermato per nome nella suite test.
 - `dot`, `norm`, `distance` restituiscono `Num` invece di `Length` (da allineare se `norm(v) < 5mm` fallisce).
 - Job CI per la sonda `probe_builtins` ancora da creare.
 - `cargo deny check` completo (inclusi `advisories` e `sources`) da rieseguire.
 
 **Prossimi passi, in ordine**
-1. **Commit 2d (costruttori Shape2, sweep nel runtime e typeck):** aggiornare il typeck (`forma-typeck/src/builtins.rs`) per `Shape2` in `extrude`/`revolve` e aggiungere `Value::Shape2`, costruttori `rect`/`circle`/`ellipse`/`ngon`/`polygon`/`slot2d` e builtin `extrude`/`revolve` in `forma-eval`.
-2. **Commit 2f e chiusura debiti:** trasformazioni 2D, `+`/`-` tra `Shape2`, `offset`, `round2`, `area(Shape2)`; confermare `m05_param_range_accepts_quantities`, aggiungere job CI per la sonda ed eseguire `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` e `cargo deny check` completo.
+1. **Commit 2f (operazioni 2D avanzate in `forma-eval` e `forma-typeck`):**
+   - booleane 2D `+` (`union2`) e `-` (`difference2`) tra due `Value::Shape2` in `eval_binary` + supporto a `union([Shape2, ...])` e `intersection([Shape2, ...])`;
+   - trasformazioni 2D `move`, `rotate`, `scale`, `mirror` su `Value::Shape2` (verificando anche `rotate` con angolo scalare `Angle` oltre a `Vec3<Angle>` e `scale` con scalare o `Vec2<Num>`);
+   - implementazione di `offset(shape, delta)` e `round2(shape, r)` in `shape2_fns.rs` (rimuovendo `offset` e `round2` da `UNIMPLEMENTED`, da 18 a 16 voci);
+   - estensione di `area(x)` per accettare `Value::Shape2` oltre a `Value::Solid`.
+2. **Gruppo C (solidi e operazioni 3D):** `capsule`, `polyhedron`, `trim`, `project`, `slice(Solid)`.
+3. **Gruppo D e E + chiusura debiti:** `rounded_box`, `chamfer_box`, misure 3D (`center_of_mass`, `min_distance`, `overlap_volume`, `no_overlap`, `contains`, `component_count`), conferma `m05_param_range_accepts_quantities`, job CI per la sonda `probe_builtins` e verifica completa `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` e `cargo deny check`.

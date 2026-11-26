@@ -132,19 +132,18 @@ impl ManifoldKernel {
         }
     }
 
-
     /// Mesh di un nodo (in cache per `IrHash`).
-        fn mesh_for(&mut self, hash: IrHash, slot: &Slot) -> Result<Arc<Mesh>, String> {
-            if let Some(m) = self.meshes.get(&hash) {
-                return Ok(Arc::clone(m));
-            }
-            let m = match slot {
-                Slot::Mesh(m) => Arc::clone(m),
-                Slot::Solid(h) => Arc::new(self.wasm.export_mesh(*h)?),
-            };
-            self.meshes.insert(hash, Arc::clone(&m));
-            Ok(m)
+    fn mesh_for(&mut self, hash: IrHash, slot: &Slot) -> Result<Arc<Mesh>, String> {
+        if let Some(m) = self.meshes.get(&hash) {
+            return Ok(Arc::clone(m));
         }
+        let m = match slot {
+            Slot::Mesh(m) => Arc::clone(m),
+            Slot::Solid(h) => Arc::new(self.wasm.export_mesh(*h)?),
+        };
+        self.meshes.insert(hash, Arc::clone(&m));
+        Ok(m)
+    }
 
     /// Operazione n-aria: prima Manifold (se tutti gli operandi sono handle), altrimenti BSP.
     fn combine<M, F>(

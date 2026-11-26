@@ -1175,11 +1175,16 @@ pub fn call_builtin(
         "str" => Ok(Value::Str(
             get_arg(args, 0, "x").ok_or("missing `x`")?.to_string(),
         )),
-        other => match crate::core_fns::call_core(other, args) {
-            Some(result) => result,
-            None => Err(format!(
-                "E9910: builtin `{other}` not yet implemented in runtime"
-            )),
-        },
+        other => {
+            if let Some(result) = crate::shape2_fns::call_shape2(other, args, ctx) {
+                return result;
+            }
+            match crate::core_fns::call_core(other, args) {
+                Some(result) => result,
+                None => Err(format!(
+                    "E9910: builtin `{other}` not yet implemented in runtime"
+                )),
+            }
+        }
     }
 }

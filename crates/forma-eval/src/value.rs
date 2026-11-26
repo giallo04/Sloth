@@ -208,6 +208,7 @@ pub enum Value {
     Dim(DimVal),
     Bool(bool),
     Str(String),
+    Shape2(NodeId),
     Solid(SolidVal),
     Frame(FrameVal),
     BBox(BBoxVal),
@@ -270,6 +271,13 @@ impl Value {
         }
     }
 
+    pub fn as_shape2(&self) -> Option<NodeId> {
+        match self {
+            Value::Shape2(n) => Some(*n),
+            _ => None,
+        }
+    }
+
     pub fn as_solid(&self) -> Option<&SolidVal> {
         match self {
             Value::Solid(s) => Some(s),
@@ -323,6 +331,7 @@ impl fmt::Display for Value {
             Value::Dim(d) => write!(f, "tol({}mm, +{}mm, -{}mm)", d.nominal, d.plus, d.minus),
             Value::Bool(b) => write!(f, "{b}"),
             Value::Str(s) => write!(f, "{s}"),
+            Value::Shape2(n) => write!(f, "Shape2(#{})", n.0),
             Value::Solid(s) => write!(f, "Solid(#{}, {:?})", s.node.0, s.role),
             Value::Frame(fr) => write!(f, "Frame({:?})", fr.origin),
             Value::BBox(b) => write!(

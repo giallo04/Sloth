@@ -1,0 +1,275 @@
+# Forma — Stato
+
+Stati: TODO · WIP · REVIEW · DONE · BLOCKED · FUORI SCOPE. Priorità: P0 > P1 > P2 > P3.
+
+Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output di `cargo`; ricognizione di IR, typeck, kernel, wrapper Manifold e dispatch dei builtin per il piano organico e la documentazione; **seconda passata sul codice per la guida `docs/language.md`: parser, controllo di versione, firme dei builtin, ancore e allineamento**).
+
+| ID | Modulo | Pri | Stato | Agente | Dipende da |
+| --- | --- | --- | --- | --- | --- |
+| M-00 | Spike WASM + Manifold | P0 | DONE | Claude (sprint 5) | — |
+| M-01 | Workspace, CI, diag, units | P0 | DONE | Claude (sprint 3) | M-00 |
+| M-02 | Lexer | P0 | WIP (manca fuzz 5 min) | Claude (sprint 3) | M-01 |
+| M-03 | Parser, AST, formatter | P0 | DONE | Gemini (sprint 2) | M-02 |
+| M-04 | Resolver | P0 | DONE | Gemini (sprint 2) | M-03 |
+| M-05 | Type checker | P0 | DONE | Gemini (sprint 2) + sprint 7 | M-04 |
+| M-06 | IR, hash-consing | P0 | DONE | Gemini (sprint 2) | M-01 |
+| M-07 | Kernel Manifold, tassellazione | P0 | DONE | Gemini (sprint 2) | M-00, M-06 |
+| M-08 | Evaluator + stdlib base | P0 | DONE (restano `mesh` → M-26 da implementare; `text`, `text2d`, `text_cut` fuori scope, vedi M-12) | Gemini (sprint 2) + Claude (sprint 7) | M-05, M-06, M-07 |
+| M-09 | Profili, tolleranze | P1 | DONE | Gemini (sprint 2) | M-08 |
+| M-10 | Features, fasteners, enclosure | P1 | DONE | Gemini (sprint 2) | M-08, M-09 |
+| M-11 | Exporter STL + report | P0 | DONE | Gemini (sprint 2) | M-07, M-08 |
+| M-12 | Testo (`text`, `text2d`, `text_cut`) | P2 | **FUORI SCOPE** (da rimuovere da resolver e `UNIMPLEMENTED`) | — | M-08 |
+| M-13 | Analyzer DFAM | P1 | DONE | Claude + Gemini (sprint 4) | M-07, M-09, M-11 |
+| M-14 | Orienter + plate | P1 | DONE | Claude + Gemini (sprint 4) | M-13 |
+| M-15 | Core + host + CLI base | P0 | DONE | Gemini (sprint 2) | M-08, M-11 |
+| M-16 | Anteprima PNG | P2 | TODO | — | M-13, M-15 |
+| M-17 | calibrate | P2 | TODO (da riesaminare: dipendeva dal testo per le etichette) | — | M-15 |
+| M-18 | Host JS e distribuzione | P2 | TODO | — | M-15 |
+| M-19 | Server MCP | P2 | TODO | — | M-15, M-16 |
+| M-20 | Limiti, isolamento, --jobs | P1 | DONE | Gemini (sprint 5) | M-15 |
+| M-21 | Catalogo diagnostici | P2 | **WIP** (≈10 codici registrati su ≈85 usati) | Claude (sprint 7) | M-05, M-08 |
+| M-22 | Reference dei builtin **generata dal registro** (M-36): una voce per funzione con firma, unità, default, errori, esempio verificato; completa solo dopo M-33 | P2 | TODO (nessuna reference nel repo) | — | M-21, M-36 |
+| M-23 | Valutazione LLM, benchmark: compile rate e pass@1 su compiti campione, con e senza docs; serve a iterare M-37 | P3 | TODO | — | M-19, M-20, M-22, M-35, M-37 |
+| M-24 | Hardening di release | P3 | TODO | — | tutti |
+| M-25 | Completamento runtime stdlib | P0 | DONE (sprint 7: Shape2, core, misure, rounded/chamfer, trim/capsule/polyhedron) | Claude + Gemini (sprint 6–7) | M-07, M-08 |
+| M-26 | `mesh`: import STL/OBJ come `Solid` | P2 | **TODO** (da implementare; oggi `E9910`) | — | M-08, M-07 |
+| M-27 | Dimensione fisica nei `Vec2/Vec3` **a runtime**: oggi `Value::Vec2([f64;2])` / `Value::Vec3([f64;3])` non hanno `Dim` (il typeck ha già `Ty::Vec2(Dim)/Vec3(Dim)`); da qui `dot`, `norm`, `distance` danno `Num` e `for` su un vettore produce sempre `Length`. Perimetro misurato: 57 occorrenze in 5 file, tutte in `forma-eval` (`lib.rs` 28, `core_fns.rs` 12, `solid_fns.rs` 9, `stdlib.rs` 4, `value.rs` 4): modifica meccanica | P1 | TODO | — | M-05 |
+| M-28 | Curve e percorsi: `Value::Path(NodeId)` + `Ty::Path2/Path3` (foglia IR come `Shape2`); builtin `path(points)`, `spline(points, closed)`, `arc`, `helix`, campionamento per lunghezza d'arco, tangente/normale, frame a minima rotazione, `offset_path` | P1 | TODO | — | M-27, M-25, M-36 |
+| M-29 | Sweep, loft, pipe: `sweep(Shape2, Path3, twist, scale)`, `loft([Shape2], …)`, `pipe(Path3, r)` a raggio variabile (`Extrude` copre già il caso rettilineo con `twist_rad`/`scale_top`) | P1 | TODO | — | M-28 |
+| M-30 | Layer **Field** (SDF) come nodi IR `F*` + meshing deterministico (dual contouring o marching cubes con tabelle fisse), `field_from_solid` (mesh → SDF con pseudonormali), `field_to_solid`. API per LLM a livello Solid→Solid: `blend(a, b, radius)`, `lattice(solid, cell, strut)`, `displace(solid, amplitude, scale, seed)`; il tipo `Field` resta avanzato. Iniziare con spike M-30a | P1 | TODO | — | M-06, M-07, M-20, M-21, M-36, **crate `forma-spatial`**, **sprint 8 punto 4 (volume con segno)** |
+| M-31 | Operazioni su mesh: `refine`/`subdivide`, `smooth`, `simplify`, `remesh`. Manifold esporta `refine`, `refine_to_length`, `refine_to_tolerance`, `smooth`, `smooth_by_normals`, `simplify`, ma il wrapper non le usa e la semantica può divergere dal fallback Rust (vedi decisione 5). `hull` esiste già | P2 | TODO | — | M-26, M-07 |
+| M-32 | Deformazioni: `twist`, `taper`, `bend`, FFD a reticolo, `warp` con campo. In Rust (il `manifold_warp` richiede una callback host non esposta dal wrapper) | P2 | TODO | — | M-30, M-31 |
+| M-33 | Realizzare nel kernel i nodi IR **già esistenti** `Offset`, `Shell`, `Fillet` (oggi `UnsupportedOp`: confermato in `bounds.rs::unsupported_name`) via SDF; builtin `fillet`, `thicken`, `grow/shrink`; `offset` smista per tipo (Shape2 → `Offset2`, Solid → `Offset`), come già fa `slice`; `hollow` guadagna `method: "offset"` (via `IrOp::Shell`), **nessun builtin `shell`** separato. `Chamfer` generico resta fuori (esiste `chamfer_box`) | P1 | TODO | — | M-30 |
+| M-34 | DFAM per forme organiche: overhang/thin su mesh ad alta densità, limite `max_cells`, soglia triangoli per le booleane BSP, diagnostici dedicati con `help` | P2 | TODO | — | M-13, M-21, M-30 |
+| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su più run/OS, `fallback` vs `manifold`); ogni esempio entra anche nel cookbook M-37 | P2 | TODO | — | M-29, M-30, M-33 |
+| M-36 | **Registro unico dei builtin** (fonte di verità) con overload tipizzati: per ogni firma nome, modulo `std::*`, parametri (nome, tipo, dimensione, default), ritorno, riassunto en/it, esempio, codici di errore, stato `implemented`. Sostituisce le liste del resolver, il `match` per nome del typeck (oggi controlla solo alcuni argomenti), `UNIMPLEMENTED` di `sync_test` e le liste `*_fns`; abilita errori strutturati dei builtin (oggi `Err(String)` senza codice) e la reference generata. Crate di basso livello usato da resolver, typeck, eval e generatore docs | P1 | TODO | — | M-21 |
+| M-37 | **Documentazione del linguaggio per LLM**: guida breve (cheat sheet), reference generata, cookbook di esempi compilati in CI, errori comuni, bundle a più livelli di dimensione, comando `forma docs`, risorse MCP, **README riscritto**. Fonte unica = codice e test attuali (la spec v1.2 e il README sono considerati obsoleti). Bozza **v1.2** di `docs/language.md` scritta (26/11): versione, firme dei profili 2D, trasformazioni, ancore e fori verificate sul codice; restano nove punti in «Da verificare» | P1 | WIP (bozza v1.2) | Claude | M-36, M-21, M-22 (reference) |
+
+**Milestone:** M0 = DONE · M1 = DONE (cubo forato + staffa NEMA-17, STL e report JSON) · M2 = DONE (`examples/arduino_enclosure.forma`: base + coperchio + report DFAM) · M3 = CLI+MCP+docs (CLI ok; **mancano server MCP, catalogo completo, registro builtin e docs generati**) · **M3.5 = Modellazione organica + documentazione per LLM** (M-27…M-37; esempi target: manopola ergonomica con `loft`, vaso con maniglia a `pipe`, staffa «ossea» con `blend` e infill `lattice`) · M4 = rilascio (dopo M3.5, perché reference e guida devono coprire la stdlib completa).
+
+**Blocchi:** nessuno.
+
+## Verifiche reali (26/11/2026)
+
+| Verifica | Esito |
+| --- | --- |
+| `cargo clippy --workspace --all-targets -- -D warnings` | OK |
+| `cargo fmt --all` | applicato (l'unico file fuori formato era `forma-kernel/tests/revolve_sign.rs`); ripetere `--check` prima del commit |
+| `cargo test -p forma-kernel` | OK: 24 passati + 1 ignorato; `revolve_sign` 2 passati |
+| `cargo test -p forma-kernel-manifold` | OK: 9 passati |
+| `cargo test -p forma-core --test p0_pipeline` | OK: 12 passati (rimosso il test obsoleto `m25_unimplemented_builtin_exits_70`, usava `rect`, ormai implementato) |
+| `cargo test --workspace --no-fail-fast` | **da rieseguire**: il run precedente si era fermato al primo crate rosso, quindi `forma-eval` (incl. `sync_test`) e gli altri non sono stati visti |
+| `cargo test --workspace --features manifold` | da eseguire |
+| `cargo deny check` | da eseguire (`deny.toml` ha solo `licenses` e `bans`; `advisories` e `sources` usano i default) |
+
+## Esempi
+
+- `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde.
+- `examples/control_box_kit.forma` (nuovo, 26/11): kit centralina (scatola con coperchio, manopola, pignone; usa Shape2, misure, `assembly`, `plate`). Con `--kernel fallback` mostra `FRM-P0004` (parete del `Lid` 0,64 mm < 0,8 mm) e `FRM-W9900` (9 boundary edge), ma **esce con exit code 1**: causa da chiarire (l'output verificato era troncato). Non è ancora un esempio affidabile. **Argomenti ignorati confermati dal codice:** `corner_r`, `lip_height` e `fit` in `box_with_lid`; `kind:` in `screw_hole` (il parametro corretto è `head`, con `"none"|"counterbore"|"countersink"`).
+- `examples/aereo.forma`: **rimosso dal repo** (aveva errori). Ha però fatto emergere il bug di `revolve` (vedi sotto). I diagnostici `P0004–P0009` e `W9900` visti su quel file non sono più riproducibili e vanno riverificati con un nuovo esempio, se serve.
+- `test.forma` (root): file personale non tracciato, da eliminare o mettere in `.gitignore`.
+
+## Riepilogo sprint chiusi (1–7)
+
+- **Sprint 1–3:** pipeline completa AST → resolver → typeck → IR BLAKE3 → kernel BSP → exporter STL/report → CLI. `forma-diag` con i18n `it`/`en`, schemi JSON (`forma schema [diagnostic|report]`) e `--lang`. Lexer con 20 test + fuzz deterministico.
+- **Sprint 4 (M-13, M-14):** crate `forma-analysis` (overhang, thin, base, orient, plate con `FRM-P0001`), blocchi `print { … }` / `process { … }`, `PartReport`, sezione `[dfam]` in `forma.toml`.
+- **Sprint 5 (M-20, M-00):** `LimitsConfig` (`max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`), `--jobs <N>` deterministico con isolamento per artefatto; crate `forma-kernel-manifold` (wasmtime, fallback BSP per singola operazione, modalità stretta), `--kernel auto|manifold|fallback`, `FORMA_KERNEL`, `[kernel]` in `forma.toml`, `I9901` / `E6106`.
+- **Sprint 6 (M-25 fasi 0–2 + C1):** `E9910` per builtin non implementati; gruppo A (core, 15 funzioni); strato `Shape2` (`forma-geom2`, `IrOp::*2`, `extrude_region`/`revolve_region`); `capsule`, `polyhedron`.
+- **Sprint 7 (M-25 chiuso):** `trim`, `project`, `slice(Solid)`; `rounded_box`, `chamfer_box`; `center_of_mass`, `component_count`, `contains`, `overlap_volume`, `no_overlap`, `min_distance`; fix `ParamRange`; sonda `probe_builtins.forma`.
+  - **Fix kernel (commit `e9e2fe3`):** `revolve_region` generava triangoli con winding invertito (solido capovolto). Corretto in `forma-kernel/src/sweep.rs`, test di regressione `crates/forma-kernel/tests/revolve_sign.rs`.
+  - **Correzione rispetto allo STATUS precedente:** M-21 (catalogo) e M-22 (docs generati) **non erano chiusi**: vedi sotto.
+
+## Debito emerso dall'audit (26/11/2026)
+
+**Catalogo diagnostici (M-21, WIP)**
+- `forma-diag/src/i18n.rs` registra solo `E1001, E1002, E4012, E5001, E9910, I5001, W2001, W3001, W5201, W5401`.
+- Usati nel codice ma **non registrati (75)**: `E1003–E1008`, `E2xxx`, `E3xxx`, `E4xxx`, `E5xxx`, `E6104–E6106`, `E7001`, `E9001–E9004`, `E9900`, `E9999`, `I9901`, `P0001–P0011`, `W5301`, `W9900`.
+- `tests/diag` contiene fixture solo per `E1001–E1008`.
+- Il test `i18n_it_translates_known_codes` controlla solo i codici già presenti, non la completezza.
+- Da fare: registro unico (severità + messaggio en/it) e test che fallisce se un codice usato nel sorgente non è registrato.
+- Codici visti come prefisso nelle stringhe di errore dei builtin (da registrare): `E4010`, `E4013`, `E4030`, `E4040` (campo `BBox` sconosciuto), `E5110` (indici di `slice` su lista), `E5310`.
+
+**Docs generati (M-22, TODO):** nel repo non esiste nessuna reference dei builtin (`.md` presenti: `README.md`, `STATUS.md`, `KERNEL.md`, README del fuzz; **`docs/language.md` è la sola guida, in bozza**). `sync_test.rs` verifica solo `UNIMPLEMENTED` contro il runtime, non genera documentazione.
+
+**Kernel / analisi**
+- `check_manifold` è cieco al segno del volume (`volume_mm3` termina con `.abs()`): una mesh capovolta risulta «chiusa». Aggiungere il volume con segno a `ManifoldCheck` e trattare `volume <= 0` come non chiuso. **Diventa prerequisito bloccante di M-30** (marching cubes / dual contouring producono winding facilmente errato).
+- `KernelError::NonManifoldResult` è definito ma non emesso da nessuna parte (da `KERNEL.md`): decidere dove emetterlo.
+
+**Pulizia codice**
+- `core_fns.rs:257`: ramo `E9910` per `slice(Solid)` probabilmente morto (la funzione è implementata in `solid_fns.rs::eval_slice_solid`, che restituisce `None` se il primo argomento non è un `Solid`, e il dispatch cade su `core_fns::slice(List)`). Il grep sul letterale `"slice"` **non mostra** alcun ramo alla riga 257, quindi potrebbe essere già stato rimosso o usare un altro letterale: verificare con `Get-Content crates\forma-eval\src\core_fns.rs | Select-Object -Skip 245 -First 25`.
+- `forma-typeck/src/builtins.rs` (modulo non montato): allineare o rimuovere.
+- Commenti con encoding errato (`Ã¨` al posto di `è`, `Â§` al posto di `§`) in `sync_test.rs`, `probe_builtins.rs`, `value.rs`, `KERNEL.md` e altri file.
+- `KERNEL.md` è datato (precede gli sprint 6–7): aggiornarlo prima di estendere il kernel.
+- Commenti e doc-comment con riferimenti `§x` alla spec obsoleta (visti, tra gli altri, in `ast.rs`, `dfam.rs`, `core_fns.rs`, `stdlib.rs`): ripulire nella stessa passata.
+
+**Decisione sul testo (in corso)**
+- **Testo fuori scope** (`text`, `text2d`, `text_cut`). Pulizia coordinata ancora **da fare**:
+  - togliere `TEXT_EXPORTS` da `forma-resolve/src/builtins.rs` e dall'import/`all_declared()` di `sync_test.rs`;
+  - togliere i tre nomi da `UNIMPLEMENTED` in `sync_test.rs`.
+- **`mesh` va implementato (M-26).** Resta dichiarato in `PRELUDE_BUILTINS` e nella typeck (`forma-typeck/src/lib.rs:826`) e resta in `UNIMPLEMENTED` finché non è pronto. Punti da definire: firma (percorso file, unità, eventuale `scale`), formati (STL binario/ASCII, OBJ), nodo IR con hash del contenuto del file (per il determinismo), import diretto in Manifold come per `polyhedron`, controllo manifold/volume con segno in ingresso, limiti (`max_triangles`) e diagnostici dedicati (file mancante, mesh non chiusa) da registrare nel catalogo (M-21). Con M-26 chiuso `UNIMPLEMENTED` diventa vuota e si abilita `probe_has_no_unimplemented_builtins` (togliere `#[ignore]`).
+- Quando `UNIMPLEMENTED` sarà vuota, `E9910` non sarà più raggiungibile da codice utente valido: coprire il ramo `None =>` di `stdlib.rs` con un test unitario diretto su `call_builtin` con nome inesistente.
+
+**Documentazione del linguaggio**
+- **Sonda e esempi con nomi di parametro sbagliati (confermato).** `slot` legge `w` e `l`, `rib` legge `length`, `height`, `thickness`, `taper`; `probe_builtins.forma` li chiama con `length:`/`width:` e `base:`/`thick:`. La sonda controlla solo l'assenza di `E9910`, quindi i suoi nomi non provano nulla e va rigenerata dal registro. Non sono invece alias: `anchor(s, "top")` / `anchor(s, name: "top")` e `pocket(size: …)` / `pocket(profilo, …)` sono lo stesso parametro in forma posizionale o con nome (`pocket` accetta vettore, `Length` o profilo).
+- **Argomenti con nome sconosciuti ignorati in silenzio (confermato).** `get_arg(args, pos, name)` (`stdlib.rs:151`) cerca per nome e, se manca, prende `args.get(pos)` solo se quell'argomento non ha nome (`pos` è l'indice nella lista completa; i parametri solo-nome usano `usize::MAX`); nessun builtin controlla gli argomenti che non ha chiesto, né i duplicati (vince il primo) o gli argomenti posizionali in eccesso. Conseguenze misurate in `control_box_kit.forma`: `box_with_lid` riceve `corner_r`, `lip_height` e `fit`, che il codice non legge (legge `inner`, `wall`, `lid_t`, `lip_h`, `screw`, `insert`); la costante `lip = 4mm` dell'esempio non ha effetto e `lip_h` resta 3 mm; `screw_hole` riceve `kind:`, che non esiste (legge `size`, `depth`, `clearance`, `head`). Da verificare se è la causa dell'avviso `FRM-P0004` sul `Lid`. Per un LLM è il difetto più insidioso: un nome sbagliato non produce errore né effetto. M-36 li rifiuta con «forse intendevi…»; fino ad allora serve una correzione provvisoria (sprint 8, punto 9).
+- **Opzionali con tipo sbagliato tornano al default in silenzio (nuovo, confermato).** `opt_f64` in `features.rs:55` fa `and_then(as_f64).unwrap_or(default)`; lo stesso schema vale per `clearance`, `head`, `comp`, `align`, `join`, `keep`, `insert`, ecc. (`and_then(as_str/as_bool).unwrap_or(...)`). Un `lip_h: "4"` o un `align: 3` non danno errore e usano il default. Il registro M-36 deve rifiutarli con diagnostico (tipo e dimensione attesi).
+- **Versione dopo `forma`: il controllo esiste** (`forma-core/src/lib.rs:66`, `check_pragma_version`, chiamato in due punti): `SPEC_VERSION = (1, 2)`, errore «incompatible pragma version» se `MAJOR ≠ 1` o `MINOR > 2`; `COMPILER_VERSION = "1.2.0"`. Quindi `1.0`, `1.1`, `1.2` passano; `1.3` e `2.0` no. Il fix automatico per l'header mancante inserisce `forma 1.0;` (suggerisce `1.0` mentre gli esempi usano `1.2`: allineare). Resta da annotare il codice dell'errore di incompatibilità e decidere se `1.0` e `1.2` devono davvero avere la stessa semantica (nessuna differenza è implementata). Correzione di quanto scritto prima («non è emerso alcun controllo»).
+- **Incoerenze di firma da risolvere in M-36 (nuovo, utili a un LLM):**
+  - `ellipse([a, b])` interpreta `a`, `b` come **dimensioni totali**, mentre `ellipse(rx, ry)` li interpreta come **raggi**.
+  - `trim(s, normal: …)` **ignora `keep`** (`eval_trim` sovrascrive `keep_above` con `false` nel ramo `normal`): con `normal` si tiene sempre il lato opposto a quello indicato dalla normale; con `plane: Frame` `keep` funziona.
+  - `grid_pattern`: il default di `align` è `"corner"` e qualunque valore diverso da `"center"` vale `"corner"` (nessun errore per valori sbagliati).
+  - `offset` è solo 2D: `offset(solido, …)` non è un overload (vedi M-33).
+  - `ngon(n, …)`: con `circumscribed: true` il raggio dato è quello inscritto; senza, è quello dei vertici.
+- **`for` su `Vec2`/`Vec3` produce sempre elementi `Length`** (`lib.rs`, ramo `ExprKind::For`: `Dim::LENGTH` fisso), anche se il vettore contiene numeri puri: conseguenza di M-27. Il valore prodotto dal `for` (lista dei valori del corpo o altro) non è ancora stato letto.
+- **Sintassi confermata dal parser (per la guida):** `fn` richiede `-> Tipo`; `param` richiede `: Tipo = default`; `assert`/`expect` richiedono `, "msg"`; `inspect` richiede `, espr`; `place espr, copies: N`; `Vec2`/`Vec3` con o senza `<T>`; `List<T>`. Il parser conta i blocchi `print` per blocco (`print_count`): regola da chiarire.
+- **`process` e `meta`:** `process { … }` legge `material` (profilo base, confronto case-insensitive), `printer`, `quality` (`lib.rs` ≈647–676); `material` anche dentro `print { … }`. Stampanti riconosciute in `dfam.rs::build_volume` (elenco visto parzialmente): `bambu-a1-mini` 180³; `bambu-a1`, `-p1p`, `-p1s`, `-p2s`, `-x1c`, `-x1e`, `generic-256` 256³. Stampante o materiale sconosciuti ricadono su `generic-256` / valori generici **senza diagnostico** (commento in `dfam.rs`: la validazione E8xxx spetta alla configurazione): valutare un avviso. Nessun riferimento nel codice a `title`, `intent`, `author` di `meta`: campi liberi mai letti.
+- **README e spec obsoleti:** riscrivere `README.md` dal codice (CLI reale: `build`, `check`, `fmt`, `schema`, `version`, `help`; nessun `docs`); togliere o aggiornare i riferimenti `§x` nei commenti e nei doc-comment; i commenti con mojibake vanno ripuliti nella stessa passata. Guida in `docs/language.md` (bozza v1.2, ricavata solo dal codice).
+- Un builtin si dichiara oggi in quattro punti (liste del resolver, `match` per nome nel typeck, dispatch in `stdlib.rs` e `*_fns.rs`, `sync_test.rs`) e i suoi errori sono stringhe libere, alcune con prefisso di codice e molte senza, tutte senza `help`: rischio di deriva e messaggi poco utili a un LLM, risolti da M-36.
+- Diagnostici senza `help` (es. `E2001` su parola chiave usata come identificatore, generato in `parse_ident` con il solo messaggio «expected identifier»): per un LLM che si autocorregge il `help` è l'informazione più utile, vedi M-21/M-37. Fanno eccezione `E2001` per header mancante (ha `help` e fix meccanico) e gli errori lessicali `E1001–E1008`.
+
+**Altro debito aperto (da sprint 7)**
+- M-05 / spec §6.5: `.origin` su `Frame` dà `FRM-E4040` (rendere `Frame` opaco nella spec o esporne i campi). Nota: `BBox` espone almeno `size` e `center`; un campo diverso dà `E4040` («unknown BBox field»).
+- M-05: `[a, b]` nel corpo di un `for` inferito come `List<Length>` invece di `Vec2<Length>` (serve caso minimo; probabilmente collegato a M-27).
+- M-03: parole chiave usate come identificatori (es. `plate`) danno `E2001 expected identifier` senza `help`.
+- Gruppo A: `dot`, `norm`, `distance` restituiscono `Num` perché `Value::Vec2/Vec3` non portano la dimensione → **M-27**.
+
+## Modellazione organica (M3.5)
+
+### Fatti verificati (26/11/2026)
+
+1. **IR.** `IrOp` ha già `Extrude{twist_rad, scale_top}`, `Revolve`, `Polyhedron`, `Hull`, `Fillet`, `Chamfer`, `Shell`, `Offset` (3D) e lo strato 2D `Shape2/Union2/Intersection2/Difference2/Offset2/Transform2`. Non esistono `Path`, `Field`, `Sweep`, `Loft`. L'hash usa `canonical_f64_bits` (`-0.0` → `+0.0`, NaN canonico), `update_f64`, `update_f64_slice`, `update_hash(es)`: i nuovi nodi si agganciano senza toccare l'hasher, ma i costruttori devono rifiutare NaN/∞ (altrimenti hash uguali per valori diversi).
+2. **`Fillet`/`Chamfer`/`Shell`/`Offset` 3D danno `UnsupportedOp`** (confermato in `bounds.rs::unsupported_name`; il test del kernel usa `Fillet` per verificare che bounds e mesh diano lo stesso errore). `KernelError::NotSolid` esiste già per i nodi 2D: va riusato per `Path`/`Field` usati dove serve un solido. Ogni nuovo nodo richiede anche il suo caso in `analytic_bounds` (stessi errori fra percorso analitico e percorso mesh).
+3. **Typeck.** `Ty` ha già `Vec2(Dim)`, `Vec3(Dim)`, `Shape2`, `Solid(role)`, `Frame`, `List`, `Record`; mancano `Path2/Path3/Field`.
+4. **Runtime.** `Value` ha `Qty{value, dim}`, `Shape2(NodeId)`, `Solid(SolidVal)`, `Vec2([f64;2])`, `Vec3([f64;3])` (senza `Dim`), `Fn(Arc<UserFn>)`, `Builtin(&'static str)`. Le funzioni sono quindi valori, ma non esistono lambda: i campi non possono essere closure (e non devono, per l'hash).
+5. **Wrapper Manifold.** `wasm.rs` usa solo alloc/delete, `of_meshgl64`/`get_meshgl64`, `transform`, `batch_boolean`, `batch_hull`. Il `manifold.wasm` **esporta però** `refine`, `refine_to_length`, `refine_to_tolerance`, `smooth`, `smooth_by_normals`, `smooth_out`, `simplify`, `level_set`, `level_set_seq`, `warp`, `decompose`, `project`, `slice`, `cross_section_offset`. `level_set` e `warp` prendono una funzione: servirebbe una callback dal host verso il wasm, che il wrapper non gestisce → per i campi e le deformazioni l'implementazione di riferimento resta Rust.
+6. **Kernel.** `GeometryKernel` ha solo `backend_name/evaluate/evaluate_owned`; la cache è per `IrHash` in `FallbackMeshKernel`/`FrozenCache`. Il Manifold ricade per singola operazione sul fallback: i nuovi generatori di mesh si scrivono in Rust e valgono per entrambi i backend.
+7. **Sweep/offset esistenti.** `sweep.rs`: solo `extrude_region` e `revolve_region`; `forma-geom2::offset`: solo offset 2D di `Region`.
+8. **Builtin.** Il dispatch è un grosso `match name` in `stdlib.rs::call_builtin` che delega a moduli (`features::call`, `shape2_fns`, `core_fns`, `solid_fns`), ciascuno con la propria lista di nomi. `offset` è oggi **solo 2D** (`shape2_fns::eval_offset2`, con `join` e `miter_limit`); `hollow` (in `features.rs`) **non usa `IrOp::Shell`**: scala il solido verso l'interno rispetto al bbox (`Mat4::scale` su x/y/z) e lo sottrae; lo spessore parete è corretto solo per forme prismatiche, non per superfici curve. `rand(seed, index)` esiste in `core_fns.rs`: splitmix32 + xoshiro128**, con vettori di test generati da un'implementazione Python indipendente; `rand_value` è però `pub(crate)` in `forma-eval`. Nomi liberi: `smooth`, `loft`, `sweep`, `pipe`, `shell`, `fillet`, `blend`, `lattice`, `displace`, `noise`, `field_*`.
+9. **Limiti.** `LimitsConfig` ha quattro campi con `set()` a match e messaggio di errore elencativo; `max_cells` va aggiunto in struct, `Default`, `set`, messaggio, `apply_to_eval`, `EvalOptions`, `[limits]` di `forma.toml` e `--limit`.
+10. **Canonicalizzazione.** `canonicalize()` (weld 1e-5, stitch fino a 5e-4, quantizzazione f32, ordinamento) è il punto di convergenza del determinismo anche per le nuove mesh. Il BSP stile `csg.js` non è pensato per mesh dense.
+11. **BVH.** `forma-analysis` dipende da `forma-kernel` e contiene `bvh.rs` con la sola `first_hit` (raggio) e `geom.rs` con `Tri`: **non c'è una query di punto più vicino né di segno**. Il kernel non può dipendere da `forma-analysis` (ciclo): serve un crate condiviso.
+12. **Perimetro per aggiungere un `IrOp`** (misurato su `IrOp::Offset2`, che fa da modello): `forma-ir/src/node.rs` (enum, `for_each_child` ≈186, hash ≈215, costruttore in arena ≈414), `forma-kernel/src/bounds.rs` (≈89), `forma-kernel/src/region.rs` per i nodi 2D, `forma-eval/src/*_fns.rs` per il builtin. Quattro crate, circa sei file per nodo.
+13. **Typeck superficiale.** Il typeck tipizza i builtin con un `match` per nome (`lib.rs` ≈820–840) che dà il tipo di ritorno e controlla solo pochi argomenti (`Shape2` per `extrude`/`revolve`, `Fit` per i fori). `offset` e `slice` risultano sempre `Shape2` anche con un `Solid` (per `slice` esiste già l'overload runtime fra lista e solido).
+14. **Dichiarazione di un builtin in quattro punti:** liste `PRELUDE_BUILTINS`/`FASTENERS_EXPORTS`/`ENCLOSURE_EXPORTS`/`TEXT_EXPORTS` nel resolver; `match` per nome nel typeck; `match` in `stdlib.rs::call_builtin` (con deleghe a `features`, `shape2_fns`, `core_fns`, `solid_fns`); `UNIMPLEMENTED` in `sync_test`, che rileva i builtin mancanti chiamandoli senza argomenti e cercando il prefisso `E9910:`.
+15. **Errori dei builtin non strutturati.** I builtin restituiscono `Err(String)` con testo libero (es. «box dimensions must be > 0»); solo alcuni portano un codice, incorporato come prefisso della stringa (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`, `E9910`), mentre molti non ne hanno (es. «missing `w` in `slot`», «`rib` dimensions must be > 0», «missing `axis`»). Un LLM riceve quindi messaggi senza codice, senza `help` e senza la firma attesa.
+16. **Diagnostici già adatti all'autocorrezione.** `Diagnostic` ha `code`, `severity`, `message`, `span`, `help`, `fixes: Vec<Fix>` (con `Applicability::Machine|Suggestion` ed `Edit` su offset), `data` JSON e `stack`; `check --fix` applica le correzioni meccaniche e `i18n::localize` restituisce messaggio e `help` localizzati. Manca il contenuto (catalogo M-21: ≈75 codici senza `help` registrato), non il formato.
+17. **Documentazione obsoleta.** `README.md` e i commenti nel codice rimandano a una spec v1.2 (§6.5, §9, §10.8, §12, §13…) che non è nel repo e che non va considerata attendibile; il README ha segnaposto (`OWNER`, licenza «DA_DEFINIRE»), rimanda alla spec per i sottocomandi e non elenca tutte le opzioni della CLI. Regola per M-37: ogni affermazione della documentazione deve poter essere verificata su codice o test, non sulla spec.
+18. **Lettura degli argomenti (nuovo).** `get_arg`, `req_f64`, `req_solid` (`stdlib.rs:151–172`), `opt_f64` (`features.rs:55`) e `req_shape2` (`shape2_fns.rs:9`) sono gli unici punti di lettura; i parametri solo-nome passano `usize::MAX` come posizione. Un'unica funzione `bind_args` (M-36) sostituisce tutti, così i controlli su nomi, duplicati, eccessi e tipi si scrivono una volta.
+
+### Decisioni di progetto
+
+1. **API a due livelli, pensata per chi genera il testo.**
+   - *Livello 1 (LLM-facing):* funzioni Solid→Solid o Shape2/Path→Solid con parametri nominati e default sensati: `blend(a, b, radius)`, `fillet(s, r)`, `shell(s, t)`, `thicken`, `grow/shrink`, `lattice`, `displace`, `taper/twist/bend`, `loft`, `sweep`, `pipe`, `spline`, `helix`. L'LLM non deve mai gestire campi, griglie o risoluzioni.
+   - *Livello 2 (avanzato):* tipo `Field` con `field_sphere`, `smooth_union`, `field_from_solid`, `field_to_solid`, per chi vuole comporre a mano. Nessuna sintassi nuova (niente lambda né blocchi `field {}`).
+2. **Risoluzione automatica ma deterministica.** Parametro `quality: "draft" | "normal" | "fine"` (default `"normal"`) che si traduce in una `cell_size` calcolata dal bbox analitico del campo; il valore risolto entra nell'hash del nodo e nel report. `cell` esplicito resta possibile. Il bbox del campo è sempre finito e calcolato analiticamente (come `analytic_bounds`).
+3. **Stesso schema dello strato 2D (M-25).** `Field` e `Path` sono nodi IR (`IrOp::F*`, `IrOp::Path` come foglia), con `Value::Path(NodeId)` / `Value::Field(NodeId)` e `Ty::Path2/Path3/Field`. Ogni nuovo `IrOp` va aggiunto a `for_each_child`, hash, kernel, `analytic_bounds` e analisi (match esaustivi).
+4. **Tutto torna `Solid` 2-manifold con normali uscenti.** Ogni generatore di mesh ha un test con volume con segno positivo (dipende da sprint 8 punto 4).
+5. **Manifold vs riferimento Rust.** Le operazioni che Manifold esporta ma con algoritmo diverso (`smooth`, `smooth_by_normals`) non si usano per default: lo stesso sorgente darebbe mesh diverse fra `--kernel fallback` e `--kernel manifold`, contro il contratto di determinismo. Regola: un'operazione passa a Manifold solo con test di equivalenza dopo `canonicalize`. Candidati: `simplify`, `refine` lineare (semantica uguale e replicabile in Rust). Verificare con spike M-31a.
+6. **Nuovo crate `forma-spatial`:** BVH con query di punto più vicino, distanza con segno da mesh chiusa (pseudonormali angolo-pesate: solo algebra, nessuna trigonometria), raggio/primo colpo. Lo usano `forma-kernel` (`field_from_solid`) e `forma-analysis` (che cede `bvh.rs`).
+7. **Determinismo numerico.** Nei campi solo operazioni IEEE esatte (+, −, ×, ÷, `sqrt`, `min`, `max`); per `sin`, `cos`, `exp` (gyroid, rumore) il crate puro Rust `libm`, non la libm di sistema: 1 ulp di differenza può ribaltare il segno di un vertice di cella e cambiare la topologia. Nessuna riduzione parallela non ordinata; tabelle di meshing fisse; PRNG: riusare l'algoritmo di `rand` (splitmix32 + xoshiro128**, già coperto da vettori indipendenti) spostandolo in un crate condiviso a basso livello, perché oggi `rand_value` è `pub(crate)` in `forma-eval` e il kernel non può dipendere da eval; parametro `seed` obbligatorio in `displace`/`noise`.
+8. **Booleane fra mesh dense.** Non passare dal BSP: comporre nel dominio del campo (`blend`) o usare Manifold. In `fallback` sopra una soglia di triangoli emettere un diagnostico (M-34) invece di bloccarsi.
+9. **Limiti e diagnostici.** `max_cells` in `LimitsConfig`; `field_to_solid` rispetta anche `max_triangles` e `timeout_ms`; diagnostici nuovi (risoluzione troppo fine, campo non limitato, mesh non chiusa, curvatura del percorso minore dello spessore del profilo nello sweep), tutti con `help` e registrati nel catalogo M-21.
+10. **Nomi e overload (coerenza per l'LLM).** `offset` smista per tipo (Shape2 → 2D, Solid → 3D), come già fa `slice`; il typeck deve restituire il tipo giusto in base all'argomento (oggi `offset` è sempre `Shape2`). **Un solo nome per «svuota»:** `hollow` resta e riceve `method: "bbox"` (default, comportamento attuale, compatibile byte per byte) o `"offset"` (parete uniforme su qualsiasi solido via `IrOp::Shell`, con `open: none/top/bottom`); niente `shell` pubblico, per evitare due funzioni quasi uguali. La guida (M-37) avverte che `"bbox"` vale solo per forme prismatiche. Verbi in `snake_case`, parametri nominati, unità sempre obbligatorie, nessun parametro numerico «magico». **Coerenza dei parametri nei builtin nuovi:** se un parametro indica una dimensione si chiama `size` (totale), se un raggio `r`, se un diametro `d`; mai lo stesso nome con significati diversi (vedi `ellipse`).
+11. **Spike M-30a (come M-00).** `field_sphere` + `smooth_union` + `field_to_solid` end-to-end (IR, hash, STL), con determinismo, volume con segno e tempi su griglia 200³ (incluso `canonicalize` su ~1M triangoli). Solo se passa si procede con M-30/M-32/M-33.
+12. **Sweep (M-29).** Frame a minima rotazione (parallel transport) deterministici; auto-intersezione rilevata con diagnostico; per curve strette l'alternativa è il percorso via campo (`pipe` come SDF di capsule lungo la polilinea).
+
+### Rischi
+
+- Determinismo cross-platform dei campi (mitigazione: algebra IEEE + `libm`, spike M-30a, test M-35).
+- Esplosione di triangoli/celle (mitigazione: `max_cells`, `quality`, risoluzione effettiva visibile nel report).
+- Prestazioni di `canonicalize` e del BSP su mesh dense (mitigazione: misure nello spike; booleane nel dominio del campo).
+- Raccordi via SDF arrotondano anche dettagli voluti: `fillet` con tolleranza documentata e `cell` esplicito disponibile.
+- Superficie del linguaggio in crescita (≈60 builtin nuovi): senza M-36 la deriva fra resolver, typeck, runtime e docs diventa ingestibile.
+
+## Documentazione per LLM (M-36, M-37, M-22)
+
+**Obiettivo:** un LLM che non ha mai visto Forma deve produrre codice che compila al primo colpo e, quando sbaglia, correggersi dai diagnostici. La documentazione è quindi un prodotto del repo, verificato in CI, non un testo scritto a parte.
+
+### M-36 Registro unico dei builtin
+- Un file dichiarativo (o tabella Rust) con, per ogni funzione: `name`, `module` (`std::shapes`, `std::curves`, `std::organic`…), `params` (nome, tipo, dimensione fisica, default, descrizione), `returns`, `summary` en/it, `example`, `errors` (codici del catalogo M-21), `since`, `see_also`.
+- Da qui si generano: elenco nomi del resolver, firme del typeck (con controllo di tipo e dimensione di **tutti** gli argomenti, non solo di alcuni), controlli di `sync_test` (lo stato `implemented` sostituisce `UNIMPLEMENTED` e il trucco di chiamare il builtin senza argomenti), reference (M-22), bundle per LLM (M-37).
+- **Errori strutturati dei builtin:** un tipo `BuiltinError { code, message, help, data }` al posto di `Err(String)`, con i casi comuni (argomento mancante, tipo o unità sbagliati, valore fuori intervallo) prodotti in un punto solo dal registro e con `help` che riporta la firma attesa, p.es. «`box(size: Vec3|Length, align: Str = "bottom")`». I diagnostici esistenti (`help`, `fixes`, `data`) sono già il contenitore giusto.
+- **Argomenti con nome sconosciuti, duplicati o mancanti** rifiutati con diagnostico e suggerimento («forse intendevi `w`»), calcolato dalla distanza di edit come già fa `suggest_unit` per le unità. **Opzionali con tipo sbagliato** (oggi sostituiti dal default) rifiutati con il tipo atteso nel `help`; **valori di stringa enumerati** (`align`, `head`, `join`, `keep`, `open`, …) validati contro l'elenco ammesso, compreso `grid_pattern.align`.
+- **Overload tipizzati** nella stessa tabella (`offset(Shape2, …) → Shape2` e `offset(Solid, …) → Solid`; `slice` su lista, `Solid`). Migrazione dei ≈130 builtin esistenti in un'unica passata, poi vietare dichiarazioni fuori dal registro (test che fallisce).
+- **Definizione di «fatto» per ogni builtin nuovo:** voce nel registro + esempio che compila (test) + almeno un diagnostico di errore con `help` + riga nel cookbook se introduce un concetto nuovo.
+
+### Formato del registro (proposta per M-36)
+
+Dati in Rust (`static`, controllati a compile-time) in un crate di basso livello; ogni funzione ha una o più firme:
+
+```rust
+Sig {
+    name: "rib", module: "std::features",
+    params: &[
+        P::req("length",    Ty::LENGTH, pos: 0),
+        P::req("height",    Ty::LENGTH, pos: 1),
+        P::req("thickness", Ty::LENGTH, pos: 2),
+        P::opt("taper",     Ty::LENGTH, pos: 3, default: "0mm"),
+    ],
+    ret: Ret::Solid(Body),
+    status: Status::Implemented,
+    doc: Doc { en: "Rib along X, base at z=0, centred in XY.", it: "Nervatura lungo X, base a z=0, centrata in XY." },
+    example: "rib(length: 20mm, height: 8mm, thickness: 2mm)",
+    errors: &["E4014"],
+}
+// overload per tipo: due `Sig` con lo stesso nome
+Sig { name: "offset", params: &[P::req("shape", Ty::Shape2, 0), P::req("delta", Ty::LENGTH, 1)], ret: Ret::Shape2, .. }
+Sig { name: "offset", params: &[P::req("solid", Ty::Solid, 0), P::req("delta", Ty::LENGTH, 1)], ret: Ret::Solid(Body), .. }
+```
+
+Una sola funzione `bind_args(sig, args) -> Result<Bound, BuiltinError>` sostituisce `get_arg`/`req_f64`/`opt_f64`: assegna nome o posizione, rifiuta nomi sconosciuti, duplicati, posizionali in eccesso, tipi e dimensioni sbagliati, e costruisce il messaggio con la firma attesa. Gli stessi dati alimentano resolver, typeck, `sync_test`, reference (M-22) e bundle (M-37).
+
+### M-37 Documentazione del linguaggio
+1. **`docs/language.md` (guida breve, obiettivo ≈3–4k token).** Sintassi, tipi, unità e quantità, `part`/`assembly`, ruoli `body`/`void`, blocchi `print {}`/`process {}`, convenzioni di nomi, formato dei diagnostici, i cinque errori più comuni con la correzione. Scritta a mano, ogni frase controllata contro il parser. **Stato: bozza v1.2 (26/11), ancora oltre l'obiettivo di lunghezza: la sezione funzioni verrà sostituita dall'indice generato dal registro.**
+2. **Reference generata** (M-22) dal registro, una sezione per modulo, ordinata per «cosa vuoi fare» oltre che alfabetica.
+3. **Cookbook** (`docs/cookbook/*.forma`): 30–50 ricette brevi (scatola parametrica, fori e inserti, pattern, loft, pipe, blend, lattice…), ognuna compilata in CI con asserzioni sul report (volume, manifold, diagnostici attesi). Include i tre esempi target di M3.5.
+4. **Errori comuni e anti-pattern** derivati dal catalogo e dai fallimenti reali (parole chiave come identificatori, unità mancanti, `Num` al posto di `Length`, `hollow` vs `shell`, nomi di argomento ignorati come `kind:` al posto di `head:`).
+5. **Bundle a livelli**: `llms-min.txt` (guida breve + indice firme), `llms-full.txt` (+ reference + cookbook), generati dalla CI con la dimensione in token stampata nel log.
+6. **Accesso da riga di comando e MCP** (oggi esistono solo `build`, `check`, `fmt`, `schema`, `version`, `help`; `forma docs` è nuovo): `forma docs [--topic X] [--format md|json]`, `forma builtins --json`; risorse e prompt nel server MCP (M-19) così l'agente carica solo ciò che serve.
+7. **Ciclo di correzione.** Il formato c'è già (`forma check --json` con `code`, `span`, `message`, `help`, `fixes` e `data`; `check --fix` per le correzioni `Machine`). Il lavoro è di contenuto: `help` per ogni codice del catalogo (M-21), `fixes` per gli errori meccanici più frequenti (unità mancante, parola chiave come identificatore), errori dei builtin strutturati (M-36), e una sezione della guida che spiega all'LLM come leggere e applicare il JSON.
+8. **Misura**: M-23 esegue compiti campione con e senza bundle e traccia compile rate e pass@1; le regressioni di docs si vedono come regressioni di benchmark.
+9. **README riscritto dal codice**: installazione, uso reale della CLI, esempio che compila (verificato in CI), link alla guida e al cookbook; niente affermazioni non coperte da test.
+
+## CI / hardening
+
+- **Fatto:** `.gitattributes` (`* text=auto eol=lf`), `rustfmt.toml` (`max_width = 100`, `newline_style = "Unix"`), `Swatinem/rust-cache@v2` e `cargo-deny-action` in `ci.yml`.
+- **Residui:**
+  - `rust-toolchain.toml` usa `channel = "stable"` senza versione fissa: fissarla (es. `1.89`) per stabilizzare i lint clippy;
+  - job CI dedicato con `--features manifold` e aggiornamento `wasmtime` (17.0.3 → 51.0.0);
+  - job CI per la sonda `probe_builtins.forma` (nessun `FRM-E9910`, STL 2-manifold);
+  - `deny.toml`: aggiungere sezioni `advisories` e `sources` esplicite;
+  - estendere `forma-eval/src/sync_test.rs` al confronto con `forma-typeck`;
+  - test comparativo `arduino_enclosure.forma` (`fallback` vs `manifold`) e test end-to-end CLI/env/TOML per `--kernel` e `I9901` in `p0_pipeline.rs`;
+  - M-02: run di 5 minuti di `cargo +nightly fuzz run fuzz_lexer` per passare a `DONE`;
+  - **test che compila ogni blocco ```forma di `docs/language.md`** (nuovo, vincolo di M-37).
+
+## Prossimi sprint
+
+### Sprint 8 — proposta (aggiornato)
+
+1. Gate: `cargo fmt --all --check`, `cargo test --workspace --no-fail-fast` (anche `--features manifold`), `cargo deny check`; tutto verde.
+2. Rimozione del testo da resolver e `sync_test` (vedi sopra) e del ramo morto di `slice` (se ancora presente).
+3. **M-21 vero:** registro unico dei codici con test di completezza (≈75 codici da registrare), con campo `help` per ogni codice; includere i codici dei builtin (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) e il codice dell'errore di versione.
+4. `check_manifold` con volume con segno (**prerequisito di M-30**).
+5. Chiarire l'exit code 1 di `control_box_kit.forma` e portarlo a zero errori. Partire dagli argomenti ignorati: `box_with_lid` (`corner_r`, `lip_height`, `fit`: usare `lip_h` o implementarli) e `screw_hole` (`kind:` → `head:`); poi un audit di tutti gli argomenti con nome degli esempi contro quelli realmente letti dal codice (es. `align:` in `grid_pattern`, `fit:` in `pocket`/`drill`).
+6. Hardening CI e chiusura M-02.
+7. **M-26 `mesh`** (import STL/OBJ), poi abilitare la sonda come criterio di chiusura (M-31 ne dipende).
+8. M-16 → M-19 (Server MCP) per M3, in parallelo.
+9. **Argomenti con nome sconosciuti nei builtin esistenti** (correzione provvisoria prima di M-36): ogni modulo `*_fns` dichiara i nomi ammessi per funzione e un controllo comune in `call_builtin` rifiuta nomi sconosciuti, duplicati e posizionali in eccesso con un diagnostico e un «forse intendevi…»; test che compila tutti gli esempi e la sonda corretta.
+10. **Piccole correzioni di coerenza emerse dall'audit (nuovo):** `trim` con `normal` deve rispettare `keep` (o la guida lo documenta come regola); `grid_pattern.align` rifiuta valori diversi da `"corner"`/`"center"`; il fix dell'header mancante suggerisce `forma 1.2;`.
+11. **Chiudere i punti «Da verificare» di `docs/language.md`**: letture di `for` (corpo), operatori su solidi, `scale`/`mirror` su solido, nome del parametro di `resolve_fit_gap`, campi sconosciuti in `process`, codice dell'errore di versione, `print_count`.
+
+### Sprint 9 — fondamenta di documentazione e curve
+M-36 (registro unico con overload tipizzati, migrazione dei builtin esistenti, errori strutturati dei builtin e typeck che controlla tutti gli argomenti), bozza di M-37 sul linguaggio **attuale** (guida breve + primo cookbook, così le funzioni nuove nascono già documentate), M-27 (Vec con dimensione, solo `forma-eval`), M-28 (Path/spline).
+
+### Sprint 10 — sweep e spike
+M-29 (sweep/loft/pipe; esempio: vaso con maniglia), crate `forma-spatial`, spike M-30a.
+
+### Sprint 11 — campi e mesh
+M-30 completo (se lo spike passa) con `blend`, `lattice`, `displace`; M-31 (refine/smooth/simplify con spike M-31a su Manifold).
+
+### Sprint 12 — raccordi, deformazioni, DFAM
+M-33 (`Offset`/`Shell`/`Fillet`, `thicken`), M-32 (deformazioni), M-34 (DFAM organico, `max_cells`).
+
+### Sprint 13 — chiusura M3.5
+M-35 (esempi + determinismo cross-OS e fallback vs manifold), M-22 sulla stdlib completa, M-37 finale (bundle, `forma docs`, risorse MCP), baseline M-23, chiusura M3.5.

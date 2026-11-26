@@ -38,6 +38,11 @@ impl Ty {
     pub const VOLUME: Ty = Ty::Qty(Dim::VOLUME);
     pub const MASS: Ty = Ty::Qty(Dim::MASS);
 
+    /// Tipo di una grandezza di dimensione `d`: `Num` se adimensionale.
+    pub fn from_dim(d: Dim) -> Ty {
+        if d == Dim::NUM { Ty::Num } else { Ty::Qty(d) }
+    }
+
     pub fn is_solid(&self) -> bool {
         matches!(self, Ty::Solid(_))
     }

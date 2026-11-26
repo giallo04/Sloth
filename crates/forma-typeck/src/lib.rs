@@ -705,7 +705,21 @@ impl<'a> TypeChecker<'a> {
                 (Ty::Int, Ty::Num) | (Ty::Num, Ty::Int) | (Ty::Num, Ty::Num) => Ty::Num,
                 (Ty::Qty(d), Ty::Int | Ty::Num) | (Ty::Int | Ty::Num, Ty::Qty(d)) => Ty::Qty(*d),
                 (Ty::Qty(d1), Ty::Qty(d2)) => match d1.checked_mul(*d2) {
-                    Ok(d) => Ty::Qty(d),
+                    Ok(d) => Ty::from_dim(d),
+                    Err(_) => {
+                        self.err("E4003", "dimension exponent out of range", span);
+                        Ty::Error
+                    }
+                },
+                (Ty::Vec3(d), Ty::Qty(q)) | (Ty::Qty(q), Ty::Vec3(d)) => match d.checked_mul(*q) {
+                    Ok(r) => Ty::Vec3(r),
+                    Err(_) => {
+                        self.err("E4003", "dimension exponent out of range", span);
+                        Ty::Error
+                    }
+                },
+                (Ty::Vec2(d), Ty::Qty(q)) | (Ty::Qty(q), Ty::Vec2(d)) => match d.checked_mul(*q) {
+                    Ok(r) => Ty::Vec2(r),
                     Err(_) => {
                         self.err("E4003", "dimension exponent out of range", span);
                         Ty::Error
@@ -722,7 +736,21 @@ impl<'a> TypeChecker<'a> {
                 (Ty::Int | Ty::Num, Ty::Int | Ty::Num) => Ty::Num,
                 (Ty::Qty(d), Ty::Int | Ty::Num) => Ty::Qty(*d),
                 (Ty::Qty(d1), Ty::Qty(d2)) => match d1.checked_div(*d2) {
-                    Ok(d) => Ty::Qty(d),
+                    Ok(d) => Ty::from_dim(d),
+                    Err(_) => {
+                        self.err("E4003", "dimension exponent out of range", span);
+                        Ty::Error
+                    }
+                },
+                (Ty::Vec3(d), Ty::Qty(q)) => match d.checked_div(*q) {
+                    Ok(r) => Ty::Vec3(r),
+                    Err(_) => {
+                        self.err("E4003", "dimension exponent out of range", span);
+                        Ty::Error
+                    }
+                },
+                (Ty::Vec2(d), Ty::Qty(q)) => match d.checked_div(*q) {
+                    Ok(r) => Ty::Vec2(r),
                     Err(_) => {
                         self.err("E4003", "dimension exponent out of range", span);
                         Ty::Error
@@ -921,30 +949,35 @@ impl<'a> TypeChecker<'a> {
                 f.insert("lid_closed".to_string(), Ty::Solid(SolidRole::Body));
                 Ty::Record(f)
             }
-            "vec2" => {
+            "vec2" | "vec3" => {
                 let d = arg_tys
-                    .first()
-                    .and_then(|(_, t, _)| match t {
+                    .iter()
+                    .find_map(|(_, t, _)| match t {
                         Ty::Qty(dim) => Some(*dim),
                         _ => None,
                     })
-                    .unwrap_or(Dim::LENGTH);
-                Ty::Vec2(d)
+                    .unwrap_or(Dim::NUM);
+                if fn_name == "vec2" {
+                    Ty::Vec2(d)
+                } else {
+                    Ty::Vec3(d)
+                }
             }
-            "vec3" => {
-                let d = arg_tys
-                    .first()
-                    .and_then(|(_, t, _)| match t {
-                        Ty::Qty(dim) => Some(*dim),
-                        _ => None,
-                    })
-                    .unwrap_or(Dim::LENGTH);
-                Ty::Vec3(d)
-            }
-            "sin" | "cos" | "tan" | "dot" | "rand" => Ty::Num,
+            "dot" => match (arg_tys.first(), arg_tys.get(1)) {
+                (
+                    Some((_, Ty::Vec2(a) | Ty::Vec3(a), _)),
+                    Some((_, Ty::Vec2(b) | Ty::Vec3(b), _)),
+                ) => a.checked_mul(*b).map_or(Ty::Error, Ty::from_dim),
+                _ => Ty::Num,
+            },
+            "norm" | "distance" => match arg_tys.first() {
+                Some((_, Ty::Vec2(d) | Ty::Vec3(d), _)) => Ty::from_dim(*d),
+                _ => Ty::Num,
+            },
+            "sin" | "cos" | "tan" | "rand" => Ty::Num,
             "asin" | "acos" | "atan" | "atan2" | "angle_between" => Ty::ANGLE,
             "str" => Ty::Str,
-            "abs" | "min" | "max" | "clamp" | "round_to" | "lerp" | "norm" | "distance" => arg_tys
+            "abs" | "min" | "max" | "clamp" | "round_to" | "lerp" => arg_tys
                 .first()
                 .map(|(_, t, _)| t.clone())
                 .unwrap_or(Ty::Num),

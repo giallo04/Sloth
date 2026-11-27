@@ -1079,3 +1079,37 @@ fn m36_dimension_of_length_and_angle_is_checked() {
         assert!(codes.iter().any(|c| c.contains(code)), "{body}: {codes:?}");
     }
 }
+
+#[test]
+fn m36_overload_types_are_checked_on_the_right_signature() {
+    let bad = [
+        "extrude(slice(box(5mm), \"x\"), h: 1mm)",
+        "extrude(slice(box(5mm), z: \"x\"), h: 1mm)",
+    ];
+    for body in bad {
+        let codes = m36_codes(
+            "m36_overload_bad.forma",
+            &format!("forma 1.2;\npart P() {{ {body} }}\n"),
+        );
+        assert!(
+            codes.iter().any(|c| c.contains("E4010")),
+            "{body}: {codes:?}"
+        );
+    }
+    let good = [
+        "extrude(slice(box(5mm), 2mm), h: 1mm)",
+        "extrude(slice(box(5mm), z: 2mm), h: 1mm)",
+    ];
+    for body in good {
+        let codes = m36_codes(
+            "m36_overload_ok.forma",
+            &format!("forma 1.2;\npart P() {{ {body} }}\n"),
+        );
+        assert!(
+            !codes
+                .iter()
+                .any(|c| c.contains("E4010") || c.contains("E531")),
+            "{body}: {codes:?}"
+        );
+    }
+}

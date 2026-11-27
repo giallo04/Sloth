@@ -403,7 +403,8 @@ pub fn check_align(func: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Firme alternative per i nomi con overload che una sola firma non copre./// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
+/// Firme alternative per i nomi con overload che una sola firma non copre.
+/// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
 pub static ALT_SIGS: &[Sig] = &[m(
     "slice",
     "std::core",

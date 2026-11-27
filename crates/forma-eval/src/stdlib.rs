@@ -438,56 +438,75 @@ fn value_type_name(v: &Value) -> &'static str {
 
 /// Rifiuto anticipato (M-36, attivo di default; `FORMA_BIND_ENFORCE=0` lo disattiva): la chiamata
 /// deve legarsi a una firma del registro prima di eseguire il builtin.
+/// Controlli sui valori legati a una firma: tipo, dimensione, enumerati.
+fn check_arg_values(
+    name: &str,
+    sig: &forma_builtins::Sig,
+    slots: &[Option<usize>],
+    args: &[EvalArg],
+) -> Result<(), String> {
+    let Some(params) = sig.params else {
+        return Ok(());
+    };
+    for (pi, p) in params.iter().enumerate() {
+        let Some(Some(ai)) = slots.get(pi) else {
+            continue;
+        };
+        let v = &args[*ai].value;
+        if !kind_accepts(p.kind, v) {
+            return Err(format!(
+                "E4010: `{}` of `{name}` expects {:?}, got {}",
+                p.name,
+                p.kind,
+                value_type_name(v)
+            ));
+        }
+        if let Some(m) = dim_error(p.kind, v) {
+            return Err(format!("{m} (`{}` of `{name}`)", p.name));
+        }
+        if let Some(s) = v.as_str() {
+            forma_builtins::check_value(name, p.name, s).map_err(|m| format!("E4013: {m}"))?;
+        }
+    }
+    Ok(())
+}
+
 fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     if std::env::var_os("FORMA_BIND_ENFORCE").is_some_and(|v| v == "0") {
         return Ok(());
     }
     let names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();
-    match forma_builtins::bind_any(name, &names) {
-        Ok(slots) => {
-            if let Some(sig) = forma_builtins::find(name)
-                && let Some(params) = sig.params
-                && !forma_builtins::ALT_SIGS.iter().any(|s| s.name == name)
-            {
-                for (pi, p) in params.iter().enumerate() {
-                    if let Some(Some(ai)) = slots.get(pi)
-                        && !kind_accepts(p.kind, &args[*ai].value)
-                    {
-                        return Err(format!(
-                            "E4010: `{}` of `{name}` expects {:?}, got {}",
-                            p.name,
-                            p.kind,
-                            value_type_name(&args[*ai].value)
-                        ));
-                    }
-                    if let Some(Some(ai)) = slots.get(pi)
-                        && let Some(m) = dim_error(p.kind, &args[*ai].value)
-                    {
-                        return Err(format!("{m} (`{}` of `{name}`)", p.name));
-                    }
-                    if let Some(Some(ai)) = slots.get(pi)
-                        && let Some(s) = args[*ai].value.as_str()
-                    {
-                        forma_builtins::check_value(name, p.name, s)
-                            .map_err(|m| format!("E4013: {m}"))?;
-                    }
+    let mut value_err: Option<String> = None;
+    let mut bind_err: Option<forma_builtins::BindError> = None;
+    for sig in forma_builtins::find_all(name) {
+        match forma_builtins::bind_positions(sig, &names) {
+            Ok(slots) => match check_arg_values(name, sig, &slots, args) {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    value_err.get_or_insert(e);
                 }
+            },
+            Err(e) => {
+                bind_err.get_or_insert(e);
             }
-            Ok(())
-        }
-        Err(e) => {
-            let code = match &e {
-                forma_builtins::BindError::UnknownName { .. } => "E5311",
-                forma_builtins::BindError::Duplicate { .. } => "E5312",
-                forma_builtins::BindError::Missing { .. }
-                | forma_builtins::BindError::OneOf { .. } => "E5313",
-                forma_builtins::BindError::TooManyPositional { .. } => "E5315",
-            };
-            Err(format!("{code}: {e} in `{name}`"))
         }
     }
+    if let Some(e) = value_err {
+        return Err(e);
+    }
+    if let Some(e) = bind_err {
+        let code = match &e {
+            forma_builtins::BindError::UnknownName { .. } => "E5311",
+            forma_builtins::BindError::Duplicate { .. } => "E5312",
+            forma_builtins::BindError::Missing { .. } | forma_builtins::BindError::OneOf { .. } => {
+                "E5313"
+            }
+            forma_builtins::BindError::TooManyPositional { .. } => "E5315",
+        };
+        return Err(format!("{code}: {e} in `{name}`"));
+    }
+    Ok(())
 }
-
 pub fn call_builtin(
     name: &str,
     args: &[EvalArg],

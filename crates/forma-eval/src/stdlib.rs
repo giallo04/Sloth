@@ -376,7 +376,11 @@ pub fn eval_bbox(ctx: &mut EvalContext<'_>, node: NodeId) -> Result<BBoxVal, Str
 fn kind_accepts(kind: forma_builtins::Kind, v: &Value) -> bool {
     use forma_builtins::Kind as K;
     match kind {
-        K::Any | K::BBox | K::Volume | K::Area | K::Mass => true,
+        K::Any => true,
+        K::BBox => matches!(v, Value::BBox(_)),
+        K::Volume => matches!(v, Value::Qty { dim, .. } if *dim == forma_units::Dim::VOLUME),
+        K::Area => matches!(v, Value::Qty { dim, .. } if *dim == forma_units::Dim::AREA),
+        K::Mass => matches!(v, Value::Qty { dim, .. } if *dim == forma_units::Dim::MASS),
         K::Bool => matches!(v, Value::Bool(_)),
         K::Int => matches!(v, Value::Int(_)),
         K::Num => matches!(v, Value::Int(_) | Value::Num(_)),

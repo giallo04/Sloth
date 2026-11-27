@@ -459,7 +459,12 @@ pub static ALT_SIGS: &[Sig] = &[
             Param::named("segments", Int, "auto"),
         ],
     ),
-    m("area", "std::measure", Any, &[Param::req("s", Shape2, 0)]),
+    m(
+        "area",
+        "std::measure",
+        Kind::Area,
+        &[Param::req("s", Shape2, 0)],
+    ),
 ];
 
 /// Tutte le firme di un nome: quella di `REGISTRY` e le alternative.
@@ -927,7 +932,7 @@ pub static REGISTRY: &[Sig] = &[
         Solid,
         &[Param::req("s", Solid, 0), Param::req("at", Frame, 1)],
     ),
-    m("bbox", "std::ops", Any, &[Param::req("s", Solid, 0)]),
+    m("bbox", "std::ops", Kind::BBox, &[Param::req("s", Solid, 0)]),
     m(
         "anchor",
         "std::ops",
@@ -1199,9 +1204,24 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     // std::measure
-    m("volume", "std::measure", Any, &[Param::req("s", Solid, 0)]),
-    m("area", "std::measure", Any, &[Param::req("s", Solid, 0)]),
-    m("mass", "std::measure", Any, &[Param::req("s", Solid, 0)]),
+    m(
+        "volume",
+        "std::measure",
+        Kind::Volume,
+        &[Param::req("s", Solid, 0)],
+    ),
+    m(
+        "area",
+        "std::measure",
+        Kind::Area,
+        &[Param::req("s", Solid, 0)],
+    ),
+    m(
+        "mass",
+        "std::measure",
+        Kind::Mass,
+        &[Param::req("s", Solid, 0)],
+    ),
     m(
         "center_of_mass",
         "std::measure",

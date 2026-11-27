@@ -2,7 +2,7 @@
 
 Stati: TODO · WIP · REVIEW · DONE · BLOCKED · FUORI SCOPE. Priorità: P0 > P1 > P2 > P3.
 
-Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c e primi passi del typeck guidato dal registro (box, extrude, revolve, trasformazioni, pattern, slice). Gate (`fmt`, `clippy`, `test`) ed esempi (`check`/`build`) **verdi dopo la 13c** (27/11, 7 passi con exit 0).
+Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13d (align composito, fit e grid_pattern validati dal registro) e primi passi del typeck guidato dal registro (box, extrude, revolve, trasformazioni, pattern, slice). Gate (`fmt`, `clippy`, `test`) ed esempi (`check`/`build`) **verdi dopo la 13d** (27/11, 7 passi con exit 0).
 
 | ID | Modulo | Pri | Stato | Dipende da |
 | --- | --- | --- | --- | --- |
@@ -59,6 +59,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c e primi passi del typ
 | `build control_box_kit.forma --kernel fallback` | exit 1: `E9900` su `Base` (12479 triangoli, 41 boundary edge) e `Pinion` (7770, 128). Limite del BSP su mesh dense |
 | `build control_box_kit.forma` (kernel `auto`) e `--kernel manifold` | exit 0, stessi triangoli (restano avvisi `P0002` su `Base`, `P0004` su `Lid`) |
 | Dopo 13c (27/11) | OK: `fmt`, `clippy`, `test` (29 in `p0_pipeline`, inclusi i 6 `m36_*`), `check`/`build` di `arduino_enclosure.forma` (kernel `auto`) e `control_box_kit.forma --kernel manifold`. Restano solo avvisi DFAM (`P0002`, `P0004`) |
+| Dopo 13d (27/11) | OK: gate completo, 7 passi con exit 0 (`align` composito, `fit`, `grid_pattern` validati con `E4013`; `check` degli esempi senza nuovi rifiuti) |
 
 ## Esempi
 
@@ -68,7 +69,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c e primi passi del typ
 
 ## M-36: registro dei builtin
 
-**Fatto (fasi 1–13c).** Crate `forma-builtins`: tutti i 105 nomi hanno una firma (parametri, tipo, default, ritorno, doc, esempio). `bind_positions` (funzione pura: nome sconosciuto con «did you mean», duplicato, posizionale in eccesso, obbligatorio mancante, vincolo `ONE_OF`), `ALT_SIGS` con `bind_any` per gli overload (oggi solo `slice` su `Solid`), `OVERLOADS` come documentazione. In `forma-eval`, `enforce_bind` in `call_builtin` rifiuta la chiamata **prima dell'esecuzione**, **di default** (opt-out `FORMA_BIND_ENFORCE=0`). Dalla 13c il controllo provvisorio (`QUERIED`, `check_named_args`) e la modalità ombra (`FORMA_BIND_SHADOW`) sono rimossi: l'unica fonte dei nomi validi è la firma del registro.
+**Fatto (fasi 1–13d).** Crate `forma-builtins`: tutti i 105 nomi hanno una firma (modulo, parametri, tipo, default, ritorno; `Sig` non ha ancora campi `doc` ed `example`, da aggiungere per M-22/M-37). `bind_positions` (funzione pura: nome sconosciuto con «did you mean», duplicato, posizionale in eccesso, obbligatorio mancante, vincolo `ONE_OF`), `ALT_SIGS` con `bind_any` per gli overload (oggi solo `slice` su `Solid`), `OVERLOADS` come documentazione. In `forma-eval`, `enforce_bind` in `call_builtin` rifiuta la chiamata **prima dell'esecuzione**, **di default** (opt-out `FORMA_BIND_ENFORCE=0`). Dalla 13c il controllo provvisorio (`QUERIED`, `check_named_args`) e la modalità ombra (`FORMA_BIND_SHADOW`) sono rimossi: l'unica fonte dei nomi validi è la firma del registro.
 
 - Codici: `E5311` nome sconosciuto, `E5312` duplicato, `E5313` obbligatorio mancante o `ONE_OF` violato (`d`/`r` insieme o assenti), `E5315` posizionali in eccesso (nuovo, nel catalogo con `help`).
 - **Decisione in vigore (opzione 1):** i posizionali si contano in ordine fra i soli posizionali; `get_arg` fa lo stesso. `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. Verificata da `m36_positional_after_named_binds_by_order`. Il typeck legge l'argomento tramite `bound_arg` (`forma-typeck/src/lib.rs`, usa `bind_any` del registro, stessa regola di evaluator e enforce) per `box`, `extrude`, `revolve`, per le trasformazioni e i pattern (`move`, `rotate`, `rotate_about`, `scale`, `mirror`, `symmetric`, `to_frame`, `attach`, `trim`, `with_anchor`, `linear/grid/polar_pattern`) e per `slice`. `forma-typeck` ora dipende da `forma-builtins`. Test: `m36_typeck_*`.
@@ -78,9 +79,9 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c e primi passi del typ
 1. **13c: FATTA** (test `m36_*` in `p0_pipeline.rs`; rimossi `QUERIED`, `check_named_args`, `shadow_bind`). Conseguenza: un nome presente nella firma ma mai letto dal builtin non è più segnalato, quindi le firme del registro devono coincidere con i nomi realmente letti (da verificare rigenerando la sonda dal registro). Con `FORMA_BIND_ENFORCE=0` non resta alcun controllo sui nomi.
 2. Firme tipizzate per overload (`bind_any` oggi distingue solo per nomi e numero di argomenti); `Kind::{BBox, Volume, Area, Mass}` esistono ma non sono usati (`bbox`, `volume`, `area`, `mass` restano `Any`); default descrittivi come `"(or r)"` non validabili.
 3. `BuiltinError { code, message, help, data }` al posto di `Err(String)`: un codice per causa (oggi ~40 errori con prefisso `E5310:` restano `E5310`; quelli senza prefisso escono `E5313`/`E5314`/`E5310`). `E4050` (`ngon` con `d` e `r`) è probabilmente irraggiungibile dopo l'enforce: da verificare con un test e poi rimuovere.
-4. Typeck guidato dal registro (fatto per posizionali/nominati di `box`, `extrude`, `revolve`, trasformazioni, pattern e `slice`; resta il resto del `match fn_name` e `offset`), validazione dei valori enumerati (FATTA per `keep`, `open`, `head`, `clearance`, `join`, `axis` di `symmetric`: tabella `ENUMS` + `check_enum` in `forma-builtins`, controllo nell'enforce, `E4013` con elenco e «did you mean»; restano `align` composito e `fit`, e il typeck non la usa ancora), `sync_test` esteso al typeck, sonda e esempi rigenerati dal registro, poi vietare dichiarazioni fuori dal registro.
+4. Typeck guidato dal registro (fatto per posizionali/nominati di `box`, `extrude`, `revolve`, trasformazioni, pattern e `slice`; resta il resto del `match fn_name` e `offset`), validazione dei valori enumerati (FATTA per `keep`, `open`, `head`, `clearance`, `join`, `axis` di `symmetric`: tabella `ENUMS` + `check_enum` in `forma-builtins`, controllo nell'enforce, `E4013` con elenco e «did you mean»; `align` composito (`check_align`), `fit` (`check_fit`, `FITS`) e `align` di `grid_pattern` sono validati via `check_value`, unico punto chiamato dall'enforce; il typeck non li usa ancora), `sync_test` esteso al typeck, sonda e esempi rigenerati dal registro, poi vietare dichiarazioni fuori dal registro.
 5. Rifiutare gli opzionali di tipo sbagliato (oggi `opt_f64`/`and_then(...).unwrap_or(default)` in `features.rs` e altrove).
-6. Definizione di «fatto» per ogni builtin nuovo: voce nel registro + esempio che compila (test) + un diagnostico con `help` + riga nel cookbook se introduce un concetto.
+6. Definizione di «fatto» per ogni builtin nuovo: voce nel registro + esempio che compila (test; richiede prima il campo `example` in `Sig`) + un diagnostico con `help` + riga nel cookbook se introduce un concetto.
 
 **Incoerenze di firma note (da risolvere con `bind_args`)**
 - `ellipse([a, b])`: dimensioni totali; `ellipse(rx, ry)`: raggi.

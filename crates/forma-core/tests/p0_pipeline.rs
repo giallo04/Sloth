@@ -979,3 +979,20 @@ fn m36_typeck_transforms_return_the_bound_operand_type() {
         assert!(errs.is_empty(), "{body}: {errs:?}");
     }
 }
+
+#[test]
+fn m36_typeck_slice_on_list_is_a_list() {
+    let out = build_source(
+        "m36_tc_slice.forma",
+        "forma 1.2;\npart P() { let t = for x in slice(range(0, 5, 1), 1, 3) { x }; box([2mm, 2mm, 2mm]) }\n",
+        &BuildOptions::default(),
+    );
+    let errs: Vec<_> = out
+        .diagnostic_report
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .map(|d| format!("{}: {}", d.code, d.message))
+        .collect();
+    assert!(errs.is_empty(), "{errs:?}");
+}

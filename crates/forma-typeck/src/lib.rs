@@ -860,8 +860,19 @@ impl<'a> TypeChecker<'a> {
             }
             "torus" | "capsule" | "polyhedron" | "mesh" | "rounded_box" | "chamfer_box"
             | "hollow" | "standoff" | "rib" => Ty::Solid(SolidRole::Body),
-            "rect" | "ellipse" | "polygon" | "slot2d" | "offset" | "round2" | "project"
-            | "slice" => Ty::Shape2,
+            "rect" | "ellipse" | "polygon" | "slot2d" | "offset" | "round2" | "project" => {
+                Ty::Shape2
+            }
+            "slice" => {
+                // overload: lista (l, from, to) oppure solido (s, z | plane)
+                let operand = arg_tys
+                    .iter()
+                    .find(|(n, _, _)| n.is_none() || matches!(n.as_deref(), Some("l" | "s")));
+                match operand {
+                    Some((_, Ty::List(inner), _)) => Ty::List(inner.clone()),
+                    _ => Ty::Shape2,
+                }
+            }
             "hole" | "slot" | "pocket" | "counterbore" | "countersink" | "screw_hole"
             | "nut_trap" | "heat_insert_hole" | "cutter" => {
                 if let Some((_, got, Some(expr))) =

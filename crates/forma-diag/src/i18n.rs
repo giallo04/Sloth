@@ -142,6 +142,16 @@ pub mod catalog {
 
     pub static ENTRIES: &[Entry] = &[
         e(
+            "FRM-E6105",
+            "the geometry kernel failed on this part: build it alone with `--only <part>` and try the other `--kernel` (manifold/fallback); the message carries the kernel error",
+            "il kernel geometrico \u{e8} fallito su questa parte: costruiscila da sola con `--only <parte>` e prova l'altro `--kernel` (manifold/fallback); il messaggio riporta l'errore del kernel",
+        ),
+        e(
+            "FRM-E7001",
+            "STL encoding failed for this part: build it alone with `--only <part>` and check its geometry; the message carries the encoder error",
+            "codifica STL fallita per questa parte: costruiscila da sola con `--only <parte>` e controlla la geometria; il messaggio riporta l'errore dell'encoder",
+        ),
+        e(
             "FRM-E2003",
             "unclosed delimiter: add the matching closing `)`, `]` or `}`",
             "delimitatore non chiuso: aggiungi la parentesi di chiusura `)`, `]` o `}` corrispondente",
@@ -451,13 +461,13 @@ mod catalog_tests {
     use std::path::Path;
 
     /// Codici del lexer: il `help` e' impostato dal call site (fixture in `tests/diag`).
-    const SELF_DOCUMENTED: &[&str] = &["E1003", "E1004", "E1005", "E1006", "E1007", "E1008"];
+    const SELF_DOCUMENTED: &[&str] = &[
+        "E1003", "E1004", "E1005", "E1006", "E1007", "E1008", "P0001", "P0002", "P0003", "P0004",
+        "P0005", "P0006", "P0007", "P0008", "P0009", "P0010",
+    ];
 
     /// Codici usati nel sorgente e non ancora registrati (M-21): la lista deve solo accorciarsi.
-    const NOT_YET_REGISTERED: &[&str] = &[
-        "E6105", "E7001", "E9999", "P0001", "P0002", "P0003", "P0004", "P0005", "P0006", "P0007",
-        "P0008", "P0009", "P0010", "P0011",
-    ];
+    const NOT_YET_REGISTERED: &[&str] = &["E9999", "P0011"];
 
     fn walk(dir: &Path, out: &mut BTreeSet<String>) {
         let Ok(rd) = std::fs::read_dir(dir) else {

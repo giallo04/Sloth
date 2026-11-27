@@ -112,6 +112,11 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 
 - Registrati con `help` en/it altri 25 codici: parser (`E2003-E2005`, `E2010`, `E2020`, `E2030`, `E2031`, `E2042`, `E2060`), resolver/typeck (`E3003-E3006`, `E3101`, `E3403`, `E4020`, `E4051`, `E4090`, `E4202`), pipeline (`E5402`, `E5404`, `E6106`, `E9001`, `E9003`, `I9901`). `help` di `E5404`/`E6106` prudenti (messaggio generato in funzioni non lette).
 - Restano in `NOT_YET_REGISTERED`: `E6105`, `E7001` (messaggio incorpora un errore esterno), `P0001-P0011` (i rilievi DFAM portano il proprio `help`: decidere se `SELF_DOCUMENTED`), `E9999` (sentinella dei test).
+## Lavori del 27/11/2026 (M-21, quarta tranche)
+
+- `P0001-P0010` in `SELF_DOCUMENTED`: i rilievi DFAM portano un `help` proprio da `Finding::new` (dipende dai valori), passato con `.with_help`. `E6105` ed `E7001` registrati con `help` prudente (`--only`, altro `--kernel`).
+- `NOT_YET_REGISTERED` contiene ora solo sentinelle di test: `E9999` e `P0011` (codice non valido in `dfam.rs`). Il registro dei codici usati e' completo.
+- Da fare: separare `E9900` (non chiusa / capovolta) in due codici, campo severita' nel catalogo con test, fixture in `tests/diag`; il test di completezza scansiona anche `i18n.rs` (un codice rimosso dal sorgente non verrebbe segnalato).
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.

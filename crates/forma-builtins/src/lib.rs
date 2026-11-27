@@ -102,12 +102,12 @@ pub fn find(name: &str) -> Option<&'static Sig> {
     REGISTRY.iter().find(|s| s.name == name)
 }
 
-use Kind::{Angle, Any, Bool, Frame, Int, Length, Num, Record, Shape2, Solid, Str, Vec3};
+use Kind::{Angle, Any, Bool, Frame, Int, Length, List, Num, Record, Shape2, Solid, Str, Vec3};
 
 pub static REGISTRY: &[Sig] = &[
     // std::core
     s("abs", "std::core"),
-    s("sign", "std::core"),
+    m("sign", "std::core", Int, &[Param::req("x", Any, 0)]),
     s("min", "std::core"),
     s("max", "std::core"),
     m(
@@ -137,24 +137,90 @@ pub static REGISTRY: &[Sig] = &[
     s("floor", "std::core"),
     s("ceil", "std::core"),
     s("round", "std::core"),
-    s("round_to", "std::core"),
-    s("lerp", "std::core"),
-    s("range", "std::core"),
-    s("linspace", "std::core"),
+    m(
+        "round_to",
+        "std::core",
+        Any,
+        &[Param::req("x", Any, 0), Param::req("step", Any, 1)],
+    ),
+    m(
+        "lerp",
+        "std::core",
+        Any,
+        &[
+            Param::req("a", Any, 0),
+            Param::req("b", Any, 1),
+            Param::req("t", Num, 2),
+        ],
+    ),
+    m(
+        "range",
+        "std::core",
+        List,
+        &[
+            Param::req("start", Any, 0),
+            Param::req("stop", Any, 1),
+            Param::req("step", Any, 2),
+        ],
+    ),
+    m(
+        "linspace",
+        "std::core",
+        List,
+        &[
+            Param::req("start", Any, 0),
+            Param::req("stop", Any, 1),
+            Param::req("count", Int, 2),
+        ],
+    ),
     s("len", "std::core"),
-    s("sum", "std::core"),
-    s("reverse", "std::core"),
-    s("slice", "std::core"),
-    s("rand", "std::core"),
+    m("sum", "std::core", Any, &[Param::req("l", List, 0)]),
+    m("reverse", "std::core", List, &[Param::req("l", List, 0)]),
+    m(
+        "slice",
+        "std::core",
+        List,
+        &[
+            Param::req("l", List, 0),
+            Param::req("from", Int, 1),
+            Param::req("to", Int, 2),
+        ],
+    ),
+    m(
+        "rand",
+        "std::core",
+        Num,
+        &[Param::req("seed", Int, 0), Param::req("index", Int, 1)],
+    ),
     s("str", "std::core"),
     s("vec2", "std::core"),
     s("vec3", "std::core"),
-    s("dot", "std::core"),
-    s("cross", "std::core"),
-    s("norm", "std::core"),
-    s("normalize", "std::core"),
-    s("distance", "std::core"),
-    s("angle_between", "std::core"),
+    m(
+        "dot",
+        "std::core",
+        Any,
+        &[Param::req("a", Any, 0), Param::req("b", Any, 1)],
+    ),
+    m(
+        "cross",
+        "std::core",
+        Vec3,
+        &[Param::req("a", Vec3, 0), Param::req("b", Vec3, 1)],
+    ),
+    m("norm", "std::core", Any, &[Param::req("v", Any, 0)]),
+    m("normalize", "std::core", Any, &[Param::req("v", Any, 0)]),
+    m(
+        "distance",
+        "std::core",
+        Any,
+        &[Param::req("a", Any, 0), Param::req("b", Any, 1)],
+    ),
+    m(
+        "angle_between",
+        "std::core",
+        Angle,
+        &[Param::req("a", Any, 0), Param::req("b", Any, 1)],
+    ),
     // std::shapes
     m(
         "box",
@@ -709,6 +775,6 @@ mod tests {
     #[test]
     fn migrated_count_does_not_shrink() {
         let n = REGISTRY.iter().filter(|s| s.params.is_some()).count();
-        assert!(n >= 55, "firme migrate: {n}");
+        assert!(n >= 70, "firme migrate: {n}");
     }
 }

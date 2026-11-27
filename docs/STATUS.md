@@ -135,6 +135,17 @@ Da fare:
 
 Rischi: determinismo cross-platform dei campi; esplosione di triangoli/celle; prestazioni di `canonicalize` e BSP su mesh dense; raccordi via SDF che arrotondano dettagli voluti; circa 60 builtin nuovi ingestibili senza M-36.
 
+## Spike M-30a (superato, 27/11)
+
+Modulo isolato `crates/forma-kernel/src/field_spike.rs`: albero SDF (`Sphere`, `Translate`, `SmoothUnion`) e marching tetrahedra su griglia Kuhn, solo operazioni IEEE esatte. Nessun nodo IR, nessun evaluator.
+
+Criteri di superamento:
+1. Mesh chiusa 2-manifold con volume con segno positivo (sfera entro 2% del valore analitico). Test: `sphere_has_signed_volume_and_is_valid_solid`, `smooth_union_is_valid_and_bigger_than_one_blob`.
+2. Determinismo: due esecuzioni identiche, anche dopo `canonicalize`. Test: `meshing_is_deterministic`.
+3. Tempi su 200^3 incluso `canonicalize`: `cargo test -p forma-kernel --release field_spike -- --ignored --nocapture`. Risultato: meshing 0.81 s, canonicalize 0.98 s, 743076 triangoli, volume 275540.6, mesh valida. Senza il clamp di `t` in [0.001, 0.999] la mesh risultava non valida dopo `canonicalize` (18 s). `stitch_t_junctions(5e-4)` da solo la rende non valida; `canonicalize` la ripristina (soglia 2e-4 + `repair_after_quantization`): fragile, da verificare con celle fini (test `canonicalize_keeps_field_mesh_valid_across_cells`, `canonicalize_fine_cells_report`).
+4. `max_cells` rispettato (`max_cells_is_enforced`).
+
+Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_solid`, `max_cells` in `LimitsConfig`) e poi M-30, M-32, M-33, M-35.
 ## Debito aperto
 
 - DFAM: tutti i diagnostici puntano a `1:1`; serve la posizione sorgente della parte.

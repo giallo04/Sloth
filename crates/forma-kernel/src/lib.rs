@@ -2,6 +2,7 @@
 
 pub mod bounds;
 pub mod csg;
+pub mod field_spike;
 pub mod loft;
 pub mod measure;
 pub mod mesh;

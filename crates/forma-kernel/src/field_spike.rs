@@ -1,0 +1,430 @@
+//! M-30a (spike): campo SDF + marching tetrahedra deterministico.
+//!
+//! Isolato dal resto del kernel: serve a misurare determinismo, volume con segno e tempi
+//! prima di introdurre i nodi IR `F*`. Solo operazioni IEEE esatte (+, -, *, /, sqrt, abs,
+//! min, max): nessuna funzione trascendente.
+
+use crate::{KernelError, Mesh, Vec3};
+use std::collections::HashMap;
+
+/// Albero SDF minimo per lo spike.
+#[derive(Debug, Clone)]
+pub enum Sdf {
+    Sphere { r: f64 },
+    Translate { child: Box<Sdf>, by: [f64; 3] },
+    SmoothUnion { a: Box<Sdf>, b: Box<Sdf>, k: f64 },
+}
+
+impl Sdf {
+    pub fn eval(&self, p: [f64; 3]) -> f64 {
+        match self {
+            Sdf::Sphere { r } => (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt() - r,
+            Sdf::Translate { child, by } => child.eval([p[0] - by[0], p[1] - by[1], p[2] - by[2]]),
+            Sdf::SmoothUnion { a, b, k } => {
+                let da = a.eval(p);
+                let db = b.eval(p);
+                let h = (k - (da - db).abs()).max(0.0) / k;
+                da.min(db) - h * h * k * 0.25
+            }
+        }
+    }
+}
+
+/// Griglia di campionamento. Il campo deve essere positivo sul bordo del box,
+/// altrimenti la mesh risulta aperta e viene rifiutata.
+#[derive(Debug, Clone, Copy)]
+pub struct GridSpec {
+    pub min: [f64; 3],
+    pub max: [f64; 3],
+    pub cell: f64,
+    pub max_cells: usize,
+}
+
+/// Permutazioni degli assi della triangolazione di Kuhn (6 tetraedri per cella).
+const PERMS: [[usize; 3]; 6] = [
+    [0, 1, 2],
+    [0, 2, 1],
+    [1, 0, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+    [2, 1, 0],
+];
+
+struct Builder<'a> {
+    vals: &'a [f64],
+    min: [f64; 3],
+    cell: f64,
+    sx: usize,
+    sy: usize,
+    vertices: Vec<Vec3>,
+    triangles: Vec<[u32; 3]>,
+    edges: HashMap<(usize, usize), u32>,
+}
+
+impl Builder<'_> {
+    fn pos(&self, id: usize) -> Vec3 {
+        let i = id / self.sx;
+        let j = (id % self.sx) / self.sy;
+        let k = id % self.sy;
+        Vec3::new(
+            self.min[0] + i as f64 * self.cell,
+            self.min[1] + j as f64 * self.cell,
+            self.min[2] + k as f64 * self.cell,
+        )
+    }
+
+    fn centroid(&self, ids: &[usize]) -> Vec3 {
+        let mut s = Vec3::new(0.0, 0.0, 0.0);
+        for &id in ids {
+            s = s.add(self.pos(id));
+        }
+        s.scale(1.0 / ids.len() as f64)
+    }
+
+    /// Vertice sullo spigolo di griglia (a, b): calcolato una volta, dalla coppia ordinata.
+    fn edge(&mut self, a: usize, b: usize) -> u32 {
+        let (lo, hi) = if a < b { (a, b) } else { (b, a) };
+        if let Some(&v) = self.edges.get(&(lo, hi)) {
+            return v;
+        }
+        let va = self.vals[lo];
+        let vb = self.vals[hi];
+        // t lontano da 0 e 1: evita vertici quasi coincidenti (weld/degeneri a valle).
+        let t = (va / (va - vb)).clamp(0.001, 0.999);
+        let plo = self.pos(lo);
+        let phi = self.pos(hi);
+        let p = plo.add(phi.sub(plo).scale(t));
+        let idx = self.vertices.len() as u32;
+        self.vertices.push(p);
+        self.edges.insert((lo, hi), idx);
+        idx
+    }
+
+    /// Aggiunge un triangolo orientato in modo che la normale punti lungo `dir`
+    /// (da dentro a fuori).
+    fn tri(&mut self, a: u32, b: u32, c: u32, dir: Vec3) {
+        let pa = self.vertices[a as usize];
+        let pb = self.vertices[b as usize];
+        let pc = self.vertices[c as usize];
+        let n = pb.sub(pa).cross(pc.sub(pa));
+        if n.dot(dir) < 0.0 {
+            self.triangles.push([a, c, b]);
+        } else {
+            self.triangles.push([a, b, c]);
+        }
+    }
+
+    fn tet(&mut self, ids: [usize; 4]) {
+        let mut ins = [0usize; 4];
+        let mut outs = [0usize; 4];
+        let mut nin = 0;
+        let mut nout = 0;
+        for &id in &ids {
+            if self.vals[id] < 0.0 {
+                ins[nin] = id;
+                nin += 1;
+            } else {
+                outs[nout] = id;
+                nout += 1;
+            }
+        }
+        match (nin, nout) {
+            (1, 3) => {
+                let e0 = self.edge(ins[0], outs[0]);
+                let e1 = self.edge(ins[0], outs[1]);
+                let e2 = self.edge(ins[0], outs[2]);
+                let dir = self.centroid(&outs[..3]).sub(self.pos(ins[0]));
+                self.tri(e0, e1, e2, dir);
+            }
+            (3, 1) => {
+                let e0 = self.edge(ins[0], outs[0]);
+                let e1 = self.edge(ins[1], outs[0]);
+                let e2 = self.edge(ins[2], outs[0]);
+                let dir = self.pos(outs[0]).sub(self.centroid(&ins[..3]));
+                self.tri(e0, e1, e2, dir);
+            }
+            (2, 2) => {
+                let e00 = self.edge(ins[0], outs[0]);
+                let e01 = self.edge(ins[0], outs[1]);
+                let e11 = self.edge(ins[1], outs[1]);
+                let e10 = self.edge(ins[1], outs[0]);
+                let dir = self.centroid(&outs[..2]).sub(self.centroid(&ins[..2]));
+                self.tri(e00, e01, e11, dir);
+                self.tri(e00, e11, e10, dir);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Estrae la superficie `campo = 0` come mesh chiusa con normali uscenti.
+pub fn field_to_mesh(f: &Sdf, g: &GridSpec) -> Result<Mesh, KernelError> {
+    if !(g.cell.is_finite() && g.cell > 0.0) {
+        return Err(KernelError::InvalidDimensions(
+            "field cell must be finite and > 0",
+        ));
+    }
+    let mut n = [0usize; 3];
+    for a in 0..3 {
+        let span = g.max[a] - g.min[a];
+        if !(g.min[a].is_finite() && g.max[a].is_finite() && span > 0.0) {
+            return Err(KernelError::InvalidDimensions(
+                "field bounds must be finite",
+            ));
+        }
+        let c = (span / g.cell).ceil();
+        if c > 1.0e6 {
+            return Err(KernelError::InvalidDimensions(
+                "field grid exceeds max_cells",
+            ));
+        }
+        n[a] = (c as usize).max(1);
+    }
+    let cells = n[0]
+        .checked_mul(n[1])
+        .and_then(|x| x.checked_mul(n[2]))
+        .ok_or(KernelError::InvalidDimensions(
+            "field grid exceeds max_cells",
+        ))?;
+    if cells > g.max_cells {
+        return Err(KernelError::InvalidDimensions(
+            "field grid exceeds max_cells",
+        ));
+    }
+
+    let sy = n[2] + 1;
+    let sx = (n[1] + 1) * sy;
+    let mut vals = vec![0.0f64; (n[0] + 1) * sx];
+    for i in 0..=n[0] {
+        for j in 0..=n[1] {
+            for k in 0..=n[2] {
+                let p = [
+                    g.min[0] + i as f64 * g.cell,
+                    g.min[1] + j as f64 * g.cell,
+                    g.min[2] + k as f64 * g.cell,
+                ];
+                vals[i * sx + j * sy + k] = f.eval(p);
+            }
+        }
+    }
+
+    // Offset dei 8 vertici di cella: bit 0 = x, bit 1 = y, bit 2 = z.
+    let mut off = [0usize; 8];
+    for (c, o) in off.iter_mut().enumerate() {
+        *o = (c & 1) * sx + ((c >> 1) & 1) * sy + ((c >> 2) & 1);
+    }
+    // Tetraedri di Kuhn come indici di vertice di cella.
+    let mut tets = [[0usize; 4]; 6];
+    for (t, p) in tets.iter_mut().zip(PERMS.iter()) {
+        let c1 = 1usize << p[0];
+        let c2 = c1 | (1usize << p[1]);
+        *t = [0, c1, c2, 7];
+    }
+
+    let mut b = Builder {
+        vals: &vals,
+        min: g.min,
+        cell: g.cell,
+        sx,
+        sy,
+        vertices: Vec::new(),
+        triangles: Vec::new(),
+        edges: HashMap::new(),
+    };
+    for i in 0..n[0] {
+        for j in 0..n[1] {
+            for k in 0..n[2] {
+                let base = i * sx + j * sy + k;
+                let mut neg = 0;
+                for o in &off {
+                    if vals[base + o] < 0.0 {
+                        neg += 1;
+                    }
+                }
+                if neg == 0 || neg == 8 {
+                    continue;
+                }
+                for t in &tets {
+                    b.tet([
+                        base + off[t[0]],
+                        base + off[t[1]],
+                        base + off[t[2]],
+                        base + off[t[3]],
+                    ]);
+                }
+            }
+        }
+    }
+
+    let mesh = Mesh::new(b.vertices, b.triangles);
+    let chk = mesh.check_manifold();
+    if !chk.is_valid_solid() {
+        return Err(KernelError::NonManifoldResult(chk));
+    }
+    Ok(mesh)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sphere_at(r: f64, by: [f64; 3]) -> Sdf {
+        Sdf::Translate {
+            child: Box::new(Sdf::Sphere { r }),
+            by,
+        }
+    }
+
+    fn two_blobs() -> Sdf {
+        Sdf::SmoothUnion {
+            a: Box::new(sphere_at(6.0, [-4.1, 0.07, 0.03])),
+            b: Box::new(sphere_at(6.0, [4.3, -0.05, 0.11])),
+            k: 3.0,
+        }
+    }
+
+    fn grid(half: f64, cell: f64) -> GridSpec {
+        GridSpec {
+            min: [-half - 0.013, -half - 0.027, -half - 0.041],
+            max: [half, half, half],
+            cell,
+            max_cells: 50_000_000,
+        }
+    }
+
+    fn sphere_volume(r: f64) -> f64 {
+        4.0 / 3.0 * std::f64::consts::PI * r * r * r
+    }
+
+    #[test]
+    fn sphere_has_signed_volume_and_is_valid_solid() {
+        let r = 10.3;
+        let f = sphere_at(r, [0.17, -0.31, 0.23]);
+        let m = field_to_mesh(&f, &grid(14.0, 0.5)).expect("mesh");
+        assert!(m.check_manifold().is_valid_solid());
+        let v = m.signed_volume_mm3();
+        assert!(v > 0.0, "normali non uscenti: {v}");
+        let want = sphere_volume(r);
+        assert!(((v - want) / want).abs() < 0.02, "volume {v} vs {want}");
+    }
+
+    #[test]
+    fn smooth_union_is_valid_and_bigger_than_one_blob() {
+        let m = field_to_mesh(&two_blobs(), &grid(16.0, 0.5)).expect("mesh");
+        assert!(m.check_manifold().is_valid_solid());
+        let v = m.signed_volume_mm3();
+        let one = sphere_volume(6.0);
+        assert!(v > one && v < 2.0 * one, "volume {v}, singola sfera {one}");
+    }
+
+    #[test]
+    fn meshing_is_deterministic() {
+        let g = grid(16.0, 0.5);
+        let mut a = field_to_mesh(&two_blobs(), &g).expect("a");
+        let mut b = field_to_mesh(&two_blobs(), &g).expect("b");
+        assert_eq!(a, b);
+        a.canonicalize();
+        b.canonicalize();
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn max_cells_is_enforced() {
+        let mut g = grid(16.0, 0.5);
+        g.max_cells = 1000;
+        assert!(matches!(
+            field_to_mesh(&two_blobs(), &g),
+            Err(KernelError::InvalidDimensions(_))
+        ));
+    }
+
+    #[test]
+    fn canonicalize_keeps_field_mesh_valid_across_cells() {
+        for cell in [1.0, 0.6, 0.35] {
+            let mut m = field_to_mesh(&two_blobs(), &grid(16.0, cell)).expect("mesh");
+            m.canonicalize();
+            assert!(m.check_manifold().is_valid_solid(), "cell {cell}");
+            assert!(m.signed_volume_mm3() > 0.0, "cell {cell}");
+        }
+    }
+
+    /// Celle fini: informativo, stampa la validita' senza fallire.
+    /// `cargo test -p forma-kernel --release field_spike -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn canonicalize_fine_cells_report() {
+        let f = sphere_at(4.0, [0.017, -0.031, 0.023]);
+        for cell in [0.1, 0.05] {
+            let g = GridSpec {
+                min: [-6.013, -6.027, -6.041],
+                max: [6.0, 6.0, 6.0],
+                cell,
+                max_cells: 50_000_000,
+            };
+            let mut m = field_to_mesh(&f, &g).expect("mesh");
+            let before = m.check_manifold().is_valid_solid();
+            let t = std::time::Instant::now();
+            m.canonicalize();
+            println!(
+                "cell {cell}: tri {}, valido prima {before}, dopo {} ({:?}), volume {:.3} (analitico {:.3})",
+                m.triangles.len(),
+                m.check_manifold().is_valid_solid(),
+                t.elapsed(),
+                m.signed_volume_mm3(),
+                sphere_volume(4.0)
+            );
+        }
+    }
+
+    /// Misura dei tempi su griglia 200^3:
+    /// `cargo test -p forma-kernel --release field_spike -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn timing_200_cubed() {
+        let f = Sdf::SmoothUnion {
+            a: Box::new(sphere_at(35.0, [-12.1, 0.07, 0.03])),
+            b: Box::new(sphere_at(35.0, [12.3, -0.05, 0.11])),
+            k: 10.0,
+        };
+        let g = GridSpec {
+            min: [-50.013, -50.027, -50.041],
+            max: [50.0, 50.0, 50.0],
+            cell: 0.5,
+            max_cells: 10_000_000,
+        };
+        let t0 = std::time::Instant::now();
+        let mut m = field_to_mesh(&f, &g).expect("mesh");
+        let t_mesh = t0.elapsed();
+        let tris = m.triangles.len();
+        println!(
+            "prima di canonicalize: valido = {}",
+            m.check_manifold().is_valid_solid()
+        );
+        let mut w = m.clone();
+        let tw = std::time::Instant::now();
+        w.weld_vertices(1e-5);
+        println!(
+            "weld_vertices: {:?}, valido = {}",
+            tw.elapsed(),
+            w.check_manifold().is_valid_solid()
+        );
+        let ts = std::time::Instant::now();
+        w.stitch_t_junctions(5e-4);
+        println!(
+            "stitch_t_junctions: {:?}, valido = {}",
+            ts.elapsed(),
+            w.check_manifold().is_valid_solid()
+        );
+        let t1 = std::time::Instant::now();
+        m.canonicalize();
+        let t_canon = t1.elapsed();
+        println!(
+            "200^3: meshing {t_mesh:?}, canonicalize {t_canon:?}, {tris} triangoli, volume {:.1}",
+            m.signed_volume_mm3()
+        );
+        println!(
+            "dopo canonicalize: valido = {}",
+            m.check_manifold().is_valid_solid()
+        );
+    }
+}

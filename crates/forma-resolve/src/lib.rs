@@ -5,9 +5,7 @@ pub mod symbol;
 
 pub use symbol::{ScopeId, Symbol, SymbolId, SymbolKind, SymbolTable};
 
-use builtins::{
-    ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS, TEXT_EXPORTS, is_callable_builtin,
-};
+use builtins::{ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS, is_callable_builtin};
 use forma_diag::{Diagnostic, SourceFile};
 use forma_syntax::ast::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -218,7 +216,6 @@ impl<'a> Resolver<'a> {
             let exports: Option<&[&str]> = match segs[1].name.as_str() {
                 "fasteners" => Some(FASTENERS_EXPORTS),
                 "enclosure" => Some(ENCLOSURE_EXPORTS),
-                "text" => Some(TEXT_EXPORTS),
                 "core" | "shapes" | "ops" | "features" | "measure" | "tolerance" | "pattern" => {
                     Some(&[])
                 }

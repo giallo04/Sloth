@@ -5,19 +5,18 @@ use crate::stdlib::{EvalContext, ProcessParams, call_builtin};
 use forma_ir::IrArena;
 use forma_kernel::FallbackMeshKernel;
 use forma_resolve::builtins::{
-    ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS, TEXT_EXPORTS, is_callable_builtin,
+    ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS, is_callable_builtin,
 };
 
 /// Lista chiusa dei builtin dichiarati ma ancora mancanti nel runtime (M-25).
 /// Svuotare una voce alla volta man mano che vengono implementati; aggiungere non è permesso.
-const UNIMPLEMENTED: &[&str] = &["mesh", "text", "text2d", "text_cut"];
+const UNIMPLEMENTED: &[&str] = &["mesh"];
 
 fn all_declared() -> Vec<&'static str> {
     PRELUDE_BUILTINS
         .iter()
         .chain(FASTENERS_EXPORTS)
         .chain(ENCLOSURE_EXPORTS)
-        .chain(TEXT_EXPORTS)
         .copied()
         .filter(|n| is_callable_builtin(n))
         .collect()

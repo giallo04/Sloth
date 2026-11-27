@@ -115,12 +115,23 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
 
 pub const FASTENERS_EXPORTS: &[&str] = &["fastener", "screw_hole", "nut_trap", "heat_insert_hole"];
 pub const ENCLOSURE_EXPORTS: &[&str] = &["box_with_lid"];
-pub const TEXT_EXPORTS: &[&str] = &["text", "text2d", "text_cut"];
 
 pub fn is_callable_builtin(name: &str) -> bool {
     !matches!(name, "PI" | "TAU")
         && (PRELUDE_BUILTINS.contains(&name)
             || FASTENERS_EXPORTS.contains(&name)
-            || ENCLOSURE_EXPORTS.contains(&name)
-            || TEXT_EXPORTS.contains(&name))
+            || ENCLOSURE_EXPORTS.contains(&name))
+}
+
+#[cfg(test)]
+mod text_removed_tests {
+    use super::is_callable_builtin;
+
+    #[test]
+    fn text_builtins_are_not_declared() {
+        for n in ["text", "text2d", "text_cut"] {
+            assert!(!is_callable_builtin(n), "`{n}` must not be a builtin");
+        }
+        assert!(is_callable_builtin("mesh"));
+    }
 }

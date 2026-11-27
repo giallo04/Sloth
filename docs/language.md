@@ -189,7 +189,7 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 La sonda controlla solo l'assenza di `FRM-E9910`, quindi i suoi nomi non provano nulla (per `slot` usa `length:`/`width:` mentre il codice legge `w` e `l`; per `rib` usa `base:`/`thick:` mentre il codice legge `length`, `height`, `thickness`).
 
 ### Non implementate oggi
-`mesh` (`FRM-E9910`); `text`, `text2d`, `text_cut` sono fuori scope.
+`mesh` (`FRM-E9910`); `text`, `text2d`, `text_cut` non esistono (fuori scope: nome non definito).
 
 ## 8. Diagnostici
 

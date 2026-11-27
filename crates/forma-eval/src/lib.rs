@@ -11,9 +11,7 @@ mod sync_test;
 pub mod value;
 use forma_diag::{Diagnostic, SourceFile};
 use forma_ir::{IrArena, IrArtifact, NodeId};
-use forma_resolve::builtins::{
-    ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS, TEXT_EXPORTS,
-};
+use forma_resolve::builtins::{ENCLOSURE_EXPORTS, FASTENERS_EXPORTS, PRELUDE_BUILTINS};
 use forma_syntax::ast::*;
 use forma_units::{Dim, lookup_unit, to_canonical};
 pub use kernel_factory::KernelFactory;
@@ -168,11 +166,7 @@ fn new_base_evaluator<'a>(file: &'a SourceFile, opts: &'a EvalOptions) -> Evalua
         };
         ev.define(b, v);
     }
-    for &b in FASTENERS_EXPORTS
-        .iter()
-        .chain(ENCLOSURE_EXPORTS.iter())
-        .chain(TEXT_EXPORTS.iter())
-    {
+    for &b in FASTENERS_EXPORTS.iter().chain(ENCLOSURE_EXPORTS.iter()) {
         ev.define(b, Value::Builtin(b));
     }
     ev

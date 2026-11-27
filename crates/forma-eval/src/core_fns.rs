@@ -245,10 +245,6 @@ fn reverse(args: &[EvalArg]) -> Result<Value, String> {
 fn slice(args: &[EvalArg]) -> Result<Value, String> {
     let first = get_arg(args, 0, "l").or_else(|| get_arg(args, 0, "s"));
     match first {
-        Some(Value::Solid(_)) => Err(coded(
-            "E9910",
-            "builtin `slice` (Solid overload) not yet implemented in runtime",
-        )),
         Some(Value::List(items)) => {
             let from = int_arg(args, 1, "from")?;
             let to = int_arg(args, 2, "to")?;

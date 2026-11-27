@@ -867,11 +867,11 @@ impl<'a> TypeChecker<'a> {
                 Ty::Solid(SolidRole::Body)
             }
             "torus" | "capsule" | "polyhedron" | "mesh" | "rounded_box" | "chamfer_box"
-            | "hollow" | "standoff" | "rib" | "text" => Ty::Solid(SolidRole::Body),
+            | "hollow" | "standoff" | "rib" => Ty::Solid(SolidRole::Body),
             "rect" | "ellipse" | "polygon" | "slot2d" | "offset" | "round2" | "project"
-            | "slice" | "text2d" => Ty::Shape2,
+            | "slice" => Ty::Shape2,
             "hole" | "slot" | "pocket" | "counterbore" | "countersink" | "screw_hole"
-            | "nut_trap" | "heat_insert_hole" | "text_cut" | "cutter" => {
+            | "nut_trap" | "heat_insert_hole" | "cutter" => {
                 if let Some((_, got, Some(expr))) =
                     arg_tys.iter().find(|(n, _, _)| n.as_deref() == Some("fit"))
                 {

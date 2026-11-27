@@ -209,7 +209,13 @@ pub fn registry_markdown(topic: Option<&str>) -> Result<String, String> {
             cur = sig.module;
             let _ = write!(o, "\n## {cur}\n");
         }
-        let _ = write!(o, "\n### {}\n\n`{}`\n\n{}\n", sig.name, signature(sig), sig.doc());
+        let _ = write!(
+            o,
+            "\n### {}\n\n`{}`\n\n{}\n",
+            sig.name,
+            signature(sig),
+            sig.doc()
+        );
         if let Some(params) = sig.params {
             if !params.is_empty() {
                 o.push('\n');
@@ -237,128 +243,540 @@ pub fn registry_markdown(topic: Option<&str>) -> Result<String, String> {
 /// `(name, description, example expression)` for every builtin of `REGISTRY`.
 pub static DOCS: &[(&str, &str, &str)] = &[
     // std::core
-    ("abs", "Absolute value of a number or quantity.", r#"abs(-3mm)"#),
+    (
+        "abs",
+        "Absolute value of a number or quantity.",
+        r#"abs(-3mm)"#,
+    ),
     ("sign", "Sign of a number: -1, 0 or 1.", r#"sign(-2)"#),
-    ("min", "Smaller of two values of the same dimension.", r#"min(2mm, 5mm)"#),
-    ("max", "Larger of two values of the same dimension.", r#"max(2mm, 5mm)"#),
-    ("clamp", "Limit a value to the range lo..hi.", r#"clamp(12mm, 0mm, 10mm)"#),
+    (
+        "min",
+        "Smaller of two values of the same dimension.",
+        r#"min(2mm, 5mm)"#,
+    ),
+    (
+        "max",
+        "Larger of two values of the same dimension.",
+        r#"max(2mm, 5mm)"#,
+    ),
+    (
+        "clamp",
+        "Limit a value to the range lo..hi.",
+        r#"clamp(12mm, 0mm, 10mm)"#,
+    ),
     ("sqrt", "Square root.", r#"sqrt(16)"#),
     ("pow", "Raise x to an integer power n.", r#"pow(2, 3)"#),
-    ("sin", "Sine.", r#"sin(0)"#),
-    ("cos", "Cosine.", r#"cos(0)"#),
-    ("tan", "Tangent.", r#"tan(0)"#),
+    (
+        "sin",
+        "Sine of an angle (the argument needs `deg` or `rad`).",
+        r#"sin(30deg)"#,
+    ),
+    (
+        "cos",
+        "Cosine of an angle (the argument needs `deg` or `rad`).",
+        r#"cos(60deg)"#,
+    ),
+    (
+        "tan",
+        "Tangent of an angle (the argument needs `deg` or `rad`).",
+        r#"tan(45deg)"#,
+    ),
     ("asin", "Arc sine; returns an Angle.", r#"asin(0.5)"#),
     ("acos", "Arc cosine; returns an Angle.", r#"acos(0.5)"#),
     ("atan", "Arc tangent; returns an Angle.", r#"atan(1)"#),
-    ("atan2", "Angle of the point (x, y) from the +X axis.", r#"atan2(1mm, 1mm)"#),
-    ("floor", "Round down to an integer (drops the unit).", r#"floor(2.5)"#),
-    ("ceil", "Round up to an integer (drops the unit).", r#"ceil(2.5)"#),
-    ("round", "Round to the nearest integer (drops the unit).", r#"round(2.5)"#),
-    ("round_to", "Round a value to a multiple of step.", r#"round_to(12.34mm, 0.1mm)"#),
-    ("lerp", "Linear interpolation between a and b at t in 0..1.", r#"lerp(0mm, 10mm, 0.5)"#),
-    ("range", "List from start up to (excluding) stop with the given step; all three arguments are required.", r#"range(0, 10, 2)"#),
-    ("linspace", "List of count evenly spaced values from start to stop (inclusive).", r#"linspace(0mm, 10mm, 5)"#),
-    ("len", "Number of elements of a list.", r#"len([1, 2, 3, 4])"#),
-    ("sum", "Sum of the elements of a list.", r#"sum([1, 2, 3, 4])"#),
-    ("reverse", "List in reverse order.", r#"reverse([1, 2, 3, 4])"#),
-    ("slice", "Sub-list from index from (inclusive) to index to (exclusive). On a solid it cuts a Shape2 section.", r#"slice([1, 2, 3, 4], 1, 3)"#),
-    ("rand", "Deterministic pseudo-random number in [0, 1) from a seed and an index.", r#"rand(1, 0)"#),
+    (
+        "atan2",
+        "Angle of the point (x, y) from the +X axis.",
+        r#"atan2(1mm, 1mm)"#,
+    ),
+    (
+        "floor",
+        "Round down to an integer (drops the unit).",
+        r#"floor(2.5)"#,
+    ),
+    (
+        "ceil",
+        "Round up to an integer (drops the unit).",
+        r#"ceil(2.5)"#,
+    ),
+    (
+        "round",
+        "Round to the nearest integer (drops the unit).",
+        r#"round(2.5)"#,
+    ),
+    (
+        "round_to",
+        "Round a value to a multiple of step.",
+        r#"round_to(12.34mm, 0.1mm)"#,
+    ),
+    (
+        "lerp",
+        "Linear interpolation between a and b at t in 0..1.",
+        r#"lerp(0mm, 10mm, 0.5)"#,
+    ),
+    (
+        "range",
+        "List from start up to (excluding) stop. `range(stop)` and `range(start, stop)` default to start = 0 and step = 1 (unitless values only; with a unit, step is required).",
+        r#"range(5)"#,
+    ),
+    (
+        "linspace",
+        "List of count evenly spaced values from start to stop (inclusive).",
+        r#"linspace(0mm, 10mm, 5)"#,
+    ),
+    (
+        "len",
+        "Number of elements of a list.",
+        r#"len([1, 2, 3, 4])"#,
+    ),
+    (
+        "sum",
+        "Sum of the elements of a list.",
+        r#"sum([1, 2, 3, 4])"#,
+    ),
+    (
+        "reverse",
+        "List in reverse order.",
+        r#"reverse([1, 2, 3, 4])"#,
+    ),
+    (
+        "slice",
+        "Sub-list from index from (inclusive) to index to (exclusive). On a solid it cuts a Shape2 section.",
+        r#"slice([1, 2, 3, 4], 1, 3)"#,
+    ),
+    (
+        "rand",
+        "Deterministic pseudo-random number in [0, 1) from a seed and an index.",
+        r#"rand(1, 0)"#,
+    ),
     ("str", "Convert a value to text.", r#"str(5)"#),
     ("vec2", "Build a 2D vector.", r#"vec2(1mm, 2mm)"#),
     ("vec3", "Build a 3D vector.", r#"vec3(1mm, 2mm, 3mm)"#),
-    ("dot", "Dot product of two vectors.", r#"dot([1mm, 0mm, 0mm], [0mm, 1mm, 0mm])"#),
-    ("cross", "Cross product of two 3D vectors.", r#"cross([1mm, 0mm, 0mm], [0mm, 1mm, 0mm])"#),
+    (
+        "dot",
+        "Dot product of two vectors.",
+        r#"dot([1mm, 0mm, 0mm], [0mm, 1mm, 0mm])"#,
+    ),
+    (
+        "cross",
+        "Cross product of two 3D vectors.",
+        r#"cross([1mm, 0mm, 0mm], [0mm, 1mm, 0mm])"#,
+    ),
     ("norm", "Length of a vector.", r#"norm([3mm, 4mm, 0mm])"#),
-    ("normalize", "Unit vector with the same direction (dimensionless).", r#"normalize([3mm, 4mm, 0mm])"#),
-    ("distance", "Distance between two points.", r#"distance([0mm, 0mm, 0mm], [3mm, 4mm, 0mm])"#),
-    ("angle_between", "Angle between two vectors.", r#"angle_between([1mm, 0mm, 0mm], [0mm, 1mm, 0mm])"#),
+    (
+        "normalize",
+        "Unit vector with the same direction (dimensionless).",
+        r#"normalize([3mm, 4mm, 0mm])"#,
+    ),
+    (
+        "distance",
+        "Distance between two points.",
+        r#"distance([0mm, 0mm, 0mm], [3mm, 4mm, 0mm])"#,
+    ),
+    (
+        "angle_between",
+        "Angle between two vectors.",
+        r#"angle_between([1mm, 0mm, 0mm], [0mm, 1mm, 0mm])"#,
+    ),
     // std::shapes
-    ("box", "Axis-aligned box; size is a Vec3 or a Length (cube). Default align is bottom.", r#"box([20mm, 10mm, 5mm], align: "center")"#),
-    ("cylinder", "Cylinder or cone along Z; give d or r (never both); d2/r2 set the top for a cone.", r#"cylinder(h: 10mm, d: 5mm)"#),
-    ("sphere", "Sphere; give d or r (never both).", r#"sphere(d: 10mm)"#),
-    ("torus", "Torus with 0 < minor_r < major_r.", r#"torus(10mm, 2mm)"#),
-    ("capsule", "Cylinder with hemispherical caps; total height h >= 2r.", r#"capsule(h: 20mm, d: 6mm)"#),
-    ("polyhedron", "Closed solid from vertices and triangle (or polygon) faces given as index lists.", r#"polyhedron([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm], [0mm, 10mm, 0mm], [0mm, 0mm, 10mm]], [[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]])"#),
-    ("mesh", "Import a closed STL or OBJ file (path relative to the .forma file) as a solid.", r#"mesh("part.stl", scale: 1, unit: "mm")"#),
-    ("rect", "Rectangle profile; size is a Vec2 or a Length; r rounds the corners.", r#"rect([20mm, 10mm], r: 2mm)"#),
-    ("circle", "Circle profile; give d or r (never both).", r#"circle(d: 10mm)"#),
-    ("ellipse", "Ellipse profile: ellipse([a, b]) takes total sizes, ellipse(rx, ry) takes radii.", r#"ellipse([20mm, 10mm])"#),
-    ("ngon", "Regular polygon with n >= 3 sides; give d or r (never both).", r#"ngon(6, d: 10mm)"#),
-    ("polygon", "Polygon profile from a list of Vec2 points, with optional holes.", r#"polygon([[0mm, 0mm], [10mm, 0mm], [5mm, 8mm]])"#),
-    ("slot2d", "Stadium-shaped 2D slot; the longer side decides the orientation.", r#"slot2d(20mm, 6mm)"#),
+    (
+        "box",
+        "Axis-aligned box; size is a Vec3 or a Length (cube). Default align is bottom.",
+        r#"box([20mm, 10mm, 5mm], align: "center")"#,
+    ),
+    (
+        "cylinder",
+        "Cylinder or cone along Z; give d or r (never both); d2/r2 set the top for a cone.",
+        r#"cylinder(h: 10mm, d: 5mm)"#,
+    ),
+    (
+        "sphere",
+        "Sphere; give d or r (never both).",
+        r#"sphere(d: 10mm)"#,
+    ),
+    (
+        "torus",
+        "Torus with 0 < minor_r < major_r.",
+        r#"torus(10mm, 2mm)"#,
+    ),
+    (
+        "capsule",
+        "Cylinder with hemispherical caps; total height h >= 2r.",
+        r#"capsule(h: 20mm, d: 6mm)"#,
+    ),
+    (
+        "polyhedron",
+        "Closed solid from vertices and triangle (or polygon) faces given as index lists.",
+        r#"polyhedron([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm], [0mm, 10mm, 0mm], [0mm, 0mm, 10mm]], [[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]])"#,
+    ),
+    (
+        "mesh",
+        "Import a closed STL or OBJ file (path relative to the .forma file) as a solid.",
+        r#"mesh("part.stl", scale: 1, unit: "mm")"#,
+    ),
+    (
+        "rect",
+        "Rectangle profile; size is a Vec2 or a Length; r rounds the corners.",
+        r#"rect([20mm, 10mm], r: 2mm)"#,
+    ),
+    (
+        "circle",
+        "Circle profile; give d or r (never both).",
+        r#"circle(d: 10mm)"#,
+    ),
+    (
+        "ellipse",
+        "Ellipse profile: ellipse([a, b]) takes total sizes, ellipse(rx, ry) takes radii.",
+        r#"ellipse([20mm, 10mm])"#,
+    ),
+    (
+        "ngon",
+        "Regular polygon with n >= 3 sides; give d or r (never both).",
+        r#"ngon(6, d: 10mm)"#,
+    ),
+    (
+        "polygon",
+        "Polygon profile from a list of Vec2 points, with optional holes.",
+        r#"polygon([[0mm, 0mm], [10mm, 0mm], [5mm, 8mm]])"#,
+    ),
+    (
+        "slot2d",
+        "Stadium-shaped 2D slot; the longer side decides the orientation.",
+        r#"slot2d(20mm, 6mm)"#,
+    ),
     // std::ops
-    ("union", "Union of a non-empty list of solids or profiles.", r#"union([box(10mm), move(box(10mm), by: [5mm, 0mm, 0mm])])"#),
-    ("intersection", "Intersection of a non-empty list of solids or profiles.", r#"intersection([box(10mm), move(box(10mm), by: [5mm, 0mm, 0mm])])"#),
-    ("hull", "Convex hull of a non-empty list of solids.", r#"hull([box(5mm), move(box(5mm), by: [10mm, 0mm, 0mm])])"#),
-    ("path", "Polyline path from Vec2 or Vec3 points.", r#"path([[0mm, 0mm], [10mm, 0mm], [10mm, 10mm]])"#),
-    ("spline", "Smooth Catmull-Rom path through the given points.", r#"spline([[0mm, 0mm], [10mm, 5mm], [20mm, 0mm]], segments: 12)"#),
-    ("arc", "2D circular arc of radius r spanning angle.", r#"arc(10mm, 90deg)"#),
-    ("helix", "3D helix around Z, starting at [r, 0, 0].", r#"helix(5mm, 3mm, 2)"#),
-    ("offset_path", "Offset a 2D path sideways by delta (positive = left of travel).", r#"offset_path(path([[0mm, 0mm], [10mm, 0mm]]), 2mm)"#),
-    ("sweep", "Sweep a 2D profile along an open path, optionally twisting and scaling.", r#"sweep(circle(d: 6mm), spline([[0mm, 0mm, 0mm], [10mm, 0mm, 10mm], [20mm, 0mm, 10mm], [30mm, 0mm, 0mm]], segments: 16))"#),
-    ("pipe", "Sweep a circle along a path (d or r).", r#"pipe(helix(8mm, 6mm, 3), d: 2mm)"#),
-    ("loft", "Blend 2D sections along +Z; give the total height h or one level per section with at.", r#"loft([circle(d: 40mm), circle(d: 24mm)], h: 30mm)"#),
-    ("cutter", "Turn a solid into a void tool to be subtracted.", r#"cutter(cylinder(h: 5mm, d: 3mm))"#),
-    ("move", "Translate a solid (by: Vec3) or a profile (by: Vec2).", r#"move(box(10mm), by: [5mm, 0mm, 0mm])"#),
-    ("rotate", "Rotate a solid by three angles about x, y, z (or a profile by one angle).", r#"rotate(box(10mm), by: [0deg, 0deg, 45deg])"#),
-    ("rotate_about", "Rotate a solid by angle about an axis through an optional pivot.", r#"rotate_about(box(10mm), 45deg, [0, 0, 1])"#),
-    ("scale", "Scale a solid or profile by a positive factor or vector.", r#"scale(box(10mm), 2)"#),
-    ("mirror", "Mirror a solid across the plane with the given normal through the origin.", r#"mirror(box(10mm), [1, 0, 0])"#),
-    ("symmetric", "Union of a solid with its mirror image across the x, y or z plane.", r#"symmetric(move(box(5mm), by: [10mm, 0mm, 0mm]), axis: "x")"#),
-    ("to_frame", "Place a solid into a coordinate frame.", r#"to_frame(box(10mm), anchor(box(10mm), "top"))"#),
-    ("bbox", "Bounding box with .min, .max, .size and .center.", r#"bbox(box(10mm))"#),
-    ("anchor", "Named anchor of a solid as a Frame (face or point, e.g. \"top\").", r#"anchor(box(10mm), "top")"#),
-    ("with_anchor", "Add a custom named anchor to a solid.", r#"with_anchor(box(10mm), "tip", frame([0mm, 0mm, 10mm]))"#),
-    ("frame", "Coordinate frame from an origin and optional x and z directions.", r#"frame([0mm, 0mm, 5mm])"#),
-    ("shift", "Move a frame by a vector.", r#"shift(frame([0mm, 0mm, 0mm]), [1mm, 0mm, 0mm])"#),
-    ("attach", "Attach a child solid to a frame of a parent (from selects the child anchor).", r#"attach(box(5mm), anchor(box(10mm), "top"))"#),
-    ("offset", "Grow or shrink a 2D profile by delta; join is miter, bevel or round.", r#"offset(rect([10mm, 10mm]), 1mm, join: "round")"#),
-    ("round2", "Round the corners of a 2D profile with radius r.", r#"round2(rect([10mm, 10mm]), 2mm)"#),
-    ("extrude", "Extrude a profile along +Z by h, optionally with twist and scale.", r#"extrude(rect([10mm, 10mm]), 5mm)"#),
-    ("revolve", "Revolve a profile around the Z axis (default full turn).", r#"revolve(polygon([[0mm, 0mm], [5mm, 0mm], [5mm, 10mm], [0mm, 10mm]]))"#),
-    ("project", "Shadow of a solid on a plane as a 2D profile.", r#"project(box(10mm))"#),
-    ("trim", "Cut a solid with a plane (a Frame, or a normal with an offset).", r#"trim(box(10mm), normal: [0, 0, 1], offset: 5mm)"#),
+    (
+        "union",
+        "Union of a non-empty list of solids or profiles.",
+        r#"union([box(10mm), move(box(10mm), by: [5mm, 0mm, 0mm])])"#,
+    ),
+    (
+        "intersection",
+        "Intersection of a non-empty list of solids or profiles.",
+        r#"intersection([box(10mm), move(box(10mm), by: [5mm, 0mm, 0mm])])"#,
+    ),
+    (
+        "hull",
+        "Convex hull of a non-empty list of solids.",
+        r#"hull([box(5mm), move(box(5mm), by: [10mm, 0mm, 0mm])])"#,
+    ),
+    (
+        "path",
+        "Polyline path from Vec2 or Vec3 points.",
+        r#"path([[0mm, 0mm], [10mm, 0mm], [10mm, 10mm]])"#,
+    ),
+    (
+        "spline",
+        "Smooth Catmull-Rom path through the given points.",
+        r#"spline([[0mm, 0mm], [10mm, 5mm], [20mm, 0mm]], segments: 12)"#,
+    ),
+    (
+        "arc",
+        "2D circular arc of radius r spanning angle.",
+        r#"arc(10mm, 90deg)"#,
+    ),
+    (
+        "helix",
+        "3D helix around Z, starting at [r, 0, 0].",
+        r#"helix(5mm, 3mm, 2)"#,
+    ),
+    (
+        "offset_path",
+        "Offset a 2D path sideways by delta (positive = left of travel).",
+        r#"offset_path(path([[0mm, 0mm], [10mm, 0mm]]), 2mm)"#,
+    ),
+    (
+        "sweep",
+        "Sweep a 2D profile along an open path, optionally twisting and scaling.",
+        r#"sweep(circle(d: 6mm), spline([[0mm, 0mm, 0mm], [10mm, 0mm, 10mm], [20mm, 0mm, 10mm], [30mm, 0mm, 0mm]], segments: 16))"#,
+    ),
+    (
+        "pipe",
+        "Sweep a circle along a path (d or r).",
+        r#"pipe(helix(8mm, 6mm, 3), d: 2mm)"#,
+    ),
+    (
+        "loft",
+        "Blend 2D sections along +Z; give the total height h or one level per section with at.",
+        r#"loft([circle(d: 40mm), circle(d: 24mm)], h: 30mm)"#,
+    ),
+    (
+        "cutter",
+        "Turn a solid into a void tool to be subtracted.",
+        r#"cutter(cylinder(h: 5mm, d: 3mm))"#,
+    ),
+    (
+        "move",
+        "Translate a solid (by: Vec3) or a profile (by: Vec2).",
+        r#"move(box(10mm), by: [5mm, 0mm, 0mm])"#,
+    ),
+    (
+        "rotate",
+        "Rotate a solid by three angles about x, y, z (or a profile by one angle).",
+        r#"rotate(box(10mm), by: [0deg, 0deg, 45deg])"#,
+    ),
+    (
+        "rotate_about",
+        "Rotate a solid by angle about an axis through an optional pivot.",
+        r#"rotate_about(box(10mm), 45deg, [0, 0, 1])"#,
+    ),
+    (
+        "scale",
+        "Scale a solid or profile by a positive factor or vector.",
+        r#"scale(box(10mm), 2)"#,
+    ),
+    (
+        "mirror",
+        "Mirror a solid across the plane with the given normal through the origin.",
+        r#"mirror(box(10mm), [1, 0, 0])"#,
+    ),
+    (
+        "symmetric",
+        "Union of a solid with its mirror image across the x, y or z plane.",
+        r#"symmetric(move(box(5mm), by: [10mm, 0mm, 0mm]), axis: "x")"#,
+    ),
+    (
+        "to_frame",
+        "Place a solid into a coordinate frame.",
+        r#"to_frame(box(10mm), anchor(box(10mm), "top"))"#,
+    ),
+    (
+        "bbox",
+        "Bounding box with .min, .max, .size and .center.",
+        r#"bbox(box(10mm))"#,
+    ),
+    (
+        "anchor",
+        "Named anchor of a solid as a Frame (face or point, e.g. \"top\").",
+        r#"anchor(box(10mm), "top")"#,
+    ),
+    (
+        "with_anchor",
+        "Add a custom named anchor to a solid.",
+        r#"with_anchor(box(10mm), "tip", frame([0mm, 0mm, 10mm]))"#,
+    ),
+    (
+        "frame",
+        "Coordinate frame from an origin and optional x and z directions.",
+        r#"frame([0mm, 0mm, 5mm])"#,
+    ),
+    (
+        "shift",
+        "Move a frame by a vector.",
+        r#"shift(frame([0mm, 0mm, 0mm]), [1mm, 0mm, 0mm])"#,
+    ),
+    (
+        "attach",
+        "Attach a child solid to a frame of a parent (from selects the child anchor).",
+        r#"attach(box(5mm), anchor(box(10mm), "top"))"#,
+    ),
+    (
+        "offset",
+        "Grow or shrink a 2D profile by delta; join is miter, bevel or round.",
+        r#"offset(rect([10mm, 10mm]), 1mm, join: "round")"#,
+    ),
+    (
+        "round2",
+        "Round the corners of a 2D profile with radius r.",
+        r#"round2(rect([10mm, 10mm]), 2mm)"#,
+    ),
+    (
+        "extrude",
+        "Extrude a profile along +Z by h, optionally with twist and scale.",
+        r#"extrude(rect([10mm, 10mm]), 5mm)"#,
+    ),
+    (
+        "revolve",
+        "Revolve a profile around the Z axis (default full turn).",
+        r#"revolve(polygon([[0mm, 0mm], [5mm, 0mm], [5mm, 10mm], [0mm, 10mm]]))"#,
+    ),
+    (
+        "project",
+        "Shadow of a solid on a plane as a 2D profile.",
+        r#"project(box(10mm))"#,
+    ),
+    (
+        "trim",
+        "Cut a solid with a plane (a Frame, or a normal with an offset).",
+        r#"trim(box(10mm), normal: [0, 0, 1], offset: 5mm)"#,
+    ),
     // std::features
-    ("hole", "Cylindrical void tool of diameter d and given depth.", r#"hole(4mm, 10mm)"#),
-    ("slot", "Oblong void tool of width w and length l.", r#"slot(4mm, 10mm, 5mm)"#),
-    ("pocket", "Rectangular or profile-shaped void tool of given depth.", r#"pocket([10mm, 5mm], 2mm)"#),
-    ("counterbore", "Hole with a cylindrical recess for a screw head.", r#"counterbore(3mm, 10mm, 6mm, 3mm)"#),
-    ("countersink", "Hole with a conical recess for a flat screw head.", r#"countersink(3mm, 10mm, 6mm)"#),
-    ("drill", "Subtract a hole from a target at a frame; the hole goes along -z of the frame.", r#"drill(box(20mm), anchor(box(20mm), "top"), 4mm, depth: 5mm)"#),
-    ("cut_at", "Subtract a void cutter from a target at a frame.", r#"cut_at(box(20mm), cutter(cylinder(h: 5mm, d: 4mm)), anchor(box(20mm), "top"))"#),
-    ("standoff", "Cylindrical standoff with an optional screw hole.", r#"standoff(8mm, 6mm, hole_d: 3mm)"#),
-    ("rib", "Stiffening rib along X with optional taper.", r#"rib(20mm, 10mm, 2mm)"#),
-    ("rounded_box", "Box with rounded edges of radius r.", r#"rounded_box([20mm, 10mm, 5mm], 2mm)"#),
-    ("chamfer_box", "Box with chamfered edges of size c.", r#"chamfer_box([20mm, 10mm, 5mm], 1mm)"#),
-    ("hollow", "Hollow out a prismatic solid with the given wall; open selects an open face.", r#"hollow(box(20mm), 2mm, open: "top")"#),
+    (
+        "hole",
+        "Cylindrical void tool of diameter d and given depth.",
+        r#"hole(4mm, 10mm)"#,
+    ),
+    (
+        "slot",
+        "Oblong void tool of width w and length l.",
+        r#"slot(4mm, 10mm, 5mm)"#,
+    ),
+    (
+        "pocket",
+        "Rectangular or profile-shaped void tool of given depth.",
+        r#"pocket([10mm, 5mm], 2mm)"#,
+    ),
+    (
+        "counterbore",
+        "Hole with a cylindrical recess for a screw head.",
+        r#"counterbore(3mm, 10mm, 6mm, 3mm)"#,
+    ),
+    (
+        "countersink",
+        "Hole with a conical recess for a flat screw head.",
+        r#"countersink(3mm, 10mm, 6mm)"#,
+    ),
+    (
+        "drill",
+        "Subtract a hole from a target at a frame; the hole goes along -z of the frame.",
+        r#"drill(box(20mm), anchor(box(20mm), "top"), 4mm, depth: 5mm)"#,
+    ),
+    (
+        "cut_at",
+        "Subtract a void cutter from a target at a frame.",
+        r#"cut_at(box(20mm), cutter(cylinder(h: 5mm, d: 4mm)), anchor(box(20mm), "top"))"#,
+    ),
+    (
+        "standoff",
+        "Cylindrical standoff with an optional screw hole.",
+        r#"standoff(8mm, 6mm, hole_d: 3mm)"#,
+    ),
+    (
+        "rib",
+        "Stiffening rib along X with optional taper.",
+        r#"rib(20mm, 10mm, 2mm)"#,
+    ),
+    (
+        "rounded_box",
+        "Box with rounded edges of radius r.",
+        r#"rounded_box([20mm, 10mm, 5mm], 2mm)"#,
+    ),
+    (
+        "chamfer_box",
+        "Box with chamfered edges of size c.",
+        r#"chamfer_box([20mm, 10mm, 5mm], 1mm)"#,
+    ),
+    (
+        "hollow",
+        "Hollow out a prismatic solid with the given wall; open selects an open face.",
+        r#"hollow(box(20mm), 2mm, open: "top")"#,
+    ),
     // std::pattern
-    ("linear_pattern", "Repeat a solid count times with a step vector.", r#"linear_pattern(cylinder(h: 5mm, d: 3mm), 4, [10mm, 0mm, 0mm])"#),
-    ("grid_pattern", "Repeat a solid on an nx by ny grid with spacing dx, dy.", r#"grid_pattern(cylinder(h: 5mm, d: 3mm), 3, 2, 10mm, 10mm)"#),
-    ("polar_pattern", "Repeat a solid count times around an axis.", r#"polar_pattern(move(cylinder(h: 5mm, d: 3mm), by: [10mm, 0mm, 0mm]), 6)"#),
+    (
+        "linear_pattern",
+        "Repeat a solid count times with a step vector.",
+        r#"linear_pattern(cylinder(h: 5mm, d: 3mm), 4, [10mm, 0mm, 0mm])"#,
+    ),
+    (
+        "grid_pattern",
+        "Repeat a solid on an nx by ny grid with spacing dx, dy.",
+        r#"grid_pattern(cylinder(h: 5mm, d: 3mm), 3, 2, 10mm, 10mm)"#,
+    ),
+    (
+        "polar_pattern",
+        "Repeat a solid count times around an axis.",
+        r#"polar_pattern(move(cylinder(h: 5mm, d: 3mm), by: [10mm, 0mm, 0mm]), 6)"#,
+    ),
     // std::measure
     ("volume", "Volume of a solid.", r#"volume(box(10mm))"#),
-    ("area", "Area of a profile or surface area of a solid.", r#"area(rect([10mm, 10mm]))"#),
-    ("mass", "Mass of a solid from the process density.", r#"mass(box(10mm))"#),
-    ("center_of_mass", "Center of mass of a solid.", r#"center_of_mass(box(10mm))"#),
-    ("min_distance", "Smallest distance between two solids.", r#"min_distance(box(10mm), move(box(10mm), by: [20mm, 0mm, 0mm]))"#),
-    ("overlap_volume", "Volume shared by two solids.", r#"overlap_volume(box(10mm), move(box(10mm), by: [5mm, 0mm, 0mm]))"#),
-    ("no_overlap", "True when two solids do not intersect.", r#"no_overlap(box(10mm), move(box(10mm), by: [20mm, 0mm, 0mm]))"#),
-    ("contains", "True when the outer solid contains the inner one.", r#"contains(box(20mm), box(5mm))"#),
-    ("component_count", "Number of disjoint connected components of a solid.", r#"component_count(box(10mm))"#),
+    (
+        "area",
+        "Area of a profile or surface area of a solid.",
+        r#"area(rect([10mm, 10mm]))"#,
+    ),
+    (
+        "mass",
+        "Mass of a solid from the process density.",
+        r#"mass(box(10mm))"#,
+    ),
+    (
+        "center_of_mass",
+        "Center of mass of a solid.",
+        r#"center_of_mass(box(10mm))"#,
+    ),
+    (
+        "min_distance",
+        "Smallest distance between two solids.",
+        r#"min_distance(box(10mm), move(box(10mm), by: [20mm, 0mm, 0mm]))"#,
+    ),
+    (
+        "overlap_volume",
+        "Volume shared by two solids.",
+        r#"overlap_volume(box(10mm), move(box(10mm), by: [5mm, 0mm, 0mm]))"#,
+    ),
+    (
+        "no_overlap",
+        "True when two solids do not intersect.",
+        r#"no_overlap(box(10mm), move(box(10mm), by: [20mm, 0mm, 0mm]))"#,
+    ),
+    (
+        "contains",
+        "True when the outer solid contains the inner one.",
+        r#"contains(box(20mm), box(5mm))"#,
+    ),
+    (
+        "component_count",
+        "Number of disjoint connected components of a solid.",
+        r#"component_count(box(10mm))"#,
+    ),
     // std::tolerance
-    ("tol", "Dimension with tolerance: tol(nominal, plus, minus) or tol(nominal, pm:).", r#"tol(10mm, 0.1mm, 0.1mm)"#),
-    ("fit_gap", "Clearance gap of a named fit (none, press, snug, slide, loose, free).", r#"fit_gap("slide")"#),
-    ("hole_comp", "Hole compensation of the current process.", r#"hole_comp()"#),
-    ("process_capability", "Process capability of the current process.", r#"process_capability()"#),
-    ("in_tol", "True when a value lies within the tolerance of a Dim.", r#"in_tol(10mm, tol(10mm, pm: 0.1mm))"#),
-    ("target", "Target value of a Dim as a Length.", r#"target(tol(10mm, pm: 0.1mm))"#),
+    (
+        "tol",
+        "Dimension with tolerance: tol(nominal, plus, minus) or tol(nominal, pm:).",
+        r#"tol(10mm, 0.1mm, 0.1mm)"#,
+    ),
+    (
+        "fit_gap",
+        "Clearance gap of a named fit (none, press, snug, slide, loose, free).",
+        r#"fit_gap("slide")"#,
+    ),
+    (
+        "hole_comp",
+        "Hole compensation of the current process.",
+        r#"hole_comp()"#,
+    ),
+    (
+        "process_capability",
+        "Process capability of the current process.",
+        r#"process_capability()"#,
+    ),
+    (
+        "in_tol",
+        "True when a value lies within the tolerance of a Dim.",
+        r#"in_tol(10mm, tol(10mm, pm: 0.1mm))"#,
+    ),
+    (
+        "target",
+        "Target value of a Dim as a Length.",
+        r#"target(tol(10mm, pm: 0.1mm))"#,
+    ),
     // std::fasteners (needs `use std::fasteners::*;`)
-    ("fastener", "Dimensions of a metric fastener as a record (.d, .tap_d, ...).", r#"fastener("M3")"#),
-    ("screw_hole", "Screw clearance hole, optionally with a counterbore or countersink head.", r#"screw_hole("M3", depth: 5mm)"#),
-    ("nut_trap", "Hexagonal pocket that holds a nut.", r#"nut_trap("M3")"#),
-    ("heat_insert_hole", "Hole sized for a heat-set insert.", r#"heat_insert_hole("M3")"#),
+    (
+        "fastener",
+        "Dimensions of a metric fastener as a record (.d, .tap_d, ...).",
+        r#"fastener("M3")"#,
+    ),
+    (
+        "screw_hole",
+        "Screw clearance hole, optionally with a counterbore or countersink head.",
+        r#"screw_hole("M3", depth: 5mm)"#,
+    ),
+    (
+        "nut_trap",
+        "Hexagonal pocket that holds a nut.",
+        r#"nut_trap("M3")"#,
+    ),
+    (
+        "heat_insert_hole",
+        "Hole sized for a heat-set insert.",
+        r#"heat_insert_hole("M3")"#,
+    ),
     // std::enclosure (needs `use std::enclosure::*;`)
-    ("box_with_lid", "Enclosure with lid; returns a record with .base, .lid and .lid_closed.", r#"box_with_lid(inner: [60mm, 40mm, 20mm])"#),
+    (
+        "box_with_lid",
+        "Enclosure with lid; returns a record with .base, .lid and .lid_closed.",
+        r#"box_with_lid(inner: [60mm, 40mm, 20mm])"#,
+    ),
 ];
 
 #[cfg(test)]
@@ -396,7 +814,11 @@ mod tests {
         assert!(json.starts_with("{\"builtins\":["));
         let md = registry_markdown(None).unwrap();
         for sig in REGISTRY {
-            assert!(json.contains(&format!("\"name\":\"{}\"", sig.name)), "{}", sig.name);
+            assert!(
+                json.contains(&format!("\"name\":\"{}\"", sig.name)),
+                "{}",
+                sig.name
+            );
             assert!(md.contains(&format!("### {}\n", sig.name)), "{}", sig.name);
         }
     }

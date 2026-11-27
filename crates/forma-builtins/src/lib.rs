@@ -94,7 +94,7 @@ const fn m(name: &'static str, module: &'static str, ret: Kind, params: &'static
     }
 }
 
-/// Gruppi Â«esattamente uno diÂ»: il runtime rifiuta sia nessuno sia piu' di uno.
+/// Gruppi «esattamente uno di»: il runtime rifiuta sia nessuno sia piu' di uno.
 /// Il parametro posizionale del gruppo (se c'e') e' il primo elencato.
 pub static ONE_OF: &[(&str, &[&str])] = &[
     ("cylinder", &["d", "r"]),
@@ -127,7 +127,7 @@ pub static OVERLOADS: &[(&str, &str)] = &[
     ("ellipse", "size Vec2 (dimensioni totali) | rx, ry (raggi)"),
 ];
 
-/// Gruppo Â«uno diÂ» di una funzione, se esiste.
+/// Gruppo «uno di» di una funzione, se esiste.
 pub fn one_of(name: &str) -> Option<&'static [&'static str]> {
     ONE_OF.iter().find(|(n, _)| *n == name).map(|(_, g)| *g)
 }
@@ -455,6 +455,7 @@ pub static ALT_SIGS: &[Sig] = &[
             Param::named("segments", Int, "auto"),
         ],
     ),
+    m("area", "std::measure", Any, &[Param::req("s", Shape2, 0)]),
 ];
 
 /// Tutte le firme di un nome: quella di `REGISTRY` e le alternative.
@@ -565,8 +566,8 @@ pub static REGISTRY: &[Sig] = &[
         List,
         &[
             Param::req("start", Any, 0),
-            Param::req("stop", Any, 1),
-            Param::req("step", Any, 2),
+            Param::opt("stop", Any, 1, "(one arg: stop)"),
+            Param::opt("step", Any, 2, "1"),
         ],
     ),
     m(
@@ -1185,7 +1186,7 @@ pub static REGISTRY: &[Sig] = &[
     ),
     // std::measure
     m("volume", "std::measure", Any, &[Param::req("s", Solid, 0)]),
-    m("area", "std::measure", Any, &[Param::req("s", Any, 0)]),
+    m("area", "std::measure", Any, &[Param::req("s", Solid, 0)]),
     m("mass", "std::measure", Any, &[Param::req("s", Solid, 0)]),
     m(
         "center_of_mass",

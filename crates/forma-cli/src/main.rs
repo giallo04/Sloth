@@ -657,7 +657,9 @@ fn cmd_docs(args: &[String]) -> ExitCode {
     let out = match format.as_str() {
         "md" => forma_builtins::docs::registry_markdown(topic.as_deref()),
         "json" => forma_builtins::docs::registry_json(topic.as_deref()),
-        other => Err(format!("unknown format `{other}` (expected `md` or `json`)")),
+        other => Err(format!(
+            "unknown format `{other}` (expected `md` or `json`)"
+        )),
     };
     match out {
         Ok(s) => {

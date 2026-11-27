@@ -170,7 +170,7 @@ Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, ge
 ### Matematica, liste, vettori
 
 - **Matematica:** `abs sign min max clamp sqrt pow sin cos tan asin acos atan atan2 floor ceil round round_to lerp`, costanti `PI`, `TAU`. Avvertenze: `floor`, `ceil`, `round` perdono l'unità (`floor(2.5mm)` dà `2`); `min`/`max` non controllano che `a` e `b` abbiano la stessa dimensione; `pow(x, n)` richiede `n` intero; `sin`/`cos`/`tan` leggono un numero grezzo.
-- **Liste:** `range(start, stop, step)` (**tutti e tre obbligatori**), `linspace`, `len`, `sum`, `reverse`, `slice(l, from, to)` (nomi dei parametri dal registro) (indici fuori intervallo → `E5110`). **Altro:** `str`, `rand(seed, indice)` (deterministico, in [0, 1)).
+- **Liste:** `range(stop)`, `range(start, stop)`, `range(start, stop, step)` (`start = 0` e `step = 1` di default solo senza unita' ; con unita' `step` e' obbligatorio, `E5120`), `linspace`, `len`, `sum`, `reverse`, `slice(l, from, to)` (nomi dei parametri dal registro) (indici fuori intervallo → `E5110`). **Altro:** `str`, `rand(seed, indice)` (deterministico, in [0, 1)).
 - **Vettori:** `vec2 vec3 dot cross norm normalize distance angle_between`. `dot` dà il prodotto delle dimensioni (due `Vec3<Length>` → `Area`), `norm` e `distance` la dimensione del vettore (`Length`), `normalize` è adimensionale. `vec2`/`vec3` con soli numeri puri danno vettori adimensionali. `cross` dà sempre `Vec3<Length>`, qualunque sia l'ingresso.
 - **Campi:** `Vec2`/`Vec3` hanno `.x`, `.y` (e `.z`) con la dimensione del vettore.
 

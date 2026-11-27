@@ -1195,3 +1195,91 @@ fn m36_move_rotate_ellipse_overloads_are_typed() {
         );
     }
 }
+
+fn m36_has_error(codes: &[String]) -> bool {
+    codes.iter().any(|c| c.starts_with('E') || c.contains("-E"))
+}
+
+fn m36_expr_codes(expr: &str) -> Vec<String> {
+    m36_codes(
+        "m36_expr.forma",
+        &format!("forma 1.2;\npart P() {{ let v = {expr}; box([2mm, 2mm, 2mm]) }}\n"),
+    )
+}
+
+#[test]
+fn m36_range_defaults_for_unitless_values() {
+    for src in ["range(5)", "range(2, 5)", "range(0, 6, 2)"] {
+        let codes = m36_expr_codes(src);
+        assert!(!m36_has_error(&codes), "{src}: {codes:?}");
+    }
+}
+
+#[test]
+fn m36_range_with_unit_needs_step_e5120() {
+    let codes = m36_expr_codes("range(5mm)");
+    assert!(codes.iter().any(|c| c.contains("E5120")), "{codes:?}");
+    let ok = m36_expr_codes("range(0mm, 5mm, 1mm)");
+    assert!(!m36_has_error(&ok), "{ok:?}");
+}
+
+#[test]
+fn m36_min_max_clamp_dimension_mismatch_is_e4001() {
+    for src in ["min(5mm, 2deg)", "max(5mm, 2deg)", "clamp(5mm, 0deg, 10mm)"] {
+        let codes = m36_expr_codes(src);
+        assert!(
+            codes.iter().any(|c| c.contains("E4001")),
+            "{src}: {codes:?}"
+        );
+    }
+}
+
+#[test]
+fn m36_min_max_clamp_accept_same_dimension_and_bare_zero() {
+    for src in ["min(5mm, 2mm)", "max(0, 5mm)", "clamp(12mm, 0mm, 10mm)"] {
+        let codes = m36_expr_codes(src);
+        assert!(!m36_has_error(&codes), "{src}: {codes:?}");
+    }
+}
+
+#[test]
+fn m36_trig_requires_angle() {
+    let bad = m36_expr_codes("sin(2)");
+    assert!(
+        bad.iter()
+            .any(|c| c.contains("E4012") || c.contains("E4010")),
+        "{bad:?}"
+    );
+    for src in ["sin(30deg)", "cos(60deg)", "tan(45deg)", "sin(0)"] {
+        let codes = m36_expr_codes(src);
+        assert!(!m36_has_error(&codes), "{src}: {codes:?}");
+    }
+}
+
+#[test]
+fn m36_area_overloads_accept_solid_and_shape2() {
+    for src in ["area(rect([10mm, 10mm]))", "area(box([2mm, 2mm, 2mm]))"] {
+        let codes = m36_expr_codes(src);
+        assert!(!m36_has_error(&codes), "{src}: {codes:?}");
+    }
+    let bad = m36_expr_codes("area(5)");
+    assert!(bad.iter().any(|c| c.contains("E4010")), "{bad:?}");
+}
+
+#[test]
+fn m36_one_of_group_is_enforced_for_every_member() {
+    // test di fumo: nessun nome sconosciuto (E5311) e l'errore e' E5313
+    for call in ["sphere", "capsule", "circle", "ngon"] {
+        for args in ["d: 4mm, r: 2mm", ""] {
+            let codes = m36_expr_codes(&format!("{call}({args})"));
+            assert!(
+                codes.iter().any(|c| c.contains("E5313")),
+                "{call}({args}): {codes:?}"
+            );
+            assert!(
+                !codes.iter().any(|c| c.contains("E5311")),
+                "{call}({args}): {codes:?}"
+            );
+        }
+    }
+}

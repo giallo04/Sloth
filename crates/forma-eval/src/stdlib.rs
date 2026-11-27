@@ -1552,28 +1552,25 @@ fn call_builtin_inner(
         "floor" => Ok(Value::Int(req_f64(args, 0, "x")?.floor() as i64)),
         "ceil" => Ok(Value::Int(req_f64(args, 0, "x")?.ceil() as i64)),
         "round" => Ok(Value::Int(req_f64(args, 0, "x")?.round() as i64)),
-        "min" => {
+        "min" | "max" => {
             let a = get_arg(args, 0, "a").ok_or("missing `a`")?;
             let b = get_arg(args, 1, "b").ok_or("missing `b`")?;
+            let dim = crate::core_fns::common_dim(a, b, name)?;
+            let x = a.as_f64().ok_or("bad `a`")?;
+            let y = b.as_f64().ok_or("bad `b`")?;
             Ok(Value::from_dim(
-                a.as_f64()
-                    .ok_or("bad `a`")?
-                    .min(b.as_f64().ok_or("bad `b`")?),
-                a.as_dim().unwrap_or(Dim::NUM),
-            ))
-        }
-        "max" => {
-            let a = get_arg(args, 0, "a").ok_or("missing `a`")?;
-            let b = get_arg(args, 1, "b").ok_or("missing `b`")?;
-            Ok(Value::from_dim(
-                a.as_f64()
-                    .ok_or("bad `a`")?
-                    .max(b.as_f64().ok_or("bad `b`")?),
-                a.as_dim().unwrap_or(Dim::NUM),
+                if name == "min" { x.min(y) } else { x.max(y) },
+                dim,
             ))
         }
         "clamp" => {
             let x = get_arg(args, 0, "x").ok_or("missing `x`")?;
+            let lo_v = get_arg(args, 1, "lo").ok_or("missing `lo`")?;
+            let hi_v = get_arg(args, 2, "hi").ok_or("missing `hi`")?;
+            let d_lo = crate::core_fns::common_dim(x, lo_v, "clamp")?;
+            let d_hi = crate::core_fns::common_dim(x, hi_v, "clamp")?;
+            crate::core_fns::common_dim(lo_v, hi_v, "clamp")?;
+            let dim = if d_lo.is_num() { d_hi } else { d_lo };
             let lo = req_f64(args, 1, "lo")?;
             let hi = req_f64(args, 2, "hi")?;
             if lo > hi {
@@ -1581,7 +1578,7 @@ fn call_builtin_inner(
             }
             Ok(Value::from_dim(
                 x.as_f64().ok_or("bad `x`")?.clamp(lo, hi),
-                x.as_dim().unwrap_or(Dim::NUM),
+                dim,
             ))
         }
         "len" => match get_arg(args, 0, "x").ok_or("missing `x`")? {

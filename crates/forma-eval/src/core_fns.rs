@@ -130,6 +130,25 @@ fn round_to(args: &[EvalArg]) -> Result<Value, String> {
     Ok(Value::from_dim((x / s).round() * s, d))
 }
 
+/// Dimensione comune di due valori (`min`/`max`/`clamp`): lo zero senza unita' vale per ogni dimensione.
+pub(crate) fn common_dim(a: &Value, b: &Value, fname: &str) -> Result<Dim, String> {
+    let da = a.as_dim().unwrap_or(Dim::NUM);
+    let db = b.as_dim().unwrap_or(Dim::NUM);
+    if da == db {
+        return Ok(da);
+    }
+    if da.is_num() && a.as_f64() == Some(0.0) {
+        return Ok(db);
+    }
+    if db.is_num() && b.as_f64() == Some(0.0) {
+        return Ok(da);
+    }
+    Err(coded(
+        "E4001",
+        format!("`{fname}` needs arguments with the same dimension ({da} vs {db})"),
+    ))
+}
+
 fn lerp(args: &[EvalArg]) -> Result<Value, String> {
     let (a, da) = num(args, 0, "a")?;
     let (b, db) = num(args, 1, "b")?;
@@ -144,11 +163,29 @@ fn lerp(args: &[EvalArg]) -> Result<Value, String> {
 // ---------- liste ----------
 
 fn range(args: &[EvalArg]) -> Result<Value, String> {
-    let (a, da) = num(args, 0, "start")?;
-    let (b, db) = num(args, 1, "stop")?;
-    let (s, ds) = num(args, 2, "step")?;
-    same_dim(da, db, "range")?;
-    same_dim(da, ds, "range")?;
+    // `range(stop)` e `range(start, stop)`: start = 0 e step = 1 solo senza unita'.
+    let (first, da) = num(args, 0, "start")?;
+    let stop_given = get_arg(args, 1, "stop").is_some();
+    let step_given = get_arg(args, 2, "step").is_some();
+    let (a, b) = if stop_given {
+        let (b, db) = num(args, 1, "stop")?;
+        same_dim(da, db, "range")?;
+        (first, b)
+    } else {
+        (0.0, first)
+    };
+    let s = if step_given {
+        let (s, ds) = num(args, 2, "step")?;
+        same_dim(da, ds, "range")?;
+        s
+    } else if da.is_num() {
+        1.0
+    } else {
+        return Err(coded(
+            "E5120",
+            "`range` needs an explicit `step` for values with a unit",
+        ));
+    };
     if s == 0.0 {
         return Err(coded("E5120", "`range` step must not be zero"));
     }
@@ -164,7 +201,9 @@ fn range(args: &[EvalArg]) -> Result<Value, String> {
         return Err(coded("E5120", "`range` produces too many elements"));
     }
     let n = n_f as usize; // n_f <= 0 satura a 0
-    let all_int = is_int(args, 0, "start") && is_int(args, 1, "stop") && is_int(args, 2, "step");
+    let all_int = is_int(args, 0, "start")
+        && (!stop_given || is_int(args, 1, "stop"))
+        && (!step_given || is_int(args, 2, "step"));
     let items = (0..n)
         .map(|i| {
             let v = a + i as f64 * s;
@@ -305,7 +344,7 @@ fn rand(args: &[EvalArg]) -> Result<Value, String> {
 // ---------- vettori ----------
 // Value::Vec2/Vec3 portano la dimensione: dot = prodotto delle dimensioni,\n// norm/distance = dimensione del vettore, normalize = adimensionale.
 
-/// Dimensione di un argomento vettoriale (`NUM` se non Ã¨ un vettore).
+/// Dimensione di un argomento vettoriale (`NUM` se non è un vettore).
 fn arg_vec_dim(args: &[EvalArg], pos: usize, name: &str) -> Dim {
     get_arg(args, pos, name)
         .and_then(Value::vec_dim)

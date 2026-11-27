@@ -121,6 +121,10 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 
 - `E9900` separato: resta "non chiusa" (con suggerimento `--kernel manifold`); la mesh chiusa ma capovolta ora emette `E9901` (`forma-core/src/lib.rs`), registrato nel catalogo con `help`.
 - Test end-to-end di `E9901` ancora da scrivere: `polyhedron` raddrizza l'input invertito, quindi serve un sorgente che produca davvero una mesh capovolta (candidato: `mirror` su un solido, da verificare con `forma build`).
+## Lavori del 27/11/2026 (E9901 verificato, test typeck M-27)
+
+- `E9901` (mesh chiusa ma capovolta): **irraggiungibile da sorgente oggi**. Verificato il 27/11 con `mirror(box(...), [1, 0, 0])`: exit 0, volume +1000 mm3, nessun diagnostico. Coperto dai test unitari del kernel (`orientation.rs`); da riprovare con M-26 (`mesh`) e M-30 (campi). Sostituisce la nota "test end-to-end da scrivere" della quinta tranche.
+- Test del typeck in `p0_pipeline.rs` (prefisso `m27_`): `dot` -> `Area`, `norm` -> `Length`, `Length / Length` -> `Num`, `vec3(1, 2, 3)` rifiutato dove serve `Vec3<Length>`, `Vec3<Length> * Length` -> `Vec3<Area>` (e non `Vec3<Length>`). Chiudono il residuo (c) di M-27 per la fase 2c.
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.

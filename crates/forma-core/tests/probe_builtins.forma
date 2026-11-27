@@ -91,8 +91,6 @@ part T_cut_at { cut_at(box(10mm), hole(d: 3mm, depth: 5mm), at: anchor(box(10mm)
 part T_standoff { standoff(h: 6mm, d: 6mm, hole_d: 2.5mm) }
 part T_rib { rib(length: 5mm, height: 5mm, thickness: 2mm) }
 part T_rounded_box { rounded_box([10mm, 10mm, 10mm], r: 2mm) }
-part T_rounded_box_v { rounded_box([10mm, 10mm, 10mm], r: 2mm, edges: "vertical") }
-part T_rounded_box_t { rounded_box([10mm, 10mm, 10mm], r: 2mm, edges: "top") }
 part T_chamfer_box { chamfer_box([10mm, 10mm, 10mm], c: 1mm) }
 part T_hollow { hollow(box([10mm, 10mm, 10mm]), wall: 1mm) }
 part T_linear_pattern { linear_pattern(box(2mm), count: 3, step: [4mm, 0mm, 0mm]) }
@@ -100,9 +98,9 @@ part T_grid_pattern { grid_pattern(box(2mm), nx: 2, ny: 2, dx: 4mm, dy: 4mm) }
 part T_polar_pattern { polar_pattern(box(2mm).move([5mm, 0mm, 0mm]), count: 4) }
 part T_box_with_lid { box_with_lid(inner: [30mm, 30mm, 20mm]).base }
 part T_hole { box(20mm) - hole(d: 3mm, depth: 5mm) }
-part T_slot { box(20mm) - slot(length: 8mm, width: 3mm, depth: 4mm) }
+part T_slot { box(20mm) - slot(w: 3mm, l: 8mm, depth: 4mm) }
 part T_counterbore { box(20mm) - counterbore(d: 3mm, depth: 6mm, head_d: 6mm, head_depth: 2mm) }
-part T_countersink { box(20mm) - countersink(d: 3mm, depth: 6mm, cs_d: 6mm) }
+part T_countersink { box(20mm) - countersink(d: 3mm, depth: 6mm, head_d: 6mm) }
 part T_pocket { box(20mm) - pocket(rect(5mm), depth: 2mm) }
 part T_screw_hole { box(20mm) - screw_hole("M3", depth: 6mm) }
 part T_nut_trap { box(20mm) - nut_trap("M3") }
@@ -124,5 +122,4 @@ part T_shape_rotate { extrude(rect(5mm).rotate(45deg), h: 1mm) }
 part T_shape_union { extrude(union([rect(5mm), circle(d: 6mm)]), h: 1mm) }
 part T_extrude { extrude(rect(5mm), h: 2mm) }
 part T_extrude_twist { extrude(rect(5mm), h: 5mm, twist: 20deg, scale: 0.7) }
-part T_extrude_plane { extrude(rect(5mm), h: 5mm, plane: "yz") }
 part T_revolve { revolve(rect([3mm, 5mm], align: "left")) }

@@ -561,3 +561,101 @@ part T { box(size: 10mm, align: "center") }
     assert_eq!(code, 0, "{diags:?}");
     assert!(!diags.iter().any(|(c, _)| c.contains("E531")), "{diags:?}");
 }
+
+// ---------------------------------------------------------------------------
+// M-27 fase 2c: dimensione propagata nel typeck (vettori, dot/norm, Qty / Qty)
+// ---------------------------------------------------------------------------
+
+fn typeck_errors(name: &str, src: &str) -> Vec<String> {
+    let out = check_source(name, src, false, false);
+    out.report
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .map(|d| format!("{}: {}", d.code, d.message))
+        .collect()
+}
+
+#[test]
+fn m27_dot_of_length_vectors_is_area() {
+    let src = r#"
+forma 1.2;
+part P() {
+    let a = [1mm, 2mm, 3mm];
+    let b = [4mm, 5mm, 6mm];
+    let d: Area = dot(a, b);
+    box([10mm, 10mm, 10mm])
+}
+"#;
+    let errs = typeck_errors("dot_area.forma", src);
+    assert!(errs.is_empty(), "{errs:?}");
+}
+
+#[test]
+fn m27_norm_of_length_vector_is_length() {
+    let src = r#"
+forma 1.2;
+part P() {
+    let n: Length = norm([3mm, 4mm, 0mm]);
+    box([n, 10mm, 10mm])
+}
+"#;
+    let errs = typeck_errors("norm_length.forma", src);
+    assert!(errs.is_empty(), "{errs:?}");
+}
+
+#[test]
+fn m27_length_over_length_is_num() {
+    let src = r#"
+forma 1.2;
+part P() {
+    let r: Num = 10mm / 5mm;
+    let w: Length = 2mm * r;
+    box([w, 10mm, 10mm])
+}
+"#;
+    let errs = typeck_errors("len_over_len.forma", src);
+    assert!(errs.is_empty(), "{errs:?}");
+}
+
+#[test]
+fn m27_vec3_of_bare_numbers_is_not_a_length_vector() {
+    let src = r#"
+forma 1.2;
+part P() {
+    let v: Vec3<Length> = vec3(1, 2, 3);
+    box([10mm, 10mm, 10mm])
+}
+"#;
+    let errs = typeck_errors("vec3_bare.forma", src);
+    assert!(
+        !errs.is_empty(),
+        "vec3(1, 2, 3) must not type as Vec3<Length>"
+    );
+}
+
+#[test]
+fn m27_vec3_length_times_length_is_vec3_area() {
+    let ok = r#"
+forma 1.2;
+part P() {
+    let v: Vec3<Area> = [1mm, 2mm, 3mm] * 2mm;
+    box([10mm, 10mm, 10mm])
+}
+"#;
+    let errs = typeck_errors("vec_times_len_ok.forma", ok);
+    assert!(errs.is_empty(), "{errs:?}");
+
+    let bad = r#"
+forma 1.2;
+part P() {
+    let v: Vec3<Length> = [1mm, 2mm, 3mm] * 2mm;
+    box([10mm, 10mm, 10mm])
+}
+"#;
+    let errs = typeck_errors("vec_times_len_bad.forma", bad);
+    assert!(
+        !errs.is_empty(),
+        "Vec3<Length> * Length is not Vec3<Length>"
+    );
+}

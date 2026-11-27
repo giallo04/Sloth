@@ -56,8 +56,8 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 | `cargo fmt --all --check` | OK (dopo M-27 fase 2c) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | OK (dopo M-27 fase 2c; `vec_value` rimossa) |
 | `cargo test --workspace --no-fail-fast` | **OK: tutti i test passano** dopo M-27 fase 2c. Per crate: `forma-analysis` 11, `forma-core` 4 unit + 12 `p0_pipeline` (2 della sonda ignorati), `forma-diag` 11, `forma-eval` 26, `forma-geom2` 28, `forma-ir` 1 + 5, `forma-kernel` 24 (1 ignorato) + 3 `orientation` + 2 `revolve_sign`, `forma-kernel-manifold` 9, `forma-syntax` 20, `forma-units` 6. **`forma-typeck` ha 0 test propri** |
-| `cargo test --workspace --features manifold` | da eseguire |
-| `cargo deny check` | da eseguire (`deny.toml` ha solo `licenses` e `bans`; `advisories` e `sources` usano i default) |
+| `cargo test --workspace --features manifold` | **OK** (27/11, dopo wasmtime 51) |
+| `cargo deny check` | **OK** (27/11): advisories, bans, licenses, sources |
 | `forma check` su `arduino_enclosure.forma` e `control_box_kit.forma` | exit 0 su entrambi: il typeck con `vec2`/`vec3` ora `Vec<Num>` non rompe gli esempi |
 | `forma build control_box_kit.forma --kernel fallback` | **exit 1**: due `FRM-E9900` «not a closed 2-manifold» su `Base` (12479 triangoli, 41 boundary edge) e `Pinion` (7770 triangoli, 128 boundary edge), entrambi con 0 non-manifold edge (ramo «non chiusa», non «capovolta»); `Lid` solo `W9900` (9 boundary edge) |
 | `forma build control_box_kit.forma --kernel manifold` | **exit 0**: nessun `E9900` né `W9900`; restano avvisi `P0002` su `Base` e `P0004` su `Lid` |
@@ -383,3 +383,13 @@ M-35 (esempi + determinismo cross-OS e fallback vs manifold), M-22 sulla stdlib 
   - `UNIMPLEMENTED` e' vuota; sonda `probe_has_no_unimplemented_builtins` abilitata. Test end-to-end in `forma-core/tests/mesh_import.rs`.
 - **Limiti noti:** `mesh` non ripara mesh aperte; i triangoli degeneri scartati non generano ancora un avviso; `E9901` resta da riprovare con una mesh importata; il ramo `None =>` di `call_builtin` (`E9910`) non e' piu' raggiungibile da codice valido e va coperto con un test diretto.
 - **Metodo:** negli script PowerShell non usare nomi di funzione che coincidono con alias (`R`, `rd`, `sc`...): `rd` ha cancellato un file.
+
+## Lavori del 27/11/2026 (CI, supply chain, wasmtime)
+
+- **Toolchain fissata:** `rust-toolchain.toml` e CI usano `1.100.0` (prima `stable`, che cambiava i lint clippy senza preavviso). Quando si alza la versione, farlo in un commit dedicato.
+- **CI (`ci.yml`):** tre job separati: `check` (fmt, clippy, test), `manifold` (test con feature + build di `control_box_kit.forma` con `--kernel manifold`, unico modo affidabile) e `deny`. La feature si attiva con `--features forma-core/manifold`: `forma-cli` non la espone.
+- **`deny.toml`:** sezioni `advisories` (con `yanked = "deny"`, nessun `ignore`) e `sources` (solo crates.io); licenza `Zlib` ammessa (`foldhash`, dipendenza di wasmtime 51).
+- **wasmtime 17 -> 51:** 28 advisory chiusi (alcuni su Cranelift). `wasm.rs` non ha richiesto modifiche di API; feature `cranelift`, `runtime`, `std`. **Non regressione verificata:** gli STL di `arduino_enclosure` (2) e `control_box_kit` (4) con Manifold sono identici byte per byte prima e dopo.
+- **Test diretto sul ramo `E9910`** di `call_builtin` (`unknown_builtin_name_returns_e9910`), ora che `UNIMPLEMENTED` e' vuota.
+- **Residui:** il job `manifold` di CI non e' ancora stato eseguito su GitHub (solo i comandi in locale); mojibake nei commenti di `wasm.rs` (la ricodifica automatica non si applica); `MSRV` del workspace (`rust-version = "1.85"`) da rivedere dopo wasmtime 51; ancora aperti: job CI per la sonda, estensione di `sync_test` al typeck, fuzz del lexer (M-02).
+- **Licenza (da decidere prima di qualsiasi distribuzione):** il workspace dichiara `Apache-2.0`; il README ha segnaposto (`OWNER`, `DA_DEFINIRE`). Verificare a mano licenza e `NOTICE` di Manifold (il `.wasm` non passa per `cargo deny`).

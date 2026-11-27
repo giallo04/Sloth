@@ -88,6 +88,7 @@ pub fn unsupported_error(op: &IrOp) -> KernelError {
         IrOp::Difference2 { .. } => KernelError::NotSolid("difference2"),
         IrOp::Offset2 { .. } => KernelError::NotSolid("offset2"),
         IrOp::Transform2 { .. } => KernelError::NotSolid("transform2"),
+        IrOp::Path { .. } => KernelError::NotSolid("path"),
         _ => KernelError::UnsupportedOp(unsupported_name(op).unwrap_or("unknown")),
     }
 }

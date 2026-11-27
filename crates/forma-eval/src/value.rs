@@ -209,6 +209,7 @@ pub enum Value {
     Bool(bool),
     Str(String),
     Shape2(NodeId),
+    Path(NodeId),
     Solid(SolidVal),
     Frame(FrameVal),
     BBox(BBoxVal),
@@ -375,6 +376,7 @@ impl fmt::Display for Value {
             Value::Bool(b) => write!(f, "{b}"),
             Value::Str(s) => write!(f, "{s}"),
             Value::Shape2(n) => write!(f, "Shape2(#{})", n.0),
+            Value::Path(n) => write!(f, "Path(#{})", n.0),
             Value::Solid(s) => write!(f, "Solid(#{}, {:?})", s.node.0, s.role),
             Value::Frame(fr) => write!(f, "Frame({:?})", fr.origin),
             Value::BBox(b) => write!(

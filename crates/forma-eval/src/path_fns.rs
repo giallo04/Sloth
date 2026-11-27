@@ -1,0 +1,518 @@
+#![allow(unused_imports)]
+//! M-28: curve e percorsi (`Value::Path`, nodo IR `Path`).
+//!
+//! Un percorso e' una polilinea campionata (mm; z = 0 per i 2D), foglia dell'IR: l'hash vede
+//! solo i punti. `spline`, `arc` e `helix` si campionano qui; a parte sin/cos di `arc` e
+//! `helix` (come le primitive) si usano solo + - * / e sqrt.
+
+use crate::stdlib::{EvalArg, EvalContext, auto_segments, get_arg, req_f64};
+use crate::value::{SolidVal, Value};
+use forma_geom2::Region;
+use forma_ir::{IrOp, NodeId};
+use std::f64::consts::{PI, TAU};
+
+type Pt = [f64; 3];
+
+const MAX_POINTS: usize = 1_000_000;
+
+fn arg<'a>(args: &'a [EvalArg], pos: usize, name: &str) -> Option<&'a Value> {
+    crate::stdlib::get_arg(args, pos, name)
+}
+
+fn read_points(v: &Value, who: &str) -> Result<(u8, Vec<Pt>), String> {
+    let Value::List(items) = v else {
+        return Err(format!("E4010: `{who}` expects a list of points"));
+    };
+    if items.len() > MAX_POINTS {
+        return Err(format!(
+            "E5310: `{who}` has too many points (max {MAX_POINTS})"
+        ));
+    }
+    let mut dim: Option<u8> = None;
+    let mut pts: Vec<Pt> = Vec::with_capacity(items.len());
+    for it in items {
+        let (d, p) = if let Some(p) = it.as_vec3() {
+            (3u8, p)
+        } else if let Some(p) = it.as_vec2() {
+            (2u8, [p[0], p[1], 0.0])
+        } else {
+            return Err(format!(
+                "E4010: `{who}` elements must be `Vec2<Length>` or `Vec3<Length>`"
+            ));
+        };
+        let unit_ok = match it.vec_dim() {
+            Some(x) if x == forma_units::Dim::LENGTH => true,
+            Some(x) if x == forma_units::Dim::NUM => p.iter().all(|c| *c == 0.0),
+            _ => false,
+        };
+        if !unit_ok {
+            return Err(format!(
+                "E4012: `{who}` points need length units (e.g. `[1mm, 2mm]`)"
+            ));
+        }
+        if !p.iter().all(|c| c.is_finite()) {
+            return Err(format!("E5310: `{who}` points must be finite"));
+        }
+        match dim {
+            None => dim = Some(d),
+            Some(prev) if prev != d => {
+                return Err(format!(
+                    "E4001: `{who}` mixes 2D and 3D points in the same list"
+                ));
+            }
+            _ => {}
+        }
+        pts.push(p);
+    }
+    Ok((dim.unwrap_or(2), pts))
+}
+
+fn check_polyline(who: &str, pts: &[Pt], closed: bool) -> Result<(), String> {
+    let min = if closed { 3 } else { 2 };
+    if pts.len() < min {
+        return Err(format!(
+            "E5310: `{who}` needs at least {min} points{}",
+            if closed { " when closed" } else { "" }
+        ));
+    }
+    let n = pts.len();
+    let last = if closed { n } else { n - 1 };
+    for i in 0..last {
+        let (a, b) = (pts[i], pts[(i + 1) % n]);
+        let d2 = (b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2);
+        if d2 < 1e-18 {
+            return Err(format!(
+                "E5310: `{who}` has coincident consecutive points (index {i})"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn make_path(
+    ctx: &mut EvalContext<'_>,
+    who: &str,
+    dim: u8,
+    closed: bool,
+    pts: Vec<Pt>,
+) -> Result<Value, String> {
+    check_polyline(who, &pts, closed)?;
+    let node = ctx.arena.intern(forma_ir::IrOp::Path {
+        dim,
+        closed,
+        points: pts,
+    });
+    Ok(Value::Path(node))
+}
+
+pub(crate) fn eval_path(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let pv = arg(args, 0, "points").ok_or("E5313: missing `points` in `path`")?;
+    let closed = arg(args, usize::MAX, "closed")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let (dim, pts) = read_points(pv, "path")?;
+    make_path(ctx, "path", dim, closed, pts)
+}
+
+fn catmull(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: f64) -> Pt {
+    let (t2, t3) = (t * t, t * t * t);
+    std::array::from_fn(|c| {
+        0.5 * (2.0 * p1[c]
+            + (p2[c] - p0[c]) * t
+            + (2.0 * p0[c] - 5.0 * p1[c] + 4.0 * p2[c] - p3[c]) * t2
+            + (3.0 * p1[c] - p0[c] - 3.0 * p2[c] + p3[c]) * t3)
+    })
+}
+
+pub(crate) fn eval_spline(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let pv = arg(args, 0, "points").ok_or("E5313: missing `points` in `spline`")?;
+    let closed = arg(args, usize::MAX, "closed")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let per_span = arg(args, usize::MAX, "segments")
+        .and_then(Value::as_i64)
+        .unwrap_or(8);
+    if !(1..=256).contains(&per_span) {
+        return Err("E5310: `spline` segments must be in 1..=256".into());
+    }
+    let per_span = per_span as usize;
+    let (dim, ctrl) = read_points(pv, "spline")?;
+    check_polyline("spline", &ctrl, closed)?;
+    let n = ctrl.len();
+    let spans = if closed { n } else { n - 1 };
+    if spans.saturating_mul(per_span) > MAX_POINTS {
+        return Err(format!(
+            "E5310: `spline` would produce more than {MAX_POINTS} points"
+        ));
+    }
+    let at = |i: isize| -> Pt {
+        if closed {
+            ctrl[i.rem_euclid(n as isize) as usize]
+        } else if i < 0 {
+            std::array::from_fn(|c| 2.0 * ctrl[0][c] - ctrl[1][c])
+        } else if i >= n as isize {
+            std::array::from_fn(|c| 2.0 * ctrl[n - 1][c] - ctrl[n - 2][c])
+        } else {
+            ctrl[i as usize]
+        }
+    };
+    let mut out: Vec<Pt> = Vec::with_capacity(spans * per_span + 1);
+    for s in 0..spans as isize {
+        let (p0, p1, p2, p3) = (at(s - 1), at(s), at(s + 1), at(s + 2));
+        for k in 0..per_span {
+            out.push(catmull(p0, p1, p2, p3, k as f64 / per_span as f64));
+        }
+    }
+    if !closed {
+        out.push(ctrl[n - 1]);
+    }
+    make_path(ctx, "spline", dim, closed, out)
+}
+
+pub(crate) fn eval_arc(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let tau = std::f64::consts::TAU;
+    let r = crate::stdlib::req_f64(args, 0, "r")?;
+    let angle = crate::stdlib::req_f64(args, 1, "angle")?;
+    let start = arg(args, usize::MAX, "start")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    if !r.is_finite() || r <= 0.0 {
+        return Err("E5310: `arc` radius `r` must be > 0".into());
+    }
+    if !angle.is_finite() || angle.abs() < 1e-12 || angle.abs() > tau + 1e-9 {
+        return Err("E5310: `arc` angle must be non-zero and within one turn".into());
+    }
+    if !start.is_finite() {
+        return Err("E5310: `arc` start must be finite".into());
+    }
+    let n = match arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
+        Some(s) if (1..=100_000).contains(&s) => s as usize,
+        Some(_) => return Err("E5310: `arc` segments must be in 1..=100000".into()),
+        None => {
+            let full = crate::stdlib::auto_segments(r, ctx.process.sag) as f64;
+            ((full * angle.abs() / tau).ceil() as usize).max(2)
+        }
+    };
+    let pts: Vec<Pt> = (0..=n)
+        .map(|i| {
+            let th = start + angle * (i as f64) / (n as f64);
+            [r * th.cos(), r * th.sin(), 0.0]
+        })
+        .collect();
+    make_path(ctx, "arc", 2, false, pts)
+}
+
+pub(crate) fn eval_helix(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let tau = std::f64::consts::TAU;
+    let r = crate::stdlib::req_f64(args, 0, "r")?;
+    let pitch = crate::stdlib::req_f64(args, 1, "pitch")?;
+    let turns = crate::stdlib::req_f64(args, 2, "turns")?;
+    if !r.is_finite() || r <= 0.0 {
+        return Err("E5310: `helix` radius `r` must be > 0".into());
+    }
+    if !pitch.is_finite() || pitch == 0.0 {
+        return Err("E5310: `helix` pitch must be finite and non-zero".into());
+    }
+    if !turns.is_finite() || turns <= 0.0 {
+        return Err("E5310: `helix` turns must be > 0".into());
+    }
+    let per_turn = match arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
+        Some(s) if (3..=100_000).contains(&s) => s as usize,
+        Some(_) => return Err("E5310: `helix` segments must be in 3..=100000".into()),
+        None => (crate::stdlib::auto_segments(r, ctx.process.sag) as usize).max(8),
+    };
+    let steps = (turns * per_turn as f64).ceil();
+    if steps < 1.0 || steps > MAX_POINTS as f64 {
+        return Err(format!(
+            "E5310: `helix` would produce more than {MAX_POINTS} points"
+        ));
+    }
+    let steps = steps as usize;
+    let pts: Vec<Pt> = (0..=steps)
+        .map(|i| {
+            let t = i as f64 / steps as f64;
+            let th = tau * turns * t;
+            [r * th.cos(), r * th.sin(), pitch * turns * t]
+        })
+        .collect();
+    make_path(ctx, "helix", 3, false, pts)
+}
+
+/// Offset di una polilinea 2D con giunzione a spigolo vivo (miter). `delta > 0` = a sinistra
+/// rispetto alla direzione di percorrenza.
+fn offset_polyline(pts: &[Pt], closed: bool, delta: f64) -> Result<Vec<Pt>, String> {
+    let n = pts.len();
+    let seg_normal = |a: Pt, b: Pt| -> [f64; 2] {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l = (dx * dx + dy * dy).sqrt();
+        [-dy / l, dx / l]
+    };
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let prev = if i > 0 {
+            Some(i - 1)
+        } else if closed {
+            Some(n - 1)
+        } else {
+            None
+        };
+        let next = if i + 1 < n {
+            Some(i + 1)
+        } else if closed {
+            Some(0)
+        } else {
+            None
+        };
+        let n1 = prev.map(|j| seg_normal(pts[j], pts[i]));
+        let n2 = next.map(|j| seg_normal(pts[i], pts[j]));
+        let off = match (n1, n2) {
+            (Some(a), Some(b)) => {
+                let d = 1.0 + a[0] * b[0] + a[1] * b[1];
+                if d < 0.05 {
+                    return Err(format!(
+                        "E5310: `offset_path` cannot offset a turn that doubles back (vertex {i})"
+                    ));
+                }
+                [(a[0] + b[0]) / d, (a[1] + b[1]) / d]
+            }
+            (Some(a), None) | (None, Some(a)) => a,
+            (None, None) => return Err("E5310: `offset_path` needs at least 2 points".into()),
+        };
+        out.push([pts[i][0] + delta * off[0], pts[i][1] + delta * off[1], 0.0]);
+    }
+    Ok(out)
+}
+
+pub(crate) fn eval_offset_path(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let v = arg(args, 0, "path").ok_or("E5313: missing `path` in `offset_path`")?;
+    let Value::Path(id) = v else {
+        return Err("E4010: `offset_path` expects a `Path2`".into());
+    };
+    let id = *id;
+    let (dim, closed, pts) = match &ctx.arena.get(id).op {
+        forma_ir::IrOp::Path {
+            dim,
+            closed,
+            points,
+        } => (*dim, *closed, points.clone()),
+        _ => return Err("E4010: `offset_path` expects a `Path2`".into()),
+    };
+    if dim != 2 {
+        return Err("E4010: `offset_path` works on 2D paths only".into());
+    }
+    let delta = crate::stdlib::req_f64(args, 1, "delta")?;
+    if !delta.is_finite() {
+        return Err("E5310: `offset_path` delta must be finite".into());
+    }
+    if delta.abs() <= 1e-12 {
+        return Ok(Value::Path(id));
+    }
+    let out = offset_polyline(&pts, closed, delta)?;
+    make_path(ctx, "offset_path", 2, closed, out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stdlib::{EvalContext, ProcessParams, call_builtin};
+    use forma_ir::IrArena;
+    use forma_kernel::FallbackMeshKernel;
+    use forma_units::Dim;
+
+    fn a(v: Value) -> EvalArg {
+        EvalArg {
+            name: None,
+            value: v,
+        }
+    }
+    fn nm(name: &str, v: Value) -> EvalArg {
+        EvalArg {
+            name: Some(name.to_string()),
+            value: v,
+        }
+    }
+    fn mm(v: f64) -> Value {
+        Value::Qty {
+            value: v,
+            dim: Dim::LENGTH,
+        }
+    }
+    fn p2(x: f64, y: f64) -> Value {
+        Value::Vec2([x, y], Dim::LENGTH)
+    }
+    fn p3(x: f64, y: f64, z: f64) -> Value {
+        Value::Vec3([x, y, z], Dim::LENGTH)
+    }
+
+    fn call(arena: &mut IrArena, name: &str, args: Vec<EvalArg>) -> Result<Value, String> {
+        let mut kernel = FallbackMeshKernel::new();
+        let proc = ProcessParams::default();
+        let mut tol = Vec::new();
+        let mut ctx = EvalContext {
+            arena,
+            kernel: &mut kernel,
+            process: &proc,
+            tolerances: &mut tol,
+            base_dir: None,
+            max_triangles: 1_000_000,
+        };
+        call_builtin(name, &args, &mut ctx)
+    }
+
+    fn points(arena: &IrArena, v: &Value) -> (u8, bool, Vec<Pt>) {
+        let Value::Path(id) = v else {
+            panic!("not a path: {v}")
+        };
+        match &arena.get(*id).op {
+            forma_ir::IrOp::Path {
+                dim,
+                closed,
+                points,
+            } => (*dim, *closed, points.clone()),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn near(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-9
+    }
+
+    #[test]
+    fn arc_quarter_turn_endpoints_and_radius() {
+        let mut ar = IrArena::new();
+        let ang = Value::Qty {
+            value: std::f64::consts::FRAC_PI_2,
+            dim: Dim::ANGLE,
+        };
+        let v = call(&mut ar, "arc", vec![a(mm(10.0)), a(ang)]).unwrap();
+        let (dim, closed, pts) = points(&ar, &v);
+        assert_eq!((dim, closed), (2, false));
+        assert!(near(pts[0][0], 10.0) && near(pts[0][1], 0.0));
+        let l = pts.last().unwrap();
+        assert!(near(l[0], 0.0) && near(l[1], 10.0));
+        assert!(
+            pts.iter()
+                .all(|p| near((p[0] * p[0] + p[1] * p[1]).sqrt(), 10.0))
+        );
+    }
+
+    #[test]
+    fn helix_height_and_start() {
+        let mut ar = IrArena::new();
+        let v = call(
+            &mut ar,
+            "helix",
+            vec![a(mm(5.0)), a(mm(3.0)), a(Value::Num(2.0))],
+        )
+        .unwrap();
+        let (dim, _, pts) = points(&ar, &v);
+        assert_eq!(dim, 3);
+        assert!(near(pts[0][0], 5.0) && near(pts[0][2], 0.0));
+        assert!(near(pts.last().unwrap()[2], 6.0));
+    }
+
+    #[test]
+    fn spline_passes_through_control_points() {
+        let mut ar = IrArena::new();
+        let ctrl = vec![p2(0.0, 0.0), p2(10.0, 5.0), p2(20.0, 0.0), p2(30.0, 5.0)];
+        let v = call(&mut ar, "spline", vec![a(Value::List(ctrl))]).unwrap();
+        let (_, _, pts) = points(&ar, &v);
+        assert_eq!(pts.len(), 3 * 8 + 1);
+        assert!(near(pts[8][0], 10.0) && near(pts[8][1], 5.0));
+        assert!(near(pts[16][0], 20.0) && near(pts[16][1], 0.0));
+        assert!(near(pts[24][0], 30.0) && near(pts[24][1], 5.0));
+    }
+
+    #[test]
+    fn closed_spline_has_no_duplicate_end() {
+        let mut ar = IrArena::new();
+        let ctrl = vec![p2(0.0, 0.0), p2(10.0, 0.0), p2(10.0, 10.0), p2(0.0, 10.0)];
+        let v = call(
+            &mut ar,
+            "spline",
+            vec![a(Value::List(ctrl)), nm("closed", Value::Bool(true))],
+        )
+        .unwrap();
+        let (_, closed, pts) = points(&ar, &v);
+        assert!(closed);
+        assert_eq!(pts.len(), 4 * 8);
+    }
+
+    #[test]
+    fn offset_open_line_goes_left() {
+        let mut ar = IrArena::new();
+        let p = call(
+            &mut ar,
+            "path",
+            vec![a(Value::List(vec![p2(0.0, 0.0), p2(10.0, 0.0)]))],
+        )
+        .unwrap();
+        let o = call(&mut ar, "offset_path", vec![a(p), a(mm(2.0))]).unwrap();
+        let (_, _, pts) = points(&ar, &o);
+        assert!(near(pts[0][0], 0.0) && near(pts[0][1], 2.0));
+        assert!(near(pts[1][0], 10.0) && near(pts[1][1], 2.0));
+    }
+
+    #[test]
+    fn offset_closed_ccw_square_shrinks() {
+        let mut ar = IrArena::new();
+        let sq = vec![p2(0.0, 0.0), p2(10.0, 0.0), p2(10.0, 10.0), p2(0.0, 10.0)];
+        let p = call(
+            &mut ar,
+            "path",
+            vec![a(Value::List(sq)), nm("closed", Value::Bool(true))],
+        )
+        .unwrap();
+        let o = call(&mut ar, "offset_path", vec![a(p), a(mm(1.0))]).unwrap();
+        let (_, _, pts) = points(&ar, &o);
+        assert!(near(pts[0][0], 1.0) && near(pts[0][1], 1.0));
+        assert!(near(pts[2][0], 9.0) && near(pts[2][1], 9.0));
+    }
+
+    #[test]
+    fn identical_paths_share_a_node() {
+        let mut ar = IrArena::new();
+        let mk = |ar: &mut IrArena| {
+            call(
+                ar,
+                "path",
+                vec![a(Value::List(vec![p3(0.0, 0.0, 0.0), p3(1.0, 2.0, 3.0)]))],
+            )
+            .unwrap()
+        };
+        let (x, y) = (mk(&mut ar), mk(&mut ar));
+        match (x, y) {
+            (Value::Path(i), Value::Path(j)) => assert_eq!(i.0, j.0),
+            _ => panic!("not paths"),
+        }
+    }
+
+    #[test]
+    fn invalid_paths_are_rejected() {
+        let mut ar = IrArena::new();
+        let one = call(&mut ar, "path", vec![a(Value::List(vec![p2(0.0, 0.0)]))]);
+        assert!(one.unwrap_err().starts_with("E5310"));
+        let bare = Value::Vec2([1.0, 2.0], Dim::NUM);
+        let nounit = call(
+            &mut ar,
+            "path",
+            vec![a(Value::List(vec![bare.clone(), bare]))],
+        );
+        assert!(nounit.unwrap_err().starts_with("E4012"));
+        let dup = call(
+            &mut ar,
+            "path",
+            vec![a(Value::List(vec![p2(1.0, 1.0), p2(1.0, 1.0)]))],
+        );
+        assert!(dup.unwrap_err().starts_with("E5310"));
+        let mixed = call(
+            &mut ar,
+            "path",
+            vec![a(Value::List(vec![p2(0.0, 0.0), p3(1.0, 1.0, 1.0)]))],
+        );
+        assert!(mixed.unwrap_err().starts_with("E4001"));
+    }
+}

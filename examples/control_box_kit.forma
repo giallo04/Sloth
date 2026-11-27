@@ -127,7 +127,7 @@ part Knob(r_base: Length = 14mm, r_top: Length = 10mm, h: Length = 16mm) {
 // -----------------------------------------------------------------------------
 // Pignone elicoidale: denti trapezoidali in 2D, estrusione con twist
 // -----------------------------------------------------------------------------
-part Pinion(teeth: Int = 14, thickness: Length = 8mm, helix: Angle = 12deg) {
+part Pinion(teeth: Int = 14, thickness: Length = 8mm, helix_angle: Angle = 12deg) {
     let r_pitch = teeth * 0.75mm;
     let r_root = r_pitch - 1.8mm;
     let r_tip = r_pitch + 1.5mm;
@@ -143,10 +143,10 @@ part Pinion(teeth: Int = 14, thickness: Length = 8mm, helix: Angle = 12deg) {
     // FIX: `polar_pattern` richiede un Solid, quindi estraggo i pezzi 2D
     // separatamente con lo stesso `twist` e li compongo in 3D.
     // extrude(A ∪ B, twist) ≡ extrude(A, twist) ∪ extrude(B, twist)
-    let hub        = extrude(circle(r: r_root), h: thickness, twist: helix);
-    let tooth      = extrude(one_tooth,           h: thickness, twist: helix);
+    let hub        = extrude(circle(r: r_root), h: thickness, twist: helix_angle);
+    let tooth      = extrude(one_tooth,           h: thickness, twist: helix_angle);
     let teeth_ring = polar_pattern(tooth, count: teeth);
-    let bore_solid = extrude(bore,                h: thickness, twist: helix);
+    let bore_solid = extrude(bore,                h: thickness, twist: helix_angle);
 
     hub + teeth_ring - bore_solid
 }

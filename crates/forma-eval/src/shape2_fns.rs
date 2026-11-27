@@ -112,6 +112,11 @@ pub fn call_shape2(
         "round2" => eval_round2(args, ctx),
         "extrude" => eval_extrude(args, ctx),
         "revolve" => eval_revolve(args, ctx),
+        "path" => crate::path_fns::eval_path(args, ctx),
+        "spline" => crate::path_fns::eval_spline(args, ctx),
+        "arc" => crate::path_fns::eval_arc(args, ctx),
+        "helix" => crate::path_fns::eval_helix(args, ctx),
+        "offset_path" => crate::path_fns::eval_offset_path(args, ctx),
         _ => return None,
     };
     Some(res)

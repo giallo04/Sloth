@@ -94,6 +94,8 @@ impl<'a> TypeChecker<'a> {
                 "Dim" => Ty::Dim,
                 "Fit" => Ty::Fit,
                 "Shape2" => Ty::Shape2,
+                "Path2" => Ty::Path2,
+                "Path3" => Ty::Path3,
                 "Solid" => Ty::Solid(SolidRole::Body),
                 "Frame" => Ty::Frame,
                 "BBox" => Ty::BBox,
@@ -654,6 +656,51 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
+    /// `path`/`spline`: un numero nudo diverso da zero in un punto letterale e' `E4012`
+    /// (con fix `mm`), come per `box`. Lo zero nudo resta ammesso.
+    fn check_point_units(&mut self, points: &Expr) {
+        fn is_bare(e: &Expr) -> bool {
+            match &e.kind {
+                ExprKind::Int(i) => *i != 0,
+                ExprKind::Num(_) => true,
+                ExprKind::Unary {
+                    op: UnaryOp::Neg,
+                    expr: inner,
+                } => is_bare(inner),
+                _ => false,
+            }
+        }
+        let ExprKind::List(elems) = &points.kind else {
+            return;
+        };
+        for el in elems {
+            let ExprKind::List(comps) = &el.kind else {
+                continue;
+            };
+            for c in comps {
+                if !is_bare(c) {
+                    continue;
+                }
+                let fix = Diagnostic::machine_fix(
+                    "insert `mm`",
+                    &self.f.name,
+                    c.span.end as u32,
+                    c.span.end as u32,
+                    "mm",
+                );
+                self.diags.push(
+                    Diagnostic::new(
+                        "E4012",
+                        "bare number without unit where `Length` is expected",
+                        self.diag_span(c.span),
+                    )
+                    .with_help("add `mm` after the number")
+                    .with_fix(fix),
+                );
+            }
+        }
+    }
+
     fn check_binary(&mut self, op: BinaryOp, lhs: &Expr, rhs: &Expr, span: Span) -> Ty {
         let lt = self.check_expr(lhs);
         let rt = self.check_expr(rhs);
@@ -905,6 +952,14 @@ impl<'a> TypeChecker<'a> {
                     Ty::Solid(SolidRole::Body)
                 }
             }
+            "path" | "spline" => {
+                if let Some((_, _, Some(expr))) = bound_arg(&fn_name, &arg_tys, "points") {
+                    self.check_point_units(expr);
+                }
+                path_ty(&arg_tys)
+            }
+            "arc" | "offset_path" => Ty::Path2,
+            "helix" => Ty::Path3,
             "bbox" => Ty::BBox,
             "anchor" | "frame" | "shift" => Ty::Frame,
             "volume" | "overlap_volume" => Ty::VOLUME,
@@ -1016,6 +1071,14 @@ impl<'a> TypeChecker<'a> {
                 }
             }
         }
+    }
+}
+
+/// `path`/`spline`: `Path3` se i punti sono `Vec3`, altrimenti `Path2`.
+fn path_ty(arg_tys: &[(Option<String>, Ty, Option<&Expr>)]) -> Ty {
+    match arg_tys.first() {
+        Some((_, Ty::List(inner), _)) if matches!(**inner, Ty::Vec3(_)) => Ty::Path3,
+        _ => Ty::Path2,
     }
 }
 

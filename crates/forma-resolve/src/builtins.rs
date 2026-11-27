@@ -53,6 +53,11 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "ngon",
     "polygon",
     "slot2d",
+    "path",
+    "spline",
+    "arc",
+    "helix",
+    "offset_path",
     // std::ops
     "union",
     "intersection",

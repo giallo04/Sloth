@@ -34,7 +34,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13i (overload tipizzati a
 | M-25 | Completamento runtime stdlib | P0 | DONE | M-07, M-08 |
 | M-26 | `mesh`: import STL/OBJ come `Solid` | P2 | DONE (27/11) | M-08, M-07 |
 | M-27 | Dimensione fisica nei `Vec2/Vec3` (runtime e typeck) | P1 | **WIP**: fasi 1, 2a, 2b, 2c e residui a, c, d chiusi. Resta (b): `Vec + Vec` con dimensioni diverse non è controllato a runtime (rimandato; `check` sugli esempi è pulito) | M-05 |
-| M-28 | Curve e percorsi: `Value::Path`, `Ty::Path2/Path3`, `path`, `spline`, `arc`, `helix`, frame a minima rotazione, `offset_path` | P1 | TODO | M-27, M-25, M-36 |
+| M-28 | Curve e percorsi: `Value::Path`, `Ty::Path2/Path3`, `path`, `spline`, `arc`, `helix`, frame a minima rotazione, `offset_path` | P1 | **WIP**: fatti `Value::Path`, `Ty::Path2/Path3`, nodo IR `Path` (foglia, hash sui punti) e i builtin `path`, `spline` (Catmull-Rom), `arc`, `helix`, `offset_path` (solo 2D, miter); il typeck segnala `E4012` sui punti letterali senza unita. Resta il frame a minima rotazione, rimandato a M-29 | M-27, M-25, M-36 |
 | M-29 | `sweep`, `loft`, `pipe` (`Extrude` copre già il caso rettilineo con `twist_rad`/`scale_top`) | P1 | TODO | M-28 |
 | M-30 | Layer **Field** (SDF) come nodi IR `F*` con meshing deterministico; `field_from_solid`, `field_to_solid`; API Solid→Solid `blend`, `lattice`, `displace`. Si parte con lo spike M-30a | P1 | TODO | M-06, M-07, M-20, M-21, M-36, crate `forma-spatial` (volume con segno: soddisfatto) |
 | M-31 | `refine`/`subdivide`, `smooth`, `simplify`, `remesh` (spike M-31a su Manifold; vedi decisione 5) | P2 | TODO | M-26, M-07 |

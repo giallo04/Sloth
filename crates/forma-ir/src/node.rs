@@ -154,6 +154,12 @@ pub enum IrOp {
         join: u8,
         join_param: f64,
     },
+    /// Percorso (foglia): polilinea campionata in mm (z = 0 se `dim` = 2). M-28.
+    Path {
+        dim: u8,
+        closed: bool,
+        points: Vec<[f64; 3]>,
+    },
     /// Affine 2D row-major `[a, b, tx, c, d, ty]`.
     Transform2 {
         child: NodeId,
@@ -178,6 +184,7 @@ impl IrOp {
             | IrOp::Torus { .. }
             | IrOp::Polyhedron { .. } => {}
             IrOp::Shape2(_) => {}
+            IrOp::Path { .. } => {}
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter().for_each(|&x| f(x)),
             IrOp::Difference2 { base, subtract } => {
                 f(*base);
@@ -207,6 +214,7 @@ impl IrOp {
             | IrOp::Torus { .. }
             | IrOp::Polyhedron { .. } => {}
             IrOp::Shape2(_) => {}
+            IrOp::Path { .. } => {}
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter_mut().for_each(|x| *x = f(*x)),
             IrOp::Difference2 { base, subtract } => {
                 *base = f(*base);
@@ -422,6 +430,20 @@ impl IrOp {
                 h.update_f64(*delta);
                 h.update_u32(u32::from(*join));
                 h.update_f64(*join_param);
+                h.finalize()
+            }
+            IrOp::Path {
+                dim,
+                closed,
+                points,
+            } => {
+                let mut h = IrHasher::new("Path");
+                h.update_u32(u32::from(*dim));
+                h.update_bool(*closed);
+                h.update_u32(points.len() as u32);
+                for p in points {
+                    h.update_f64_slice(p);
+                }
                 h.finalize()
             }
             IrOp::Transform2 { child, m } => {

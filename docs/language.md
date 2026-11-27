@@ -57,7 +57,7 @@ Regole del parser:
 
 - Commenti `// …` e di documentazione `/// …` (prima di `param`, `part`…). Stringhe `"…"` su una riga (altrimenti `FRM-E1003`).
 - Parole chiave: `forma use as meta process param const fn part assembly plate instance place print let if else for in where assert expect assume inspect true false`. `step` e `copies` sono contestuali e restano identificatori.
-- Riservate (errore se usate come nome): `struct enum match while loop import export pub mut type return break continue yield`. Una parola chiave usata come nome (es. `plate`) dà `FRM-E2001 expected identifier`.
+- Riservate (errore se usate come nome): `struct enum match while loop import export pub mut type return break continue yield`. Una parola chiave usata come nome (es. `plate`) dà `FRM-E2001 expected identifier`. Anche i nomi dei builtin sono riservati: usarli come nome di `let`, `param`, `const`, `fn`, `part` o di parametro dà `FRM-E3005 cannot redefine prelude symbol` (es. `helix`, `arc`, `path`, `spline`: scrivere `helix_angle`, `arc_r`, ...).
 - Numeri: intero (`3`), decimale (`2.5`), **quantità** = numero attaccato all'unità senza spazio (`12.5mm`, `45deg`, `80g`).
 - **Unità** (15): lunghezza `um mm cm m inch`; angolo `deg rad turn`; area `mm2 cm2`; volume `mm3 cm3 ml`; massa `g kg`. Vale solo la forma canonica: `mn`, `MM`, `degs` danno un errore con suggerimento.
 - Operatori: `+ - * / %`, `&& || !`, `== != < <= > >=`, `=`, `:`, `::`, `.`, `..`, `..=`, `->`.
@@ -236,6 +236,28 @@ Usare solo i nomi elencati qui sotto.
 - **Misure:** `volume area mass center_of_mass min_distance overlap_volume no_overlap contains component_count`. `volume` rifiuta i `Shape2`, `area` li accetta. `mass` = volume in cm³ × densità di `process`. Ogni chiamata valuta la mesh.
 - **Campi:** `bbox(s)` → `.min`, `.max`, `.size`, `.center` (`Vec3`; altro → `FRM-E4040`). `Dim` → `.nominal`, `.plus`, `.minus`, `.lo`, `.hi`, `.target`. Un campo inesistente di un record → `FRM-E4040`. **Un `Frame` non ha campi accessibili** (`.origin` → `FRM-E4040`).
 - **Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) o `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (esce come `FRM-E5310`); `fit_gap(kind)` (lunghezza); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (`d` deve essere una `Dim`); `target(d)` (valore obiettivo, come `Length`).
+
+### Percorsi (M-28)
+
+Un percorso e' una polilinea campionata (tipo `Path2` o `Path3`). Per ora nessun builtin lo trasforma in solido (`sweep`, `loft` e `pipe` arrivano con M-29): serve come dato per costruire curve.
+
+- `path(points, closed:)`: `points` e' una lista di `Vec2<Length>` oppure di `Vec3<Length>` (non misti); almeno 2 punti (3 se `closed: true`), niente punti consecutivi coincidenti. Un numero senza unita' in un punto e' `FRM-E4012` gia' in `check` (con fix automatico `mm`).
+- `spline(points, closed:, segments:)`: Catmull-Rom uniforme che passa per i punti; `segments` = campioni per tratto (default 8, da 1 a 256).
+- `arc(r, angle, start:, segments:)`: arco di cerchio in 2D, `r > 0`, `angle` non nullo e al massimo un giro; di norma il numero di segmenti lo decide la tolleranza `sag`.
+- `helix(r, pitch, turns, segments:)`: elica in 3D attorno a Z, parte da `[r, 0, 0]`; `segments` = campioni per giro (da 3).
+- `offset_path(path, delta)`: solo `Path2`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). Giunzione a spigolo vivo; una svolta che torna indietro -> `FRM-E5310`.
+
+```forma
+forma 1.2;
+
+part Spiral {
+    let guide = spline([[0mm, 0mm], [10mm, 5mm], [20mm, 0mm]], segments: 12);
+    let bend = arc(10mm, 90deg);
+    let coil = helix(5mm, 3mm, 2);
+    let inner = offset_path(path([[0mm, 0mm], [10mm, 0mm]]), 2mm);
+    box([10mm, 10mm, 5mm])
+}
+```
 
 ### Importazione
 

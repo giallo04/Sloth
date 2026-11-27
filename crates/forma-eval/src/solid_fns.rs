@@ -598,7 +598,13 @@ mod tests {
             "rounded_box",
             vec![
                 arg(Value::Vec3([x, y, z], forma_units::Dim::LENGTH)),
-                named("r", Value::Num(r)),
+                named(
+                    "r",
+                    Value::Qty {
+                        value: r,
+                        dim: forma_units::Dim::LENGTH,
+                    },
+                ),
                 named("segments", Value::Int(32)),
             ],
         );
@@ -623,7 +629,13 @@ mod tests {
             "chamfer_box",
             vec![
                 arg(Value::Vec3([x, y, z], forma_units::Dim::LENGTH)),
-                named("c", Value::Num(c)),
+                named(
+                    "c",
+                    Value::Qty {
+                        value: c,
+                        dim: forma_units::Dim::LENGTH,
+                    },
+                ),
             ],
         );
         let expected = x * y * z - 2.0 * c * c * (x + y + z) + 16.0 / 3.0 * c.powi(3);
@@ -651,7 +663,19 @@ mod tests {
             vec![arg(b.clone()), arg(Value::Frame(FrameVal::WORLD))],
         );
         assert!((h.volume(&above) - 120.0).abs() < 1e-6);
-        let sec = h.call("slice", vec![arg(b.clone()), named("z", Value::Num(0.5))]);
+        let sec = h.call(
+            "slice",
+            vec![
+                arg(b.clone()),
+                named(
+                    "z",
+                    Value::Qty {
+                        value: 0.5,
+                        dim: forma_units::Dim::LENGTH,
+                    },
+                ),
+            ],
+        );
         assert!((h.num("area", vec![arg(sec)]) - 60.0).abs() < 1e-6);
         let shadow = h.call("project", vec![arg(b)]);
         assert!((h.num("area", vec![arg(shadow)]) - 60.0).abs() < 1e-6);

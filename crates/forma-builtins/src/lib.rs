@@ -774,6 +774,53 @@ pub static REGISTRY: &[Sig] = &[
     m("union", "std::ops", Any, &[Param::req("l", List, 0)]),
     m("intersection", "std::ops", Any, &[Param::req("l", List, 0)]),
     m("hull", "std::ops", Solid, &[Param::req("l", List, 0)]),
+    m(
+        "path",
+        "std::shapes",
+        Any,
+        &[
+            Param::req("points", List, 0),
+            Param::named("closed", Bool, "false"),
+        ],
+    ),
+    m(
+        "spline",
+        "std::shapes",
+        Any,
+        &[
+            Param::req("points", List, 0),
+            Param::named("closed", Bool, "false"),
+            Param::named("segments", Int, "8"),
+        ],
+    ),
+    m(
+        "arc",
+        "std::shapes",
+        Any,
+        &[
+            Param::req("r", Length, 0),
+            Param::req("angle", Angle, 1),
+            Param::named("start", Angle, "0deg"),
+            Param::named("segments", Int, "auto"),
+        ],
+    ),
+    m(
+        "helix",
+        "std::shapes",
+        Any,
+        &[
+            Param::req("r", Length, 0),
+            Param::req("pitch", Length, 1),
+            Param::req("turns", Num, 2),
+            Param::named("segments", Int, "auto"),
+        ],
+    ),
+    m(
+        "offset_path",
+        "std::shapes",
+        Any,
+        &[Param::req("path", Any, 0), Param::req("delta", Length, 1)],
+    ),
     m("cutter", "std::ops", Solid, &[Param::req("s", Solid, 0)]),
     m(
         "move",

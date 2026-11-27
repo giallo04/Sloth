@@ -5,6 +5,7 @@ pub mod features;
 pub mod kernel_factory;
 mod mesh_fn;
 mod mesh_io;
+mod path_fns;
 pub mod shape2_fns;
 mod solid_fns;
 pub mod stdlib;

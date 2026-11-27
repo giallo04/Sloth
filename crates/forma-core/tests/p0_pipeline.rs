@@ -1003,6 +1003,8 @@ fn m36_enum_values_are_validated() {
         "trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], keep: \"abov\")",
         "hollow(box([10mm, 10mm, 10mm]), 2mm, open: \"topp\")",
         "symmetric(box([4mm, 4mm, 4mm]), axis: \"w\")",
+        "box([4mm, 4mm, 4mm], align: \"lefft\")",
+        "box([4mm, 4mm, 4mm], align: \"left-right\")",
         "box([10mm, 10mm, 10mm]) - screw_hole(\"M3\", depth: 3mm, head: \"countersunk\")",
     ];
     for body in bad {

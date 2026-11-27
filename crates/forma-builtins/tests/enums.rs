@@ -17,3 +17,17 @@ fn check_enum_accepts_and_suggests() {
     let e = check_enum("trim", "keep", "abov").unwrap_err();
     assert!(e.contains("did you mean \"above\""), "{e}");
 }
+
+#[test]
+fn check_align_validates_tokens_and_axes() {
+    use forma_builtins::check_value;
+    assert!(check_value("box", "align", "left-front-top").is_ok());
+    assert!(check_value("box", "align", "center").is_ok());
+    assert!(check_value("rect", "align", "left-bottom").is_ok());
+    assert!(check_value("rect", "align", "front-bottom").is_err());
+    let e = check_value("box", "align", "lefft").unwrap_err();
+    assert!(e.contains("did you mean \"left\""), "{e}");
+    assert!(check_value("box", "align", "left-right").is_err());
+    assert!(check_value("grid_pattern", "align", "corner").is_ok());
+    assert!(check_value("grid_pattern", "align", "left").is_err());
+}

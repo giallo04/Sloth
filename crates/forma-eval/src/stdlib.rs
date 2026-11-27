@@ -389,7 +389,7 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
                     if let Some(Some(ai)) = slots.get(pi)
                         && let Some(s) = args[*ai].value.as_str()
                     {
-                        forma_builtins::check_enum(name, p.name, s)
+                        forma_builtins::check_value(name, p.name, s)
                             .map_err(|m| format!("E4013: {m}"))?;
                     }
                 }

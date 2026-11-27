@@ -294,6 +294,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("screw_hole", "clearance", &["close", "normal", "loose"]),
     ("offset", "join", &["miter", "bevel", "round"]),
     ("symmetric", "axis", &["x", "y", "z"]),
+    ("grid_pattern", "align", &["corner", "center"]),
 ];
 
 /// Verifica un valore testuale enumerato. `Ok` anche se la coppia non e' in tabella.
@@ -321,8 +322,61 @@ pub fn check_enum(func: &str, param: &str, value: &str) -> Result<(), String> {
     Err(msg)
 }
 
-/// Firme alternative per i nomi con overload che una sola firma non copre.
-/// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
+/// Punto unico per l'enforce: enum semplici da `ENUMS`, poi `align` composito.
+pub fn check_value(func: &str, param: &str, value: &str) -> Result<(), String> {
+    if ENUMS.iter().any(|(f, p, _)| *f == func && *p == param) {
+        return check_enum(func, param, value);
+    }
+    if param == "align" {
+        return check_align(func, value);
+    }
+    Ok(())
+}
+
+/// Verifica un `align` composito (`"left-front-top"`): token noti, al massimo uno per asse.
+/// Per i profili 2D (`rect`, `slot2d`, `ellipse`) `bottom`/`top` valgono come asse Y.
+pub fn check_align(func: &str, value: &str) -> Result<(), String> {
+    const TOKENS: &[&str] = &["center", "left", "right", "front", "back", "bottom", "top"];
+    let two_d = matches!(func, "rect" | "slot2d" | "ellipse");
+    let mut seen = [false; 3];
+    for tok in value.split('-') {
+        let axis = match tok {
+            "center" => continue,
+            "left" | "right" => 0,
+            "front" | "back" => 1,
+            "bottom" | "top" => {
+                if two_d {
+                    1
+                } else {
+                    2
+                }
+            }
+            _ => {
+                let hint = TOKENS
+                    .iter()
+                    .filter(|v| edit_distance(v, tok) <= 2)
+                    .min_by_key(|v| edit_distance(v, tok));
+                let list = TOKENS.join(", ");
+                let mut msg = format!(
+                    "`align` of `{func}`: unknown token \"{tok}\" in \"{value}\" (valid: {list}; join with `-`)"
+                );
+                if let Some(h) = hint {
+                    msg.push_str(&format!(" (did you mean \"{h}\"?)"));
+                }
+                return Err(msg);
+            }
+        };
+        if seen[axis] {
+            return Err(format!(
+                "`align` of `{func}`: \"{value}\" names the same axis twice (use one of left/right, one of front/back, one of bottom/top)"
+            ));
+        }
+        seen[axis] = true;
+    }
+    Ok(())
+}
+
+/// Firme alternative per i nomi con overload che una sola firma non copre./// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
 pub static ALT_SIGS: &[Sig] = &[m(
     "slice",
     "std::core",

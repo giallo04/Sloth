@@ -2,7 +2,7 @@
 
 Stati: TODO · WIP · REVIEW · DONE · BLOCKED · FUORI SCOPE. Priorità: P0 > P1 > P2 > P3.
 
-Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13f (align composito, fit, grid_pattern, tipi e dimensioni degli argomenti validati dal registro) e primi passi del typeck guidato dal registro (box, extrude, revolve, trasformazioni, pattern, slice). Gate (`fmt`, `clippy`, `test`) ed esempi (`check`/`build`) **verdi dopo la 13f** (27/11, 7 passi con exit 0).
+Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13g (align composito, fit, grid_pattern, tipi e dimensioni degli argomenti validati dal registro; sonda come test delle firme) e primi passi del typeck guidato dal registro (box, extrude, revolve, trasformazioni, pattern, slice). Gate (`fmt`, `clippy`, `test`) ed esempi (`check`/`build`) **verdi dopo la 13g** (27/11, 7 passi con exit 0).
 
 | ID | Modulo | Pri | Stato | Dipende da |
 | --- | --- | --- | --- | --- |
@@ -69,10 +69,12 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13f (align composito, fit
 
 ## M-36: registro dei builtin
 
-**Fatto (fasi 1–13f).** Crate `forma-builtins`: tutti i 105 nomi hanno una firma (modulo, parametri, tipo, default, ritorno; `Sig` non ha ancora campi `doc` ed `example`, da aggiungere per M-22/M-37). `bind_positions` (funzione pura: nome sconosciuto con «did you mean», duplicato, posizionale in eccesso, obbligatorio mancante, vincolo `ONE_OF`), `ALT_SIGS` con `bind_any` per gli overload (oggi solo `slice` su `Solid`), `OVERLOADS` come documentazione. In `forma-eval`, `enforce_bind` in `call_builtin` rifiuta la chiamata **prima dell'esecuzione**, **di default** (opt-out `FORMA_BIND_ENFORCE=0`). Dalla 13c il controllo provvisorio (`QUERIED`, `check_named_args`) e la modalità ombra (`FORMA_BIND_SHADOW`) sono rimossi: l'unica fonte dei nomi validi è la firma del registro.
+**Fatto (fasi 1–13g).** Crate `forma-builtins`: tutti i 105 nomi hanno una firma (modulo, parametri, tipo, default, ritorno; `Sig` non ha ancora campi `doc` ed `example`, da aggiungere per M-22/M-37). `bind_positions` (funzione pura: nome sconosciuto con «did you mean», duplicato, posizionale in eccesso, obbligatorio mancante, vincolo `ONE_OF`), `ALT_SIGS` con `bind_any` per gli overload (oggi solo `slice` su `Solid`), `OVERLOADS` come documentazione. In `forma-eval`, `enforce_bind` in `call_builtin` rifiuta la chiamata **prima dell'esecuzione**, **di default** (opt-out `FORMA_BIND_ENFORCE=0`). Dalla 13c il controllo provvisorio (`QUERIED`, `check_named_args`) e la modalità ombra (`FORMA_BIND_SHADOW`) sono rimossi: l'unica fonte dei nomi validi è la firma del registro.
 
 - Codici: `E5311` nome sconosciuto, `E5312` duplicato, `E5313` obbligatorio mancante o `ONE_OF` violato (`d`/`r` insieme o assenti), `E5315` posizionali in eccesso (nuovo, nel catalogo con `help`).
 - **Decisione in vigore (opzione 1):** i posizionali si contano in ordine fra i soli posizionali; `get_arg` fa lo stesso. `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. Verificata da `m36_positional_after_named_binds_by_order`. Il typeck legge l'argomento tramite `bound_arg` (`forma-typeck/src/lib.rs`, usa `bind_any` del registro, stessa regola di evaluator e enforce) per `box`, `extrude`, `revolve`, per le trasformazioni e i pattern (`move`, `rotate`, `rotate_about`, `scale`, `mirror`, `symmetric`, `to_frame`, `attach`, `trim`, `with_anchor`, `linear/grid/polar_pattern`) e per `slice`. `forma-typeck` ora dipende da `forma-builtins`. Test: `m36_typeck_*`.
+- Per i nomi con `ALT_SIGS` (oggi `slice`) l'enforce controlla solo i nomi, non i tipi: `bind_any` sceglie l'overload ma il confronto di tipo userebbe la firma principale. Si risolve con le firme tipizzate per overload (punto 2).
+- `polyhedron`: una faccia `[0, 2, 1]` di soli numeri puri e' un `Vec3` adimensionale; ora e' accettata come terna di indici (prima `E4010`).
 - L'enforce controlla nomi, numero e **tipo** degli argomenti (`kind_accepts` in `forma-eval/src/stdlib.rs`, `E4010` con tipo atteso e trovato). `Length` e `Angle` sono verificati anche nella dimensione (`dim_error`): un angolo dove serve una lunghezza e viceversa e' `E4010`, un numero nudo diverso da zero e' `E4012`, lo zero nudo vale in qualunque unita'. `Any`, `BBox`, `Volume`, `Area`, `Mass` non sono controllati. `polar_pattern.axis` e' `Any` (accetta `Vec3` o testo).
 
 **Da fare**
@@ -114,7 +116,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13f (align composito, fit
 - **`mesh`:** non ripara mesh aperte; i triangoli degeneri scartati non danno avviso.
 - **Kernel:** il BSP `fallback` lascia boundary edge su mesh dense (M-34); `NonManifoldResult` è emesso solo da `build_polyhedron_mesh`; `forma-core` segnala `E9900`/`E9901` per parte. `KERNEL.md` è datato (precede sprint 6–7 e il volume con segno).
 - **Pulizia:** `forma-typeck/src/builtins.rs` (modulo non montato) da allineare o rimuovere; commenti con mojibake (`Ã¨`, `Â§`, `mmÂ³`) in `sync_test.rs`, `probe_builtins.rs`, `value.rs`, `KERNEL.md`, `mesh.rs`, `forma-units/src/lib.rs`, `core_fns.rs`, `wasm.rs` e altri; riferimenti `§x` alla spec obsoleta in `ast.rs`, `dfam.rs`, `core_fns.rs`, `stdlib.rs`.
-- **Sonda `probe_builtins.forma`:** usa nomi di parametro sbagliati (`slot`: `length`/`width` invece di `w`/`l`; `rib`: `base`/`thick`); controlla solo l'assenza di `E9910`. Da rigenerare dal registro.
+- **Sonda `probe_builtins.forma`:** ora il test `probe_has_no_unimplemented_builtins` fallisce su qualunque `FRM-E…` (non solo `E9910`); tolte le `part` `T_min_list`/`T_max_list` (`min`/`max` accettano solo due argomenti, la forma con lista non esiste: feature da decidere). Restano i rilievi DFAM (`P000x`), che non sono errori. Non rigenerata dal registro: le chiamate sono scritte a mano.
 
 ## Modellazione organica (M3.5): fatti e decisioni
 

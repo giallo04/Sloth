@@ -10,3 +10,12 @@ allow = [
 
 [bans]
 multiple-versions = "warn"
+
+[advisories]
+# Nessun `ignore`: le vulnerabilita' si correggono aggiornando la dipendenza.
+yanked = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -60,3 +60,10 @@ fn declared_builtins_match_runtime() {
         );
     }
 }
+
+/// `UNIMPLEMENTED` e' vuota: il ramo `E9910` non e' piu' raggiungibile da codice utente valido,
+/// ma resta il comportamento di `call_builtin` per un nome inesistente.
+#[test]
+fn unknown_builtin_name_returns_e9910() {
+    assert!(returns_e9910("no_such_builtin_for_test"));
+}

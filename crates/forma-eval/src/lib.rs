@@ -1541,6 +1541,48 @@ fn split_error_code(msg: &str) -> (&str, &str) {
     if b.len() >= 7 && b[0] == b'E' && b[1..5].iter().all(u8::is_ascii_digit) && &b[5..7] == b": " {
         (&msg[..5], &msg[7..])
     } else {
-        ("E5310", msg)
+        (classify_unprefixed(msg), msg)
+    }
+}
+
+/// Codice per un errore di builtin senza prefisso `Exxxx: ` (provvisorio, vedi M-36):
+/// `E5313` argomento mancante, `E5314` argomento non numerico o non valido, `E5310` altro.
+fn classify_unprefixed(msg: &str) -> &'static str {
+    if msg.starts_with("missing") {
+        "E5313"
+    } else if msg.starts_with("non-numeric") || msg.contains("invalid") {
+        "E5314"
+    } else {
+        "E5310"
+    }
+}
+
+#[cfg(test)]
+mod error_code_tests {
+    use super::split_error_code;
+
+    #[test]
+    fn prefixed_code_is_kept() {
+        assert_eq!(split_error_code("E4010: bad"), ("E4010", "bad"));
+    }
+
+    #[test]
+    fn missing_argument_gets_e5313() {
+        assert_eq!(split_error_code("missing `w` in `slot`").0, "E5313");
+        assert_eq!(
+            split_error_code("missing or invalid numeric argument `x`").0,
+            "E5313"
+        );
+    }
+
+    #[test]
+    fn invalid_argument_gets_e5314() {
+        assert_eq!(split_error_code("non-numeric `x`").0, "E5314");
+        assert_eq!(split_error_code("invalid `fit` argument").0, "E5314");
+    }
+
+    #[test]
+    fn other_errors_keep_e5310() {
+        assert_eq!(split_error_code("box dimensions must be > 0").0, "E5310");
     }
 }

@@ -92,6 +92,12 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 
 **Metodo di lavoro:** patch come script PowerShell con helper (`Patch`/`P2`) che normalizza LF/CRLF e si ferma se il blocco non compare esattamente una volta (utile perché Notepad salva in CRLF mentre `.gitattributes` impone LF nel repo). Per leggere i file grandi: estratti con `Select-String` e funzione `Show file da a`. **Attenzione all'encoding:** PowerShell 5 legge i `.ps1` come ANSI, quindi un blocco con caratteri non ASCII (`è`, `→`, `à`) finisce nel file come mojibake. Salvare gli script in «UTF-8 con BOM» oppure usare solo ASCII nei blocchi sostituiti; dopo ogni patch a un `.md` controllare con `Select-String -Path docs\STATUS.md -Pattern 'Ã|â†|Â'`. Per leggere l'output di `cargo` con simboli, eseguire prima `chcp 65001`.
 
+## Lavori del 27/11/2026 (sprint 8, punti 9 e 12)
+
+- **Punto 9 fatto** (64e03a7): `check_named_args` + pila `QUERIED` in `stdlib.rs` rifiutano argomenti con nome sconosciuto (`E5311`, con "did you mean") e duplicati (`E5312`). `control_box_kit.forma` ripulito (ac73ade): usa `lip_h` e `head`. Righe di `stdlib.rs` slittate di circa 70 rispetto ai numeri citati piu' sopra (`call_builtin` ora a 434).
+- **Punto 12 (parziale)**: `split_error_code` in `forma-eval/src/lib.rs` classifica gli errori senza prefisso: `E5313` argomento mancante, `E5314` argomento non numerico o non valido, `E5310` resto. Test in `error_code_tests`.
+- **Da registrare nel catalogo (M-21)**: `E5311`, `E5312`, `E5313`, `E5314` (con `help`).
+- **Residui del punto 9**: argomenti posizionali in eccesso non rilevati; un nome non letto perche' il builtin esce prima con `?` puo' dare un secondo errore fuorviante.
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.
@@ -297,7 +303,7 @@ Una sola funzione `bind_args(sig, args) -> Result<Bound, BuiltinError>` sostitui
 6. Hardening CI e chiusura M-02.
 7. **M-26 `mesh`** (import STL/OBJ), poi abilitare la sonda come criterio di chiusura (M-31 ne dipende).
 8. M-16 → M-19 (Server MCP) per M3, in parallelo.
-9. **Argomenti con nome sconosciuti nei builtin esistenti** (correzione provvisoria prima di M-36; **prossimo lavoro**): ogni modulo `*_fns` dichiara i nomi ammessi per funzione e un controllo comune in `call_builtin` (`stdlib.rs:368`) rifiuta nomi sconosciuti, duplicati e posizionali in eccesso con un diagnostico e un «forse intendevi…»; test che compila tutti gli esempi e la sonda corretta.
+9. **Argomenti con nome sconosciuti nei builtin esistenti** (correzione provvisoria prima di M-36; **FATTO (commit 64e03a7: E5311 nome sconosciuto, E5312 duplicato, con test; residui: posizionali in eccesso, possibili falsi positivi sui nomi letti solo in certi rami)**): ogni modulo `*_fns` dichiara i nomi ammessi per funzione e un controllo comune in `call_builtin` (`stdlib.rs:368`) rifiuta nomi sconosciuti, duplicati e posizionali in eccesso con un diagnostico e un «forse intendevi…»; test che compila tutti gli esempi e la sonda corretta.
 10. **Piccole correzioni di coerenza emerse dall'audit:** `trim` con `normal` deve rispettare `keep` (o la guida lo documenta come regola); `grid_pattern.align` rifiuta valori diversi da `"corner"`/`"center"`; il fix dell'header mancante suggerisce `forma 1.2;`.
 11. **Residui di `docs/language.md`**: rileggere le firme delle funzioni matematiche e di lista e gli errori di `call_user_fn`; aggiornare con M-27 (dimensioni dei vettori, `vec2`/`vec3`, `Vec * Qty`).
 12. **`E5310` come codice «jolly»:** far sì che gli errori dei builtin senza prefisso non escano tutti come `E5310` (con M-36 ricevono un codice per causa; prima, almeno un prefisso esplicito per i casi comuni: argomento mancante, tipo sbagliato).

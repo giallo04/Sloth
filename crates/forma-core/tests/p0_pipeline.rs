@@ -820,7 +820,7 @@ fn m36_codes(name: &str, src: &str) -> Vec<String> {
 fn m36_unknown_named_argument_is_e5311() {
     let codes = m36_codes(
         "m36_unknown.forma",
-        "forma 1.2;\npart P() { screw_hole(\"M3\", depth: 3mm, kind: \"counterbore\") }\n",
+        "forma 1.2;\nuse std::fasteners::*;\npart P() { box([10mm, 10mm, 10mm]) - screw_hole(\"M3\", depth: 3mm, kind: \"counterbore\") }\n",
     );
     assert!(codes.iter().any(|c| c.contains("E5311")), "{codes:?}");
 }

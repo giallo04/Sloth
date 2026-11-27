@@ -834,7 +834,9 @@ impl<'a> TypeChecker<'a> {
         // Controllo firme builtin v1.2 (§9)
         match fn_name.as_str() {
             "box" => {
-                if let Some((_, got, Some(expr))) = arg_tys.first()
+                if let Some((_, got, Some(expr))) = arg_tys
+                    .iter()
+                    .find(|(n, _, _)| n.is_none() || n.as_deref() == Some("size"))
                     && !matches!(
                         got,
                         Ty::Vec3(Dim::LENGTH) | Ty::Qty(Dim::LENGTH) | Ty::Error
@@ -845,15 +847,7 @@ impl<'a> TypeChecker<'a> {
                 Ty::Solid(SolidRole::Body)
             }
             "cylinder" | "sphere" | "circle" | "ngon" => {
-                let has_d = arg_tys.iter().any(|(n, _, _)| n.as_deref() == Some("d"));
-                let has_r = arg_tys.iter().any(|(n, _, _)| n.as_deref() == Some("r"));
-                if has_d && has_r {
-                    self.err(
-                        "E4050",
-                        format!("`{fn_name}` accepts either `d` or `r`, not both"),
-                        span,
-                    );
-                }
+                // `d`/`r` insieme o assenti: vincolo ONE_OF del registro (E5313).
                 if matches!(fn_name.as_str(), "circle" | "ngon") {
                     Ty::Shape2
                 } else {

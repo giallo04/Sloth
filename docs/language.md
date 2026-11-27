@@ -116,6 +116,24 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 - **`if cond { … } else { … }`** (anche `else if`): la condizione deve essere `Bool` (`FRM-E4010`); senza `else` il valore è `Unit`.
 - **`for x in lista { … }`** itera una lista, un intervallo o un `Vec2`/`Vec3` (altro → `FRM-E4010`), con filtro opzionale `where cond` (un filtro non booleano vale «falso», senza errore). **Il valore del `for` è la lista dei valori del corpo**, uno per iterazione non filtrata; ogni iterazione ha il proprio ambito. Gli elementi di un `for` su un vettore portano la dimensione del vettore. Intervalli `a..b` e `a..=b` (estremi `Int`). Anche un blocco `{ … }` è un'espressione.
 
+**Funzioni `fn` dell'utente.** Si chiamano con argomenti posizionali e/o con nome. Regole (dal codice di `call_user_fn`):
+- un argomento con nome è cercato per nome; un posizionale è assegnato **per indice assoluto** nella lista degli argomenti, quindi i posizionali vanno **prima** dei nominati (diverso dai builtin);
+- un nome sconosciuto o un argomento in più sono **ignorati senza errore**; un argomento obbligatorio mancante dà `FRM-E4030`;
+- i default sono valutati nell'ambito del chiamante: non usare parametri precedenti nei default.
+
+```forma
+forma 1.2;
+use std::fasteners::*;
+
+fn post(h: Length, d: Length = 4mm) -> Solid {
+    cylinder(h: h, d: d)
+}
+
+part Demo {
+    post(10mm) - screw_hole("M3", depth: 3mm)
+}
+```
+
 **Operatori**
 - `+`: numeri e quantità **della stessa dimensione** (`Int` e `Num` si mescolano), concatenazione di `Str`, unione di `Shape2`, `Vec2`/`Vec3` componente per componente, concatenazione di liste. `-`: come `+` senza stringhe e liste, più la differenza fra `Shape2`.
 - `*` e `/`: numeri e quantità (la dimensione è il prodotto o il quoziente: `Length * Length` è `Area`, `Length / Length` è `Num`) e **`Vec2`/`Vec3` per scalare o per quantità** (`Vec3<Length> * Length` è `Vec3<Area>`). Divisione o resto per zero → `FRM-E5102`.
@@ -147,10 +165,12 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 
 Usare solo i nomi elencati qui sotto.
 
+**Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
+
 ### Matematica, liste, vettori
 
 - **Matematica:** `abs sign min max clamp sqrt pow sin cos tan asin acos atan atan2 floor ceil round round_to lerp`, costanti `PI`, `TAU`. Avvertenze: `floor`, `ceil`, `round` perdono l'unità (`floor(2.5mm)` dà `2`); `min`/`max` non controllano che `a` e `b` abbiano la stessa dimensione; `pow(x, n)` richiede `n` intero; `sin`/`cos`/`tan` leggono un numero grezzo.
-- **Liste:** `range(start, stop, step)` (**tutti e tre obbligatori**), `linspace`, `len`, `sum`, `reverse`, `slice(lista, a, b)` (indici fuori intervallo → `E5110`). **Altro:** `str`, `rand(seed, indice)` (deterministico, in [0, 1)).
+- **Liste:** `range(start, stop, step)` (**tutti e tre obbligatori**), `linspace`, `len`, `sum`, `reverse`, `slice(l, from, to)` (nomi dei parametri dal registro) (indici fuori intervallo → `E5110`). **Altro:** `str`, `rand(seed, indice)` (deterministico, in [0, 1)).
 - **Vettori:** `vec2 vec3 dot cross norm normalize distance angle_between`. `dot` dà il prodotto delle dimensioni (due `Vec3<Length>` → `Area`), `norm` e `distance` la dimensione del vettore (`Length`), `normalize` è adimensionale. `vec2`/`vec3` con soli numeri puri danno vettori adimensionali. `cross` dà sempre `Vec3<Length>`, qualunque sia l'ingresso.
 - **Campi:** `Vec2`/`Vec3` hanno `.x`, `.y` (e `.z`) con la dimensione del vettore.
 
@@ -292,6 +312,7 @@ forma schema diagnostic|report · forma version · forma help
 | cilindro grande il doppio | `cylinder(10mm, 5mm)` letto come diametro | usare `r: 5mm` o `d: 5mm` |
 | `FRM-E4201` | `body + void` | usare `-` per sottrarre l'utensile |
 | `FRM-E9900` | mesh non chiusa col kernel `fallback` | `--kernel manifold` |
+| `FRM-E3002` su un builtin che esiste (`screw_hole`, `box_with_lid`) | manca l'import del modulo | `use std::fasteners::*;` o `use std::enclosure::*;` (sezione 7) |
 
 ## 11. Limiti noti (comportamenti da conoscere)
 

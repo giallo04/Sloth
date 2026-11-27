@@ -2,7 +2,7 @@
 
 Stati: TODO · WIP · REVIEW · DONE · BLOCKED · FUORI SCOPE. Priorità: P0 > P1 > P2 > P3.
 
-Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy`, `test`) ed esempi (`check`/`build`) verdi dopo la 13b (commit `5c6c372`); **da rieseguire dopo la 13c** (comandi in «Verifiche»).
+Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy`, `test`) ed esempi (`check`/`build`) **verdi dopo la 13c** (27/11, 7 passi con exit 0).
 
 | ID | Modulo | Pri | Stato | Dipende da |
 | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy
 | `cargo test --workspace --features manifold`, `cargo deny check` | OK (27/11, wasmtime 51) |
 | `build control_box_kit.forma --kernel fallback` | exit 1: `E9900` su `Base` (12479 triangoli, 41 boundary edge) e `Pinion` (7770, 128). Limite del BSP su mesh dense |
 | `build control_box_kit.forma --kernel manifold` | exit 0 (restano avvisi `P0002` su `Base`, `P0004` su `Lid`) |
-| Da rieseguire dopo 13c | `cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace --no-fail-fast` e, per gli esempi: `check` e `build` di `arduino_enclosure.forma` (kernel `auto`) e `control_box_kit.forma --kernel manifold` |
+| Dopo 13c (27/11) | OK: `fmt`, `clippy`, `test` (29 in `p0_pipeline`, inclusi i 6 `m36_*`), `check`/`build` di `arduino_enclosure.forma` (kernel `auto`) e `control_box_kit.forma --kernel manifold`. Restano solo avvisi DFAM (`P0002`, `P0004`) |
 
 ## Esempi
 
@@ -71,7 +71,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy
 **Fatto (fasi 1–13c).** Crate `forma-builtins`: tutti i 105 nomi hanno una firma (parametri, tipo, default, ritorno, doc, esempio). `bind_positions` (funzione pura: nome sconosciuto con «did you mean», duplicato, posizionale in eccesso, obbligatorio mancante, vincolo `ONE_OF`), `ALT_SIGS` con `bind_any` per gli overload (oggi solo `slice` su `Solid`), `OVERLOADS` come documentazione. In `forma-eval`, `enforce_bind` in `call_builtin` rifiuta la chiamata **prima dell'esecuzione**, **di default** (opt-out `FORMA_BIND_ENFORCE=0`). Dalla 13c il controllo provvisorio (`QUERIED`, `check_named_args`) e la modalità ombra (`FORMA_BIND_SHADOW`) sono rimossi: l'unica fonte dei nomi validi è la firma del registro.
 
 - Codici: `E5311` nome sconosciuto, `E5312` duplicato, `E5313` obbligatorio mancante o `ONE_OF` violato (`d`/`r` insieme o assenti), `E5315` posizionali in eccesso (nuovo, nel catalogo con `help`).
-- **Decisione in vigore (opzione 1):** i posizionali si contano in ordine fra i soli posizionali; `get_arg` fa lo stesso. `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. Non ancora verificata con un test esplicito.
+- **Decisione in vigore (opzione 1):** i posizionali si contano in ordine fra i soli posizionali; `get_arg` fa lo stesso. `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. Verificata da `m36_positional_after_named_binds_by_order`. Il typeck per `box` ora prende il primo argomento senza nome (o `size`); per gli altri builtin il typeck usa ancora `arg_tys.first()` (vedi Debito aperto).
 - L'enforce controlla nomi e numero di argomenti, **non i tipi** dei valori (restano a `forma-eval`; i tipi sbagliati negli opzionali tornano ancora al default in silenzio).
 
 **Da fare**
@@ -99,6 +99,13 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy
 - Stampante sconosciuta in `process`: ricade su 256³ senza avviso (valutare un `W5301` analogo). `meta` (`title`, `intent`, `author`): campi mai letti.
 
 ## Debito aperto
+
+- **Funzioni `fn` dell'utente (`call_user_fn`, `forma-eval/src/lib.rs:1268`) non usano il registro:** posizionali per indice assoluto (`args.get(i)`), nomi sconosciuti e argomenti in eccesso ignorati in silenzio, mancante = `E4030`, default valutati nell'ambito del chiamante. Proposta: stesso `bind_positions` (`E5311`, `E5312`, `E5313`, `E5315`). Documentato in `language.md`.
+- **Typeck e posizionali:** `check_call` usa `arg_tys.first()` anche per `extrude`/`revolve` e per i tipi di ritorno di `move`/`rotate`/`trim`...: con un nominato per primo legge l'argomento sbagliato. Va risolto con il typeck guidato dal registro (M-36 punto 4).
+- **`E4050` ormai irraggiungibile:** tolto dal typeck (13c); resta in `shape2_fns.rs:23` e nel catalogo `i18n.rs:380`. Rimuovere dopo un test che lo conferma. `ONE_OF` per `circle`/`ngon` non ancora verificato (il test `m36_*` copre `cylinder`).
+- **DFAM:** `P0004` (e `P0002`) emessi molte volte con valori vicini (0,65-0,68 mm) nella stessa build di `arduino_lid`/`Lid`: deduplicare in `forma-core/dfam.rs` per (codice, parte, intervallo).
+- **Registro vs runtime sui tipi:** `sin/cos/tan` dichiarano `a: Angle` nel registro ma il typeck restituisce `Num` e la guida dice «numero grezzo»; `sign` è `Int` nel typeck. Verificare con un test e allineare.
+- **Guida:** `use std::<modulo>::*;` serve solo per `std::fasteners` (`fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`) e `std::enclosure` (`box_with_lid`); senza, `E3002` su un nome esistente (aggiunto alla guida). Non verificato `use std::fasteners::screw_hole;` senza `*`.
 
 - **Diagnostici:** `E9901` (mesh chiusa ma capovolta) è irraggiungibile da sorgente (`mirror` dà volume positivo): coperto solo dai test del kernel; riprovare con `mesh` e M-30. Parole chiave usate come identificatori (`plate`) danno `E2001` senza `help`. Fix meccanici (`fixes`) da aggiungere per gli errori frequenti (unità mancante, parola chiave come identificatore).
 - **M-05:** `.origin` su `Frame` dà `E4040` (rendere `Frame` opaco o esporne i campi); un caso `for` con `[a, b]` inferito `List` non è più riproducibile (regressione `m27_for_body_vec2_literal_keeps_vec2`).
@@ -160,9 +167,8 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy
 ## Prossimi sprint
 
 **Sprint 8 (in corso).** Fatti: gate, rimozione del testo, M-21 (registro codici), volume con segno, M-26, argomenti sconosciuti (poi assorbiti da M-36 13b), coerenza `trim`/`grid_pattern`/header, M-27 residui a, c, d. Restano:
-- rieseguire gate ed esempi dopo la 13c;
 - `control_box_kit.forma`: documentare o far scegliere `manifold`; verificare i `P0004` residui;
-- `docs/language.md`: rilettura delle firme matematiche/liste e di `call_user_fn`;
+- `docs/language.md`: fatti `call_user_fn`, moduli e firme di `slice`; resta la verifica con test delle avvertenze matematiche (`floor`/`round`, `pow`, `sin`/`cos`);
 - M-27 (b); hardening CI e M-02;
 - M-16 → M-19 (MCP) per M3, in parallelo;
 - M-21: severità nel catalogo, fixture, test end-to-end di `E9901` quando raggiungibile.

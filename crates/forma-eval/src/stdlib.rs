@@ -373,6 +373,46 @@ pub fn eval_bbox(ctx: &mut EvalContext<'_>, node: NodeId) -> Result<BBoxVal, Str
     })
 }
 
+fn kind_accepts(kind: forma_builtins::Kind, v: &Value) -> bool {
+    use forma_builtins::Kind as K;
+    match kind {
+        K::Any | K::BBox | K::Volume | K::Area | K::Mass => true,
+        K::Bool => matches!(v, Value::Bool(_)),
+        K::Int => matches!(v, Value::Int(_)),
+        K::Num => matches!(v, Value::Int(_) | Value::Num(_)),
+        K::Str => matches!(v, Value::Str(_)),
+        K::Length | K::Angle => v.as_f64().is_some(),
+        K::Vec2 => v.as_vec2().is_some(),
+        K::Vec3 => v.as_vec3().is_some(),
+        K::Shape2 => matches!(v, Value::Shape2(_)),
+        K::Solid => matches!(v, Value::Solid(_)),
+        K::Frame => matches!(v, Value::Frame(_)),
+        K::List => matches!(v, Value::List(_)),
+        K::Record => matches!(v, Value::Record(_)),
+    }
+}
+
+fn value_type_name(v: &Value) -> &'static str {
+    match v {
+        Value::Int(_) => "Int",
+        Value::Num(_) => "Num",
+        Value::Qty { .. } => "quantity",
+        Value::Dim(_) => "Dim",
+        Value::Bool(_) => "Bool",
+        Value::Str(_) => "Str",
+        Value::Shape2(_) => "Shape2",
+        Value::Solid(_) => "Solid",
+        Value::Frame(_) => "Frame",
+        Value::BBox(_) => "BBox",
+        Value::Vec2(..) => "Vec2",
+        Value::Vec3(..) => "Vec3",
+        Value::List(_) => "List",
+        Value::Record(_) => "Record",
+        Value::Fn(_) | Value::Builtin(_) => "function",
+        Value::Unit => "Unit",
+    }
+}
+
 /// Rifiuto anticipato (M-36, attivo di default; `FORMA_BIND_ENFORCE=0` lo disattiva): la chiamata
 /// deve legarsi a una firma del registro prima di eseguire il builtin.
 fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
@@ -386,6 +426,16 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
                 && let Some(params) = sig.params
             {
                 for (pi, p) in params.iter().enumerate() {
+                    if let Some(Some(ai)) = slots.get(pi)
+                        && !kind_accepts(p.kind, &args[*ai].value)
+                    {
+                        return Err(format!(
+                            "E4010: `{}` of `{name}` expects {:?}, got {}",
+                            p.name,
+                            p.kind,
+                            value_type_name(&args[*ai].value)
+                        ));
+                    }
                     if let Some(Some(ai)) = slots.get(pi)
                         && let Some(s) = args[*ai].value.as_str()
                     {

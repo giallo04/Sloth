@@ -1040,3 +1040,23 @@ fn m36_enum_values_are_validated() {
         assert!(errs.is_empty(), "{body}: {errs:?}");
     }
 }
+
+#[test]
+fn m36_wrong_optional_types_are_rejected() {
+    let bad = [
+        "box_with_lid(inner: [40mm, 30mm, 20mm], lip_h: \"4\").base",
+        "cylinder(h: 10mm, d: 6mm, segments: 2.5mm)",
+        "polar_pattern(box([2mm, 2mm, 2mm]), 4, axis: 5)",
+        "box([4mm, 4mm, 4mm], align: 5)",
+    ];
+    for body in bad {
+        let codes = m36_codes(
+            "m36_type_bad.forma",
+            &format!("forma 1.2;\nuse std::enclosure::*;\npart P() {{ {body} }}\n"),
+        );
+        assert!(
+            codes.iter().any(|c| c.contains("E4010")),
+            "{body}: {codes:?}"
+        );
+    }
+}

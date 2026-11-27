@@ -1056,7 +1056,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("s", Solid, 0),
             Param::req("count", Int, 1),
             Param::opt("angle", Angle, 2, "360deg"),
-            Param::opt("axis", Vec3, 3, "z"),
+            Param::opt("axis", Any, 3, "z"),
         ],
     ),
     // std::measure

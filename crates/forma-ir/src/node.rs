@@ -158,6 +158,30 @@ pub enum IrOp {
     FFromSolid {
         solid: NodeId,
     },
+    /// Campo spostato: `campo - delta` (delta > 0 espande, < 0 restringe), in mm.
+    FOffset {
+        child: NodeId,
+        delta: f64,
+    },
+    /// Parete interna di spessore `thickness` mm: `max(d, -(d + thickness))`.
+    FShell {
+        child: NodeId,
+        thickness: f64,
+    },
+    /// Reticolo gyroide (lamina) di periodo `cell` e spessore approssimato `thickness`, in mm,
+    /// ristretto al campo figlio.
+    FLattice {
+        child: NodeId,
+        cell: f64,
+        thickness: f64,
+    },
+    /// Campo spostato da rumore di valore (`amp` mm, lunghezza d'onda `scale` mm) con `seed`.
+    FDisplace {
+        child: NodeId,
+        amp: f64,
+        scale: f64,
+        seed: i64,
+    },
     /// Offset 3D uniforme.
     Offset {
         child: NodeId,
@@ -254,6 +278,10 @@ impl IrOp {
             }
             IrOp::FToSolid { field, .. } => f(*field),
             IrOp::FFromSolid { solid } => f(*solid),
+            IrOp::FOffset { child, .. } => f(*child),
+            IrOp::FShell { child, .. } => f(*child),
+            IrOp::FLattice { child, .. } => f(*child),
+            IrOp::FDisplace { child, .. } => f(*child),
         }
     }
 
@@ -299,6 +327,10 @@ impl IrOp {
             }
             IrOp::FToSolid { field, .. } => *field = f(*field),
             IrOp::FFromSolid { solid } => *solid = f(*solid),
+            IrOp::FOffset { child, .. } => *child = f(*child),
+            IrOp::FShell { child, .. } => *child = f(*child),
+            IrOp::FLattice { child, .. } => *child = f(*child),
+            IrOp::FDisplace { child, .. } => *child = f(*child),
         }
     }
 
@@ -476,6 +508,42 @@ impl IrOp {
             IrOp::FFromSolid { solid } => {
                 let mut h = IrHasher::new("FFromSolid");
                 h.update_hash(&child_hash(*solid));
+                h.finalize()
+            }
+            IrOp::FOffset { child, delta } => {
+                let mut h = IrHasher::new("FOffset");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*delta);
+                h.finalize()
+            }
+            IrOp::FShell { child, thickness } => {
+                let mut h = IrHasher::new("FShell");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*thickness);
+                h.finalize()
+            }
+            IrOp::FLattice {
+                child,
+                cell,
+                thickness,
+            } => {
+                let mut h = IrHasher::new("FLattice");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*cell);
+                h.update_f64(*thickness);
+                h.finalize()
+            }
+            IrOp::FDisplace {
+                child,
+                amp,
+                scale,
+                seed,
+            } => {
+                let mut h = IrHasher::new("FDisplace");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*amp);
+                h.update_f64(*scale);
+                h.update_i64(*seed);
                 h.finalize()
             }
             IrOp::Shape2(region) => {

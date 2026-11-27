@@ -423,6 +423,26 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"blend(sphere(d: 10mm), move(sphere(d: 10mm), by: [8mm, 0mm, 0mm]), r: 3mm, quality: "draft")"#,
     ),
     (
+        "grow",
+        "Expand a solid by `by` in every direction (rounded corners, grid-limited); quality (draft|normal|fine) or cell, never both.",
+        r#"grow(sphere(d: 10mm), by: 1mm, quality: "draft")"#,
+    ),
+    (
+        "shrink",
+        "Shrink a solid by `by` in every direction (inverse of grow); quality or cell, never both.",
+        r#"shrink(sphere(d: 10mm), by: 1mm, quality: "draft")"#,
+    ),
+    (
+        "lattice",
+        "Fill a solid with a gyroid lattice: period is the cell size, thickness the approximate wall; quality or cell set the grid (use a grid finer than thickness).",
+        r#"lattice(box(20mm), period: 8mm, thickness: 1.5mm, quality: "normal")"#,
+    ),
+    (
+        "displace",
+        "Roughen a solid with value noise: amp is the amplitude, scale the feature size, seed is required and makes the result reproducible.",
+        r#"displace(sphere(d: 10mm), amp: 0.5mm, scale: 3mm, seed: 1, quality: "draft")"#,
+    ),
+    (
         "torus",
         "Torus with 0 < minor_r < major_r.",
         r#"torus(10mm, 2mm)"#,
@@ -686,7 +706,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "hollow",
-        "Hollow out a prismatic solid with the given wall; open selects an open face.",
+        "Hollow out a solid with the given wall; open selects an open face (bbox method, prismatic shapes). method: \"offset\" gives a uniform wall for any shape (open is not supported); quality or cell set the grid.",
         r#"hollow(box(20mm), 2mm, open: "top")"#,
     ),
     // std::pattern

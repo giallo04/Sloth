@@ -458,8 +458,8 @@ pub mod catalog {
         ),
         e(
             "FRM-E5332",
-            "invalid field parameter: radii, `k` and `cell` must be finite and greater than 0; `move` takes a `Vec3` of lengths",
-            "parametro del campo non valido: raggi, `k` e `cell` devono essere finiti e maggiori di 0; `move` vuole un `Vec3` di lunghezze",
+            "invalid field parameter: radii, `k`, `cell`, `by`, `wall`, `period` and `thickness` must be finite and greater than 0 (`amp` may be 0); `move` takes a `Vec3` of lengths",
+            "parametro del campo non valido: raggi, `k`, `cell`, `by`, `wall`, `period` e `thickness` devono essere finiti e maggiori di 0 (`amp` puo' essere 0); `move` vuole un `Vec3` di lunghezze",
         ),
         e(
             "FRM-E6104",

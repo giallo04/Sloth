@@ -297,6 +297,7 @@ pub fn bind_positions(sig: &Sig, args: &[Option<&str>]) -> Result<Vec<Option<usi
 pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("trim", "keep", &["above", "below"]),
     ("hollow", "open", &["none", "top", "bottom"]),
+    ("hollow", "method", &["bbox", "offset"]),
     (
         "screw_hole",
         "head",
@@ -1175,6 +1176,9 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("s", Solid, 0),
             Param::req("wall", Length, 1),
             Param::opt("open", Str, 2, "\"none\""),
+            Param::named("method", Str, "\"bbox\""),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
         ],
     ),
     // campi (SDF)
@@ -1221,6 +1225,53 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("a", Solid, 0),
             Param::req("b", Solid, 1),
             Param::req("r", Length, 2),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "grow",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("by", Length, 1),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "shrink",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("by", Length, 1),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "lattice",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("period", Length, 1),
+            Param::req("thickness", Length, 2),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "displace",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("amp", Length, 1),
+            Param::req("scale", Length, 2),
+            Param::req("seed", Int, 3),
             Param::named("quality", Str, "\"normal\""),
             Param::named("cell", Length, "(from quality)"),
         ],

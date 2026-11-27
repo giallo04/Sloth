@@ -543,7 +543,7 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     Ok(())
 }
 /// Risolve `quality`/`cell` in una cella, applica `max_cells` e crea il nodo `FToSolid`.
-fn resolve_field_solid(
+pub(crate) fn resolve_field_solid(
     ctx: &mut EvalContext<'_>,
     f: forma_ir::NodeId,
     quality: Option<&Value>,
@@ -590,6 +590,98 @@ fn resolve_field_solid(
         .field_to_solid(f, cell)
         .map_err(|e| format!("E5332: {e}"))?;
     Ok(Value::Solid(SolidVal::body(node)))
+}
+
+/// Campo di distanza del solido `s` (posizione 0).
+fn source_field(ctx: &mut EvalContext<'_>, args: &[EvalArg]) -> Result<forma_ir::NodeId, String> {
+    let node = match get_arg(args, 0, "s") {
+        Some(Value::Solid(s)) => s.node,
+        Some(_) => return Err("E4010: `s` expects a `Solid`".into()),
+        None => return Err("E5313: missing `s`".into()),
+    };
+    ctx.arena
+        .field_from_solid(node)
+        .map_err(|e| format!("E5332: {e}"))
+}
+
+fn grid_args(args: &[EvalArg]) -> (Option<&Value>, Option<&Value>) {
+    (
+        get_arg(args, usize::MAX, "quality"),
+        get_arg(args, usize::MAX, "cell"),
+    )
+}
+
+/// `grow`/`shrink`: `sign` = +1 espande, -1 restringe.
+fn offset_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>, sign: f64) -> Result<Value, String> {
+    let by = req_f64(args, 1, "by")?;
+    if !(by.is_finite() && by > 0.0) {
+        return Err("E5332: `by` must be finite and > 0".into());
+    }
+    let src = source_field(ctx, args)?;
+    let f = ctx
+        .arena
+        .field_offset(src, sign * by)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, f, quality, explicit)
+}
+
+fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let period = req_f64(args, 1, "period")?;
+    let thickness = req_f64(args, 2, "thickness")?;
+    if !(period.is_finite() && period > 0.0 && thickness.is_finite() && thickness > 0.0) {
+        return Err("E5332: `period` and `thickness` must be finite and > 0".into());
+    }
+    let src = source_field(ctx, args)?;
+    let f = ctx
+        .arena
+        .field_lattice(src, period, thickness)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, f, quality, explicit)
+}
+
+fn displace_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let amp = req_f64(args, 1, "amp")?;
+    let scale = req_f64(args, 2, "scale")?;
+    let seed = match get_arg(args, 3, "seed") {
+        Some(Value::Int(i)) => *i,
+        Some(_) => return Err("E4010: `seed` expects an integer".into()),
+        None => return Err("E5313: missing `seed`".into()),
+    };
+    if !(amp.is_finite() && amp >= 0.0 && scale.is_finite() && scale > 0.0) {
+        return Err("E5332: `amp` must be >= 0 and `scale` > 0".into());
+    }
+    let src = source_field(ctx, args)?;
+    let f = ctx
+        .arena
+        .field_displace(src, amp, scale, seed)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, f, quality, explicit)
+}
+
+/// `hollow(method: "offset")`: parete uniforme di spessore `wall` per qualsiasi forma.
+pub(crate) fn hollow_offset(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    if let Some(open) = get_arg(args, 2, "open").and_then(Value::as_str)
+        && open != "none"
+    {
+        return Err(
+            "E5314: `open` is not supported with method \"offset\"; use method \"bbox\" or drop `open`"
+                .into(),
+        );
+    }
+    let wall = req_f64(args, 1, "wall")?;
+    if !(wall.is_finite() && wall > 0.0) {
+        return Err("E5332: `wall` must be finite and > 0".into());
+    }
+    let src = source_field(ctx, args)?;
+    let f = ctx
+        .arena
+        .field_shell(src, wall)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, f, quality, explicit)
 }
 
 fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeId, String> {
@@ -928,6 +1020,10 @@ fn call_builtin_inner(
             let explicit = get_arg(args, usize::MAX, "cell");
             resolve_field_solid(ctx, f, quality, explicit)
         }
+        "grow" => offset_solid(args, ctx, 1.0),
+        "shrink" => offset_solid(args, ctx, -1.0),
+        "lattice" => lattice_solid(args, ctx),
+        "displace" => displace_solid(args, ctx),
         "blend" => {
             let solid = |pos: usize, name: &str| match get_arg(args, pos, name) {
                 Some(Value::Solid(s)) => Ok(s.node),

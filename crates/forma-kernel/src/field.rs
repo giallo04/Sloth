@@ -26,6 +26,25 @@ pub enum Sdf {
     },
     /// Distanza con segno di una mesh chiusa (BVH di forma-spatial).
     Mesh(Arc<Bvh>),
+    Offset {
+        child: Box<Sdf>,
+        delta: f64,
+    },
+    Shell {
+        child: Box<Sdf>,
+        thickness: f64,
+    },
+    Lattice {
+        child: Box<Sdf>,
+        cell: f64,
+        thickness: f64,
+    },
+    Displace {
+        child: Box<Sdf>,
+        amp: f64,
+        scale: f64,
+        seed: u64,
+    },
 }
 
 impl Sdf {
@@ -40,8 +59,79 @@ impl Sdf {
                 da.min(db) - h * h * k * 0.25
             }
             Sdf::Mesh(bvh) => bvh.signed_distance(p),
+            Sdf::Offset { child, delta } => child.eval(p) - delta,
+            Sdf::Shell { child, thickness } => {
+                let d = child.eval(p);
+                d.max(-(d + thickness))
+            }
+            Sdf::Lattice {
+                child,
+                cell,
+                thickness,
+            } => child.eval(p).max(gyroid_sheet(p, *cell, *thickness)),
+            Sdf::Displace {
+                child,
+                amp,
+                scale,
+                seed,
+            } => {
+                let q = [p[0] / scale, p[1] / scale, p[2] / scale];
+                child.eval(p) - amp * value_noise(*seed, q)
+            }
         }
     }
+}
+
+/// Mix a 64 bit (splitmix64, solo operazioni intere): niente stato, quindi deterministico.
+fn mix64(z: u64) -> u64 {
+    let mut z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Valore pseudo-casuale in [-1, 1) su un punto del reticolo intero.
+fn lattice_value(seed: u64, i: i64, j: i64, k: i64) -> f64 {
+    let h = mix64(seed ^ mix64((i as u64) ^ mix64((j as u64) ^ mix64(k as u64))));
+    ((h >> 11) as f64) / ((1u64 << 53) as f64) * 2.0 - 1.0
+}
+
+/// Rumore di valore con interpolazione smoothstep, in [-1, 1].
+fn value_noise(seed: u64, p: [f64; 3]) -> f64 {
+    let fl = [p[0].floor(), p[1].floor(), p[2].floor()];
+    let i = [fl[0] as i64, fl[1] as i64, fl[2] as i64];
+    let t: [f64; 3] = std::array::from_fn(|a| {
+        let x = p[a] - fl[a];
+        x * x * (3.0 - 2.0 * x)
+    });
+    let corner = |dx: i64, dy: i64, dz: i64| {
+        lattice_value(
+            seed,
+            i[0].wrapping_add(dx),
+            i[1].wrapping_add(dy),
+            i[2].wrapping_add(dz),
+        )
+    };
+    let lerp = |a: f64, b: f64, s: f64| a + (b - a) * s;
+    let x00 = lerp(corner(0, 0, 0), corner(1, 0, 0), t[0]);
+    let x10 = lerp(corner(0, 1, 0), corner(1, 1, 0), t[0]);
+    let x01 = lerp(corner(0, 0, 1), corner(1, 0, 1), t[0]);
+    let x11 = lerp(corner(0, 1, 1), corner(1, 1, 1), t[0]);
+    let y0 = lerp(x00, x10, t[1]);
+    let y1 = lerp(x01, x11, t[1]);
+    lerp(y0, y1, t[2])
+}
+
+/// Stima del gradiente medio del gyroide (in unita' di 2*pi/periodo): rende `thickness`
+/// uno spessore di parete approssimato in mm. Non e' una distanza esatta.
+const GYROID_GRAD: f64 = 1.2;
+
+/// Lamina gyroide: negativa dentro la parete, positiva fuori. `sin`/`cos` da `libm`.
+fn gyroid_sheet(p: [f64; 3], cell: f64, thickness: f64) -> f64 {
+    let w = std::f64::consts::TAU / cell;
+    let (x, y, z) = (p[0] * w, p[1] * w, p[2] * w);
+    let g = libm::sin(x) * libm::cos(y) + libm::sin(y) * libm::cos(z) + libm::sin(z) * libm::cos(x);
+    g.abs() * cell / (std::f64::consts::TAU * GYROID_GRAD) - thickness * 0.5
 }
 
 /// Griglia di campionamento. Il campo deve essere positivo sul bordo del box,
@@ -218,6 +308,62 @@ impl Sdf {
                     k: *k,
                 })
             }
+            IrOp::FOffset { child, delta } => {
+                if !delta.is_finite() {
+                    return Err(KernelError::InvalidDimensions(
+                        "field offset must be finite",
+                    ));
+                }
+                Ok(Sdf::Offset {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    delta: *delta,
+                })
+            }
+            IrOp::FShell { child, thickness } => {
+                if !(thickness.is_finite() && *thickness > 0.0) {
+                    return Err(KernelError::InvalidDimensions(
+                        "shell thickness must be finite and > 0",
+                    ));
+                }
+                Ok(Sdf::Shell {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    thickness: *thickness,
+                })
+            }
+            IrOp::FLattice {
+                child,
+                cell,
+                thickness,
+            } => {
+                if !(cell.is_finite() && *cell > 0.0 && thickness.is_finite() && *thickness > 0.0) {
+                    return Err(KernelError::InvalidDimensions(
+                        "lattice period and thickness must be finite and > 0",
+                    ));
+                }
+                Ok(Sdf::Lattice {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    cell: *cell,
+                    thickness: *thickness,
+                })
+            }
+            IrOp::FDisplace {
+                child,
+                amp,
+                scale,
+                seed,
+            } => {
+                if !(amp.is_finite() && *amp >= 0.0 && scale.is_finite() && *scale > 0.0) {
+                    return Err(KernelError::InvalidDimensions(
+                        "displace amplitude must be >= 0 and scale > 0",
+                    ));
+                }
+                Ok(Sdf::Displace {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    amp: *amp,
+                    scale: *scale,
+                    seed: *seed as u64,
+                })
+            }
             IrOp::FFromSolid { solid } => {
                 let mesh = solids(*solid)?;
                 let verts: Vec<[f64; 3]> = mesh.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
@@ -249,6 +395,22 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
             Ok((
                 std::array::from_fn(|i| la[i].min(lb[i]) - m),
                 std::array::from_fn(|i| ha[i].max(hb[i]) + m),
+            ))
+        }
+        IrOp::FOffset { child, delta } => {
+            let (lo, hi) = field_extent(arena, *child)?;
+            let g = delta.max(0.0);
+            Ok((
+                std::array::from_fn(|i| lo[i] - g),
+                std::array::from_fn(|i| hi[i] + g),
+            ))
+        }
+        IrOp::FShell { child, .. } | IrOp::FLattice { child, .. } => field_extent(arena, *child),
+        IrOp::FDisplace { child, amp, .. } => {
+            let (lo, hi) = field_extent(arena, *child)?;
+            Ok((
+                std::array::from_fn(|i| lo[i] - amp),
+                std::array::from_fn(|i| hi[i] + amp),
             ))
         }
         IrOp::FFromSolid { solid } => {
@@ -721,5 +883,109 @@ mod from_solid_tests {
         let mut arena = IrArena::new();
         let s = arena.field_sphere(1.0).unwrap();
         assert!(arena.field_from_solid(s).is_err());
+    }
+}
+
+#[cfg(test)]
+mod derived_field_tests {
+    use super::*;
+    use crate::{FallbackMeshKernel, GeometryKernel};
+
+    fn sphere_volume(r: f64) -> f64 {
+        4.0 / 3.0 * std::f64::consts::PI * r * r * r
+    }
+
+    fn mesh_of(arena: &IrArena, n: NodeId) -> Arc<Mesh> {
+        FallbackMeshKernel::new().evaluate(arena, n).unwrap()
+    }
+
+    #[test]
+    fn grow_and_shrink_move_the_surface() {
+        for (delta, r) in [(1.0, 5.0), (-1.0, 3.0)] {
+            let mut arena = IrArena::new();
+            let s = arena.field_sphere(4.0).unwrap();
+            let o = arena.field_offset(s, delta).unwrap();
+            let n = arena.field_to_solid(o, 0.2).unwrap();
+            let m = mesh_of(&arena, n);
+            assert!(m.check_manifold().is_valid_solid(), "delta {delta}");
+            let want = sphere_volume(r);
+            let v = m.signed_volume_mm3();
+            assert!(
+                ((v - want) / want).abs() < 0.03,
+                "delta {delta}: {v} vs {want}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_has_the_volume_of_a_hollow_sphere() {
+        let mut arena = IrArena::new();
+        let s = arena.field_sphere(5.0).unwrap();
+        let sh = arena.field_shell(s, 1.0).unwrap();
+        let n = arena.field_to_solid(sh, 0.2).unwrap();
+        let m = mesh_of(&arena, n);
+        assert!(m.check_manifold().is_valid_solid());
+        let want = sphere_volume(5.0) - sphere_volume(4.0);
+        let v = m.signed_volume_mm3();
+        assert!(((v - want) / want).abs() < 0.04, "{v} vs {want}");
+    }
+
+    #[test]
+    fn noise_is_bounded_and_deterministic() {
+        for i in -20..20 {
+            let p = [i as f64 * 0.37, i as f64 * -0.11 + 0.3, i as f64 * 0.73];
+            let a = value_noise(7, p);
+            assert!(a.abs() <= 1.0, "{a}");
+            assert_eq!(a.to_bits(), value_noise(7, p).to_bits());
+        }
+        assert_ne!(
+            value_noise(1, [0.5, 0.5, 0.5]).to_bits(),
+            value_noise(2, [0.5, 0.5, 0.5]).to_bits()
+        );
+    }
+
+    #[test]
+    fn displace_depends_on_seed_and_is_deterministic() {
+        let mut arena = IrArena::new();
+        let s = arena.field_sphere(4.0).unwrap();
+        let mk = |arena: &mut IrArena, seed: i64| {
+            let d = arena.field_displace(s, 0.6, 2.0, seed).unwrap();
+            arena.field_to_solid(d, 0.2).unwrap()
+        };
+        let a = mk(&mut arena, 1);
+        let b = mk(&mut arena, 2);
+        let ma = mesh_of(&arena, a);
+        let mb = mesh_of(&arena, b);
+        assert!(ma.check_manifold().is_valid_solid());
+        assert!(mb.check_manifold().is_valid_solid());
+        assert_ne!(*ma, *mb);
+        assert_eq!(*ma, *mesh_of(&arena, a));
+    }
+
+    #[test]
+    fn lattice_is_a_valid_solid_inside_the_source() {
+        let mut arena = IrArena::new();
+        let s = arena.field_sphere(6.0).unwrap();
+        let l = arena.field_lattice(s, 4.0, 1.2).unwrap();
+        let n = arena.field_to_solid(l, 0.25).unwrap();
+        let m = mesh_of(&arena, n);
+        assert!(m.check_manifold().is_valid_solid());
+        let v = m.signed_volume_mm3();
+        assert!(v > 0.0 && v < sphere_volume(6.0), "{v}");
+    }
+
+    #[test]
+    fn constructors_reject_bad_input() {
+        let mut arena = IrArena::new();
+        let s = arena.field_sphere(1.0).unwrap();
+        let b = arena.box3(1.0, 1.0, 1.0, true);
+        assert!(arena.field_offset(s, f64::NAN).is_err());
+        assert!(arena.field_offset(b, 1.0).is_err());
+        assert!(arena.field_shell(s, 0.0).is_err());
+        assert!(arena.field_lattice(s, 0.0, 1.0).is_err());
+        assert!(arena.field_displace(s, -1.0, 1.0, 0).is_err());
+        assert!(arena.field_displace(s, 1.0, 0.0, 0).is_err());
+        let o = arena.field_offset(s, 1.0).unwrap();
+        assert!(arena.field_from_solid(o).is_err());
     }
 }

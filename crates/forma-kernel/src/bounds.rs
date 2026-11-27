@@ -79,7 +79,11 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         IrOp::FSphere { .. }
         | IrOp::FTranslate { .. }
         | IrOp::FSmoothUnion { .. }
-        | IrOp::FFromSolid { .. } => Some("field"),
+        | IrOp::FFromSolid { .. }
+        | IrOp::FOffset { .. }
+        | IrOp::FShell { .. }
+        | IrOp::FLattice { .. }
+        | IrOp::FDisplace { .. } => Some("field"),
         _ => None,
     }
 }

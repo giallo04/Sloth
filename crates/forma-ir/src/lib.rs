@@ -305,6 +305,9 @@ impl IrArena {
 
     /// Campo di distanza con segno di un solido. Rifiuta campi, regioni 2D e percorsi.
     pub fn field_from_solid(&mut self, solid: NodeId) -> Result<NodeId, &'static str> {
+        if self.is_derived_field(solid) {
+            return Err("field_from_solid expects a solid");
+        }
         if matches!(
             self.get(solid).op,
             IrOp::FSphere { .. }
@@ -324,8 +327,104 @@ impl IrArena {
         Ok(self.intern(IrOp::FFromSolid { solid }))
     }
 
+    fn is_derived_field(&self, id: NodeId) -> bool {
+        matches!(
+            self.get(id).op,
+            IrOp::FOffset { .. }
+                | IrOp::FShell { .. }
+                | IrOp::FLattice { .. }
+                | IrOp::FDisplace { .. }
+        )
+    }
+
+    fn is_field_node(&self, id: NodeId) -> bool {
+        self.is_derived_field(id)
+            || matches!(
+                self.get(id).op,
+                IrOp::FSphere { .. }
+                    | IrOp::FTranslate { .. }
+                    | IrOp::FSmoothUnion { .. }
+                    | IrOp::FFromSolid { .. }
+            )
+    }
+
+    /// Campo spostato di `delta` mm (> 0 espande, < 0 restringe).
+    pub fn field_offset(&mut self, child: NodeId, delta: f64) -> Result<NodeId, &'static str> {
+        if !delta.is_finite() {
+            return Err("field offset must be finite");
+        }
+        if !self.is_field_node(child) {
+            return Err("field_offset expects a field");
+        }
+        let delta = delta + 0.0;
+        Ok(self.intern(IrOp::FOffset { child, delta }))
+    }
+
+    /// Parete interna di spessore `thickness` mm.
+    pub fn field_shell(&mut self, child: NodeId, thickness: f64) -> Result<NodeId, &'static str> {
+        if !thickness.is_finite() || thickness <= 0.0 {
+            return Err("shell thickness must be finite and > 0");
+        }
+        if !self.is_field_node(child) {
+            return Err("field_shell expects a field");
+        }
+        Ok(self.intern(IrOp::FShell { child, thickness }))
+    }
+
+    /// Reticolo gyroide dentro il campo `child`; `cell` e `thickness` in mm, entrambi > 0.
+    pub fn field_lattice(
+        &mut self,
+        child: NodeId,
+        cell: f64,
+        thickness: f64,
+    ) -> Result<NodeId, &'static str> {
+        if !cell.is_finite() || cell <= 0.0 {
+            return Err("lattice period must be finite and > 0");
+        }
+        if !thickness.is_finite() || thickness <= 0.0 {
+            return Err("lattice thickness must be finite and > 0");
+        }
+        if !self.is_field_node(child) {
+            return Err("field_lattice expects a field");
+        }
+        Ok(self.intern(IrOp::FLattice {
+            child,
+            cell,
+            thickness,
+        }))
+    }
+
+    /// Spostamento da rumore: `amp` >= 0 e `scale` > 0 in mm, `seed` obbligatorio.
+    pub fn field_displace(
+        &mut self,
+        child: NodeId,
+        amp: f64,
+        scale: f64,
+        seed: i64,
+    ) -> Result<NodeId, &'static str> {
+        if !amp.is_finite() || amp < 0.0 {
+            return Err("displace amplitude must be finite and >= 0");
+        }
+        if !scale.is_finite() || scale <= 0.0 {
+            return Err("displace scale must be finite and > 0");
+        }
+        if !self.is_field_node(child) {
+            return Err("field_displace expects a field");
+        }
+        let amp = amp + 0.0;
+        Ok(self.intern(IrOp::FDisplace {
+            child,
+            amp,
+            scale,
+            seed,
+        }))
+    }
+
     /// Solido da un campo. Rifiuta `cell` non finita o non positiva e figli che non sono campi.
     pub fn field_to_solid(&mut self, field: NodeId, cell: f64) -> Result<NodeId, &'static str> {
+        if cell.is_finite() && cell > 0.0 && self.is_derived_field(field) {
+            return Ok(self.intern(IrOp::FToSolid { field, cell }));
+        }
         if !cell.is_finite() || cell <= 0.0 {
             return Err("field cell must be finite and > 0");
         }

@@ -504,6 +504,7 @@ dependencies = [
  "forma-geom2",
  "forma-ir",
  "forma-spatial",
+ "libm",
  "serde",
 ]
 

@@ -31,6 +31,61 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm, cell: 1mm)"#,
     ),
     (
+        "grow.quality",
+        r#"grow(sphere(d: 10mm), by: 1mm)"#,
+        r#"grow(sphere(d: 10mm), by: 1mm, quality: "draft")"#,
+    ),
+    (
+        "grow.cell",
+        r#"grow(sphere(d: 10mm), by: 1mm)"#,
+        r#"grow(sphere(d: 10mm), by: 1mm, cell: 0.5mm)"#,
+    ),
+    (
+        "shrink.quality",
+        r#"shrink(sphere(d: 10mm), by: 1mm)"#,
+        r#"shrink(sphere(d: 10mm), by: 1mm, quality: "draft")"#,
+    ),
+    (
+        "shrink.cell",
+        r#"shrink(sphere(d: 10mm), by: 1mm)"#,
+        r#"shrink(sphere(d: 10mm), by: 1mm, cell: 0.5mm)"#,
+    ),
+    (
+        "lattice.quality",
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm)"#,
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, quality: "draft")"#,
+    ),
+    (
+        "lattice.cell",
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm)"#,
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, cell: 0.5mm)"#,
+    ),
+    (
+        "displace.quality",
+        r#"displace(sphere(d: 10mm), amp: 0.5mm, scale: 3mm, seed: 1)"#,
+        r#"displace(sphere(d: 10mm), amp: 0.5mm, scale: 3mm, seed: 1, quality: "draft")"#,
+    ),
+    (
+        "displace.cell",
+        r#"displace(sphere(d: 10mm), amp: 0.5mm, scale: 3mm, seed: 1)"#,
+        r#"displace(sphere(d: 10mm), amp: 0.5mm, scale: 3mm, seed: 1, cell: 0.5mm)"#,
+    ),
+    (
+        "hollow.method",
+        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm)"#,
+        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm, method: "offset")"#,
+    ),
+    (
+        "hollow.quality",
+        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm, method: "offset")"#,
+        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm, method: "offset", quality: "draft")"#,
+    ),
+    (
+        "hollow.cell",
+        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm, method: "offset")"#,
+        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm, method: "offset", cell: 0.5mm)"#,
+    ),
+    (
         "box.align",
         r#"box([10mm, 6mm, 4mm])"#,
         r#"box([10mm, 6mm, 4mm], align: "center")"#,

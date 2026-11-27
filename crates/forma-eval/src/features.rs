@@ -295,6 +295,11 @@ fn rib(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
 /// `hollow(s, wall, open = "none" | "top" | "bottom")`: svuotamento parametrico.
 /// Il vuoto interno è la copia di `s` riscalata nel suo bbox (esatta per solidi prismatici).
 fn hollow(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    if crate::stdlib::get_arg(args, usize::MAX, "method").and_then(crate::value::Value::as_str)
+        == Some("offset")
+    {
+        return crate::stdlib::hollow_offset(args, ctx);
+    }
     let s = req_solid(args, 0, "s")?;
     let wall = req_f64(args, 1, "wall")?;
     let open = get_arg(args, 2, "open")

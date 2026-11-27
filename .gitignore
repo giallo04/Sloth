@@ -26,3 +26,4 @@ Thumbs.db
 /*_patch_*.ps1
 /registry_phase*.ps1
 patch-m30-field-from-solid.ps1
+patch-m30-blend.ps1

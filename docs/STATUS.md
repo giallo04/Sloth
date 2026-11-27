@@ -42,7 +42,7 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 | M-33 | Realizzare nel kernel i nodi IR **già esistenti** `Offset`, `Shell`, `Fillet` (oggi `UnsupportedOp`: confermato in `bounds.rs::unsupported_name`) via SDF; builtin `fillet`, `thicken`, `grow/shrink`; `offset` smista per tipo (Shape2 → `Offset2`, Solid → `Offset`), come già fa `slice`; `hollow` guadagna `method: "offset"` (via `IrOp::Shell`), **nessun builtin `shell`** separato. `Chamfer` generico resta fuori (esiste `chamfer_box`) | P1 | TODO | — | M-30 |
 | M-34 | DFAM per forme organiche: overhang/thin su mesh ad alta densità, limite `max_cells`, soglia triangoli per le booleane BSP (**dato reale:** `control_box_kit.forma` con `--kernel fallback` lascia 41 e 128 boundary edge a ≈12k e ≈7,7k triangoli), diagnostici dedicati con `help` | P2 | TODO | — | M-13, M-21, M-30 |
 | M-35 | Esempi organici + test di determinismo (hash IR e STL identici su più run/OS, `fallback` vs `manifold`); ogni esempio entra anche nel cookbook M-37 | P2 | TODO | — | M-29, M-30, M-33 |
-| M-36 | **Registro unico dei builtin** (fonte di verità) con overload tipizzati: per ogni firma nome, modulo `std::*`, parametri (nome, tipo, dimensione, default), ritorno, riassunto en/it, esempio, codici di errore, stato `implemented`. Sostituisce le liste del resolver, il `match` per nome del typeck (oggi controlla solo alcuni argomenti), `UNIMPLEMENTED` di `sync_test` e le liste `*_fns`; abilita errori strutturati dei builtin (oggi `Err(String)` senza codice) e la reference generata. Crate di basso livello usato da resolver, typeck, eval e generatore docs | P1 | TODO | — | M-21 |
+| M-36 | **Registro unico dei builtin** (fonte di verità) con overload tipizzati: per ogni firma nome, modulo `std::*`, parametri (nome, tipo, dimensione, default), ritorno, riassunto en/it, esempio, codici di errore, stato `implemented`. Sostituisce le liste del resolver, il `match` per nome del typeck (oggi controlla solo alcuni argomenti), `UNIMPLEMENTED` di `sync_test` e le liste `*_fns`; abilita errori strutturati dei builtin (oggi `Err(String)` senza codice) e la reference generata. Crate di basso livello usato da resolver, typeck, eval e generatore docs | P1 | **WIP** (fase 1 fatta: crate `forma-builtins` con 105 nomi, test `registry_matches_resolver`; fase 2 fatta (commit 2ec7537): firme di ~50 builtin nel registro, corretti `hollow` e `polar_pattern`; fase 3: funzioni core e restanti firme, poi `bind_args`) | — | M-21 |
 | M-37 | **Documentazione del linguaggio per LLM**: guida breve (cheat sheet), reference generata, cookbook di esempi compilati in CI, errori comuni, bundle a più livelli di dimensione, comando `forma docs`, risorse MCP, **README riscritto**. Fonte unica = codice e test attuali (la spec v1.2 e il README sono considerati obsoleti). Bozza **v1.5** di `docs/language.md` scritta (26/11): sintassi, versione, `for`, `process`, primitive, profili 2D, trasformazioni, ancore, fori e pattern verificati sul codice; non riletti: firme matematiche/liste ed errori di `call_user_fn`. Da aggiornare con M-27 (dimensione dei vettori, `vec2`/`vec3` con soli numeri puri danno `Vec<Num>`) | P1 | WIP (bozza v1.5) | Claude | M-36, M-21, M-22 (reference) |
 
 **Milestone:** M0 = DONE · M1 = DONE (cubo forato + staffa NEMA-17, STL e report JSON) · M2 = DONE (`examples/arduino_enclosure.forma`: base + coperchio + report DFAM) · M3 = CLI+MCP+docs (CLI ok; **mancano server MCP, catalogo completo, registro builtin e docs generati**) · **M3.5 = Modellazione organica + documentazione per LLM** (M-27…M-37; esempi target: manopola ergonomica con `loft`, vaso con maniglia a `pipe`, staffa «ossea» con `blend` e infill `lattice`) · M4 = rilascio (dopo M3.5, perché reference e guida devono coprire la stdlib completa).
@@ -127,7 +127,7 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 - Test del typeck in `p0_pipeline.rs` (prefisso `m27_`): `dot` -> `Area`, `norm` -> `Length`, `Length / Length` -> `Num`, `vec3(1, 2, 3)` rifiutato dove serve `Vec3<Length>`, `Vec3<Length> * Length` -> `Vec3<Area>` (e non `Vec3<Length>`). Chiudono il residuo (c) di M-27 per la fase 2c.
 ## Lavori del 27/11/2026 (M-27 residuo a)
 
-- Typeck: il letterale `[a, b]`/`[a, b, c]` con `Qty` di dimensioni diverse (`[1mm, 2deg]`) dÃ  `E4001` invece di diventare `Vec2<Length>`; `Int`/`Num` restano ammessi accanto ai `Qty`. Test `m27_mixed_dimension_literal_is_rejected`. Chiude il residuo (a).
+- Typeck: il letterale `[a, b]`/`[a, b, c]` con `Qty` di dimensioni diverse (`[1mm, 2deg]`) da `E4001` invece di diventare `Vec2<Length>`; `Int`/`Num` restano ammessi accanto ai `Qty`. Test `m27_mixed_dimension_literal_is_rejected`. Chiude il residuo (a).
 - Residuo (d) (`[a, b]` nel corpo di un `for` inferito `List`): ipotesi, elemento `Ty::Error` (iter di tipo non riconosciuto) che fa ricadere il letterale su `List`; serve il caso minimo.
 - Correzione: `E5313`/`E5314` (punto 12) coprono solo i messaggi senza prefisso; gli ~40 errori con prefisso `E5310:` restano `E5310`.
 ## Lavori del 27/11/2026 (M-27 residuo d)
@@ -136,7 +136,7 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 - M-27: restano solo il residuo (b) (`Vec + Vec` con dimensioni diverse a runtime, rimandato) e, per M-05, un caso `for` diverso dai tre se dovesse riapparire.
 ## Lavori del 27/11/2026 (sprint 8, punto 10 e verifica limiti)
 
-- `grid_pattern`: `align` diverso da `"corner"`/`"center"` ora dÃ  `E4013`.
+- `grid_pattern`: `align` diverso da `"corner"`/`"center"` ora da `E4013`.
 - `trim` con `normal:`: senza `keep` resta "tieni il lato opposto alla normale" (compatibile); `keep: "above"` esplicito tiene il lato verso cui punta la normale.
 - Il fix dell'header mancante inserisce `forma 1.2;` (parser.rs).
 - Verificato: `--limit k=v` esiste e `LimitsConfig` ha `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`: i `help` di E9001-E9004 sono corretti. Non verificato: la sezione `[limits]` di forma.toml.
@@ -328,31 +328,31 @@ Una sola funzione `bind_args(sig, args) -> Result<Bound, BuiltinError>` sostitui
 
 - **Fatto:** `.gitattributes` (`* text=auto eol=lf`), `rustfmt.toml` (`max_width = 100`, `newline_style = "Unix"`), `Swatinem/rust-cache@v2` e `cargo-deny-action` in `ci.yml`.
 - **Residui:**
-  - `rust-toolchain.toml` usa `channel = "stable"` senza versione fissa: fissarla (es. `1.89`) per stabilizzare i lint clippy;
-  - job CI dedicato con `--features manifold` e aggiornamento `wasmtime` (17.0.3 → 51.0.0); **deve costruire `control_box_kit.forma` con `--kernel manifold`** (con `fallback` dà `E9900`; oggi l'esempio non ha un test);
+  - **FATTO 27/11 (fissata a `1.100.0`; resta da rivedere `rust-version = "1.85"`):** `rust-toolchain.toml` usava `channel = "stable"` senza versione fissa: fissarla (es. `1.89`) per stabilizzare i lint clippy;
+  - **FATTO 27/11 (job `manifold` nel workflow, wasmtime 51; non ancora eseguito su GitHub):** job CI dedicato con `--features manifold` e aggiornamento `wasmtime` (17.0.3 → 51.0.0); **deve costruire `control_box_kit.forma` con `--kernel manifold`** (con `fallback` dà `E9900`; oggi l'esempio non ha un test);
   - job CI per la sonda `probe_builtins.forma` (nessun `FRM-E9910`, STL 2-manifold);
-  - `deny.toml`: aggiungere sezioni `advisories` e `sources` esplicite;
+  - **FATTO 27/11:** `deny.toml`: aggiungere sezioni `advisories` e `sources` esplicite;
   - estendere `forma-eval/src/sync_test.rs` al confronto con `forma-typeck`;
-  - **test del typeck per M-27 fase 2c** (`forma-typeck` ha 0 test): in `p0_pipeline.rs`, vicino a `m04_m05_type_and_dimension_errors_are_caught`: `dot` di due `Vec3<Length>` assegnato ad `Area` compila; `norm(v)` assegnato a `Length` compila; `Length / Length` usato come `Num` compila; `vec3(1, 2, 3)` dove serve `Vec3<Length>` dà errore; `Vec3<Length> * Length` dà `Vec3<Area>`;
+  - **FATTO 27/11 (test `m27_*` in `p0_pipeline.rs`):** test del typeck per M-27 fase 2c (`forma-typeck` aveva 0 test propri): in `p0_pipeline.rs`, vicino a `m04_m05_type_and_dimension_errors_are_caught`: `dot` di due `Vec3<Length>` assegnato ad `Area` compila; `norm(v)` assegnato a `Length` compila; `Length / Length` usato come `Num` compila; `vec3(1, 2, 3)` dove serve `Vec3<Length>` dà errore; `Vec3<Length> * Length` dà `Vec3<Area>`;
   - test comparativo `arduino_enclosure.forma` (`fallback` vs `manifold`) e test end-to-end CLI/env/TOML per `--kernel` e `I9901` in `p0_pipeline.rs`;
   - M-02: run di 5 minuti di `cargo +nightly fuzz run fuzz_lexer` per passare a `DONE`;
-  - **test che compila ogni blocco ```forma di `docs/language.md`** (vincolo di M-37);
+  - **FATTO 27/11 (`m37_language_md_complete_forma_blocks_compile`, solo blocchi completi); era: test che compila ogni blocco ```forma di `docs/language.md`** (vincolo di M-37);
   - **test end-to-end per `E9900` «capovolta»** in `p0_pipeline.rs` (oggi coperto solo dai test unitari del kernel e dal ramo in `forma-core`, non da un sorgente `.forma` che lo provochi).
 
 ## Prossimi sprint
 
 ### Sprint 8 — in corso (aggiornato 26/11)
 
-1. Gate: `fmt --check`, `clippy -D warnings` e `cargo test --workspace --no-fail-fast` **verdi dopo M-27 fase 2c (26/11)**; mancano `cargo test --workspace --features manifold` e `cargo deny check`.
-2. Rimozione del testo da resolver e `sync_test` (vedi sopra) e del ramo morto di `slice` (se ancora presente).
-3. **M-21 vero:** registro unico dei codici con test di completezza (≈75 codici da registrare), con campo `help` per ogni codice; includere i codici dei builtin (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`), il codice dell'errore di versione, la distinzione fra i due usi di `E9900` e il `help` che suggerisce `--kernel manifold`.
+1. Gate: `fmt --check`, `clippy -D warnings` e `cargo test --workspace --no-fail-fast` **verdi dopo M-27 fase 2c (26/11)**; `cargo test --workspace --features manifold` e `cargo deny check` verdi il 27/11 (wasmtime 51).
+2. **FATTO 27/11.** Rimozione del testo da resolver e `sync_test` (vedi sopra) e del ramo morto di `slice` (se ancora presente).
+3. (**FATTO in gran parte il 27/11: registro completo; restano severita nel catalogo e fixture in `tests/diag`**) **M-21 vero:** registro unico dei codici con test di completezza (≈75 codici da registrare), con campo `help` per ogni codice; includere i codici dei builtin (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`), il codice dell'errore di versione, la distinzione fra i due usi di `E9900` e il `help` che suggerisce `--kernel manifold`.
 4. ~~`check_manifold` con volume con segno.~~ **FATTO 26/11.**
 5. **`control_box_kit.forma`:** causa dell'exit 1 chiarita (limite del BSP `fallback`, exit 0 con `manifold`). Restano: decidere se documentarlo o farlo scegliere `manifold` all'esempio; correggere gli argomenti ignorati (`box_with_lid`: `corner_r`, `lip_height`, `fit` → usare `lip_h` o implementarli; `screw_hole`: `kind:` → `head:`); verificare se i `P0004` residui sul `Lid` spariscono; audit di tutti gli argomenti con nome degli esempi contro quelli realmente letti dal codice (es. `align:` in `grid_pattern`, `fit:` in `pocket`/`drill`).
 6. Hardening CI e chiusura M-02.
-7. **M-26 `mesh`** (import STL/OBJ), poi abilitare la sonda come criterio di chiusura (M-31 ne dipende).
+7. **FATTO 27/11.** **M-26 `mesh`** (import STL/OBJ), poi abilitare la sonda come criterio di chiusura (M-31 ne dipende).
 8. M-16 → M-19 (Server MCP) per M3, in parallelo.
 9. **Argomenti con nome sconosciuti nei builtin esistenti** (correzione provvisoria prima di M-36; **FATTO (commit 64e03a7: E5311 nome sconosciuto, E5312 duplicato, con test; residui: posizionali in eccesso, possibili falsi positivi sui nomi letti solo in certi rami)**): ogni modulo `*_fns` dichiara i nomi ammessi per funzione e un controllo comune in `call_builtin` (`stdlib.rs:368`) rifiuta nomi sconosciuti, duplicati e posizionali in eccesso con un diagnostico e un «forse intendevi…»; test che compila tutti gli esempi e la sonda corretta.
-10. **Piccole correzioni di coerenza emerse dall'audit:** `trim` con `normal` deve rispettare `keep` (o la guida lo documenta come regola); `grid_pattern.align` rifiuta valori diversi da `"corner"`/`"center"`; il fix dell'header mancante suggerisce `forma 1.2;`.
+10. **FATTO 27/11.** **Piccole correzioni di coerenza emerse dall'audit:** `trim` con `normal` deve rispettare `keep` (o la guida lo documenta come regola); `grid_pattern.align` rifiuta valori diversi da `"corner"`/`"center"`; il fix dell'header mancante suggerisce `forma 1.2;`.
 11. **Residui di `docs/language.md`**: rileggere le firme delle funzioni matematiche e di lista e gli errori di `call_user_fn`; aggiornare con M-27 (dimensioni dei vettori, `vec2`/`vec3`, `Vec * Qty`).
 12. **`E5310` come codice «jolly»:** far sì che gli errori dei builtin senza prefisso non escano tutti come `E5310` (con M-36 ricevono un codice per causa; prima, almeno un prefisso esplicito per i casi comuni: argomento mancante, tipo sbagliato).
 13. **M-27, residui:** test del typeck (vedi CI), letterale `[a, b]` con dimensioni discordanti (`E4001`), errore runtime `Vec + Vec`, caso `for` di M-05. Fasi 1, 2a, 2b, 2c chiuse.
@@ -392,4 +392,10 @@ M-35 (esempi + determinismo cross-OS e fallback vs manifold), M-22 sulla stdlib 
 - **wasmtime 17 -> 51:** 28 advisory chiusi (alcuni su Cranelift). `wasm.rs` non ha richiesto modifiche di API; feature `cranelift`, `runtime`, `std`. **Non regressione verificata:** gli STL di `arduino_enclosure` (2) e `control_box_kit` (4) con Manifold sono identici byte per byte prima e dopo.
 - **Test diretto sul ramo `E9910`** di `call_builtin` (`unknown_builtin_name_returns_e9910`), ora che `UNIMPLEMENTED` e' vuota.
 - **Residui:** il job `manifold` di CI non e' ancora stato eseguito su GitHub (solo i comandi in locale); mojibake nei commenti di `wasm.rs` (la ricodifica automatica non si applica); `MSRV` del workspace (`rust-version = "1.85"`) da rivedere dopo wasmtime 51; ancora aperti: job CI per la sonda, estensione di `sync_test` al typeck, fuzz del lexer (M-02).
-- **Licenza (da decidere prima di qualsiasi distribuzione):** il workspace dichiara `Apache-2.0`; il README ha segnaposto (`OWNER`, `DA_DEFINIRE`). Verificare a mano licenza e `NOTICE` di Manifold (il `.wasm` non passa per `cargo deny`).
+
+## Lavori del 27/11/2026 (M-36, registro dei builtin: stato)
+
+- **Fase 1 applicata:** crate `forma-builtins` con 105 nomi e test `registry_matches_resolver` (test verdi; verificare in `git log` che sia committata).
+- **Fase 2 FATTA e committata (2ec7537):** firme di ~50 builtin migrate nel registro; corretti `hollow` e `polar_pattern`. Restano circa 55 nomi del registro senza firma (fase 3).
+- **Fase 3 (prossimo passo):** funzioni core senza firma nel registro.
+- Spuntate le righe obsolete: sprint 8 punti 1, 2, 3, 7, 10 e i residui CI chiusi.

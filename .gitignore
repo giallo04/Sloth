@@ -23,3 +23,5 @@ crates/forma-syntax/fuzz/coverage
 # Sistema
 .DS_Store
 Thumbs.db
+/*_patch_*.ps1
+/registry_phase*.ps1

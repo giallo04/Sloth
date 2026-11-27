@@ -714,3 +714,50 @@ fn m27_for_body_vec2_literal_keeps_vec2() {
         "Vec2<Area> su r[0] dovrebbe essere rifiutato"
     );
 }
+
+#[test]
+fn sprint8_p10_grid_pattern_align_is_validated() {
+    let mk = |align: &str| {
+        format!(
+            "forma 1.2;\npart P() {{ grid_pattern(box([2mm, 2mm, 2mm]), nx: 2, ny: 2, dx: 5mm, dy: 5mm, align: \"{align}\") }}\n"
+        )
+    };
+    let ok = build_source("gp_ok.forma", &mk("center"), &BuildOptions::default());
+    assert_eq!(ok.exit_code, 0, "{:?}", ok.diagnostic_report.diagnostics);
+    let bad = build_source("gp_bad.forma", &mk("centre"), &BuildOptions::default());
+    assert_ne!(bad.exit_code, 0);
+    assert!(
+        bad.diagnostic_report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "FRM-E4013"),
+        "{:?}",
+        bad.diagnostic_report.diagnostics
+    );
+}
+
+#[test]
+fn sprint8_p10_trim_normal_respects_keep() {
+    // box z 0..10, piano z = 5, normale +Z
+    let default_src = r#"
+forma 1.2;
+part P() {
+    let res = trim(box([10mm, 10mm, 10mm]), normal: [0, 0, 1], offset: 5mm);
+    assert bbox(res).max.z < 5.01mm, "default: deve restare la meta inferiore";
+    res
+}
+"#;
+    let out = build_source("trim_default.forma", default_src, &BuildOptions::default());
+    assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
+
+    let above_src = r#"
+forma 1.2;
+part P() {
+    let res = trim(box([10mm, 10mm, 10mm]), normal: [0, 0, 1], offset: 5mm, keep: "above");
+    assert bbox(res).min.z > 4.99mm, "keep above: deve restare la meta superiore";
+    res
+}
+"#;
+    let out = build_source("trim_above.forma", above_src, &BuildOptions::default());
+    assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
+}

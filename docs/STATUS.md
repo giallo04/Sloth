@@ -134,6 +134,13 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 
 - Residuo (d) (`[a, b]` nel corpo di un `for` inferito `List<Length>`): **non riproducibile il 27/11** con tre casi minimi (range, lista di Length, lista letterale con annotazione `Vec2<Length>` su `r[0]`), tutti exit 0. Probabilmente risolto da M-27 fase 2c. Test di regressione `m27_for_body_vec2_literal_keeps_vec2`, con controllo negativo (`Vec2<Area>` rifiutato).
 - M-27: restano solo il residuo (b) (`Vec + Vec` con dimensioni diverse a runtime, rimandato) e, per M-05, un caso `for` diverso dai tre se dovesse riapparire.
+## Lavori del 27/11/2026 (sprint 8, punto 10 e verifica limiti)
+
+- `grid_pattern`: `align` diverso da `"corner"`/`"center"` ora dÃ  `E4013`.
+- `trim` con `normal:`: senza `keep` resta "tieni il lato opposto alla normale" (compatibile); `keep: "above"` esplicito tiene il lato verso cui punta la normale.
+- Il fix dell'header mancante inserisce `forma 1.2;` (parser.rs).
+- Verificato: `--limit k=v` esiste e `LimitsConfig` ha `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`: i `help` di E9001-E9004 sono corretti. Non verificato: la sezione `[limits]` di forma.toml.
+- Test: `sprint8_p10_grid_pattern_align_is_validated`, `sprint8_p10_trim_normal_respects_keep`.
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.

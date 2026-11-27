@@ -1204,6 +1204,11 @@ fn call_builtin_inner(
             let align = get_arg(args, 5, "align")
                 .and_then(Value::as_str)
                 .unwrap_or("corner");
+            if align != "center" && align != "corner" {
+                return Err(format!(
+                    "E4013: `grid_pattern` `align` must be \"corner\" or \"center\", got `{align}`"
+                ));
+            }
             let (ox, oy) = if align == "center" {
                 (-((nx - 1) as f64) * dx * 0.5, -((ny - 1) as f64) * dy * 0.5)
             } else {

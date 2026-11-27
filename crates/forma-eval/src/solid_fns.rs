@@ -140,7 +140,10 @@ fn eval_trim(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Strin
         };
         let f = FrameVal::from_origin_xz(origin, helper, z).map_err(|e| format!("E5310: {e}"))?;
         // z del frame = normale = lato da rimuovere → si tiene "below".
-        (f, false)
+        (
+            f,
+            get_arg(args, 2, "keep").and_then(Value::as_str) == Some("above"),
+        )
     };
 
     let (mn, mx) = match bounds::analytic_bounds(ctx.arena, s.node).map_err(|e| e.to_string())? {

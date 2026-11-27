@@ -260,11 +260,11 @@ impl<'a> Parser<'a> {
         } else {
             let sp = Span::new(0, 0);
             let fix = Diagnostic::machine_fix(
-                "insert `forma 1.0;` header",
+                "insert `forma 1.2;` header",
                 &self.f.name,
                 0,
                 0,
-                "forma 1.0;\n",
+                "forma 1.2;\n",
             );
             self.diags.push(
                 Diagnostic::new(
@@ -272,7 +272,7 @@ impl<'a> Parser<'a> {
                     "missing `forma MAJOR.MINOR;` declaration at start of file",
                     self.diag_span(sp),
                 )
-                .with_help("add `forma 1.0;` as the first statement")
+                .with_help("add `forma 1.2;` as the first statement")
                 .with_fix(fix),
             );
         }

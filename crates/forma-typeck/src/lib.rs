@@ -499,6 +499,21 @@ impl<'a> TypeChecker<'a> {
                             _ => None,
                         })
                         .unwrap_or(Dim::NUM);
+                    let qty_dims: Vec<Dim> = tys
+                        .iter()
+                        .filter_map(|t| match t {
+                            Ty::Qty(d) => Some(*d),
+                            _ => None,
+                        })
+                        .collect();
+                    if qty_dims.iter().any(|d| *d != dim) {
+                        self.err(
+                            "E4001",
+                            "list literal mixes quantities of different dimensions (e.g. a length and an angle)",
+                            expr.span,
+                        );
+                        return Ty::Error;
+                    }
                     return if tys.len() == 2 {
                         Ty::Vec2(dim)
                     } else {

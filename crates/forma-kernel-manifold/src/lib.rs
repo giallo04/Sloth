@@ -414,7 +414,7 @@ impl ManifoldKernel {
                 let mesh = forma_kernel::field::realize_field_solid(
                     arena,
                     id,
-                    forma_kernel::field::DEFAULT_MAX_CELLS,
+                    forma_kernel::field::HARD_MAX_CELLS,
                 )
                 .map_err(Fail::Kernel)?;
                 self.reimport(mesh)

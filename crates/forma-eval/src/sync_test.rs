@@ -34,6 +34,7 @@ fn returns_e9910(name: &str) -> bool {
         tolerances: &mut tolerances,
         base_dir: None,
         max_triangles: 1_000_000,
+        max_cells: 8_000_000,
     };
     matches!(call_builtin(name, &[], &mut ctx), Err(msg) if msg.starts_with("E9910:"))
 }

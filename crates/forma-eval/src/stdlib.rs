@@ -132,6 +132,8 @@ pub struct EvalContext<'a> {
     /// Cartella del file .forma (percorsi relativi di mesh).
     pub base_dir: Option<&'a std::path::Path>,
     pub max_triangles: usize,
+    /// Limite di celle per `field_to_solid` (`LimitsConfig::max_cells`).
+    pub max_cells: usize,
 }
 
 /// Calcolo automatico del numero di segmenti (§10.6).
@@ -404,6 +406,7 @@ fn kind_accepts(kind: forma_builtins::Kind, v: &Value) -> bool {
             _ => false,
         },
         K::Record => matches!(v, Value::Record(_)),
+        K::Field => matches!(v, Value::Field(_)),
     }
 }
 
@@ -539,6 +542,14 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     }
     Ok(())
 }
+fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeId, String> {
+    match get_arg(args, pos, name) {
+        Some(Value::Field(id)) => Ok(*id),
+        Some(_) => Err(format!("E4010: `{name}` expects a `Field`")),
+        None => Err(format!("E5313: missing `{name}`")),
+    }
+}
+
 pub fn call_builtin(
     name: &str,
     args: &[EvalArg],
@@ -831,7 +842,81 @@ fn call_builtin_inner(
                 print: None,
             }))
         }
+        "field_sphere" => {
+            let r = get_diam_or_radius(args, Some(0), None)?;
+            let id = ctx
+                .arena
+                .field_sphere(r)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "smooth_union" => {
+            let a = req_field(args, 0, "a")?;
+            let b = req_field(args, 1, "b")?;
+            let k = req_f64(args, 2, "k")?;
+            let id = ctx
+                .arena
+                .field_smooth_union(a, b, k)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "field_to_solid" => {
+            let f = req_field(args, 0, "f")?;
+            let quality = get_arg(args, usize::MAX, "quality");
+            let explicit = get_arg(args, usize::MAX, "cell");
+            if quality.is_some() && explicit.is_some() {
+                return Err("E5313: give `quality` or `cell`, not both".into());
+            }
+            let (lo, hi) = forma_kernel::field::field_extent(ctx.arena, f)
+                .map_err(|e| format!("E5332: {e}"))?;
+            let span = (0..3).map(|i| hi[i] - lo[i]).fold(0.0_f64, f64::max);
+            let cell = match explicit {
+                Some(v) => v.as_f64().ok_or("E4010: `cell` expects a length")?,
+                None => {
+                    let div = match quality.and_then(Value::as_str).unwrap_or("normal") {
+                        "draft" => 32.0,
+                        "normal" => 64.0,
+                        "fine" => 128.0,
+                        other => {
+                            return Err(format!(
+                                "E4013: unknown `quality` `{other}` (expected draft, normal or fine)"
+                            ));
+                        }
+                    };
+                    span / div
+                }
+            };
+            if !(cell.is_finite() && cell > 0.0) {
+                return Err("E5332: field cell must be finite and > 0".into());
+            }
+            let mut cells: usize = 1;
+            for i in 0..3 {
+                let n = ((hi[i] - lo[i]) / cell).ceil().min(1.0e9) as usize + 3;
+                cells = cells.saturating_mul(n);
+            }
+            if cells > ctx.max_cells {
+                return Err(format!(
+                    "E5330: field grid needs about {cells} cells, the limit is {} (`max_cells`)",
+                    ctx.max_cells
+                ));
+            }
+            let node = ctx
+                .arena
+                .field_to_solid(f, cell)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Solid(SolidVal::body(node)))
+        }
         "move" => {
+            if let Some(Value::Field(id)) = get_arg(args, 0, "s") {
+                let by = get_arg(args, 1, "by")
+                    .and_then(Value::as_vec3)
+                    .ok_or("missing `by: Vec3` in `move`")?;
+                let out = ctx
+                    .arena
+                    .field_translate(*id, by)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                return Ok(Value::Field(out));
+            }
             if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
                 let by_val = get_arg(args, 1, "by").ok_or("missing `by` in `move`")?;
                 let [dx, dy] = if let Some(v2) = by_val.as_vec2() {
@@ -1636,5 +1721,191 @@ fn call_builtin_inner(
                 )),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod field_builtin_tests {
+    use super::*;
+    use forma_kernel::GeometryKernel;
+
+    fn len(v: f64) -> Value {
+        Value::Qty {
+            value: v,
+            dim: forma_units::Dim::LENGTH,
+        }
+    }
+    fn arg(name: Option<&str>, value: Value) -> EvalArg {
+        EvalArg {
+            name: name.map(String::from),
+            value,
+        }
+    }
+    fn run(
+        arena: &mut IrArena,
+        max_cells: usize,
+        name: &str,
+        args: Vec<EvalArg>,
+    ) -> Result<Value, String> {
+        let mut kernel = forma_kernel::FallbackMeshKernel::new();
+        let proc = ProcessParams::default();
+        let mut tol = Vec::new();
+        let mut ctx = EvalContext {
+            arena,
+            kernel: &mut kernel,
+            process: &proc,
+            tolerances: &mut tol,
+            base_dir: None,
+            max_triangles: 1_000_000,
+            max_cells,
+        };
+        call_builtin(name, &args, &mut ctx)
+    }
+    fn sphere_field(arena: &mut IrArena) -> Value {
+        run(
+            arena,
+            8_000_000,
+            "field_sphere",
+            vec![arg(Some("r"), len(5.0))],
+        )
+        .unwrap()
+    }
+    fn solid_node(v: &Value) -> forma_ir::NodeId {
+        match v {
+            Value::Solid(s) => s.node,
+            other => panic!("not a solid: {other}"),
+        }
+    }
+
+    #[test]
+    fn field_pipeline_builds_a_valid_solid() {
+        let mut arena = IrArena::new();
+        let f = sphere_field(&mut arena);
+        let g = run(
+            &mut arena,
+            8_000_000,
+            "move",
+            vec![
+                arg(None, sphere_field_clone(&f)),
+                arg(
+                    Some("by"),
+                    Value::Vec3([6.0, 0.0, 0.0], forma_units::Dim::LENGTH),
+                ),
+            ],
+        )
+        .unwrap();
+        let u = run(
+            &mut arena,
+            8_000_000,
+            "smooth_union",
+            vec![arg(None, f), arg(None, g), arg(Some("k"), len(3.0))],
+        )
+        .unwrap();
+        let s = run(
+            &mut arena,
+            8_000_000,
+            "field_to_solid",
+            vec![
+                arg(None, u),
+                arg(Some("quality"), Value::Str("draft".into())),
+            ],
+        )
+        .unwrap();
+        let mesh = forma_kernel::FallbackMeshKernel::new()
+            .evaluate(&arena, solid_node(&s))
+            .unwrap();
+        assert!(mesh.check_manifold().is_valid_solid());
+        assert!(mesh.signed_volume_mm3() > 0.0);
+    }
+
+    fn sphere_field_clone(v: &Value) -> Value {
+        match v {
+            Value::Field(id) => Value::Field(*id),
+            other => panic!("not a field: {other}"),
+        }
+    }
+
+    #[test]
+    fn quality_changes_the_resolved_cell() {
+        let mut arena = IrArena::new();
+        let f = sphere_field(&mut arena);
+        let mk = |arena: &mut IrArena, q: &str| {
+            solid_node(
+                &run(
+                    arena,
+                    8_000_000,
+                    "field_to_solid",
+                    vec![
+                        arg(None, sphere_field_clone(&f)),
+                        arg(Some("quality"), Value::Str(q.into())),
+                    ],
+                )
+                .unwrap(),
+            )
+        };
+        let draft = mk(&mut arena, "draft");
+        let fine = mk(&mut arena, "fine");
+        assert!(arena.get(draft).hash != arena.get(fine).hash);
+        assert!(draft == mk(&mut arena, "draft"));
+    }
+
+    #[test]
+    fn max_cells_limit_is_enforced_by_the_builtin() {
+        let mut arena = IrArena::new();
+        let f = sphere_field(&mut arena);
+        let e = run(
+            &mut arena,
+            1_000,
+            "field_to_solid",
+            vec![
+                arg(None, f),
+                arg(Some("quality"), Value::Str("fine".into())),
+            ],
+        )
+        .unwrap_err();
+        assert!(e.starts_with("E5330:"), "{e}");
+    }
+
+    #[test]
+    fn quality_and_cell_together_are_rejected() {
+        let mut arena = IrArena::new();
+        let f = sphere_field(&mut arena);
+        let e = run(
+            &mut arena,
+            8_000_000,
+            "field_to_solid",
+            vec![
+                arg(None, f),
+                arg(Some("quality"), Value::Str("draft".into())),
+                arg(Some("cell"), len(0.5)),
+            ],
+        )
+        .unwrap_err();
+        assert!(e.starts_with("E5313:"), "{e}");
+    }
+
+    #[test]
+    fn bad_quality_and_bad_radius_have_codes() {
+        let mut arena = IrArena::new();
+        let f = sphere_field(&mut arena);
+        let e = run(
+            &mut arena,
+            8_000_000,
+            "field_to_solid",
+            vec![
+                arg(None, f),
+                arg(Some("quality"), Value::Str("ultra".into())),
+            ],
+        )
+        .unwrap_err();
+        assert!(e.starts_with("E4013:"), "{e}");
+        let e = run(
+            &mut arena,
+            8_000_000,
+            "field_sphere",
+            vec![arg(Some("r"), len(0.0))],
+        )
+        .unwrap_err();
+        assert!(e.contains("E5332") || e.contains("E5310"), "{e}");
     }
 }

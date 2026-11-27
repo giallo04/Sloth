@@ -31,6 +31,8 @@ pub enum Kind {
     /// Lista di `Solid` o `Shape2` (l'omogeneita' la controlla il builtin).
     ShapeList,
     Record,
+    /// Campo SDF (`Value::Field`).
+    Field,
 }
 
 /// Un parametro. `pos = None` significa che si passa solo col nome.
@@ -103,6 +105,7 @@ const fn m(name: &'static str, module: &'static str, ret: Kind, params: &'static
 pub static ONE_OF: &[(&str, &[&str])] = &[
     ("cylinder", &["d", "r"]),
     ("sphere", &["d", "r"]),
+    ("field_sphere", &["d", "r"]),
     ("capsule", &["d", "r"]),
     ("circle", &["d", "r"]),
     ("ngon", &["d", "r"]),
@@ -415,6 +418,12 @@ pub fn check_align(func: &str, value: &str) -> Result<(), String> {
 /// Firme alternative per i nomi con overload che una sola firma non copre.
 /// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
 pub static ALT_SIGS: &[Sig] = &[
+    m(
+        "move",
+        "std::ops",
+        Any,
+        &[Param::req("s", Kind::Field, 0), Param::req("by", Vec3, 1)],
+    ),
     m(
         "slice",
         "std::core",
@@ -1166,6 +1175,36 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("s", Solid, 0),
             Param::req("wall", Length, 1),
             Param::opt("open", Str, 2, "\"none\""),
+        ],
+    ),
+    // campi (SDF)
+    m(
+        "field_sphere",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::opt("d", Length, 0, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+        ],
+    ),
+    m(
+        "smooth_union",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("a", Kind::Field, 0),
+            Param::req("b", Kind::Field, 1),
+            Param::req("k", Length, 2),
+        ],
+    ),
+    m(
+        "field_to_solid",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("f", Kind::Field, 0),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
         ],
     ),
     // std::pattern

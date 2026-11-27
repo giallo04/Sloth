@@ -452,6 +452,16 @@ pub mod catalog {
             "mesh troppo grande: riduci i triangoli o alza il limite con `--limit max_triangles=N`",
         ),
         e(
+            "FRM-E5330",
+            "field grid too large: use `quality: \"draft\"` or a larger `cell`, or raise the limit with `--limit max_cells=N` (`[limits]` in forma.toml)",
+            "griglia del campo troppo grande: usa `quality: \"draft\"` o una `cell` piu' grande, oppure alza il limite con `--limit max_cells=N` (`[limits]` in forma.toml)",
+        ),
+        e(
+            "FRM-E5332",
+            "invalid field parameter: radii, `k` and `cell` must be finite and greater than 0; `move` takes a `Vec3` of lengths",
+            "parametro del campo non valido: raggi, `k` e `cell` devono essere finiti e maggiori di 0; `move` vuole un `Vec3` di lunghezze",
+        ),
+        e(
             "FRM-E6104",
             "self-intersecting polygon: reorder the points so edges do not cross",
             "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",

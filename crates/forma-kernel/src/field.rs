@@ -160,6 +160,10 @@ impl Builder<'_> {
 /// Limite di celle quando il chiamante non ne impone uno (`LimitsConfig::max_cells`).
 pub const DEFAULT_MAX_CELLS: usize = 8_000_000;
 
+/// Tetto fisso del kernel (memoria: ~8 byte per cella). Il limite d'utente (`max_cells`)
+/// lo applica l'evaluator prima di creare il nodo; il nodo IR non lo contiene (non entra nell'hash).
+pub const HARD_MAX_CELLS: usize = 64_000_000;
+
 impl Sdf {
     /// Costruisce l'albero SDF dal sottografo IR di un campo.
     pub fn from_ir(arena: &IrArena, id: NodeId) -> Result<Sdf, KernelError> {
@@ -202,7 +206,7 @@ impl Sdf {
 
 /// Estensione conservativa della regione `campo < 0` (min, max).
 /// L'unione liscia sporge al piu' `k/4` dall'unione dei figli.
-fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]), KernelError> {
+pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]), KernelError> {
     match &arena.get(id).op {
         IrOp::FSphere { r } => Ok(([-*r; 3], [*r; 3])),
         IrOp::FTranslate { child, offset } => {

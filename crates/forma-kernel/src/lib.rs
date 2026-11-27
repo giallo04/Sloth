@@ -348,9 +348,7 @@ impl FallbackMeshKernel {
                 smooth,
                 steps,
             } => loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?,
-            IrOp::FToSolid { .. } => {
-                field::realize_field_solid(arena, id, field::DEFAULT_MAX_CELLS)?
-            }
+            IrOp::FToSolid { .. } => field::realize_field_solid(arena, id, field::HARD_MAX_CELLS)?,
             other => {
                 return Err(unsupported_error(other));
             }

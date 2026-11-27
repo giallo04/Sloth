@@ -561,6 +561,7 @@ mod tests {
                 tolerances: &mut self.tol,
                 base_dir: None,
                 max_triangles: 1_000_000,
+                max_cells: 8_000_000,
             };
             call_builtin(name, &args, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"))
         }

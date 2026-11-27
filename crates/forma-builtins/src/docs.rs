@@ -34,6 +34,7 @@ impl Kind {
             Kind::LengthList => "LengthList",
             Kind::ShapeList => "ShapeList",
             Kind::Record => "Record",
+            Kind::Field => "Field",
         }
     }
 }
@@ -395,6 +396,21 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         "sphere",
         "Sphere; give d or r (never both).",
         r#"sphere(d: 10mm)"#,
+    ),
+    (
+        "field_sphere",
+        "Implicit sphere field (SDF); turn it into a solid with field_to_solid. Give d or r (never both).",
+        r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,
+    ),
+    (
+        "smooth_union",
+        "Smooth union of two fields; k is the blend radius. Move a field with move(f, by: Vec3).",
+        r#"field_to_solid(smooth_union(field_sphere(r: 5mm), move(field_sphere(r: 5mm), by: [6mm, 0mm, 0mm]), k: 3mm), quality: "draft")"#,
+    ),
+    (
+        "field_to_solid",
+        "Extract the solid of a field. quality (draft|normal|fine) sets the grid from the field bbox; cell sets it explicitly (never both).",
+        r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,
     ),
     (
         "torus",

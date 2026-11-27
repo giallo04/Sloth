@@ -6,6 +6,21 @@ use forma_core::{BuildOptions, build_source};
 
 const CASES: &[(&str, &str, &str)] = &[
     (
+        "field_to_solid.quality",
+        r#"field_to_solid(field_sphere(r: 5mm))"#,
+        r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,
+    ),
+    (
+        "field_to_solid.cell",
+        r#"field_to_solid(field_sphere(r: 5mm))"#,
+        r#"field_to_solid(field_sphere(r: 5mm), cell: 0.5mm)"#,
+    ),
+    (
+        "field_sphere.r",
+        r#"field_to_solid(field_sphere(d: 10mm))"#,
+        r#"field_to_solid(field_sphere(r: 4mm))"#,
+    ),
+    (
         "box.align",
         r#"box([10mm, 6mm, 4mm])"#,
         r#"box([10mm, 6mm, 4mm], align: "center")"#,

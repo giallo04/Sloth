@@ -1181,6 +1181,7 @@ impl<'a> Evaluator<'a> {
                     tolerances: &mut self.tolerances,
                     base_dir: self.opts.base_dir.as_deref(),
                     max_triangles: self.opts.max_triangles,
+                    max_cells: self.opts.max_cells,
                 };
                 call_builtin(name, &eval_args, &mut ctx).map_err(|msg| {
                     let (code, text) = split_error_code(&msg);

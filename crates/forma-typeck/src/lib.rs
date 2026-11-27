@@ -96,6 +96,7 @@ impl<'a> TypeChecker<'a> {
                 "Shape2" => Ty::Shape2,
                 "Path2" => Ty::Path2,
                 "Path3" => Ty::Path3,
+                "Field" => Ty::Field,
                 "Solid" => Ty::Solid(SolidRole::Body),
                 "Frame" => Ty::Frame,
                 "BBox" => Ty::BBox,
@@ -986,6 +987,8 @@ impl<'a> TypeChecker<'a> {
                 }
                 Ty::Solid(SolidRole::Body)
             }
+            "field_sphere" | "smooth_union" => Ty::Field,
+            "field_to_solid" => Ty::Solid(SolidRole::Body),
             "arc" | "offset_path" => Ty::Path2,
             "helix" => Ty::Path3,
             "bbox" => Ty::BBox,

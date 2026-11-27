@@ -327,6 +327,7 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E5311` · `E5312` · `E5313` · `E5314` · `E5315` | nome sconosciuto · duplicato · mancante o «uno fra» violato · valore non valido · posizionali in eccesso |
 | `E5320`–`E5323` | `mesh`: percorso, formato, mesh non valida, troppo grande |
 | `E9001`–`E9004` | limiti di valutazione superati (`--limit k=v`) |
+| `E5330` Â· `E5332` | campi (SDF): griglia oltre `max_cells` Â· parametro non valido (raggio, `k`, `cell`) |
 | `E9900` | mesh non chiusa: prova `--kernel manifold` |
 | `E9901` | mesh chiusa ma con normali verso l'interno (oggi non raggiungibile da codice valido) |
 | `E9910` | builtin dichiarato ma non implementato (oggi nessuno) |

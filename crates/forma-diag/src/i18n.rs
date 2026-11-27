@@ -417,6 +417,11 @@ pub mod catalog {
             "argomento con nome sconosciuto: usa i nomi della guida, es. `head:` e non `kind:`",
         ),
         e(
+            "FRM-E5315",
+            "too many positional arguments: pass the extra ones by name or remove them",
+            "troppi argomenti posizionali: passa i restanti per nome o rimuovili",
+        ),
+        e(
             "FRM-E5312",
             "duplicate named argument: pass each name once",
             "argomento con nome duplicato: passa ogni nome una sola volta",

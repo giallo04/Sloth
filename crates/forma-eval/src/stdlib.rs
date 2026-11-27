@@ -434,7 +434,29 @@ pub fn eval_bbox(ctx: &mut EvalContext<'_>, node: NodeId) -> Result<BBoxVal, Str
     })
 }
 
-/// Modalita' ombra (M-36 fase 9): con `FORMA_BIND_SHADOW` impostata, confronta ogni
+/// Rifiuto anticipato (M-36 fase 13a): con `FORMA_BIND_ENFORCE` impostata, la chiamata
+/// deve legarsi a una firma del registro prima di eseguire il builtin.
+fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
+    if std::env::var_os("FORMA_BIND_ENFORCE").is_none() {
+        return Ok(());
+    }
+    let names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();
+    match forma_builtins::bind_any(name, &names) {
+        Ok(_) => Ok(()),
+        Err(e) => {
+            let code = match &e {
+                forma_builtins::BindError::UnknownName { .. } => "E5311",
+                forma_builtins::BindError::Duplicate { .. } => "E5312",
+                forma_builtins::BindError::Missing { .. }
+                | forma_builtins::BindError::OneOf { .. } => "E5313",
+                forma_builtins::BindError::TooManyPositional { .. } => "E5315",
+            };
+            Err(format!("{code}: {e} in `{name}`"))
+        }
+    }
+}
+
+/// Modalita'' ombra (M-36 fase 9): con `FORMA_BIND_SHADOW` impostata, confronta ogni
 /// chiamata riuscita con la firma del registro e stampa su stderr le discrepanze.
 /// Non cambia il comportamento.
 fn shadow_bind(name: &str, args: &[EvalArg]) {
@@ -455,6 +477,7 @@ pub fn call_builtin(
     args: &[EvalArg],
     ctx: &mut EvalContext<'_>,
 ) -> Result<Value, String> {
+    enforce_bind(name, args)?;
     QUERIED.with(|q| q.borrow_mut().push(Vec::new()));
     let result = call_builtin_inner(name, args, ctx);
     let queried = QUERIED.with(|q| q.borrow_mut().pop().unwrap_or_default());

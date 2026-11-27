@@ -116,6 +116,10 @@ pub static OVERLOADS: &[(&str, &str)] = &[
         "Solid: by Vec3 di angoli | Shape2: by Angle o Vec3 (z)",
     ),
     ("area", "Solid -> Area | Shape2 -> Area"),
+    (
+        "slice",
+        "List: l, from, to | Solid: s, z (quota) o plane (Frame) -> Shape2",
+    ),
     ("ellipse", "size Vec2 (dimensioni totali) | rx, ry (raggi)"),
 ];
 

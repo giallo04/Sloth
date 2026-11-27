@@ -1,0 +1,360 @@
+//! M-36: ogni parametro opzionale dichiarato nel registro deve cambiare il risultato.
+//! Ogni caso: (etichetta, espressione base, espressione con il parametro).
+//! Un caso che fallisce = firma sbagliata, parametro ignorato o valore alternativo mal scelto.
+
+use forma_core::{BuildOptions, build_source};
+
+const CASES: &[(&str, &str, &str)] = &[
+    (
+        "box.align",
+        r#"box([10mm, 6mm, 4mm])"#,
+        r#"box([10mm, 6mm, 4mm], align: "center")"#,
+    ),
+    (
+        "cylinder.d2",
+        r#"cylinder(h: 10mm, d: 6mm)"#,
+        r#"cylinder(h: 10mm, d: 6mm, d2: 3mm)"#,
+    ),
+    (
+        "cylinder.r2",
+        r#"cylinder(h: 10mm, r: 3mm)"#,
+        r#"cylinder(h: 10mm, r: 3mm, r2: 1mm)"#,
+    ),
+    (
+        "cylinder.segments",
+        r#"cylinder(h: 10mm, d: 6mm)"#,
+        r#"cylinder(h: 10mm, d: 6mm, segments: 8)"#,
+    ),
+    (
+        "cylinder.align",
+        r#"cylinder(h: 10mm, d: 6mm)"#,
+        r#"cylinder(h: 10mm, d: 6mm, align: "center")"#,
+    ),
+    (
+        "sphere.segments",
+        r#"sphere(d: 8mm)"#,
+        r#"sphere(d: 8mm, segments: 8)"#,
+    ),
+    (
+        "sphere.align",
+        r#"sphere(d: 8mm)"#,
+        r#"sphere(d: 8mm, align: "center")"#,
+    ),
+    (
+        "torus.align",
+        r#"torus(10mm, 2mm)"#,
+        r#"torus(10mm, 2mm, align: "center")"#,
+    ),
+    (
+        "capsule.segments",
+        r#"capsule(h: 12mm, d: 4mm)"#,
+        r#"capsule(h: 12mm, d: 4mm, segments: 8)"#,
+    ),
+    (
+        "capsule.align",
+        r#"capsule(h: 12mm, d: 4mm)"#,
+        r#"capsule(h: 12mm, d: 4mm, align: "center")"#,
+    ),
+    (
+        "rect.align",
+        r#"extrude(rect([10mm, 6mm]), h: 2mm)"#,
+        r#"extrude(rect([10mm, 6mm], align: "left"), h: 2mm)"#,
+    ),
+    (
+        "rect.r",
+        r#"extrude(rect([10mm, 6mm]), h: 2mm)"#,
+        r#"extrude(rect([10mm, 6mm], r: 1mm), h: 2mm)"#,
+    ),
+    (
+        "circle.segments",
+        r#"extrude(circle(d: 6mm), h: 2mm)"#,
+        r#"extrude(circle(d: 6mm, segments: 8), h: 2mm)"#,
+    ),
+    (
+        "ellipse.segments",
+        r#"extrude(ellipse([10mm, 6mm]), h: 2mm)"#,
+        r#"extrude(ellipse([10mm, 6mm], segments: 8), h: 2mm)"#,
+    ),
+    (
+        "ngon.circumscribed",
+        r#"extrude(ngon(6, d: 10mm), h: 2mm)"#,
+        r#"extrude(ngon(6, d: 10mm, circumscribed: true), h: 2mm)"#,
+    ),
+    (
+        "polygon.holes",
+        r#"extrude(polygon([[0mm, 0mm], [10mm, 0mm], [10mm, 10mm], [0mm, 10mm]]), h: 2mm)"#,
+        r#"extrude(polygon([[0mm, 0mm], [10mm, 0mm], [10mm, 10mm], [0mm, 10mm]], holes: [[[3mm, 3mm], [6mm, 3mm], [6mm, 6mm]]]), h: 2mm)"#,
+    ),
+    (
+        "slot2d.align",
+        r#"extrude(slot2d(10mm, 4mm), h: 2mm)"#,
+        r#"extrude(slot2d(10mm, 4mm, align: "left"), h: 2mm)"#,
+    ),
+    (
+        "rotate_about.pivot",
+        r#"rotate_about(box([10mm, 4mm, 4mm]), 45deg, [0, 0, 1])"#,
+        r#"rotate_about(box([10mm, 4mm, 4mm]), 45deg, [0, 0, 1], pivot: [5mm, 0mm, 0mm])"#,
+    ),
+    (
+        "symmetric.axis",
+        r#"symmetric(box([4mm, 4mm, 4mm]).move([5mm, 5mm, 0mm]))"#,
+        r#"symmetric(box([4mm, 4mm, 4mm]).move([5mm, 5mm, 0mm]), axis: "y")"#,
+    ),
+    (
+        "offset.join",
+        r#"extrude(offset(rect([10mm, 6mm]), 1mm), h: 2mm)"#,
+        r#"extrude(offset(rect([10mm, 6mm]), 1mm, join: "round"), h: 2mm)"#,
+    ),
+    (
+        "extrude.twist",
+        r#"extrude(rect([10mm, 6mm]), h: 8mm)"#,
+        r#"extrude(rect([10mm, 6mm]), h: 8mm, twist: 45deg)"#,
+    ),
+    (
+        "extrude.scale",
+        r#"extrude(rect([10mm, 6mm]), h: 8mm)"#,
+        r#"extrude(rect([10mm, 6mm]), h: 8mm, scale: 0.5)"#,
+    ),
+    (
+        "revolve.angle",
+        r#"revolve(polygon([[0mm, 0mm], [5mm, 0mm], [5mm, 5mm], [0mm, 5mm]]))"#,
+        r#"revolve(polygon([[0mm, 0mm], [5mm, 0mm], [5mm, 5mm], [0mm, 5mm]]), angle: 180deg)"#,
+    ),
+    (
+        "revolve.segments",
+        r#"revolve(polygon([[0mm, 0mm], [5mm, 0mm], [5mm, 5mm], [0mm, 5mm]]))"#,
+        r#"revolve(polygon([[0mm, 0mm], [5mm, 0mm], [5mm, 5mm], [0mm, 5mm]]), segments: 8)"#,
+    ),
+    (
+        "trim.offset",
+        r#"trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], offset: 2mm)"#,
+        r#"trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], offset: 3mm)"#,
+    ),
+    (
+        "trim.keep",
+        r#"trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], offset: 2mm)"#,
+        r#"trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], offset: 2mm, keep: "above")"#,
+    ),
+    (
+        "hole.fit",
+        r#"box([10mm, 10mm, 10mm]) - hole(d: 3mm, depth: 5mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - hole(d: 3mm, depth: 5mm, fit: "loose")"#,
+    ),
+    (
+        "hole.comp",
+        r#"box([10mm, 10mm, 10mm]) - hole(d: 3mm, depth: 5mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - hole(d: 3mm, depth: 5mm, comp: false)"#,
+    ),
+    (
+        "slot.fit",
+        r#"box([10mm, 10mm, 10mm]) - slot(w: 2mm, l: 4mm, depth: 3mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - slot(w: 2mm, l: 4mm, depth: 3mm, fit: "loose")"#,
+    ),
+    (
+        "slot.comp",
+        r#"box([10mm, 10mm, 10mm]) - slot(w: 2mm, l: 4mm, depth: 3mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - slot(w: 2mm, l: 4mm, depth: 3mm, comp: false)"#,
+    ),
+    (
+        "counterbore.fit",
+        r#"box([10mm, 10mm, 10mm]) - counterbore(d: 3mm, depth: 6mm, head_d: 6mm, head_depth: 2mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - counterbore(d: 3mm, depth: 6mm, head_d: 6mm, head_depth: 2mm, fit: "loose")"#,
+    ),
+    (
+        "counterbore.comp",
+        r#"box([10mm, 10mm, 10mm]) - counterbore(d: 3mm, depth: 6mm, head_d: 6mm, head_depth: 2mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - counterbore(d: 3mm, depth: 6mm, head_d: 6mm, head_depth: 2mm, comp: false)"#,
+    ),
+    (
+        "countersink.angle",
+        r#"box([10mm, 10mm, 10mm]) - countersink(d: 3mm, depth: 6mm, head_d: 6mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - countersink(d: 3mm, depth: 6mm, head_d: 6mm, angle: 60deg)"#,
+    ),
+    (
+        "countersink.fit",
+        r#"box([10mm, 10mm, 10mm]) - countersink(d: 3mm, depth: 6mm, head_d: 6mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - countersink(d: 3mm, depth: 6mm, head_d: 6mm, fit: "loose")"#,
+    ),
+    (
+        "drill.depth",
+        r#"drill(box([10mm, 10mm, 10mm]), at: anchor(box([10mm, 10mm, 10mm]), "top"), d: 3mm)"#,
+        r#"drill(box([10mm, 10mm, 10mm]), at: anchor(box([10mm, 10mm, 10mm]), "top"), d: 3mm, depth: 4mm)"#,
+    ),
+    (
+        "drill.fit",
+        r#"drill(box([10mm, 10mm, 10mm]), at: anchor(box([10mm, 10mm, 10mm]), "top"), d: 3mm, depth: 4mm)"#,
+        r#"drill(box([10mm, 10mm, 10mm]), at: anchor(box([10mm, 10mm, 10mm]), "top"), d: 3mm, depth: 4mm, fit: "loose")"#,
+    ),
+    (
+        "standoff.hole_d",
+        r#"standoff(h: 6mm, d: 6mm)"#,
+        r#"standoff(h: 6mm, d: 6mm, hole_d: 3mm)"#,
+    ),
+    (
+        "standoff.hole_depth",
+        r#"standoff(h: 6mm, d: 6mm, hole_d: 3mm)"#,
+        r#"standoff(h: 6mm, d: 6mm, hole_d: 3mm, hole_depth: 2mm)"#,
+    ),
+    (
+        "standoff.fit",
+        r#"standoff(h: 6mm, d: 6mm, hole_d: 3mm)"#,
+        r#"standoff(h: 6mm, d: 6mm, hole_d: 3mm, fit: "loose")"#,
+    ),
+    (
+        "rib.taper",
+        r#"rib(length: 10mm, height: 5mm, thickness: 2mm)"#,
+        r#"rib(length: 10mm, height: 5mm, thickness: 2mm, taper: 1mm)"#,
+    ),
+    (
+        "rounded_box.align",
+        r#"rounded_box([10mm, 10mm, 10mm], r: 2mm)"#,
+        r#"rounded_box([10mm, 10mm, 10mm], r: 2mm, align: "center")"#,
+    ),
+    (
+        "rounded_box.segments",
+        r#"rounded_box([10mm, 10mm, 10mm], r: 2mm)"#,
+        r#"rounded_box([10mm, 10mm, 10mm], r: 2mm, segments: 8)"#,
+    ),
+    (
+        "chamfer_box.align",
+        r#"chamfer_box([10mm, 10mm, 10mm], c: 1mm)"#,
+        r#"chamfer_box([10mm, 10mm, 10mm], c: 1mm, align: "center")"#,
+    ),
+    (
+        "hollow.open",
+        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm)"#,
+        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm, open: "top")"#,
+    ),
+    (
+        "grid_pattern.align",
+        r#"grid_pattern(box([2mm, 2mm, 2mm]), nx: 2, ny: 2, dx: 5mm, dy: 5mm)"#,
+        r#"grid_pattern(box([2mm, 2mm, 2mm]), nx: 2, ny: 2, dx: 5mm, dy: 5mm, align: "center")"#,
+    ),
+    (
+        "polar_pattern.angle",
+        r#"polar_pattern(box([2mm, 2mm, 2mm]).move([5mm, 0mm, 0mm]), 4)"#,
+        r#"polar_pattern(box([2mm, 2mm, 2mm]).move([5mm, 0mm, 0mm]), 4, angle: 180deg)"#,
+    ),
+    (
+        "polar_pattern.axis",
+        r#"polar_pattern(box([2mm, 2mm, 2mm]).move([5mm, 0mm, 0mm]), 4)"#,
+        r#"polar_pattern(box([2mm, 2mm, 2mm]).move([5mm, 0mm, 0mm]), 4, axis: [0, 1, 0])"#,
+    ),
+    (
+        "screw_hole.clearance",
+        r#"box([10mm, 10mm, 10mm]) - screw_hole("M3", depth: 5mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - screw_hole("M3", depth: 5mm, clearance: "loose")"#,
+    ),
+    (
+        "screw_hole.head",
+        r#"box([10mm, 10mm, 10mm]) - screw_hole("M3", depth: 5mm)"#,
+        r#"box([10mm, 10mm, 10mm]) - screw_hole("M3", depth: 5mm, head: "counterbore")"#,
+    ),
+    (
+        "nut_trap.depth",
+        r#"box([10mm, 10mm, 10mm], align: "top") - nut_trap("M3")"#,
+        r#"box([10mm, 10mm, 10mm], align: "top") - nut_trap("M3", depth: 2mm)"#,
+    ),
+    (
+        "nut_trap.fit",
+        r#"box([10mm, 10mm, 10mm], align: "top") - nut_trap("M3")"#,
+        r#"box([10mm, 10mm, 10mm], align: "top") - nut_trap("M3", fit: "loose")"#,
+    ),
+    (
+        "nut_trap.comp",
+        r#"box([10mm, 10mm, 10mm], align: "top") - nut_trap("M3")"#,
+        r#"box([10mm, 10mm, 10mm], align: "top") - nut_trap("M3", comp: false)"#,
+    ),
+    (
+        "heat_insert_hole.depth",
+        r#"box([10mm, 10mm, 10mm], align: "top") - heat_insert_hole("M3")"#,
+        r#"box([10mm, 10mm, 10mm], align: "top") - heat_insert_hole("M3", depth: 2mm)"#,
+    ),
+    (
+        "heat_insert_hole.fit",
+        r#"box([10mm, 10mm, 10mm], align: "top") - heat_insert_hole("M3")"#,
+        r#"box([10mm, 10mm, 10mm], align: "top") - heat_insert_hole("M3", fit: "loose")"#,
+    ),
+    (
+        "heat_insert_hole.comp",
+        r#"box([10mm, 10mm, 10mm], align: "top") - heat_insert_hole("M3")"#,
+        r#"box([10mm, 10mm, 10mm], align: "top") - heat_insert_hole("M3", comp: false)"#,
+    ),
+    (
+        "box_with_lid.wall",
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm]).base"#,
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm], wall: 3mm).base"#,
+    ),
+    (
+        "box_with_lid.lid_t",
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm]).lid"#,
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm], lid_t: 3mm).lid"#,
+    ),
+    (
+        "box_with_lid.lip_h",
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm]).lid"#,
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm], lip_h: 4mm).lid"#,
+    ),
+    (
+        "box_with_lid.screw",
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm]).base"#,
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm], screw: "M4").base"#,
+    ),
+    (
+        "box_with_lid.insert",
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm]).base"#,
+        r#"box_with_lid(inner: [40mm, 30mm, 20mm], insert: true).base"#,
+    ),
+];
+
+/// Casi noti in cui il parametro non cambia il risultato. Ogni voce va motivata.
+const EXCEPTIONS: &[(&str, &str)] = &[];
+
+/// Firma geometrica (volume, bbox, baricentro) calcolata dentro Forma, prima dell'orientamento.
+const SIG: &str = r#"fn sig(s: Solid) -> Str {
+    str(volume(s)) + "|" + str(bbox(s).min.x) + "|" + str(bbox(s).min.y) + "|" + str(bbox(s).min.z)
+        + "|" + str(bbox(s).max.x) + "|" + str(bbox(s).max.y) + "|" + str(bbox(s).max.z)
+        + "|" + str(center_of_mass(s).x) + "|" + str(center_of_mass(s).y) + "|" + str(center_of_mass(s).z)
+}"#;
+
+/// `Ok(true)` se base e variante hanno la stessa firma; `Err` se una non compila.
+fn same_result(base: &str, with: &str) -> Result<bool, String> {
+    let src = format!(
+        "forma 1.2;\nuse std::fasteners::*;\nuse std::enclosure::*;\nprocess {{ printer: \"bambu-a1\", material: \"pla\", hole_comp: 0.2mm }};\n{SIG}\npart P() {{\n    let a = {base};\n    let b = {with};\n    assert sig(a) != sig(b), \"same\";\n    a\n}}\n"
+    );
+    let out = build_source("param_effects.forma", &src, &BuildOptions::default());
+    let errs: Vec<(String, String)> = out
+        .diagnostic_report
+        .diagnostics
+        .iter()
+        .filter(|d| d.code.starts_with("FRM-E"))
+        .map(|d| (d.code.clone(), d.message.clone()))
+        .collect();
+    if errs.is_empty() {
+        return Ok(false);
+    }
+    if errs.iter().all(|(c, _)| c == "FRM-E5201") {
+        return Ok(true);
+    }
+    Err(errs
+        .iter()
+        .map(|(c, m)| format!("{c}: {m}"))
+        .collect::<Vec<_>>()
+        .join(" | "))
+}
+
+#[test]
+fn every_optional_param_changes_the_result() {
+    let mut problems = Vec::new();
+    for (label, base, with) in CASES {
+        if EXCEPTIONS.iter().any(|(l, _)| l == label) {
+            continue;
+        }
+        match same_result(base, with) {
+            Ok(true) => problems.push(format!("{label}: IGNORATO (stessa firma)")),
+            Ok(false) => {}
+            Err(e) => problems.push(format!("{label}: non compila: {e}")),
+        }
+    }
+    assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
+}

@@ -1205,9 +1205,33 @@ fn call_builtin_inner(
             let angle = get_arg(args, 2, "angle")
                 .and_then(Value::as_f64)
                 .unwrap_or(TAU);
-            let axis = get_arg(args, 3, "axis")
-                .and_then(Value::as_str)
-                .unwrap_or("z");
+            let axis: &str = match get_arg(args, 3, "axis") {
+                None => "z",
+                Some(v) => {
+                    if let Some(s) = v.as_str() {
+                        s
+                    } else if let Some(a) = v.as_vec3() {
+                        let eps = 1e-9;
+                        let (ax, ay, az) = (a[0].abs(), a[1].abs(), a[2].abs());
+                        if ax > eps && ay < eps && az < eps {
+                            "x"
+                        } else if ay > eps && ax < eps && az < eps {
+                            "y"
+                        } else if az > eps && ax < eps && ay < eps {
+                            "z"
+                        } else {
+                            return Err(
+                                "E4010: `polar_pattern` `axis` must be along x, y or z".into()
+                            );
+                        }
+                    } else {
+                        return Err(
+                            "E4010: `polar_pattern` `axis` must be a Vec3 or \"x\"|\"y\"|\"z\""
+                                .into(),
+                        );
+                    }
+                }
+            };
             let step = if (angle - TAU).abs() < 1e-9 || count == 1 {
                 angle / (count as f64)
             } else {

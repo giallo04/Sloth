@@ -135,12 +135,36 @@ fn eval_rect(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Strin
     let [dx, dy] = align_offset_2d(size, align)?;
     let hx = size[0] * 0.5;
     let hy = size[1] * 0.5;
-    let pts = [
-        [-hx + dx, -hy + dy],
-        [hx + dx, -hy + dy],
-        [hx + dx, hy + dy],
-        [-hx + dx, hy + dy],
+    let r = match get_arg(args, usize::MAX, "r") {
+        None => 0.0,
+        Some(v) => v.as_f64().ok_or("E4010: `rect` `r` must be a Length")?,
+    };
+    if r < 0.0 || (r > 0.0 && r >= hx.min(hy)) {
+        return Err("E5310: `rect` `r` must be >= 0 and smaller than half the smaller side".into());
+    }
+    if r == 0.0 {
+        let pts = [
+            [-hx + dx, -hy + dy],
+            [hx + dx, -hy + dy],
+            [hx + dx, hy + dy],
+            [-hx + dx, hy + dy],
+        ];
+        return intern_polygon(ctx, &pts, &[]);
+    }
+    let n = (auto_segments(r, ctx.process.sag) / 4).max(2);
+    let corners = [
+        (hx - r, hy - r, 0.0_f64),
+        (-hx + r, hy - r, 90.0),
+        (-hx + r, -hy + r, 180.0),
+        (hx - r, -hy + r, 270.0),
     ];
+    let mut pts: Vec<[f64; 2]> = Vec::new();
+    for (cx, cy, a0) in corners {
+        for i in 0..=n {
+            let a = (a0 + 90.0 * (i as f64) / (n as f64)).to_radians();
+            pts.push([cx + r * a.cos() + dx, cy + r * a.sin() + dy]);
+        }
+    }
     intern_polygon(ctx, &pts, &[])
 }
 

@@ -1004,6 +1004,7 @@ fn m36_enum_values_are_validated() {
         "hollow(box([10mm, 10mm, 10mm]), 2mm, open: \"topp\")",
         "symmetric(box([4mm, 4mm, 4mm]), axis: \"w\")",
         "box([4mm, 4mm, 4mm], align: \"lefft\")",
+        "box([10mm, 10mm, 10mm]) - slot(w: 2mm, l: 4mm, depth: 3mm, fit: \"sung\")",
         "box([4mm, 4mm, 4mm], align: \"left-right\")",
         "box([10mm, 10mm, 10mm]) - screw_hole(\"M3\", depth: 3mm, head: \"countersunk\")",
     ];

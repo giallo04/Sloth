@@ -31,3 +31,12 @@ fn check_align_validates_tokens_and_axes() {
     assert!(check_value("grid_pattern", "align", "corner").is_ok());
     assert!(check_value("grid_pattern", "align", "left").is_err());
 }
+
+#[test]
+fn check_fit_validates_names() {
+    use forma_builtins::check_value;
+    assert!(check_value("slot", "fit", "snug").is_ok());
+    let e = check_value("nut_trap", "fit", "sung").unwrap_err();
+    assert!(e.contains("did you mean \"snug\""), "{e}");
+    assert!(check_value("hole", "fit", "tight").is_err());
+}

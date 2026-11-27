@@ -330,7 +330,34 @@ pub fn check_value(func: &str, param: &str, value: &str) -> Result<(), String> {
     if param == "align" {
         return check_align(func, value);
     }
+    if param == "fit" {
+        return check_fit(func, value);
+    }
     Ok(())
+}
+
+/// Nomi di accoppiamento validi per `fit` (come `ProcessParams::fit_gap`).
+pub const FITS: &[&str] = &["none", "press", "snug", "slide", "loose", "free"];
+
+/// Verifica un `fit` testuale; la forma `Length` non e' una stringa e non passa di qui.
+pub fn check_fit(func: &str, value: &str) -> Result<(), String> {
+    if FITS.contains(&value) {
+        return Ok(());
+    }
+    let hint = FITS
+        .iter()
+        .filter(|v| edit_distance(v, value) <= 2)
+        .min_by_key(|v| edit_distance(v, value));
+    let list = FITS
+        .iter()
+        .map(|v| format!("\"{v}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut msg = format!("`fit` of `{func}` must be one of {list} or a length, got \"{value}\"");
+    if let Some(h) = hint {
+        msg.push_str(&format!(" (did you mean \"{h}\"?)"));
+    }
+    Err(msg)
 }
 
 /// Verifica un `align` composito (`"left-front-top"`): token noti, al massimo uno per asse.

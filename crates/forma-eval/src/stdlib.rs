@@ -221,7 +221,12 @@ pub(crate) fn get_arg<'a>(args: &'a [EvalArg], pos: usize, name: &str) -> Option
     args.iter()
         .find(|a| a.name.as_deref() == Some(name))
         .map(|a| &a.value)
-        .or_else(|| args.get(pos).filter(|a| a.name.is_none()).map(|a| &a.value))
+        .or_else(|| {
+            args.iter()
+                .filter(|a| a.name.is_none())
+                .nth(pos)
+                .map(|a| &a.value)
+        })
 }
 
 pub(crate) fn req_f64(args: &[EvalArg], pos: usize, name: &str) -> Result<f64, String> {
@@ -437,7 +442,7 @@ pub fn eval_bbox(ctx: &mut EvalContext<'_>, node: NodeId) -> Result<BBoxVal, Str
 /// Rifiuto anticipato (M-36 fase 13a): con `FORMA_BIND_ENFORCE` impostata, la chiamata
 /// deve legarsi a una firma del registro prima di eseguire il builtin.
 fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
-    if std::env::var_os("FORMA_BIND_ENFORCE").is_none() {
+    if std::env::var_os("FORMA_BIND_ENFORCE").is_some_and(|v| v == "0") {
         return Ok(());
     }
     let names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();

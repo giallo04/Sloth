@@ -2,7 +2,7 @@
 
 Stati: TODO · WIP · REVIEW · DONE · BLOCKED · FUORI SCOPE. Priorità: P0 > P1 > P2 > P3.
 
-Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13b (commit `5c6c372`). Ultimo gate completo verde: fase 13a (con `FORMA_BIND_ENFORCE`). **Da rieseguire dopo 13b** (enforce ora di default): gate, `check` e `build` dei due esempi (comandi in «Verifiche»).
+Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy`, `test`) ed esempi (`check`/`build`) verdi dopo la 13b (commit `5c6c372`); **da rieseguire dopo la 13c** (comandi in «Verifiche»).
 
 | ID | Modulo | Pri | Stato | Dipende da |
 | --- | --- | --- | --- | --- |
@@ -53,12 +53,12 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13b (commit `5c6c372`). U
 
 | Verifica | Esito |
 | --- | --- |
-| `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` | OK fino a 13a |
-| `cargo test --workspace --no-fail-fast` | OK fino a 13a. `forma-typeck` non ha test propri (i test `m27_*` stanno in `forma-core/tests/p0_pipeline.rs`) |
+| `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` | OK dopo 13b |
+| `cargo test --workspace --no-fail-fast` | OK dopo 13b. `forma-typeck` non ha test propri (i test `m27_*` stanno in `forma-core/tests/p0_pipeline.rs`) |
 | `cargo test --workspace --features manifold`, `cargo deny check` | OK (27/11, wasmtime 51) |
 | `build control_box_kit.forma --kernel fallback` | exit 1: `E9900` su `Base` (12479 triangoli, 41 boundary edge) e `Pinion` (7770, 128). Limite del BSP su mesh dense |
 | `build control_box_kit.forma --kernel manifold` | exit 0 (restano avvisi `P0002` su `Base`, `P0004` su `Lid`) |
-| Rieseguire dopo 13b | `cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace --no-fail-fast` e, per gli esempi: `check` e `build` di `arduino_enclosure.forma` (kernel `auto`) e `control_box_kit.forma --kernel manifold` |
+| Da rieseguire dopo 13c | `cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace --no-fail-fast` e, per gli esempi: `check` e `build` di `arduino_enclosure.forma` (kernel `auto`) e `control_box_kit.forma --kernel manifold` |
 
 ## Esempi
 
@@ -68,14 +68,14 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13b (commit `5c6c372`). U
 
 ## M-36: registro dei builtin
 
-**Fatto (fasi 1–13b).** Crate `forma-builtins`: tutti i 105 nomi hanno una firma (parametri, tipo, default, ritorno, doc, esempio). `bind_positions` (funzione pura: nome sconosciuto con «did you mean», duplicato, posizionale in eccesso, obbligatorio mancante, vincolo `ONE_OF`), `ALT_SIGS` con `bind_any` per gli overload (oggi solo `slice` su `Solid`), `OVERLOADS` come documentazione. In `forma-eval`, `enforce_bind` in `call_builtin` rifiuta la chiamata **prima dell'esecuzione**, **di default** (opt-out `FORMA_BIND_ENFORCE=0`); `FORMA_BIND_SHADOW` stampa su stderr le discrepanze fra registro e runtime (ora muta su test ed esempi).
+**Fatto (fasi 1–13c).** Crate `forma-builtins`: tutti i 105 nomi hanno una firma (parametri, tipo, default, ritorno, doc, esempio). `bind_positions` (funzione pura: nome sconosciuto con «did you mean», duplicato, posizionale in eccesso, obbligatorio mancante, vincolo `ONE_OF`), `ALT_SIGS` con `bind_any` per gli overload (oggi solo `slice` su `Solid`), `OVERLOADS` come documentazione. In `forma-eval`, `enforce_bind` in `call_builtin` rifiuta la chiamata **prima dell'esecuzione**, **di default** (opt-out `FORMA_BIND_ENFORCE=0`). Dalla 13c il controllo provvisorio (`QUERIED`, `check_named_args`) e la modalità ombra (`FORMA_BIND_SHADOW`) sono rimossi: l'unica fonte dei nomi validi è la firma del registro.
 
 - Codici: `E5311` nome sconosciuto, `E5312` duplicato, `E5313` obbligatorio mancante o `ONE_OF` violato (`d`/`r` insieme o assenti), `E5315` posizionali in eccesso (nuovo, nel catalogo con `help`).
 - **Decisione in vigore (opzione 1):** i posizionali si contano in ordine fra i soli posizionali; `get_arg` fa lo stesso. `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. Non ancora verificata con un test esplicito.
 - L'enforce controlla nomi e numero di argomenti, **non i tipi** dei valori (restano a `forma-eval`; i tipi sbagliati negli opzionali tornano ancora al default in silenzio).
 
 **Da fare**
-1. **13c:** test end-to-end su sorgente `.forma` per `E5311/E5312/E5313/E5315` e per il posizionale dopo un nominato; rimuovere `QUERIED`, `check_named_args`, `shadow_bind`.
+1. **13c: FATTA** (test `m36_*` in `p0_pipeline.rs`; rimossi `QUERIED`, `check_named_args`, `shadow_bind`). Conseguenza: un nome presente nella firma ma mai letto dal builtin non è più segnalato, quindi le firme del registro devono coincidere con i nomi realmente letti (da verificare rigenerando la sonda dal registro). Con `FORMA_BIND_ENFORCE=0` non resta alcun controllo sui nomi.
 2. Firme tipizzate per overload (`bind_any` oggi distingue solo per nomi e numero di argomenti); `Kind::{BBox, Volume, Area, Mass}` esistono ma non sono usati (`bbox`, `volume`, `area`, `mass` restano `Any`); default descrittivi come `"(or r)"` non validabili.
 3. `BuiltinError { code, message, help, data }` al posto di `Err(String)`: un codice per causa (oggi ~40 errori con prefisso `E5310:` restano `E5310`; quelli senza prefisso escono `E5313`/`E5314`/`E5310`). `E4050` (`ngon` con `d` e `r`) è probabilmente irraggiungibile dopo l'enforce: da verificare con un test e poi rimuovere.
 4. Typeck guidato dal registro (oggi `match fn_name` che controlla pochi argomenti; `offset`/`slice` risultano sempre `Shape2`), validazione dei valori enumerati (`align`, `head`, `join`, `keep`, `open`), `sync_test` esteso al typeck, sonda e esempi rigenerati dal registro, poi vietare dichiarazioni fuori dal registro.
@@ -160,7 +160,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13b (commit `5c6c372`). U
 ## Prossimi sprint
 
 **Sprint 8 (in corso).** Fatti: gate, rimozione del testo, M-21 (registro codici), volume con segno, M-26, argomenti sconosciuti (poi assorbiti da M-36 13b), coerenza `trim`/`grid_pattern`/header, M-27 residui a, c, d. Restano:
-- rieseguire gate ed esempi dopo 13b; M-36 13c;
+- rieseguire gate ed esempi dopo la 13c;
 - `control_box_kit.forma`: documentare o far scegliere `manifold`; verificare i `P0004` residui;
 - `docs/language.md`: rilettura delle firme matematiche/liste e di `call_user_fn`;
 - M-27 (b); hardening CI e M-02;

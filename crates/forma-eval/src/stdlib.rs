@@ -151,73 +151,7 @@ pub struct EvalArg {
     pub value: Value,
 }
 
-thread_local! {
-    /// Pila di frame: nomi di argomento richiesti da ogni chiamata a un builtin.
-    static QUERIED: std::cell::RefCell<Vec<Vec<String>>> =
-        const { std::cell::RefCell::new(Vec::new()) };
-}
-
-fn note_queried(name: &str) {
-    QUERIED.with(|q| {
-        if let Some(top) = q.borrow_mut().last_mut()
-            && !top.iter().any(|n| n == name)
-        {
-            top.push(name.to_string());
-        }
-    });
-}
-
-fn edit_distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut cur = vec![i + 1];
-        for (j, cb) in b.iter().enumerate() {
-            let sub = prev[j] + usize::from(ca != *cb);
-            cur.push(sub.min(prev[j + 1] + 1).min(cur[j] + 1));
-        }
-        prev = cur;
-    }
-    prev[b.len()]
-}
-
-fn closest<'a>(name: &str, candidates: &'a [String]) -> Option<&'a str> {
-    let limit = (name.chars().count() / 3).max(2);
-    candidates
-        .iter()
-        .map(|c| (edit_distance(name, c), c.as_str()))
-        .filter(|(d, _)| *d <= limit)
-        .min_by_key(|(d, _)| *d)
-        .map(|(_, c)| c)
-}
-
-/// Rifiuta argomenti con nome duplicati o mai letti dal builtin (provvisorio, vedi M-36).
-fn check_named_args(fname: &str, args: &[EvalArg], queried: &[String]) -> Result<(), String> {
-    let mut problems: Vec<String> = Vec::new();
-    let mut code = "E5311";
-    for (i, a) in args.iter().enumerate() {
-        let Some(n) = a.name.as_deref() else {
-            continue;
-        };
-        if args[..i].iter().any(|b| b.name.as_deref() == Some(n)) {
-            code = "E5312";
-            problems.push(format!("duplicate argument `{n}` in `{fname}`"));
-        } else if !queried.iter().any(|q| q == n) {
-            let hint = closest(n, queried)
-                .map(|s| format!(" (did you mean `{s}`?)"))
-                .unwrap_or_default();
-            problems.push(format!("unknown argument `{n}` in `{fname}`{hint}"));
-        }
-    }
-    if problems.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("{code}: {}", problems.join("; ")))
-    }
-}
-
 pub(crate) fn get_arg<'a>(args: &'a [EvalArg], pos: usize, name: &str) -> Option<&'a Value> {
-    note_queried(name);
     args.iter()
         .find(|a| a.name.as_deref() == Some(name))
         .map(|a| &a.value)
@@ -439,7 +373,7 @@ pub fn eval_bbox(ctx: &mut EvalContext<'_>, node: NodeId) -> Result<BBoxVal, Str
     })
 }
 
-/// Rifiuto anticipato (M-36 fase 13a): con `FORMA_BIND_ENFORCE` impostata, la chiamata
+/// Rifiuto anticipato (M-36, attivo di default; `FORMA_BIND_ENFORCE=0` lo disattiva): la chiamata
 /// deve legarsi a una firma del registro prima di eseguire il builtin.
 fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     if std::env::var_os("FORMA_BIND_ENFORCE").is_some_and(|v| v == "0") {
@@ -461,46 +395,13 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     }
 }
 
-/// Modalita'' ombra (M-36 fase 9): con `FORMA_BIND_SHADOW` impostata, confronta ogni
-/// chiamata riuscita con la firma del registro e stampa su stderr le discrepanze.
-/// Non cambia il comportamento.
-fn shadow_bind(name: &str, args: &[EvalArg]) {
-    if std::env::var_os("FORMA_BIND_SHADOW").is_none() {
-        return;
-    }
-    if forma_builtins::find(name).is_none() {
-        return;
-    }
-    let names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();
-    if let Err(e) = forma_builtins::bind_any(name, &names) {
-        eprintln!("[bind-shadow] {name}: {e}");
-    }
-}
-
 pub fn call_builtin(
     name: &str,
     args: &[EvalArg],
     ctx: &mut EvalContext<'_>,
 ) -> Result<Value, String> {
     enforce_bind(name, args)?;
-    QUERIED.with(|q| q.borrow_mut().push(Vec::new()));
-    let result = call_builtin_inner(name, args, ctx);
-    let queried = QUERIED.with(|q| q.borrow_mut().pop().unwrap_or_default());
-    // I nomi letti da una chiamata annidata contano anche per quella esterna
-    // (un builtin puo' inoltrare i propri argomenti).
-    QUERIED.with(|q| {
-        if let Some(top) = q.borrow_mut().last_mut() {
-            for n in &queried {
-                if !top.iter().any(|t| t == n) {
-                    top.push(n.clone());
-                }
-            }
-        }
-    });
-    let value = result?;
-    check_named_args(name, args, &queried)?;
-    shadow_bind(name, args);
-    Ok(value)
+    call_builtin_inner(name, args, ctx)
 }
 
 fn call_builtin_inner(

@@ -804,3 +804,74 @@ fn m37_language_md_complete_forma_blocks_compile() {
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+// ---- M-36 fase 13c: verifica anticipata degli argomenti dei builtin (end-to-end) ----
+
+fn m36_codes(name: &str, src: &str) -> Vec<String> {
+    let out = build_source(name, src, &BuildOptions::default());
+    out.diagnostic_report
+        .diagnostics
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect()
+}
+
+#[test]
+fn m36_unknown_named_argument_is_e5311() {
+    let codes = m36_codes(
+        "m36_unknown.forma",
+        "forma 1.2;\npart P() { screw_hole(\"M3\", depth: 3mm, kind: \"counterbore\") }\n",
+    );
+    assert!(codes.iter().any(|c| c.contains("E5311")), "{codes:?}");
+}
+
+#[test]
+fn m36_positional_on_already_named_parameter_is_e5312() {
+    let codes = m36_codes(
+        "m36_dup.forma",
+        "forma 1.2;\npart P() { box([2mm, 2mm, 2mm], size: [3mm, 3mm, 3mm]) }\n",
+    );
+    assert!(codes.iter().any(|c| c.contains("E5312")), "{codes:?}");
+}
+
+#[test]
+fn m36_missing_required_argument_is_e5313() {
+    let codes = m36_codes(
+        "m36_missing.forma",
+        "forma 1.2;\npart P() { rib(length: 20mm, height: 8mm) }\n",
+    );
+    assert!(codes.iter().any(|c| c.contains("E5313")), "{codes:?}");
+}
+
+#[test]
+fn m36_diameter_and_radius_together_or_absent_is_e5313() {
+    let both = m36_codes(
+        "m36_both.forma",
+        "forma 1.2;\npart P() { cylinder(h: 10mm, d: 4mm, r: 2mm) }\n",
+    );
+    assert!(both.iter().any(|c| c.contains("E5313")), "{both:?}");
+    let none = m36_codes(
+        "m36_none.forma",
+        "forma 1.2;\npart P() { cylinder(h: 10mm) }\n",
+    );
+    assert!(none.iter().any(|c| c.contains("E5313")), "{none:?}");
+}
+
+#[test]
+fn m36_too_many_positional_arguments_is_e5315() {
+    let codes = m36_codes(
+        "m36_extra.forma",
+        "forma 1.2;\npart P() { box([2mm, 2mm, 2mm], \"center\", 3mm) }\n",
+    );
+    assert!(codes.iter().any(|c| c.contains("E5315")), "{codes:?}");
+}
+
+#[test]
+fn m36_positional_after_named_binds_by_order() {
+    let out = build_source(
+        "m36_posafter.forma",
+        "forma 1.2;\npart P() { let b = box(align: \"center\", [10mm, 20mm, 5mm]); assert bbox(b).size.y == 20mm, \"size\"; b }\n",
+        &BuildOptions::default(),
+    );
+    assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
+}

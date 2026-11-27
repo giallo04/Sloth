@@ -50,9 +50,14 @@ pub fn localize(d: &Diagnostic, lang: Lang) -> (String, String) {
         return (d.message.clone(), d.help.clone());
     }
     let (msg, help) = lookup_it(&d.code);
+    let help = match (help, catalog::entry(&d.code)) {
+        (Some(h), _) => h.to_string(),
+        (None, Some(e)) if d.help.is_empty() || d.help == e.en_help => e.it_help.to_string(),
+        _ => d.help.clone(),
+    };
     (
         msg.map(str::to_string).unwrap_or_else(|| d.message.clone()),
-        help.map(str::to_string).unwrap_or_else(|| d.help.clone()),
+        help,
     )
 }
 
@@ -113,5 +118,274 @@ pub fn severity_str(lang: Lang, s: Severity) -> &'static str {
         (Lang::It, Severity::Error) => "errore",
         (Lang::It, Severity::Warning) => "avviso",
         (Lang::It, Severity::Info) => "info",
+    }
+}
+
+/// Catalogo dei `help` per codice (M-21). Il messaggio resta quello del call site
+/// (spesso parametrico); qui si registra solo la guida all'autocorrezione.
+/// `Diagnostic::new` lo usa come `help` iniziale; `with_help` lo sovrascrive.
+pub mod catalog {
+    /// Voce del catalogo: `help` inglese e italiano.
+    pub struct Entry {
+        pub code: &'static str,
+        pub en_help: &'static str,
+        pub it_help: &'static str,
+    }
+
+    const fn e(code: &'static str, en_help: &'static str, it_help: &'static str) -> Entry {
+        Entry {
+            code,
+            en_help,
+            it_help,
+        }
+    }
+
+    pub static ENTRIES: &[Entry] = &[
+        e(
+            "FRM-E2001",
+            "a keyword or reserved word cannot be used as a name: rename it; also check the `forma 1.2;` header and the `, \"msg\"` / `-> Type` parts",
+            "una parola chiave o riservata non pu\u{f2} essere un nome: rinominala; controlla anche l'header `forma 1.2;` e le parti `, \"msg\"` / `-> Tipo`",
+        ),
+        e(
+            "FRM-E2040",
+            "`print { ... }` is allowed only directly in the body of a `part`",
+            "`print { ... }` \u{e8} ammesso solo direttamente nel corpo di una `part`",
+        ),
+        e(
+            "FRM-E2041",
+            "at most one `print { ... }` per `part`: merge the fields",
+            "al massimo un `print { ... }` per `part`: unisci i campi",
+        ),
+        e(
+            "FRM-E3002",
+            "function not defined: check the name and the `use std::...::*;` lines",
+            "funzione non definita: controlla il nome e le righe `use std::...::*;`",
+        ),
+        e(
+            "FRM-E4001",
+            "incompatible operand types or dimensions (e.g. Length + Angle, 5mm == 5): add the unit or convert",
+            "tipi o dimensioni incompatibili (es. Length + Angle, 5mm == 5): aggiungi l'unit\u{e0} o converti",
+        ),
+        e(
+            "FRM-E4003",
+            "dimension exponent out of range after the operation",
+            "esponente di dimensione fuori intervallo dopo l'operazione",
+        ),
+        e(
+            "FRM-E4010",
+            "wrong argument or operand type: check the signature of the function",
+            "tipo di argomento o operando errato: controlla la firma della funzione",
+        ),
+        e(
+            "FRM-E4013",
+            "invalid value for an enumerated argument (e.g. align, join, orient)",
+            "valore non valido per un argomento enumerato (es. align, join, orient)",
+        ),
+        e(
+            "FRM-E4030",
+            "required argument missing (e.g. size, or `d`/`r`)",
+            "argomento obbligatorio mancante (es. size, oppure `d`/`r`)",
+        ),
+        e(
+            "FRM-E4040",
+            "unknown field: Frame has no accessible fields, BBox has min/max/size/center",
+            "campo inesistente: Frame non ha campi accessibili, BBox ha min/max/size/center",
+        ),
+        e(
+            "FRM-E4050",
+            "pass either `d` or `r`, not both",
+            "passa `d` oppure `r`, non entrambi",
+        ),
+        e(
+            "FRM-E4201",
+            "`+` needs the same role (body+body or void+void): subtract voids with `-`",
+            "`+` richiede lo stesso ruolo (body+body o void+void): sottrai i void con `-`",
+        ),
+        e(
+            "FRM-E5102",
+            "division or remainder by zero",
+            "divisione o resto per zero",
+        ),
+        e(
+            "FRM-E5103",
+            "`sqrt` of a negative number",
+            "`sqrt` di un numero negativo",
+        ),
+        e(
+            "FRM-E5110",
+            "index out of range in `slice(list, a, b)`",
+            "indice fuori intervallo in `slice(lista, a, b)`",
+        ),
+        e(
+            "FRM-E5201",
+            "an `assert` failed: fix the model or the condition",
+            "un `assert` \u{e8} fallito: correggi il modello o la condizione",
+        ),
+        e(
+            "FRM-E5310",
+            "builtin error: read the message; check values (> 0, ranges) and the signature",
+            "errore di un builtin: leggi il messaggio; controlla i valori (> 0, intervalli) e la firma",
+        ),
+        e(
+            "FRM-E5311",
+            "unknown named argument (it used to be ignored silently): use the names from the guide, e.g. `head:` not `kind:`",
+            "argomento con nome sconosciuto: usa i nomi della guida, es. `head:` e non `kind:`",
+        ),
+        e(
+            "FRM-E5312",
+            "duplicate named argument: pass each name once",
+            "argomento con nome duplicato: passa ogni nome una sola volta",
+        ),
+        e(
+            "FRM-E5313",
+            "missing required argument: check the signature",
+            "argomento obbligatorio mancante: controlla la firma",
+        ),
+        e(
+            "FRM-E5314",
+            "argument of the wrong type: pass a number with unit, a string in quotes, etc.",
+            "argomento del tipo sbagliato: passa un numero con unit\u{e0}, una stringa tra virgolette, ecc.",
+        ),
+        e(
+            "FRM-E6104",
+            "self-intersecting polygon: reorder the points so edges do not cross",
+            "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",
+        ),
+        e(
+            "FRM-E9900",
+            "mesh not closed or inverted; if not closed try `--kernel manifold` (the `fallback` BSP leaves open edges on dense meshes)",
+            "mesh non chiusa o capovolta; se non chiusa prova `--kernel manifold` (il BSP `fallback` lascia spigoli aperti su mesh dense)",
+        ),
+        e(
+            "FRM-W5301",
+            "unknown field in `process`/`print`: ignored; check the allowed field names",
+            "campo sconosciuto in `process`/`print`: ignorato; controlla i nomi ammessi",
+        ),
+        e(
+            "FRM-W9900",
+            "open boundary edges in the mesh; try `--kernel manifold`",
+            "spigoli di bordo aperti nella mesh; prova `--kernel manifold`",
+        ),
+    ];
+
+    /// Cerca la voce di un codice (`FRM-Exxxx`).
+    pub fn entry(code: &str) -> Option<&'static Entry> {
+        ENTRIES.iter().find(|x| x.code == code)
+    }
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::{catalog, translated_codes_it};
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    /// Codici del lexer: il `help` e' impostato dal call site (fixture in `tests/diag`).
+    const SELF_DOCUMENTED: &[&str] = &["E1003", "E1004", "E1005", "E1006", "E1007", "E1008"];
+
+    /// Codici usati nel sorgente e non ancora registrati (M-21): la lista deve solo accorciarsi.
+    const NOT_YET_REGISTERED: &[&str] = &[
+        "E2002", "E2003", "E2004", "E2005", "E2010", "E2011", "E2020", "E2030", "E2031", "E2042",
+        "E2060", "E3001", "E3003", "E3004", "E3005", "E3006", "E3101", "E3403", "E4004", "E4020",
+        "E4051", "E4090", "E4202", "E5111", "E5120", "E5302", "E5402", "E5404", "E6105", "E6106",
+        "E7001", "E9001", "E9002", "E9003", "E9004", "E9999", "I9901", "P0001", "P0002", "P0003",
+        "P0004", "P0005", "P0006", "P0007", "P0008", "P0009", "P0010", "P0011",
+    ];
+
+    fn walk(dir: &Path, out: &mut BTreeSet<String>) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for ent in rd.flatten() {
+            let p = ent.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                let Ok(src) = std::fs::read(&p) else { continue };
+                for w in src.windows(7) {
+                    if w[0] == b'"'
+                        && matches!(w[1], b'E' | b'W' | b'I' | b'P')
+                        && w[2..6].iter().all(u8::is_ascii_digit)
+                        && matches!(w[6], b'"' | b':')
+                    {
+                        out.insert(String::from_utf8_lossy(&w[1..6]).into_owned());
+                    }
+                }
+            }
+        }
+    }
+
+    fn registered() -> BTreeSet<String> {
+        let mut s: BTreeSet<String> = translated_codes_it()
+            .iter()
+            .map(|c| c.trim_start_matches("FRM-").to_string())
+            .collect();
+        for e in catalog::ENTRIES {
+            s.insert(e.code.trim_start_matches("FRM-").to_string());
+        }
+        for c in SELF_DOCUMENTED {
+            s.insert((*c).to_string());
+        }
+        s
+    }
+
+    #[test]
+    fn every_used_code_is_registered_or_listed() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut used = BTreeSet::new();
+        for ent in std::fs::read_dir(&crates).unwrap().flatten() {
+            walk(&ent.path().join("src"), &mut used);
+        }
+        let reg = registered();
+        let allow: BTreeSet<String> = NOT_YET_REGISTERED.iter().map(|s| s.to_string()).collect();
+        let missing: Vec<_> = used
+            .iter()
+            .filter(|c| !reg.contains(*c) && !allow.contains(*c))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "codici usati ma non registrati: {missing:?}"
+        );
+    }
+
+    #[test]
+    fn registered_codes_are_removed_from_the_todo_list() {
+        let reg = registered();
+        let stale: Vec<_> = NOT_YET_REGISTERED
+            .iter()
+            .filter(|c| reg.contains(**c))
+            .collect();
+        assert!(
+            stale.is_empty(),
+            "da togliere da NOT_YET_REGISTERED: {stale:?}"
+        );
+    }
+
+    #[test]
+    fn catalog_entries_have_both_helps() {
+        for e in catalog::ENTRIES {
+            assert!(e.code.starts_with("FRM-"), "{}", e.code);
+            assert!(!e.en_help.is_empty() && !e.it_help.is_empty(), "{}", e.code);
+        }
+    }
+}
+
+#[cfg(test)]
+mod catalog_help_tests {
+    use crate::{Diagnostic, Lang, SourceFile, i18n};
+
+    #[test]
+    fn new_fills_help_from_catalog_and_with_help_overrides() {
+        let f = SourceFile::new("a.forma", "x");
+        let d = Diagnostic::new("E5311", "unknown argument", f.span(0, 1));
+        assert!(d.help.contains("head:"), "{}", d.help);
+        let o = Diagnostic::new("E5311", "m", f.span(0, 1)).with_help("custom");
+        assert_eq!(o.help, "custom");
+        let (_, it) = i18n::localize(&d, Lang::It);
+        assert!(it.contains("sconosciuto"), "{it}");
+        let (_, it2) = i18n::localize(&o, Lang::It);
+        assert_eq!(it2, "custom");
+        let u = Diagnostic::new("E9999", "m", f.span(0, 1));
+        assert!(u.help.is_empty());
     }
 }

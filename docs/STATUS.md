@@ -98,6 +98,11 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 - **Punto 12 (parziale)**: `split_error_code` in `forma-eval/src/lib.rs` classifica gli errori senza prefisso: `E5313` argomento mancante, `E5314` argomento non numerico o non valido, `E5310` resto. Test in `error_code_tests`.
 - **Da registrare nel catalogo (M-21)**: `E5311`, `E5312`, `E5313`, `E5314` (con `help`).
 - **Residui del punto 9**: argomenti posizionali in eccesso non rilevati; un nome non letto perche' il builtin esce prima con `?` puo' dare un secondo errore fuorviante.
+## Lavori del 27/11/2026 (M-21, prima tranche)
+
+- `forma-diag/src/i18n.rs`: modulo `catalog` con `help` en/it per ~26 codici (`print`, operatori, builtin, `E5311-E5314`, `E9900` con suggerimento `--kernel manifold`, `W5301`, `W9900`). `Diagnostic::new` riempie il `help` dal catalogo, quindi arriva anche al JSON; `with_help` dei call site lo sovrascrive. `localize` in italiano usa `it_help` se il `help` e' ancora quello del catalogo. I codici del lexer `E1003-E1008` restano autodocumentati dal call site (`SELF_DOCUMENTED`).
+- Test (`catalog_tests`, `catalog_help_tests`): scansione dei sorgenti; fallisce se un codice usato non e' registrato ne' in `NOT_YET_REGISTERED`, o se un codice registrato resta nella lista. Restano ~48 codici da registrare (E2xxx, E3xxx, E4xxx residui, E5302/E5402/E5404, E6105/E6106, E7001, E9001-E9004, E9999, I9901, P0001-P0011): servono le cause lette dal codice.
+- Da fare: severita' nel catalogo, un codice dedicato per `E9900` capovolta, fixture in `tests/diag`.
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.

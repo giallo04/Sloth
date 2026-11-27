@@ -111,7 +111,9 @@ impl Diagnostic {
             message: message.into(),
             span,
             labels: Vec::new(),
-            help: String::new(),
+            help: i18n::catalog::entry(&format!("FRM-{code}"))
+                .map(|e| e.en_help.to_string())
+                .unwrap_or_default(),
             fixes: Vec::new(),
             data: Value::Object(Default::default()),
             stack: Vec::new(),

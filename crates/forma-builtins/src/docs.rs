@@ -418,6 +418,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,
     ),
     (
+        "blend",
+        "Smooth union of two solids; r is the blend distance (k of smooth_union). Sharp edges are rounded to the grid cell: quality (draft|normal|fine) or cell, never both.",
+        r#"blend(sphere(d: 10mm), move(sphere(d: 10mm), by: [8mm, 0mm, 0mm]), r: 3mm, quality: "draft")"#,
+    ),
+    (
         "torus",
         "Torus with 0 < minor_r < major_r.",
         r#"torus(10mm, 2mm)"#,

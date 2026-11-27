@@ -542,6 +542,56 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     }
     Ok(())
 }
+/// Risolve `quality`/`cell` in una cella, applica `max_cells` e crea il nodo `FToSolid`.
+fn resolve_field_solid(
+    ctx: &mut EvalContext<'_>,
+    f: forma_ir::NodeId,
+    quality: Option<&Value>,
+    explicit: Option<&Value>,
+) -> Result<Value, String> {
+    if quality.is_some() && explicit.is_some() {
+        return Err("E5313: give `quality` or `cell`, not both".into());
+    }
+    let (lo, hi) =
+        forma_kernel::field::field_extent(ctx.arena, f).map_err(|e| format!("E5332: {e}"))?;
+    let span = (0..3).map(|i| hi[i] - lo[i]).fold(0.0_f64, f64::max);
+    let cell = match explicit {
+        Some(v) => v.as_f64().ok_or("E4010: `cell` expects a length")?,
+        None => {
+            let div = match quality.and_then(Value::as_str).unwrap_or("normal") {
+                "draft" => 32.0,
+                "normal" => 64.0,
+                "fine" => 128.0,
+                other => {
+                    return Err(format!(
+                        "E4013: unknown `quality` `{other}` (expected draft, normal or fine)"
+                    ));
+                }
+            };
+            span / div
+        }
+    };
+    if !(cell.is_finite() && cell > 0.0) {
+        return Err("E5332: field cell must be finite and > 0".into());
+    }
+    let mut cells: usize = 1;
+    for i in 0..3 {
+        let n = ((hi[i] - lo[i]) / cell).ceil().min(1.0e9) as usize + 3;
+        cells = cells.saturating_mul(n);
+    }
+    if cells > ctx.max_cells {
+        return Err(format!(
+            "E5330: field grid needs about {cells} cells, the limit is {} (`max_cells`)",
+            ctx.max_cells
+        ));
+    }
+    let node = ctx
+        .arena
+        .field_to_solid(f, cell)
+        .map_err(|e| format!("E5332: {e}"))?;
+    Ok(Value::Solid(SolidVal::body(node)))
+}
+
 fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeId, String> {
     match get_arg(args, pos, name) {
         Some(Value::Field(id)) => Ok(*id),
@@ -876,47 +926,32 @@ fn call_builtin_inner(
             let f = req_field(args, 0, "f")?;
             let quality = get_arg(args, usize::MAX, "quality");
             let explicit = get_arg(args, usize::MAX, "cell");
-            if quality.is_some() && explicit.is_some() {
-                return Err("E5313: give `quality` or `cell`, not both".into());
-            }
-            let (lo, hi) = forma_kernel::field::field_extent(ctx.arena, f)
-                .map_err(|e| format!("E5332: {e}"))?;
-            let span = (0..3).map(|i| hi[i] - lo[i]).fold(0.0_f64, f64::max);
-            let cell = match explicit {
-                Some(v) => v.as_f64().ok_or("E4010: `cell` expects a length")?,
-                None => {
-                    let div = match quality.and_then(Value::as_str).unwrap_or("normal") {
-                        "draft" => 32.0,
-                        "normal" => 64.0,
-                        "fine" => 128.0,
-                        other => {
-                            return Err(format!(
-                                "E4013: unknown `quality` `{other}` (expected draft, normal or fine)"
-                            ));
-                        }
-                    };
-                    span / div
-                }
+            resolve_field_solid(ctx, f, quality, explicit)
+        }
+        "blend" => {
+            let solid = |pos: usize, name: &str| match get_arg(args, pos, name) {
+                Some(Value::Solid(s)) => Ok(s.node),
+                Some(_) => Err(format!("E4010: `{name}` expects a `Solid`")),
+                None => Err(format!("E5313: missing `{name}`")),
             };
-            if !(cell.is_finite() && cell > 0.0) {
-                return Err("E5332: field cell must be finite and > 0".into());
-            }
-            let mut cells: usize = 1;
-            for i in 0..3 {
-                let n = ((hi[i] - lo[i]) / cell).ceil().min(1.0e9) as usize + 3;
-                cells = cells.saturating_mul(n);
-            }
-            if cells > ctx.max_cells {
-                return Err(format!(
-                    "E5330: field grid needs about {cells} cells, the limit is {} (`max_cells`)",
-                    ctx.max_cells
-                ));
-            }
-            let node = ctx
+            let a = solid(0, "a")?;
+            let b = solid(1, "b")?;
+            let r = req_f64(args, 2, "r")?;
+            let fa = ctx
                 .arena
-                .field_to_solid(f, cell)
+                .field_from_solid(a)
                 .map_err(|e| format!("E5332: {e}"))?;
-            Ok(Value::Solid(SolidVal::body(node)))
+            let fb = ctx
+                .arena
+                .field_from_solid(b)
+                .map_err(|e| format!("E5332: {e}"))?;
+            let u = ctx
+                .arena
+                .field_smooth_union(fa, fb, r)
+                .map_err(|e| format!("E5332: {e}"))?;
+            let quality = get_arg(args, usize::MAX, "quality");
+            let explicit = get_arg(args, usize::MAX, "cell");
+            resolve_field_solid(ctx, u, quality, explicit)
         }
         "move" => {
             if let Some(Value::Field(id)) = get_arg(args, 0, "s") {

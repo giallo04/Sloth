@@ -1213,6 +1213,18 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("cell", Length, "(from quality)"),
         ],
     ),
+    m(
+        "blend",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("a", Solid, 0),
+            Param::req("b", Solid, 1),
+            Param::req("r", Length, 2),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
     // std::pattern
     m(
         "linear_pattern",

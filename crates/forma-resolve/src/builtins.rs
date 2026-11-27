@@ -48,6 +48,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "smooth_union",
     "field_from_solid",
     "field_to_solid",
+    "blend",
     "capsule",
     "polyhedron",
     "mesh",

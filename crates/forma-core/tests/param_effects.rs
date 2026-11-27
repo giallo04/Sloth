@@ -21,6 +21,16 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_sphere(r: 4mm))"#,
     ),
     (
+        "blend.quality",
+        r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm)"#,
+        r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm, quality: "draft")"#,
+    ),
+    (
+        "blend.cell",
+        r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm)"#,
+        r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm, cell: 1mm)"#,
+    ),
+    (
         "box.align",
         r#"box([10mm, 6mm, 4mm])"#,
         r#"box([10mm, 6mm, 4mm], align: "center")"#,

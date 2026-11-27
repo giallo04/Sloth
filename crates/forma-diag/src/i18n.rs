@@ -377,11 +377,6 @@ pub mod catalog {
             "campo inesistente: Frame non ha campi accessibili, BBox ha min/max/size/center",
         ),
         e(
-            "FRM-E4050",
-            "pass either `d` or `r`, not both",
-            "passa `d` oppure `r`, non entrambi",
-        ),
-        e(
             "FRM-E4201",
             "`+` needs the same role (body+body or void+void): subtract voids with `-`",
             "`+` richiede lo stesso ruolo (body+body o void+void): sottrai i void con `-`",

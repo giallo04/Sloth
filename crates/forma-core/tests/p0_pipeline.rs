@@ -903,3 +903,24 @@ fn m36_user_fn_positional_after_named_binds_by_order() {
     );
     assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
 }
+
+#[test]
+fn m36_user_part_binding_errors() {
+    let pre = "forma 1.2;\npart Knob(r: Length = 5mm) { cylinder(h: 4mm, r: r) }\n";
+    let cases = [
+        ("Knob(rr: 3mm)", "E5311"),
+        ("Knob(1mm, 2mm)", "E5315"),
+        ("Knob(1mm, r: 2mm)", "E5312"),
+    ];
+    for (call, code) in cases {
+        let src = format!("{pre}part Q() {{ {call} }}\n");
+        let codes = m36_codes("m36_part.forma", &src);
+        assert!(codes.iter().any(|c| c.contains(code)), "{call}: {codes:?}");
+    }
+    let out = build_source(
+        "m36_part_ok.forma",
+        &format!("{pre}part Q() {{ Knob() }}\n"),
+        &BuildOptions::default(),
+    );
+    assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
+}

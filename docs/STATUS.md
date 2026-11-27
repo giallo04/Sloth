@@ -103,6 +103,11 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 - `forma-diag/src/i18n.rs`: modulo `catalog` con `help` en/it per ~26 codici (`print`, operatori, builtin, `E5311-E5314`, `E9900` con suggerimento `--kernel manifold`, `W5301`, `W9900`). `Diagnostic::new` riempie il `help` dal catalogo, quindi arriva anche al JSON; `with_help` dei call site lo sovrascrive. `localize` in italiano usa `it_help` se il `help` e' ancora quello del catalogo. I codici del lexer `E1003-E1008` restano autodocumentati dal call site (`SELF_DOCUMENTED`).
 - Test (`catalog_tests`, `catalog_help_tests`): scansione dei sorgenti; fallisce se un codice usato non e' registrato ne' in `NOT_YET_REGISTERED`, o se un codice registrato resta nella lista. Restano ~48 codici da registrare (E2xxx, E3xxx, E4xxx residui, E5302/E5402/E5404, E6105/E6106, E7001, E9001-E9004, E9999, I9901, P0001-P0011): servono le cause lette dal codice.
 - Da fare: severita' nel catalogo, un codice dedicato per `E9900` capovolta, fixture in `tests/diag`.
+## Lavori del 27/11/2026 (M-21, seconda tranche)
+
+- Registrati con `help` en/it: `E2002`, `E2011`, `E3001`, `E4004`, `E5111`, `E5120`, `E5302`, `E9002`, `E9004` (cause lette dal codice). `NOT_YET_REGISTERED` scende a ~39 codici; `E9999` resta di proposito (sentinella dei test).
+- Da verificare: che `--limit max_loop_iterations=N` e `timeout_ms=N` siano i nomi reali del CLI (citati nel `help` di E9002/E9004).
+- Limite noto del test di completezza: scansiona anche `i18n.rs`, quindi un codice rimosso dal sorgente ma ancora in `NOT_YET_REGISTERED` non viene segnalato.
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.

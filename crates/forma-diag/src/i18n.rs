@@ -142,6 +142,51 @@ pub mod catalog {
 
     pub static ENTRIES: &[Entry] = &[
         e(
+            "FRM-E2002",
+            "expected `;`: terminate the statement with a semicolon",
+            "atteso `;`: termina l'istruzione con un punto e virgola",
+        ),
+        e(
+            "FRM-E2011",
+            "wrap a record literal used in an `if`/`for`/`where` condition in parentheses: `({ ... })`",
+            "racchiudi tra parentesi un letterale record usato in una condizione `if`/`for`/`where`: `({ ... })`",
+        ),
+        e(
+            "FRM-E3001",
+            "undefined name: check the spelling, or declare it with `let`, `const` or `param`, or import it with `use std::...::*;`",
+            "nome non definito: controlla l'ortografia, dichiaralo con `let`, `const` o `param`, oppure importalo con `use std::...::*;`",
+        ),
+        e(
+            "FRM-E4004",
+            "`sqrt` needs even dimension exponents (e.g. an Area gives a Length); `sqrt` of a Length is not allowed",
+            "`sqrt` richiede esponenti di dimensione pari (es. un'Area d\u{e0} una Length): `sqrt` di una Length non \u{e8} ammessa",
+        ),
+        e(
+            "FRM-E5111",
+            "`sum` of an empty list: make sure the list has at least one element",
+            "`sum` di una lista vuota: assicurati che la lista abbia almeno un elemento",
+        ),
+        e(
+            "FRM-E5120",
+            "`range` step must not be zero",
+            "il passo di `range` non pu\u{f2} essere zero",
+        ),
+        e(
+            "FRM-E5302",
+            "this `process` field expects a string: put the value in quotes, e.g. `material: \"pla\"`",
+            "questo campo di `process` vuole una stringa: metti il valore tra virgolette, es. `material: \"pla\"`",
+        ),
+        e(
+            "FRM-E9002",
+            "loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in forma.toml)",
+            "limite di iterazioni superato: riduci le iterazioni o alza `max_loop_iterations` (`--limit`, `[limits]` in forma.toml)",
+        ),
+        e(
+            "FRM-E9004",
+            "evaluation time limit exceeded: simplify the model or raise `timeout_ms` (`--limit`, `[limits]` in forma.toml)",
+            "limite di tempo di valutazione superato: semplifica il modello o alza `timeout_ms` (`--limit`, `[limits]` in forma.toml)",
+        ),
+        e(
             "FRM-E2001",
             "a keyword or reserved word cannot be used as a name: rename it; also check the `forma 1.2;` header and the `, \"msg\"` / `-> Type` parts",
             "una parola chiave o riservata non pu\u{f2} essere un nome: rinominala; controlla anche l'header `forma 1.2;` e le parti `, \"msg\"` / `-> Tipo`",
@@ -285,11 +330,10 @@ mod catalog_tests {
 
     /// Codici usati nel sorgente e non ancora registrati (M-21): la lista deve solo accorciarsi.
     const NOT_YET_REGISTERED: &[&str] = &[
-        "E2002", "E2003", "E2004", "E2005", "E2010", "E2011", "E2020", "E2030", "E2031", "E2042",
-        "E2060", "E3001", "E3003", "E3004", "E3005", "E3006", "E3101", "E3403", "E4004", "E4020",
-        "E4051", "E4090", "E4202", "E5111", "E5120", "E5302", "E5402", "E5404", "E6105", "E6106",
-        "E7001", "E9001", "E9002", "E9003", "E9004", "E9999", "I9901", "P0001", "P0002", "P0003",
-        "P0004", "P0005", "P0006", "P0007", "P0008", "P0009", "P0010", "P0011",
+        "E2003", "E2004", "E2005", "E2010", "E2020", "E2030", "E2031", "E2042", "E2060", "E3003",
+        "E3004", "E3005", "E3006", "E3101", "E3403", "E4020", "E4051", "E4090", "E4202", "E5402",
+        "E5404", "E6105", "E6106", "E7001", "E9001", "E9003", "E9999", "I9901", "P0001", "P0002",
+        "P0003", "P0004", "P0005", "P0006", "P0007", "P0008", "P0009", "P0010", "P0011",
     ];
 
     fn walk(dir: &Path, out: &mut BTreeSet<String>) {

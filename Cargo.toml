@@ -7,6 +7,7 @@ members = [
     "crates/forma-resolve",
     "crates/forma-typeck",
     "crates/forma-ir",
+    "crates/forma-spatial",
     "crates/forma-kernel",
     "crates/forma-eval",
     "crates/forma-export",
@@ -36,6 +37,7 @@ forma-syntax = { path = "crates/forma-syntax" }
 forma-resolve = { path = "crates/forma-resolve" }
 forma-typeck = { path = "crates/forma-typeck" }
 forma-ir = { path = "crates/forma-ir" }
+forma-spatial = { path = "crates/forma-spatial" }
 forma-geom2 = { path = "crates/forma-geom2" }
 forma-kernel = { path = "crates/forma-kernel" }
 forma-eval = { path = "crates/forma-eval" }

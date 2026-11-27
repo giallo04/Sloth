@@ -108,6 +108,10 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 - Registrati con `help` en/it: `E2002`, `E2011`, `E3001`, `E4004`, `E5111`, `E5120`, `E5302`, `E9002`, `E9004` (cause lette dal codice). `NOT_YET_REGISTERED` scende a ~39 codici; `E9999` resta di proposito (sentinella dei test).
 - Da verificare: che `--limit max_loop_iterations=N` e `timeout_ms=N` siano i nomi reali del CLI (citati nel `help` di E9002/E9004).
 - Limite noto del test di completezza: scansiona anche `i18n.rs`, quindi un codice rimosso dal sorgente ma ancora in `NOT_YET_REGISTERED` non viene segnalato.
+## Lavori del 27/11/2026 (M-21, terza tranche)
+
+- Registrati con `help` en/it altri 25 codici: parser (`E2003-E2005`, `E2010`, `E2020`, `E2030`, `E2031`, `E2042`, `E2060`), resolver/typeck (`E3003-E3006`, `E3101`, `E3403`, `E4020`, `E4051`, `E4090`, `E4202`), pipeline (`E5402`, `E5404`, `E6106`, `E9001`, `E9003`, `I9901`). `help` di `E5404`/`E6106` prudenti (messaggio generato in funzioni non lette).
+- Restano in `NOT_YET_REGISTERED`: `E6105`, `E7001` (messaggio incorpora un errore esterno), `P0001-P0011` (i rilievi DFAM portano il proprio `help`: decidere se `SELF_DOCUMENTED`), `E9999` (sentinella dei test).
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.

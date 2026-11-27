@@ -142,6 +142,131 @@ pub mod catalog {
 
     pub static ENTRIES: &[Entry] = &[
         e(
+            "FRM-E2003",
+            "unclosed delimiter: add the matching closing `)`, `]` or `}`",
+            "delimitatore non chiuso: aggiungi la parentesi di chiusura `)`, `]` o `}` corrispondente",
+        ),
+        e(
+            "FRM-E2004",
+            "reserved keyword used as a name: rename the identifier",
+            "parola riservata usata come nome: rinomina l'identificatore",
+        ),
+        e(
+            "FRM-E2005",
+            "identifier longer than 64 characters: shorten it",
+            "identificatore pi\u{f9} lungo di 64 caratteri: accorcialo",
+        ),
+        e(
+            "FRM-E2010",
+            "non-associative operators (e.g. comparisons) cannot be chained: add parentheses",
+            "gli operatori non associativi (es. i confronti) non si possono concatenare: aggiungi le parentesi",
+        ),
+        e(
+            "FRM-E2020",
+            "value discarded by `;`: bind it with `let` or return it as the last expression without `;`",
+            "valore scartato da `;`: legalo con `let` oppure restituiscilo come ultima espressione senza `;`",
+        ),
+        e(
+            "FRM-E2030",
+            "this block must end with a value expression, without `;`",
+            "questo blocco deve terminare con un'espressione di valore, senza `;`",
+        ),
+        e(
+            "FRM-E2031",
+            "`assembly` and `plate` blocks end with statements (`instance`, `place`, `assert`...), not with a value: remove the final expression",
+            "i blocchi `assembly` e `plate` terminano con istruzioni (`instance`, `place`, `assert`...), non con un valore: togli l'espressione finale",
+        ),
+        e(
+            "FRM-E2042",
+            "`instance` is only allowed inside `assembly`; in a `plate` use `place`",
+            "`instance` \u{e8} ammesso solo dentro `assembly`; in una `plate` usa `place`",
+        ),
+        e(
+            "FRM-E2060",
+            "nesting depth limit (64) exceeded: split the expression into `let` bindings or functions",
+            "superato il limite di annidamento (64): dividi l'espressione in `let` o funzioni",
+        ),
+        e(
+            "FRM-E3003",
+            "duplicate top-level name: rename one of the two items",
+            "nome di primo livello duplicato: rinomina uno dei due elementi",
+        ),
+        e(
+            "FRM-E3004",
+            "duplicate name in the same scope: rename it or remove the repeated `let`",
+            "nome duplicato nello stesso ambito: rinominalo o elimina il `let` ripetuto",
+        ),
+        e(
+            "FRM-E3005",
+            "this name belongs to the standard library prelude: choose another name",
+            "questo nome appartiene alla prelude della libreria standard: scegline un altro",
+        ),
+        e(
+            "FRM-E3006",
+            "two exportable items differ only in letter case: use clearly different names",
+            "due elementi esportabili differiscono solo per maiuscole/minuscole: usa nomi chiaramente diversi",
+        ),
+        e(
+            "FRM-E3101",
+            "recursion is not allowed in Forma: rewrite with `for` or a non-recursive function",
+            "la ricorsione non \u{e8} ammessa in Forma: riscrivi con `for` o con una funzione non ricorsiva",
+        ),
+        e(
+            "FRM-E3403",
+            "unknown standard library module: check the name in `use std::<module>::*;`",
+            "modulo della libreria standard sconosciuto: controlla il nome in `use std::<modulo>::*;`",
+        ),
+        e(
+            "FRM-E4020",
+            "unknown fastener size: use one of the sizes listed in the message, e.g. \"M3\"",
+            "misura di vite sconosciuta: usa una di quelle elencate nel messaggio, es. \"M3\"",
+        ),
+        e(
+            "FRM-E4051",
+            "`tol` takes either `pm` or `plus`/`minus`, not both",
+            "`tol` accetta `pm` oppure `plus`/`minus`, non entrambi",
+        ),
+        e(
+            "FRM-E4090",
+            "an empty list needs a type annotation, e.g. `let xs: List<Length> = [];`",
+            "una lista vuota richiede un'annotazione di tipo, es. `let xs: List<Length> = [];`",
+        ),
+        e(
+            "FRM-E4202",
+            "a `part` must return a body: do not return a void cutter, subtract it from a body instead",
+            "una `part` deve restituire un body: non restituire un cutter void, sottrailo da un body",
+        ),
+        e(
+            "FRM-E5402",
+            "parameter value out of its declared range: pick a value inside `in lo..=hi`",
+            "valore del parametro fuori dall'intervallo dichiarato: scegli un valore dentro `in lo..=hi`",
+        ),
+        e(
+            "FRM-E5404",
+            "invalid `--set` value: use `--set name=value`, with a unit for quantities (e.g. `wall=2.4mm`)",
+            "valore di `--set` non valido: usa `--set nome=valore`, con l'unit\u{e0} per le grandezze (es. `wall=2.4mm`)",
+        ),
+        e(
+            "FRM-E6106",
+            "geometry kernel unavailable: use `--kernel auto`, `manifold` or `fallback`",
+            "kernel geometrico non disponibile: usa `--kernel auto`, `manifold` o `fallback`",
+        ),
+        e(
+            "FRM-E9001",
+            "evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in forma.toml)",
+            "limite di passi di valutazione superato: semplifica il modello o alza `max_steps` (`--limit`, `[limits]` in forma.toml)",
+        ),
+        e(
+            "FRM-E9003",
+            "triangle limit exceeded on the plate: place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml)",
+            "limite di triangoli superato sul piatto: metti meno pezzi o alza `max_triangles` (`--limit`, `[limits]` in forma.toml)",
+        ),
+        e(
+            "FRM-I9901",
+            "some operations ran on the BSP fallback instead of Manifold: informational, the result is valid",
+            "alcune operazioni sono passate dal fallback BSP invece che da Manifold: informativo, il risultato \u{e8} valido",
+        ),
+        e(
             "FRM-E2002",
             "expected `;`: terminate the statement with a semicolon",
             "atteso `;`: termina l'istruzione con un punto e virgola",
@@ -330,10 +455,8 @@ mod catalog_tests {
 
     /// Codici usati nel sorgente e non ancora registrati (M-21): la lista deve solo accorciarsi.
     const NOT_YET_REGISTERED: &[&str] = &[
-        "E2003", "E2004", "E2005", "E2010", "E2020", "E2030", "E2031", "E2042", "E2060", "E3003",
-        "E3004", "E3005", "E3006", "E3101", "E3403", "E4020", "E4051", "E4090", "E4202", "E5402",
-        "E5404", "E6105", "E6106", "E7001", "E9001", "E9003", "E9999", "I9901", "P0001", "P0002",
-        "P0003", "P0004", "P0005", "P0006", "P0007", "P0008", "P0009", "P0010", "P0011",
+        "E6105", "E7001", "E9999", "P0001", "P0002", "P0003", "P0004", "P0005", "P0006", "P0007",
+        "P0008", "P0009", "P0010", "P0011",
     ];
 
     fn walk(dir: &Path, out: &mut BTreeSet<String>) {

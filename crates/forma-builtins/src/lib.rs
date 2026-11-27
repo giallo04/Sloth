@@ -79,15 +79,6 @@ pub struct Sig {
     pub params: Option<&'static [Param]>,
 }
 
-const fn s(name: &'static str, module: &'static str) -> Sig {
-    Sig {
-        name,
-        module,
-        ret: Kind::Any,
-        params: None,
-    }
-}
-
 const fn m(name: &'static str, module: &'static str, ret: Kind, params: &'static [Param]) -> Sig {
     Sig {
         name,
@@ -387,12 +378,22 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     // std::ops
-    s("union", "std::ops"),
-    s("intersection", "std::ops"),
-    s("hull", "std::ops"),
-    s("cutter", "std::ops"),
-    s("move", "std::ops"),
-    s("rotate", "std::ops"),
+    m("union", "std::ops", Any, &[Param::req("l", List, 0)]),
+    m("intersection", "std::ops", Any, &[Param::req("l", List, 0)]),
+    m("hull", "std::ops", Solid, &[Param::req("l", List, 0)]),
+    m("cutter", "std::ops", Solid, &[Param::req("s", Solid, 0)]),
+    m(
+        "move",
+        "std::ops",
+        Any,
+        &[Param::req("s", Any, 0), Param::req("by", Any, 1)],
+    ),
+    m(
+        "rotate",
+        "std::ops",
+        Any,
+        &[Param::req("s", Any, 0), Param::req("by", Any, 1)],
+    ),
     m(
         "rotate_about",
         "std::ops",
@@ -416,9 +417,22 @@ pub static REGISTRY: &[Sig] = &[
         Solid,
         &[Param::req("s", Solid, 0), Param::req("normal", Vec3, 1)],
     ),
-    s("symmetric", "std::ops"),
-    s("to_frame", "std::ops"),
-    s("bbox", "std::ops"),
+    m(
+        "symmetric",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::opt("axis", Str, 1, "\"x\""),
+        ],
+    ),
+    m(
+        "to_frame",
+        "std::ops",
+        Solid,
+        &[Param::req("s", Solid, 0), Param::req("at", Frame, 1)],
+    ),
+    m("bbox", "std::ops", Any, &[Param::req("s", Solid, 0)]),
     m(
         "anchor",
         "std::ops",
@@ -689,10 +703,15 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     // std::measure
-    s("volume", "std::measure"),
-    s("area", "std::measure"),
-    s("mass", "std::measure"),
-    s("center_of_mass", "std::measure"),
+    m("volume", "std::measure", Any, &[Param::req("s", Solid, 0)]),
+    m("area", "std::measure", Any, &[Param::req("s", Any, 0)]),
+    m("mass", "std::measure", Any, &[Param::req("s", Solid, 0)]),
+    m(
+        "center_of_mass",
+        "std::measure",
+        Vec3,
+        &[Param::req("s", Solid, 0)],
+    ),
     m(
         "min_distance",
         "std::measure",
@@ -717,7 +736,12 @@ pub static REGISTRY: &[Sig] = &[
         Any,
         &[Param::req("outer", Solid, 0), Param::req("inner", Any, 1)],
     ),
-    s("component_count", "std::measure"),
+    m(
+        "component_count",
+        "std::measure",
+        Int,
+        &[Param::req("s", Solid, 0)],
+    ),
     // std::tolerance
     m(
         "tol",
@@ -736,8 +760,8 @@ pub static REGISTRY: &[Sig] = &[
         Length,
         &[Param::req("kind", Str, 0)],
     ),
-    s("hole_comp", "std::tolerance"),
-    s("process_capability", "std::tolerance"),
+    m("hole_comp", "std::tolerance", Length, &[]),
+    m("process_capability", "std::tolerance", Length, &[]),
     m(
         "in_tol",
         "std::tolerance",
@@ -883,6 +907,10 @@ mod tests {
     #[test]
     fn migrated_count_does_not_shrink() {
         let n = REGISTRY.iter().filter(|s| s.params.is_some()).count();
-        assert!(n >= 90, "firme migrate: {n}");
+        assert!(
+            n >= REGISTRY.len(),
+            "firme migrate: {n} su {}",
+            REGISTRY.len()
+        );
     }
 }

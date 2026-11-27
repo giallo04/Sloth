@@ -834,9 +834,7 @@ impl<'a> TypeChecker<'a> {
         // Controllo firme builtin v1.2 (§9)
         match fn_name.as_str() {
             "box" => {
-                if let Some((_, got, Some(expr))) = arg_tys
-                    .iter()
-                    .find(|(n, _, _)| n.is_none() || n.as_deref() == Some("size"))
+                if let Some((_, got, Some(expr))) = bound_arg(&fn_name, &arg_tys, "size")
                     && !matches!(
                         got,
                         Ty::Vec3(Dim::LENGTH) | Ty::Qty(Dim::LENGTH) | Ty::Error
@@ -855,7 +853,7 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             "extrude" | "revolve" => {
-                if let Some((_, got, Some(expr))) = arg_tys.first() {
+                if let Some((_, got, Some(expr))) = bound_arg(&fn_name, &arg_tys, "profile") {
                     self.expect_type(&Ty::Shape2, got, expr);
                 }
                 Ty::Solid(SolidRole::Body)
@@ -1006,4 +1004,20 @@ impl<'a> TypeChecker<'a> {
             }
         }
     }
+}
+
+/// Argomento che la firma del registro assegna al parametro `param`, con le stesse regole
+/// dei builtin (i posizionali si contano fra i soli posizionali). `None` se la chiamata non
+/// si lega: l'errore lo darà l'evaluator (E5311, E5312, E5313, E5315).
+fn bound_arg<'a, 'e>(
+    fn_name: &str,
+    arg_tys: &'a [(Option<String>, Ty, Option<&'e Expr>)],
+    param: &str,
+) -> Option<&'a (Option<String>, Ty, Option<&'e Expr>)> {
+    let sig = forma_builtins::find(fn_name)?;
+    let idx = sig.params?.iter().position(|p| p.name == param)?;
+    let names: Vec<Option<&str>> = arg_tys.iter().map(|(n, _, _)| n.as_deref()).collect();
+    let slots = forma_builtins::bind_any(fn_name, &names).ok()?;
+    let ai = (*slots.get(idx)?)?;
+    arg_tys.get(ai)
 }

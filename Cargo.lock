@@ -535,6 +535,7 @@ dependencies = [
 name = "forma-typeck"
 version = "1.2.0"
 dependencies = [
+ "forma-builtins",
  "forma-diag",
  "forma-resolve",
  "forma-syntax",

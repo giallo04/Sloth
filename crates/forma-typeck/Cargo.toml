@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+forma-builtins.workspace = true
 forma-diag.workspace = true
 forma-resolve.workspace = true
 forma-syntax.workspace = true

@@ -924,3 +924,32 @@ fn m36_user_part_binding_errors() {
     );
     assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
 }
+
+#[test]
+fn m36_typeck_reads_the_bound_argument_not_the_first() {
+    let ok = [
+        "extrude(h: 5mm, rect([4mm, 4mm]))",
+        "extrude(rect([4mm, 4mm]), h: 5mm)",
+        "revolve(angle: 180deg, polygon([[0mm, 0mm], [3mm, 0mm], [3mm, 4mm]]))",
+    ];
+    for call in ok {
+        let out = build_source(
+            "m36_tc_ok.forma",
+            &format!("forma 1.2;\npart P() {{ {call} }}\n"),
+            &BuildOptions::default(),
+        );
+        let errs: Vec<_> = out
+            .diagnostic_report
+            .diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| format!("{}: {}", d.code, d.message))
+            .collect();
+        assert!(errs.is_empty(), "{call}: {errs:?}");
+    }
+    let codes = m36_codes(
+        "m36_tc_bad.forma",
+        "forma 1.2;\npart P() { extrude(h: 5mm, box([1mm, 1mm, 1mm])) }\n",
+    );
+    assert!(codes.iter().any(|c| c.contains("E4010")), "{codes:?}");
+}

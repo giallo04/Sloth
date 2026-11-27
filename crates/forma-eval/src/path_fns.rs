@@ -445,26 +445,6 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
             }
         }
     }
-    if let Some(Value::List(items)) = arg(args, usize::MAX, "at") {
-        for it in items {
-            match it.as_dim() {
-                Some(d) if d == forma_units::Dim::LENGTH => {}
-                Some(d) if d == forma_units::Dim::NUM => {
-                    if it.as_f64() != Some(0.0) {
-                        return Err(
-                            "E4012: `loft` `at` needs lengths with a unit, e.g. `[0mm, 10mm, 30mm]`"
-                                .into(),
-                        );
-                    }
-                }
-                _ => {
-                    return Err(
-                        "E4010: `loft` `at` expects lengths, e.g. `[0mm, 10mm, 30mm]`".into(),
-                    );
-                }
-            }
-        }
-    }
     if let Some(orig) = arg(args, usize::MAX, "at") {
         if let Some(d) = orig.vec_dim() {
             if d == forma_units::Dim::NUM {

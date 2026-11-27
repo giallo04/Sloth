@@ -26,6 +26,10 @@ pub enum Kind {
     Solid,
     Frame,
     List,
+    /// Lista (o Vec2/Vec3) di lunghezze: ogni elemento e' un `Length`.
+    LengthList,
+    /// Lista di `Solid` o `Shape2` (l'omogeneita' la controlla il builtin).
+    ShapeList,
     Record,
 }
 
@@ -777,8 +781,18 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     // std::ops
-    m("union", "std::ops", Any, &[Param::req("l", List, 0)]),
-    m("intersection", "std::ops", Any, &[Param::req("l", List, 0)]),
+    m(
+        "union",
+        "std::ops",
+        Any,
+        &[Param::req("l", Kind::ShapeList, 0)],
+    ),
+    m(
+        "intersection",
+        "std::ops",
+        Any,
+        &[Param::req("l", Kind::ShapeList, 0)],
+    ),
     m("hull", "std::ops", Solid, &[Param::req("l", List, 0)]),
     m(
         "path",
@@ -856,7 +870,7 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("sections", List, 0),
             Param::opt("h", Length, 1, "(or at)"),
-            Param::named("at", List, "(or h)"),
+            Param::named("at", Kind::LengthList, "(or h)"),
             Param::named("interp", Str, "\"linear\""),
             Param::named("samples", Int, "auto"),
             Param::named("steps", Int, "8"),

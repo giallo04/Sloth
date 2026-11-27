@@ -31,6 +31,8 @@ impl Kind {
             Kind::Solid => "Solid",
             Kind::Frame => "Frame",
             Kind::List => "List",
+            Kind::LengthList => "LengthList",
+            Kind::ShapeList => "ShapeList",
             Kind::Record => "Record",
         }
     }

@@ -1283,3 +1283,36 @@ fn m36_one_of_group_is_enforced_for_every_member() {
         }
     }
 }
+
+// ---- M-36 fase 15: kind per liste tipizzate ----
+
+#[test]
+fn m36_union_requires_list_of_shapes() {
+    for src in ["union([1, 2])", "intersection([1mm, 2mm])"] {
+        let bad = m36_expr_codes(src);
+        assert!(bad.iter().any(|c| c.contains("E4010")), "{src}: {bad:?}");
+    }
+    for src in [
+        "union([box(10mm), box(5mm)])",
+        "area(union([rect([4mm, 4mm]), circle(d: 3mm)]))",
+    ] {
+        let codes = m36_expr_codes(src);
+        assert!(!m36_has_error(&codes), "{src}: {codes:?}");
+    }
+}
+
+#[test]
+fn m36_loft_at_dimension_is_checked_by_registry() {
+    let secs = "circle(d: 20mm), circle(d: 14mm), circle(d: 10mm)";
+    let cases = [
+        ("[0deg, 5deg, 10deg]", "E4010"),
+        ("[0mm, 5deg, 10mm]", "E4001"),
+        ("[0, 5, 10]", "E4012"),
+        ("\"x\"", "E4010"),
+    ];
+    for (at, code) in cases {
+        let src = format!("forma 1.2;\npart P() {{ loft([{secs}], at: {at}) }}\n");
+        let codes = m36_codes("m36_loft_at_kind.forma", &src);
+        assert!(codes.iter().any(|c| c.contains(code)), "{at}: {codes:?}");
+    }
+}

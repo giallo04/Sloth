@@ -388,6 +388,17 @@ fn kind_accepts(kind: forma_builtins::Kind, v: &Value) -> bool {
         K::Solid => matches!(v, Value::Solid(_)),
         K::Frame => matches!(v, Value::Frame(_)),
         K::List => matches!(v, Value::List(_) | Value::Vec2(..) | Value::Vec3(..)),
+        K::LengthList => match v {
+            Value::Vec2(..) | Value::Vec3(..) => true,
+            Value::List(items) => items.iter().all(|i| i.as_f64().is_some()),
+            _ => false,
+        },
+        K::ShapeList => match v {
+            Value::List(items) => items
+                .iter()
+                .all(|i| matches!(i, Value::Shape2(_) | Value::Solid(_))),
+            _ => false,
+        },
         K::Record => matches!(v, Value::Record(_)),
     }
 }
@@ -398,6 +409,21 @@ fn dim_error(kind: forma_builtins::Kind, v: &Value) -> Option<String> {
     let (want, label) = match kind {
         K::Length => (forma_units::Dim::LENGTH, "a length"),
         K::Angle => (forma_units::Dim::ANGLE, "an angle"),
+        K::LengthList => {
+            return match v {
+                Value::List(items) => items.iter().find_map(|it| dim_error(K::Length, it)),
+                Value::Vec2(..) | Value::Vec3(..) => match v.vec_dim() {
+                    Some(d) if d == forma_units::Dim::NUM => {
+                        Some("E4012: expected lengths with a unit, got bare numbers".into())
+                    }
+                    Some(d) if d != forma_units::Dim::LENGTH => Some(
+                        "E4010: expected lengths, got quantities of a different dimension".into(),
+                    ),
+                    _ => None,
+                },
+                _ => None,
+            };
+        }
         _ => return None,
     };
     match v {

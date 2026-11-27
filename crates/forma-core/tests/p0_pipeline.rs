@@ -1113,3 +1113,42 @@ fn m36_overload_types_are_checked_on_the_right_signature() {
         );
     }
 }
+
+#[test]
+fn m36_move_rotate_ellipse_overloads_are_typed() {
+    let bad = [
+        "move(box(1mm), \"x\")",
+        "rotate(box(1mm), 45)",
+        "extrude(rotate(rect([4mm, 4mm]), 45), h: 1mm)",
+        "extrude(ellipse(\"a\", 2mm), h: 1mm)",
+    ];
+    for body in bad {
+        let codes = m36_codes(
+            "m36_ovl2_bad.forma",
+            &format!("forma 1.2;\npart P() {{ {body} }}\n"),
+        );
+        assert!(
+            codes.iter().any(|c| c.contains("E401")),
+            "{body}: {codes:?}"
+        );
+    }
+    let good = [
+        "extrude(ellipse([10mm, 6mm]), h: 1mm)",
+        "extrude(ellipse(5mm, 3mm), h: 1mm)",
+        "extrude(rotate(rect([4mm, 4mm]), 45deg), h: 1mm)",
+        "extrude(move(rect([4mm, 4mm]), [1mm, 2mm]), h: 1mm)",
+        "rotate(box(1mm), [0deg, 0deg, 45deg])",
+    ];
+    for body in good {
+        let codes = m36_codes(
+            "m36_ovl2_ok.forma",
+            &format!("forma 1.2;\npart P() {{ {body} }}\n"),
+        );
+        assert!(
+            !codes
+                .iter()
+                .any(|c| c.contains("E401") || c.contains("E531")),
+            "{body}: {codes:?}"
+        );
+    }
+}

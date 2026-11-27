@@ -405,16 +405,52 @@ pub fn check_align(func: &str, value: &str) -> Result<(), String> {
 
 /// Firme alternative per i nomi con overload che una sola firma non copre.
 /// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
-pub static ALT_SIGS: &[Sig] = &[m(
-    "slice",
-    "std::core",
-    Shape2,
-    &[
-        Param::req("s", Solid, 0),
-        Param::opt("z", Length, 1, "(or plane)"),
-        Param::named("plane", Frame, "(or z)"),
-    ],
-)];
+pub static ALT_SIGS: &[Sig] = &[
+    m(
+        "slice",
+        "std::core",
+        Shape2,
+        &[
+            Param::req("s", Solid, 0),
+            Param::opt("z", Length, 1, "(or plane)"),
+            Param::named("plane", Frame, "(or z)"),
+        ],
+    ),
+    m(
+        "move",
+        "std::ops",
+        Any,
+        &[Param::req("s", Shape2, 0), Param::req("by", Vec2, 1)],
+    ),
+    m(
+        "move",
+        "std::ops",
+        Any,
+        &[Param::req("s", Shape2, 0), Param::req("by", Vec3, 1)],
+    ),
+    m(
+        "rotate",
+        "std::ops",
+        Any,
+        &[Param::req("s", Shape2, 0), Param::req("by", Angle, 1)],
+    ),
+    m(
+        "rotate",
+        "std::ops",
+        Any,
+        &[Param::req("s", Shape2, 0), Param::req("by", Vec3, 1)],
+    ),
+    m(
+        "ellipse",
+        "std::shapes",
+        Shape2,
+        &[
+            Param::req("rx", Length, 0),
+            Param::req("ry", Length, 1),
+            Param::named("segments", Int, "auto"),
+        ],
+    ),
+];
 
 /// Tutte le firme di un nome: quella di `REGISTRY` e le alternative.
 pub fn find_all(name: &str) -> impl Iterator<Item = &'static Sig> + '_ {
@@ -698,7 +734,7 @@ pub static REGISTRY: &[Sig] = &[
         "std::shapes",
         Shape2,
         &[
-            Param::opt("size", Any, 0, "(or rx, ry)"),
+            Param::opt("size", Vec2, 0, "(or rx, ry)"),
             Param::opt("ry", Length, 1, "(with rx)"),
             Param::named("rx", Length, "(with ry)"),
             Param::named("segments", Int, "auto"),
@@ -743,13 +779,13 @@ pub static REGISTRY: &[Sig] = &[
         "move",
         "std::ops",
         Any,
-        &[Param::req("s", Any, 0), Param::req("by", Any, 1)],
+        &[Param::req("s", Solid, 0), Param::req("by", Vec3, 1)],
     ),
     m(
         "rotate",
         "std::ops",
         Any,
-        &[Param::req("s", Any, 0), Param::req("by", Any, 1)],
+        &[Param::req("s", Solid, 0), Param::req("by", Vec3, 1)],
     ),
     m(
         "rotate_about",

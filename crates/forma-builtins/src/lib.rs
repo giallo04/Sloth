@@ -281,6 +281,48 @@ pub fn bind_positions(sig: &Sig, args: &[Option<&str>]) -> Result<Vec<Option<usi
     Ok(slots)
 }
 
+/// Firme alternative per i nomi con overload che una sola firma non copre.
+/// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
+pub static ALT_SIGS: &[Sig] = &[m(
+    "slice",
+    "std::core",
+    Shape2,
+    &[
+        Param::req("s", Solid, 0),
+        Param::opt("z", Length, 1, "(or plane)"),
+        Param::named("plane", Frame, "(or z)"),
+    ],
+)];
+
+/// Tutte le firme di un nome: quella di `REGISTRY` e le alternative.
+pub fn find_all(name: &str) -> impl Iterator<Item = &'static Sig> + '_ {
+    REGISTRY
+        .iter()
+        .chain(ALT_SIGS.iter())
+        .filter(move |s| s.name == name)
+}
+
+/// Come `bind_positions`, ma riesce se almeno una firma del nome si lega.
+/// Se nessuna si lega restituisce l'errore della prima; per un nome
+/// sconosciuto restituisce `Ok` con un vettore vuoto.
+pub fn bind_any(name: &str, args: &[Option<&str>]) -> Result<Vec<Option<usize>>, BindError> {
+    let mut first_err = None;
+    for sig in find_all(name) {
+        match bind_positions(sig, args) {
+            Ok(v) => return Ok(v),
+            Err(e) => {
+                if first_err.is_none() {
+                    first_err = Some(e);
+                }
+            }
+        }
+    }
+    match first_err {
+        Some(e) => Err(e),
+        None => Ok(Vec::new()),
+    }
+}
+
 /// Cerca una firma per nome.
 pub fn find(name: &str) -> Option<&'static Sig> {
     REGISTRY.iter().find(|s| s.name == name)
@@ -1154,6 +1196,24 @@ mod tests {
                 .collect();
             bind_positions(sig, &names).unwrap_or_else(|e| panic!("{}: {e}", sig.name));
         }
+    }
+
+    #[test]
+    fn bind_any_tries_alternatives() {
+        for sig in ALT_SIGS {
+            assert!(
+                find(sig.name).is_some(),
+                "ALT_SIGS: `{}` non registrato",
+                sig.name
+            );
+        }
+        assert!(bind_any("slice", &[None, None, None]).is_ok());
+        assert!(bind_any("slice", &[None, Some("z")]).is_ok());
+        assert!(bind_any("slice", &[None, Some("plane")]).is_ok());
+        assert!(bind_any("slice", &[None, Some("zz")]).is_err());
+        assert!(bind_any("ellipse", &[None, None]).is_ok());
+        assert!(bind_any("ellipse", &[None]).is_ok());
+        assert_eq!(bind_any("nope", &[None]), Ok(Vec::new()));
     }
 
     #[test]

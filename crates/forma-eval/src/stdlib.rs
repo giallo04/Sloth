@@ -441,14 +441,11 @@ fn shadow_bind(name: &str, args: &[EvalArg]) {
     if std::env::var_os("FORMA_BIND_SHADOW").is_none() {
         return;
     }
-    if forma_builtins::OVERLOADS.iter().any(|(n, _)| *n == name) {
+    if forma_builtins::find(name).is_none() {
         return;
     }
-    let Some(sig) = forma_builtins::find(name) else {
-        return;
-    };
     let names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();
-    if let Err(e) = forma_builtins::bind_positions(sig, &names) {
+    if let Err(e) = forma_builtins::bind_any(name, &names) {
         eprintln!("[bind-shadow] {name}: {e}");
     }
 }

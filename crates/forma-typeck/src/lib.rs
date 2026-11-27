@@ -973,6 +973,7 @@ impl<'a> TypeChecker<'a> {
                 }
                 Ty::Solid(SolidRole::Body)
             }
+            "loft" => Ty::Solid(SolidRole::Body),
             "pipe" => {
                 if let Some((_, got, Some(expr))) = bound_arg(&fn_name, &arg_tys, "path")
                     && !matches!(got, Ty::Path2 | Ty::Path3 | Ty::Error)

@@ -444,6 +444,16 @@ impl BoundsMemo {
                     crate::sweep::sweep_from_ir(arena, *profile, *path, *twist_rad, *scale_end)?;
                 Some(m.aabb())
             }
+            IrOp::Loft {
+                sections,
+                zs,
+                samples,
+                smooth,
+                steps,
+            } => {
+                let m = crate::loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?;
+                Some(m.aabb())
+            }
             other => {
                 return Err(unsupported_error(other));
             }

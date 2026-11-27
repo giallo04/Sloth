@@ -101,6 +101,7 @@ pub static ONE_OF: &[(&str, &[&str])] = &[
     ("circle", &["d", "r"]),
     ("ngon", &["d", "r"]),
     ("pipe", &["d", "r"]),
+    ("loft", &["h", "at"]),
 ];
 
 /// Overload oggi registrati con una sola firma `Any`: descrizione a parole,
@@ -295,6 +296,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("screw_hole", "clearance", &["close", "normal", "loose"]),
     ("offset", "join", &["miter", "bevel", "round"]),
     ("symmetric", "axis", &["x", "y", "z"]),
+    ("loft", "interp", &["linear", "smooth"]),
     ("grid_pattern", "align", &["corner", "center"]),
 ];
 
@@ -842,6 +844,19 @@ pub static REGISTRY: &[Sig] = &[
             Param::opt("d", Length, 1, "(or r)"),
             Param::named("r", Length, "(or d)"),
             Param::named("segments", Int, "auto"),
+        ],
+    ),
+    m(
+        "loft",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("sections", List, 0),
+            Param::opt("h", Length, 1, "(or at)"),
+            Param::named("at", List, "(or h)"),
+            Param::named("interp", Str, "\"linear\""),
+            Param::named("samples", Int, "auto"),
+            Param::named("steps", Int, "8"),
         ],
     ),
     m("cutter", "std::ops", Solid, &[Param::req("s", Solid, 0)]),

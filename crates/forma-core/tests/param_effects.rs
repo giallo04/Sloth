@@ -116,6 +116,26 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"extrude(rect([10mm, 6mm]), h: 8mm, scale: 0.5)"#,
     ),
     (
+        "loft.at",
+        r#"loft([rect([10mm, 10mm]), circle(d: 6mm), rect([4mm, 4mm])], h: 10mm)"#,
+        r#"loft([rect([10mm, 10mm]), circle(d: 6mm), rect([4mm, 4mm])], at: [0mm, 2mm, 10mm])"#,
+    ),
+    (
+        "loft.interp",
+        r#"loft([rect([10mm, 10mm]), circle(d: 6mm), rect([4mm, 4mm])], h: 10mm)"#,
+        r#"loft([rect([10mm, 10mm]), circle(d: 6mm), rect([4mm, 4mm])], h: 10mm, interp: "smooth")"#,
+    ),
+    (
+        "loft.steps",
+        r#"loft([rect([10mm, 10mm]), circle(d: 6mm), rect([4mm, 4mm])], h: 10mm, interp: "smooth")"#,
+        r#"loft([rect([10mm, 10mm]), circle(d: 6mm), rect([4mm, 4mm])], h: 10mm, interp: "smooth", steps: 2)"#,
+    ),
+    (
+        "loft.samples",
+        r#"loft([rect([10mm, 10mm]), circle(d: 6mm, segments: 8)], h: 10mm)"#,
+        r#"loft([rect([10mm, 10mm]), circle(d: 6mm, segments: 8)], h: 10mm, samples: 16)"#,
+    ),
+    (
         "revolve.angle",
         r#"revolve(polygon([[0mm, 0mm], [5mm, 0mm], [5mm, 5mm], [0mm, 5mm]]))"#,
         r#"revolve(polygon([[0mm, 0mm], [5mm, 0mm], [5mm, 5mm], [0mm, 5mm]]), angle: 180deg)"#,

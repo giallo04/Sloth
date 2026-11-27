@@ -387,7 +387,7 @@ fn kind_accepts(kind: forma_builtins::Kind, v: &Value) -> bool {
         K::Shape2 => matches!(v, Value::Shape2(_)),
         K::Solid => matches!(v, Value::Solid(_)),
         K::Frame => matches!(v, Value::Frame(_)),
-        K::List => matches!(v, Value::List(_)),
+        K::List => matches!(v, Value::List(_) | Value::Vec2(..) | Value::Vec3(..)),
         K::Record => matches!(v, Value::Record(_)),
     }
 }

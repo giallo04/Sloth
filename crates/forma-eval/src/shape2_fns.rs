@@ -118,6 +118,7 @@ pub fn call_shape2(
         "helix" => crate::path_fns::eval_helix(args, ctx),
         "offset_path" => crate::path_fns::eval_offset_path(args, ctx),
         "sweep" => crate::path_fns::eval_sweep(args, ctx),
+        "loft" => crate::path_fns::eval_loft(args, ctx),
         "pipe" => crate::path_fns::eval_pipe(args, ctx),
         _ => return None,
     };

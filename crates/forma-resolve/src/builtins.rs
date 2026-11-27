@@ -59,6 +59,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "helix",
     "offset_path",
     "sweep",
+    "loft",
     "pipe",
     // std::ops
     "union",

@@ -167,6 +167,14 @@ pub enum IrOp {
         twist_rad: f64,
         scale_end: [f64; 2],
     },
+    /// Loft fra sezioni 2D a quote crescenti. M-29.
+    Loft {
+        sections: Vec<NodeId>,
+        zs: Vec<f64>,
+        samples: u32,
+        smooth: bool,
+        steps: u32,
+    },
     /// Affine 2D row-major `[a, b, tx, c, d, ty]`.
     Transform2 {
         child: NodeId,
@@ -196,6 +204,7 @@ impl IrOp {
                 f(*profile);
                 f(*path);
             }
+            IrOp::Loft { sections, .. } => sections.iter().for_each(|&x| f(x)),
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter().for_each(|&x| f(x)),
             IrOp::Difference2 { base, subtract } => {
                 f(*base);
@@ -230,6 +239,7 @@ impl IrOp {
                 *profile = f(*profile);
                 *path = f(*path);
             }
+            IrOp::Loft { sections, .. } => sections.iter_mut().for_each(|x| *x = f(*x)),
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter_mut().for_each(|x| *x = f(*x)),
             IrOp::Difference2 { base, subtract } => {
                 *base = f(*base);
@@ -472,6 +482,24 @@ impl IrOp {
                 h.update_hash(&child_hash(*path));
                 h.update_f64(*twist_rad);
                 h.update_f64_slice(scale_end);
+                h.finalize()
+            }
+            IrOp::Loft {
+                sections,
+                zs,
+                samples,
+                smooth,
+                steps,
+            } => {
+                let mut h = IrHasher::new("Loft");
+                h.update_f64(sections.len() as f64);
+                for s in sections {
+                    h.update_hash(&child_hash(*s));
+                }
+                h.update_f64_slice(zs);
+                h.update_f64(*samples as f64);
+                h.update_f64(if *smooth { 1.0 } else { 0.0 });
+                h.update_f64(*steps as f64);
                 h.finalize()
             }
             IrOp::Transform2 { child, m } => {

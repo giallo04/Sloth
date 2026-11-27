@@ -2,6 +2,7 @@
 
 pub mod bounds;
 pub mod csg;
+pub mod loft;
 pub mod measure;
 pub mod mesh;
 pub mod primitives;
@@ -339,6 +340,13 @@ impl FallbackMeshKernel {
                 twist_rad,
                 scale_end,
             } => sweep::sweep_from_ir(arena, *profile, *path, *twist_rad, *scale_end)?,
+            IrOp::Loft {
+                sections,
+                zs,
+                samples,
+                smooth,
+                steps,
+            } => loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?,
             other => {
                 return Err(unsupported_error(other));
             }

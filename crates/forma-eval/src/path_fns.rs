@@ -399,6 +399,97 @@ pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     build_sweep(ctx, profile, path, 0.0, [1.0, 1.0])
 }
 
+pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let sv = arg(args, 0, "sections").ok_or("E5313: missing `sections` in `loft`")?;
+    let Value::List(items) = sv else {
+        return Err("E4010: `loft` expects `sections` as a list of `Shape2`".into());
+    };
+    if items.len() < 2 {
+        return Err(
+            "E5310: `loft` needs at least 2 sections, e.g. `loft([circle(d: 20mm), circle(d: 10mm)], h: 15mm)`"
+                .into(),
+        );
+    }
+    let mut sections: Vec<NodeId> = Vec::with_capacity(items.len());
+    for (i, it) in items.iter().enumerate() {
+        let id = it
+            .as_shape2()
+            .ok_or_else(|| format!("E4010: `loft` section {i} is not a `Shape2`"))?;
+        sections.push(id);
+    }
+    let n = sections.len();
+    let h = arg(args, 1, "h").and_then(Value::as_f64);
+    let at_owned: Option<Value> = arg(args, usize::MAX, "at").map(|v| match v {
+        Value::Vec2(a, _) => Value::List(a.iter().map(|x| Value::Num(*x)).collect()),
+        Value::Vec3(a, _) => Value::List(a.iter().map(|x| Value::Num(*x)).collect()),
+        other => other.clone(),
+    });
+    let at = at_owned.as_ref();
+    let zs: Vec<f64> = match (h, at) {
+        (Some(_), Some(_)) => return Err("E5313: specify either `h` or `at`, not both".into()),
+        (None, None) => {
+            return Err(
+                "E5313: `loft` needs `h` (total height) or `at` (one height per section)".into(),
+            );
+        }
+        (Some(h), None) => {
+            if !h.is_finite() || h <= 0.0 {
+                return Err("E5310: `loft` height `h` must be > 0".into());
+            }
+            (0..n).map(|i| h * (i as f64) / ((n - 1) as f64)).collect()
+        }
+        (None, Some(Value::List(zv))) => {
+            if zv.len() != n {
+                return Err(format!(
+                    "E5310: `loft` `at` has {} heights but there are {n} sections: give one height per section",
+                    zv.len()
+                ));
+            }
+            let mut out = Vec::with_capacity(n);
+            for v in zv {
+                out.push(v.as_f64().ok_or(
+                    "E4010: `loft` `at` expects a list of lengths, e.g. `[0mm, 10mm, 30mm]`",
+                )?);
+            }
+            out
+        }
+        (None, Some(_)) => return Err("E4010: `loft` `at` expects a list of lengths".into()),
+    };
+    if zs.iter().any(|z| !z.is_finite()) || zs.windows(2).any(|w| w[1] <= w[0]) {
+        return Err("E5310: `loft` heights must be finite and strictly increasing".into());
+    }
+    let smooth = match arg(args, usize::MAX, "interp") {
+        None => false,
+        Some(Value::Str(s)) => s == "smooth",
+        Some(_) => return Err("E4010: `interp` in `loft` expects a string".into()),
+    };
+    let samples = match arg(args, usize::MAX, "samples").and_then(Value::as_i64) {
+        None => 0u32,
+        Some(s) if (3..=4096).contains(&s) => s as u32,
+        Some(_) => return Err("E5310: `loft` samples must be in 3..=4096".into()),
+    };
+    let steps = if smooth {
+        match arg(args, usize::MAX, "steps").and_then(Value::as_i64) {
+            None => 8u32,
+            Some(s) if (1..=64).contains(&s) => s as u32,
+            Some(_) => return Err("E5310: `loft` steps must be in 1..=64".into()),
+        }
+    } else {
+        1u32
+    };
+    let node = ctx.arena.intern(forma_ir::IrOp::Loft {
+        sections: sections.clone(),
+        zs: zs.clone(),
+        samples,
+        smooth,
+        steps,
+    });
+    // Valida subito, come `sweep`: gli errori del kernel escono come diagnostici dell'evaluator.
+    forma_kernel::loft::loft_from_ir(ctx.arena, &sections, &zs, samples, smooth, steps)
+        .map_err(|e| format!("E5310: {e}"))?;
+    Ok(Value::Solid(SolidVal::body(node)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

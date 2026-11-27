@@ -34,8 +34,8 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13i (overload tipizzati a
 | M-25 | Completamento runtime stdlib | P0 | DONE | M-07, M-08 |
 | M-26 | `mesh`: import STL/OBJ come `Solid` | P2 | DONE (27/11) | M-08, M-07 |
 | M-27 | Dimensione fisica nei `Vec2/Vec3` (runtime e typeck) | P1 | **WIP**: fasi 1, 2a, 2b, 2c e residui a, c, d chiusi. Resta (b): `Vec + Vec` con dimensioni diverse non è controllato a runtime (rimandato; `check` sugli esempi è pulito) | M-05 |
-| M-28 | Curve e percorsi: `Value::Path`, `Ty::Path2/Path3`, `path`, `spline`, `arc`, `helix`, frame a minima rotazione, `offset_path` | P1 | **WIP**: fatti `Value::Path`, `Ty::Path2/Path3`, nodo IR `Path` (foglia, hash sui punti) e i builtin `path`, `spline` (Catmull-Rom), `arc`, `helix`, `offset_path` (solo 2D, miter); il typeck segnala `E4012` sui punti letterali senza unita. Resta il frame a minima rotazione, rimandato a M-29 | M-27, M-25, M-36 |
-| M-29 | `sweep`, `loft`, `pipe` (`Extrude` copre già il caso rettilineo con `twist_rad`/`scale_top`) | P1 | **WIP**: fatti `sweep` (frame a minima rotazione, `twist`/`scale` lungo il percorso, solo percorsi aperti, errore se la curva e' troppo stretta per il profilo) e `pipe` (sweep di un cerchio). Restano `loft` e i percorsi chiusi | M-28 |
+| M-28 | Curve e percorsi: `Value::Path`, `Ty::Path2/Path3`, `path`, `spline`, `arc`, `helix`, frame a minima rotazione, `offset_path` | P1 | **DONE** (27/11): fatti `Value::Path`, `Ty::Path2/Path3`, nodo IR `Path` (foglia, hash sui punti) e i builtin `path`, `spline` (Catmull-Rom), `arc`, `helix`, `offset_path` (solo 2D, miter); il typeck segnala `E4012` sui punti letterali senza unita. Il frame a minima rotazione e' stato fatto in M-29 (`sweep`) | M-27, M-25, M-36 |
+| M-29 | `sweep`, `loft`, `pipe` (`Extrude` copre già il caso rettilineo con `twist_rad`/`scale_top`) | P1 | **WIP**: fatti `sweep` (frame a minima rotazione, `twist`/`scale` lungo il percorso, solo percorsi aperti, errore se la curva e' troppo stretta per il profilo) e `pipe` (sweep di un cerchio). Fatto `loft` (27/11: sezioni con buchi, `interp` linear/smooth, `samples`, `steps`; nodo `IrOp::Loft`). `loft.at` accetta anche `Vec2/Vec3` (`kind_accepts` e `eval_loft`); esempio `examples/knob_loft.forma`, `param_effects` verde. Restano i percorsi chiusi | M-28 |
 | M-30 | Layer **Field** (SDF) come nodi IR `F*` con meshing deterministico; `field_from_solid`, `field_to_solid`; API Solid→Solid `blend`, `lattice`, `displace`. Si parte con lo spike M-30a | P1 | TODO | M-06, M-07, M-20, M-21, M-36, crate `forma-spatial` (volume con segno: soddisfatto) |
 | M-31 | `refine`/`subdivide`, `smooth`, `simplify`, `remesh` (spike M-31a su Manifold; vedi decisione 5) | P2 | TODO | M-26, M-07 |
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` (in Rust: `manifold_warp` richiede una callback host non esposta) | P2 | TODO | M-30, M-31 |
@@ -60,9 +60,11 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13i (overload tipizzati a
 | `build control_box_kit.forma` (kernel `auto`) e `--kernel manifold` | exit 0, stessi triangoli (restano avvisi `P0002` su `Base`, `P0004` su `Lid`) |
 | Dopo 13c (27/11) | OK: `fmt`, `clippy`, `test` (29 in `p0_pipeline`, inclusi i 6 `m36_*`), `check`/`build` di `arduino_enclosure.forma` (kernel `auto`) e `control_box_kit.forma --kernel manifold`. Restano solo avvisi DFAM (`P0002`, `P0004`) |
 | Dopo 13d (27/11) | OK: gate completo, 7 passi con exit 0 (`align` composito, `fit`, `grid_pattern` validati con `E4013`; `check` degli esempi senza nuovi rifiuti) |
+| Dopo loft (27/11) | OK: mt, clippy, 	est (kernel loft 7/7, param_effects incluso), uild examples/knob_loft.forma (1660 triangoli, 30 x 30 x 18 mm), 	est --features manifold |
 
 ## Esempi
 
+- `examples/knob_loft.forma`: manopola con `loft` (primo esempio target M3.5).
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid`.
 - `examples/control_box_kit.forma`: si costruisce con il kernel predefinito `auto` (Manifold, nessun `E9900`/`I9901`, 27/11); fallisce solo con `--kernel fallback` esplicito (limite del BSP, M-34). Nessuna scelta da codificare in `forma.toml`. Ripulito dagli argomenti ignorati (`lip_h`, `head`, commit ac73ade). Non dimostrato se i `P0004` residui sul `Lid` dipendano da altro.
 - `examples/aereo.forma` rimosso (aveva errori; ha fatto emergere il bug di `revolve`, corretto). `test.forma` in root: file personale non tracciato, da eliminare o ignorare.
@@ -103,6 +105,8 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13i (overload tipizzati a
 - Stampante sconosciuta in `process`: ricade su 256³ senza avviso (valutare un `W5301` analogo). `meta` (`title`, `intent`, `author`): campi mai letti.
 
 ## Debito aperto
+
+- **`loft`:** gli elementi di `at` non hanno controllo dimensionale (`at: [0, 5, 10]` senza unita' passa: serve `Kind::LengthList` o un controllo per elemento, E4012). Il kind `List` ora accetta `Vec2/Vec3` in `kind_accepts` (stessa causa di `slice` e del caso `for`). Manca il test `m36_loft_at_accepts_two_and_three_sections` (2, 3 e 4 sezioni).
 
 - **Funzioni `fn` dell'utente:** ora allineate ai builtin (`bind_user_args` in `forma-eval/src/lib.rs`: `E5311`, `E5312`, `E5313`, `E5315`; test `m36_user_fn_*`). Resta che i default sono valutati nell'ambito del chiamante e che `bind_user_args` duplica la logica di `bind_positions` (unificare quando il registro supporterà firme non statiche).
 - **Typeck guidato dal registro, parziale:** fatti `box`, `extrude`, `revolve`, trasformazioni, pattern, `slice`. Restano i `.first()` e i tipi scritti a mano nel `match` per `norm`, `distance`, `dot`, `abs`/`min`/`max`/`clamp`/`lerp`/`round_to`, `range`/`linspace`, `union`/`hull`/`intersection`, `vec2`/`vec3`. Il tipo di ritorno non si può derivare da `Sig.ret`: `Kind::Solid` non distingue `body` da `void` e molti ritorni sono `Any`. Se la chiamata non si lega, `bound_arg` dà `None` e il tipo diventa `Error` (l'errore lo dà l'evaluator: E5311/E5312/E5313/E5315). `offset` è ancora sempre `Shape2` (M-33). `slice` si decide dal tipo dell'operando: una lista inferita come `Vec3` resta `Shape2`. Il test `m36_typeck_slice_on_list_is_a_list` potrebbe non essere discriminante (non verificato che fallisca senza la patch).

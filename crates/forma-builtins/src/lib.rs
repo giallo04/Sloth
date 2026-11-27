@@ -262,8 +262,31 @@ pub static REGISTRY: &[Sig] = &[
             Param::opt("align", Str, 1, "\"bottom\""),
         ],
     ),
-    s("cylinder", "std::shapes"),
-    s("sphere", "std::shapes"),
+    m(
+        "cylinder",
+        "std::shapes",
+        Solid,
+        &[
+            Param::req("h", Length, 0),
+            Param::opt("d", Length, 1, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+            Param::named("d2", Length, "= d"),
+            Param::named("r2", Length, "= r"),
+            Param::named("segments", Int, "auto"),
+            Param::named("align", Str, "\"bottom\""),
+        ],
+    ),
+    m(
+        "sphere",
+        "std::shapes",
+        Solid,
+        &[
+            Param::opt("d", Length, 0, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+            Param::named("segments", Int, "auto"),
+            Param::named("align", Str, "\"bottom\""),
+        ],
+    ),
     m(
         "torus",
         "std::shapes",
@@ -274,8 +297,24 @@ pub static REGISTRY: &[Sig] = &[
             Param::opt("align", Str, 2, "\"bottom\""),
         ],
     ),
-    s("capsule", "std::shapes"),
-    s("polyhedron", "std::shapes"),
+    m(
+        "capsule",
+        "std::shapes",
+        Solid,
+        &[
+            Param::req("h", Length, 0),
+            Param::opt("d", Length, 1, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+            Param::named("segments", Int, "auto"),
+            Param::named("align", Str, "\"bottom\""),
+        ],
+    ),
+    m(
+        "polyhedron",
+        "std::shapes",
+        Solid,
+        &[Param::req("points", List, 0), Param::req("faces", List, 1)],
+    ),
     m(
         "mesh",
         "std::shapes",
@@ -296,9 +335,38 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("r", Length, "0mm"),
         ],
     ),
-    s("circle", "std::shapes"),
-    s("ellipse", "std::shapes"),
-    s("ngon", "std::shapes"),
+    m(
+        "circle",
+        "std::shapes",
+        Shape2,
+        &[
+            Param::opt("d", Length, 0, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+            Param::named("segments", Int, "auto"),
+        ],
+    ),
+    m(
+        "ellipse",
+        "std::shapes",
+        Shape2,
+        &[
+            Param::opt("size", Any, 0, "(or rx, ry)"),
+            Param::opt("ry", Length, 1, "(with rx)"),
+            Param::named("rx", Length, "(with ry)"),
+            Param::named("segments", Int, "auto"),
+        ],
+    ),
+    m(
+        "ngon",
+        "std::shapes",
+        Shape2,
+        &[
+            Param::req("n", Int, 0),
+            Param::opt("d", Length, 1, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+            Param::named("circumscribed", Bool, "false"),
+        ],
+    ),
     m(
         "polygon",
         "std::shapes",
@@ -422,7 +490,16 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("scale", Any, "1"),
         ],
     ),
-    s("revolve", "std::ops"),
+    m(
+        "revolve",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("profile", Shape2, 0),
+            Param::opt("angle", Angle, 1, "360deg"),
+            Param::named("segments", Int, "auto"),
+        ],
+    ),
     m(
         "project",
         "std::ops",
@@ -806,6 +883,6 @@ mod tests {
     #[test]
     fn migrated_count_does_not_shrink() {
         let n = REGISTRY.iter().filter(|s| s.params.is_some()).count();
-        assert!(n >= 82, "firme migrate: {n}");
+        assert!(n >= 90, "firme migrate: {n}");
     }
 }

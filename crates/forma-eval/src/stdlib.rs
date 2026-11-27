@@ -447,6 +447,7 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
         Ok(slots) => {
             if let Some(sig) = forma_builtins::find(name)
                 && let Some(params) = sig.params
+                && !forma_builtins::ALT_SIGS.iter().any(|s| s.name == name)
             {
                 for (pi, p) in params.iter().enumerate() {
                     if let Some(Some(ai)) = slots.get(pi)
@@ -667,8 +668,22 @@ fn call_builtin_inner(
             let n_verts = vertices.len() as i64;
             let mut triangles = Vec::new();
             for face in faces_list {
-                let Value::List(idx_list) = face else {
-                    return Err("E4010: `polyhedron` faces must be `List<Int>`".into());
+                let idx_list: Vec<Value> = match face {
+                    Value::List(l) => l.clone(),
+                    // `[0, 2, 1]` di soli numeri puri e' un Vec3 adimensionale
+                    Value::Vec3(v, _) => v
+                        .iter()
+                        .map(|x| {
+                            if x.fract() == 0.0 {
+                                Value::Int(*x as i64)
+                            } else {
+                                Value::Num(*x)
+                            }
+                        })
+                        .collect(),
+                    _ => {
+                        return Err("E4010: `polyhedron` faces must be `List<Int>`".into());
+                    }
                 };
                 if idx_list.len() < 3 {
                     return Err(

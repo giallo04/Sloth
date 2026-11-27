@@ -39,8 +39,11 @@ fn probe_has_no_unimplemented_builtins() {
         .diagnostic_report
         .diagnostics
         .iter()
-        .filter(|d| d.code == "FRM-E9910")
-        .map(|d| d.message.clone())
+        .filter(|d| d.code.starts_with("FRM-E"))
+        .map(|d| format!("{}: {}", d.code, d.message))
         .collect();
-    assert!(bad.is_empty(), "builtin non implementati: {bad:?}");
+    assert!(
+        bad.is_empty(),
+        "errori nella sonda (builtin non implementati o chiamate non valide): {bad:?}"
+    );
 }

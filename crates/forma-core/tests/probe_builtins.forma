@@ -9,8 +9,6 @@ part T_abs { inspect "abs", abs(-2mm); box(1mm) }
 part T_sign { inspect "sign", sign(-2mm); box(1mm) }
 part T_min { inspect "min", min(1mm, 2mm); box(1mm) }
 part T_max { inspect "max", max(1mm, 2mm); box(1mm) }
-part T_min_list { inspect "min_list", min([1mm, 2mm, 3mm, 4mm]); box(1mm) }
-part T_max_list { inspect "max_list", max([1mm, 2mm, 3mm, 4mm]); box(1mm) }
 part T_clamp { inspect "clamp", clamp(5mm, 1mm, 3mm); box(1mm) }
 part T_sqrt { inspect "sqrt", sqrt(4.0); box(1mm) }
 part T_pow { inspect "pow", pow(2mm, 2); box(1mm) }

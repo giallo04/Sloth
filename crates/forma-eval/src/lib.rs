@@ -1,8 +1,11 @@
 //! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08 / M-20).
 
+// Temporaneo: collegato a `mesh` nel passo 2 di M-26.
 mod core_fns;
 pub mod features;
 pub mod kernel_factory;
+#[allow(dead_code)]
+mod mesh_io;
 pub mod shape2_fns;
 mod solid_fns;
 pub mod stdlib;

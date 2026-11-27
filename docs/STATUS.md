@@ -57,13 +57,13 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy
 | `cargo test --workspace --no-fail-fast` | OK dopo 13b. `forma-typeck` non ha test propri (i test `m27_*` stanno in `forma-core/tests/p0_pipeline.rs`) |
 | `cargo test --workspace --features manifold`, `cargo deny check` | OK (27/11, wasmtime 51) |
 | `build control_box_kit.forma --kernel fallback` | exit 1: `E9900` su `Base` (12479 triangoli, 41 boundary edge) e `Pinion` (7770, 128). Limite del BSP su mesh dense |
-| `build control_box_kit.forma --kernel manifold` | exit 0 (restano avvisi `P0002` su `Base`, `P0004` su `Lid`) |
+| `build control_box_kit.forma` (kernel `auto`) e `--kernel manifold` | exit 0, stessi triangoli (restano avvisi `P0002` su `Base`, `P0004` su `Lid`) |
 | Dopo 13c (27/11) | OK: `fmt`, `clippy`, `test` (29 in `p0_pipeline`, inclusi i 6 `m36_*`), `check`/`build` di `arduino_enclosure.forma` (kernel `auto`) e `control_box_kit.forma --kernel manifold`. Restano solo avvisi DFAM (`P0002`, `P0004`) |
 
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid`.
-- `examples/control_box_kit.forma`: affidabile **solo con `--kernel manifold`** (decidere se documentarlo o farlo scegliere all'esempio/`forma.toml`). Ripulito dagli argomenti ignorati (`lip_h`, `head`, commit ac73ade). Non dimostrato se i `P0004` residui sul `Lid` dipendano da altro.
+- `examples/control_box_kit.forma`: si costruisce con il kernel predefinito `auto` (Manifold, nessun `E9900`/`I9901`, 27/11); fallisce solo con `--kernel fallback` esplicito (limite del BSP, M-34). Nessuna scelta da codificare in `forma.toml`. Ripulito dagli argomenti ignorati (`lip_h`, `head`, commit ac73ade). Non dimostrato se i `P0004` residui sul `Lid` dipendano da altro.
 - `examples/aereo.forma` rimosso (aveva errori; ha fatto emergere il bug di `revolve`, corretto). `test.forma` in root: file personale non tracciato, da eliminare o ignorare.
 
 ## M-36: registro dei builtin
@@ -167,7 +167,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy
 ## Prossimi sprint
 
 **Sprint 8 (in corso).** Fatti: gate, rimozione del testo, M-21 (registro codici), volume con segno, M-26, argomenti sconosciuti (poi assorbiti da M-36 13b), coerenza `trim`/`grid_pattern`/header, M-27 residui a, c, d. Restano:
-- `control_box_kit.forma`: documentare o far scegliere `manifold`; verificare i `P0004` residui;
+- `control_box_kit.forma`: verificare i `P0004` residui sul `Lid` (il kernel non è un problema: `auto` usa Manifold);
 - `docs/language.md`: fatti `call_user_fn`, moduli e firme di `slice`; resta la verifica con test delle avvertenze matematiche (`floor`/`round`, `pow`, `sin`/`cos`);
 - M-27 (b); hardening CI e M-02;
 - M-16 → M-19 (MCP) per M3, in parallelo;

@@ -252,6 +252,28 @@ mod tests {
     }
 
     #[test]
+    fn same_code_findings_are_merged_per_part() {
+        let sf = SourceFile::new("a.forma", "x");
+        let fs = [
+            finding("P0004", Level::Warning),
+            finding("P0004", Level::Warning),
+            finding("P0002", Level::Warning),
+        ];
+        let d = findings_to_diagnostics(&sf, "Lid", &fs, &DfamConfig::new());
+        assert_eq!(d.len(), 2);
+        let p4 = d.iter().find(|x| x.code.as_str() == "FRM-P0004").unwrap();
+        assert_eq!(p4.data["count"], 2);
+        assert_eq!(p4.data["regions"].as_array().unwrap().len(), 2);
+        assert!(
+            p4.message.contains("1 more similar regions"),
+            "{}",
+            p4.message
+        );
+        let p2 = d.iter().find(|x| x.code.as_str() == "FRM-P0002").unwrap();
+        assert!(p2.data.get("count").is_none());
+    }
+
+    #[test]
     fn default_levels_without_overrides() {
         let sf = SourceFile::new("a.forma", "x");
         let d = findings_to_diagnostics(

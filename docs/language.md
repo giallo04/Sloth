@@ -293,7 +293,7 @@ forma fmt   <file> [--check] [--lang it|en]
 forma schema diagnostic|report · forma version · forma help
 ```
 
-`--limit` accetta `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`. `--kernel` si può impostare anche con `FORMA_KERNEL` o `[kernel]` in `forma.toml`. **Il kernel `fallback` (BSP) lascia spigoli aperti su mesh dense (`E9900`): `control_box_kit.forma` si costruisce senza errori solo con `--kernel manifold`.**
+`--limit` accetta `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`. `--kernel` si può impostare anche con `FORMA_KERNEL` o `[kernel]` in `forma.toml`. **Il kernel predefinito `auto` usa Manifold (compilato di default) con ripiego BSP per singola operazione, e costruisce senza errori anche `control_box_kit.forma`. Il kernel `fallback` (BSP) lascia spigoli aperti su mesh dense (`E9900`): usarlo solo per diagnosi.**
 
 ## 10. Errori frequenti
 
@@ -311,7 +311,7 @@ forma schema diagnostic|report · forma version · forma help
 | nessun errore, ma vale il default | opzionale con tipo sbagliato | passare il tipo atteso (lunghezza con unità, testo tra virgolette) |
 | cilindro grande il doppio | `cylinder(10mm, 5mm)` letto come diametro | usare `r: 5mm` o `d: 5mm` |
 | `FRM-E4201` | `body + void` | usare `-` per sottrarre l'utensile |
-| `FRM-E9900` | mesh non chiusa col kernel `fallback` | `--kernel manifold` |
+| `FRM-E9900` | mesh non chiusa col kernel `fallback` | non usare `--kernel fallback`: il default `auto` o `--kernel manifold` |
 | `FRM-E3002` su un builtin che esiste (`screw_hole`, `box_with_lid`) | manca l'import del modulo | `use std::fasteners::*;` o `use std::enclosure::*;` (sezione 7) |
 
 ## 11. Limiti noti (comportamenti da conoscere)

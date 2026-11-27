@@ -876,6 +876,40 @@ fn m36_positional_after_named_binds_by_order() {
     assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
 }
 
+#[test]
+fn m36_loft_at_accepts_two_and_three_sections() {
+    let two = "circle(d: 20mm), circle(d: 10mm)";
+    let three = "circle(d: 20mm), circle(d: 14mm), circle(d: 10mm)";
+    let four = "circle(d: 20mm), circle(d: 14mm), circle(d: 12mm), circle(d: 10mm)";
+    let cases = [
+        (two, "[0mm, 10mm]"),
+        (three, "[0mm, 5mm, 10mm]"),
+        (four, "[0mm, 5mm, 8mm, 10mm]"),
+    ];
+    for (i, (secs, at)) in cases.iter().enumerate() {
+        let src = format!("forma 1.2;\npart P() {{ loft([{secs}], at: {at}) }}\n");
+        let out = build_source(
+            &format!("m36_loft_at_{i}.forma"),
+            &src,
+            &BuildOptions::default(),
+        );
+        assert_eq!(
+            out.exit_code, 0,
+            "{at}: {:?}",
+            out.diagnostic_report.diagnostics
+        );
+    }
+}
+
+#[test]
+fn m36_loft_at_without_unit_is_e4012() {
+    let codes = m36_codes(
+        "m36_loft_at_bare.forma",
+        "forma 1.2;\npart P() { loft([circle(d: 20mm), circle(d: 14mm), circle(d: 10mm)], at: [0, 5, 10]) }\n",
+    );
+    assert!(codes.iter().any(|c| c.contains("E4012")), "{codes:?}");
+}
+
 // ---- M-36: funzioni utente allineate al registro ----
 
 #[test]

@@ -425,6 +425,18 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
         other => other.clone(),
     });
     let at = at_owned.as_ref();
+    if let Some(orig) = arg(args, usize::MAX, "at") {
+        if let Some(d) = orig.vec_dim() {
+            if d == forma_units::Dim::NUM {
+                return Err(
+                    "E4012: `loft` `at` needs lengths with a unit, e.g. `[0mm, 10mm, 30mm]`".into(),
+                );
+            }
+            if d != forma_units::Dim::LENGTH {
+                return Err("E4010: `loft` `at` expects lengths, e.g. `[0mm, 10mm, 30mm]`".into());
+            }
+        }
+    }
     let zs: Vec<f64> = match (h, at) {
         (Some(_), Some(_)) => return Err("E5313: specify either `h` or `at`, not both".into()),
         (None, None) => {

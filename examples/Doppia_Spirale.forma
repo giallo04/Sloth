@@ -1,0 +1,81 @@
+forma 1.2;
+
+meta {
+    title: "Doppia Spirale Organica",
+    intent: "Scultura organica intrecciata su piedistallo tornito",
+    author: "Forma"
+};
+
+process {
+    printer: "bambu-a1",
+    material: "pla",
+    quality: "standard"
+};
+
+param total_h: Length = 95mm in 60mm..=140mm step 5mm;
+param base_r: Length = 28mm in 20mm..=40mm step 2mm;
+param twist_total: Angle = 150deg in 60deg..=240deg step 15deg;
+
+/// Base tornita con gola morbida e alloggiamento centrale.
+fn pedestal() -> Solid {
+    let profile = polygon([
+        [0mm, 0mm],
+        [base_r, 0mm],
+        [base_r, 3mm],
+        [base_r - 3.5mm, 6mm],
+        [base_r - 5mm, 11mm],
+        [15mm, 14mm],
+        [0mm, 14mm]
+    ]);
+    let body = revolve(profile);
+    let recess = move(cylinder(h: 6mm, d: 14mm), [0mm, 0mm, 10mm]);
+    body - cutter(recess)
+}
+
+/// Petalo/nervatura organica che sale avvitandosi e rastremandosi verso l'alto.
+fn organic_ribbon(phase: Angle) -> Solid {
+    let steps = 20;
+    let pts = for i in 0..=steps {
+        let t = i / steps;
+        let ang = phase + 220deg * t;
+        let rad = 18mm * (1.0 - 0.72 * t) + 3mm * sin(180deg * t);
+        let z = 10mm + (total_h - 22mm) * t;
+        [rad * cos(ang), rad * sin(ang), z]
+    };
+
+    let guide = spline(pts, segments: 6);
+    let section = ellipse([7mm, 2.8mm]);
+    sweep(section, guide, twist: twist_total, scale: [0.4, 0.55])
+}
+
+fn vine_filament() -> Solid {
+    let coil_path = helix(r: 11.5mm, pitch: (total_h - 24mm) / 1.75, turns: 1.75, segments: 48);
+    move(pipe(coil_path, d: 3.2mm), [0mm, 0mm, 10mm])
+}
+
+/// Gemma sommitale che raccorda e chiude nastri ed elica in un unico corpo.
+fn crown_bud() -> Solid {
+    let shell = revolve(polygon([
+        [0mm, 0mm],
+        [14.5mm, 4mm],
+        [12mm, 10mm],
+        [6mm, 15mm],
+        [0mm, 18mm]
+    ]));
+    move(shell, [0mm, 0mm, total_h - 18mm])
+}
+
+part OrganicSculpture {
+    print { orient: "as-modeled", supports: "allow" };
+
+    let base = pedestal();
+    let ribbons = union([
+        organic_ribbon(0deg),
+        organic_ribbon(120deg),
+        organic_ribbon(240deg)
+    ]);
+    let vine = vine_filament();
+    let crown = crown_bud();
+
+    base + ribbons + vine + crown
+}

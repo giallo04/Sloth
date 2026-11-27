@@ -100,6 +100,7 @@ pub static ONE_OF: &[(&str, &[&str])] = &[
     ("capsule", &["d", "r"]),
     ("circle", &["d", "r"]),
     ("ngon", &["d", "r"]),
+    ("pipe", &["d", "r"]),
 ];
 
 /// Overload oggi registrati con una sola firma `Any`: descrizione a parole,
@@ -820,6 +821,28 @@ pub static REGISTRY: &[Sig] = &[
         "std::shapes",
         Any,
         &[Param::req("path", Any, 0), Param::req("delta", Length, 1)],
+    ),
+    m(
+        "sweep",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("profile", Shape2, 0),
+            Param::req("path", Any, 1),
+            Param::named("twist", Angle, "0deg"),
+            Param::named("scale", Any, "1"),
+        ],
+    ),
+    m(
+        "pipe",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("path", Any, 0),
+            Param::opt("d", Length, 1, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+            Param::named("segments", Int, "auto"),
+        ],
     ),
     m("cutter", "std::ops", Solid, &[Param::req("s", Solid, 0)]),
     m(

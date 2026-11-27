@@ -239,7 +239,7 @@ Usare solo i nomi elencati qui sotto.
 
 ### Percorsi (M-28)
 
-Un percorso e' una polilinea campionata (tipo `Path2` o `Path3`). Per ora nessun builtin lo trasforma in solido (`sweep`, `loft` e `pipe` arrivano con M-29): serve come dato per costruire curve.
+Un percorso e' una polilinea campionata (tipo `Path2` o `Path3`). Si trasforma in solido con `sweep` e `pipe` (sezione seguente; `loft` arriva dopo).
 
 - `path(points, closed:)`: `points` e' una lista di `Vec2<Length>` oppure di `Vec3<Length>` (non misti); almeno 2 punti (3 se `closed: true`), niente punti consecutivi coincidenti. Un numero senza unita' in un punto e' `FRM-E4012` gia' in `check` (con fix automatico `mm`).
 - `spline(points, closed:, segments:)`: Catmull-Rom uniforme che passa per i punti; `segments` = campioni per tratto (default 8, da 1 a 256).
@@ -256,6 +256,24 @@ part Spiral {
     let coil = helix(5mm, 3mm, 2);
     let inner = offset_path(path([[0mm, 0mm], [10mm, 0mm]]), 2mm);
     box([10mm, 10mm, 5mm])
+}
+```
+
+### Sweep e pipe (M-29)
+
+- `sweep(profile, path, twist:, scale:)`: porta un profilo `Shape2` lungo un percorso aperto (`Path2` o `Path3`). Il profilo sta nel piano normale alla tangente iniziale: la sua x va sulla proiezione dell'asse X (dell'asse Y se il percorso parte quasi lungo X); un percorso rettilineo lungo +Z equivale a `extrude`. Il frame ruota il minimo indispensabile (nessuna torsione spuria). `twist` (angolo) e `scale` (`Num` o `Vec2`, > 0) valgono alla fine del percorso e crescono linearmente con la lunghezza.
+- `pipe(path, d:, segments:)` oppure `pipe(path, r:)`: `sweep` di un cerchio (`d` o `r`, mai insieme).
+- Errori: percorso chiuso o curva troppo stretta per la dimensione del profilo (il risultato si auto-intersecherebbe) -> `FRM-E5310`; un argomento che non e' un percorso -> `FRM-E4010`.
+
+```forma
+forma 1.2;
+
+part Handle {
+    sweep(circle(d: 6mm), spline([[0mm, 0mm, 0mm], [10mm, 0mm, 10mm], [20mm, 0mm, 10mm], [30mm, 0mm, 0mm]], segments: 16))
+}
+
+part Coil {
+    pipe(helix(8mm, 6mm, 3), d: 2mm)
 }
 ```
 

@@ -11,6 +11,7 @@ use crate::KernelError;
 use crate::mesh::{Mesh, Vec3};
 use forma_geom2::triangulate::triangulate;
 use forma_geom2::{GRID, IPoint, Region};
+use forma_ir::{IrArena, IrOp, NodeId};
 use std::collections::HashMap;
 use std::f64::consts::{PI, TAU};
 
@@ -307,6 +308,233 @@ pub fn revolve_region(region: &Region, angle_rad: f64, segments: u32) -> Result<
         return Err(KernelError::NonManifoldResult(chk));
     }
     Ok(mesh)
+}
+
+type V3 = [f64; 3];
+
+/// Limite di sicurezza sui vertici di uno sweep (strati x punti del profilo).
+const MAX_SWEEP_VERTICES: usize = 4_000_000;
+
+fn v_add(a: V3, b: V3) -> V3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+fn v_sub(a: V3, b: V3) -> V3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+fn v_mul(a: V3, s: f64) -> V3 {
+    [a[0] * s, a[1] * s, a[2] * s]
+}
+fn v_dot(a: V3, b: V3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn v_cross(a: V3, b: V3) -> V3 {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn v_unit(a: V3) -> Option<V3> {
+    let l = v_dot(a, a).sqrt();
+    if l < 1e-12 {
+        None
+    } else {
+        Some([a[0] / l, a[1] / l, a[2] / l])
+    }
+}
+
+/// Porta un profilo 2D (piano XY, z = direzione del percorso) lungo una polilinea aperta.
+///
+/// - Frame a minima rotazione (riflessione doppia, Wang et al. 2008): solo + - * / e sqrt.
+/// - La sezione sta nel piano bisettore a ogni vertice, con tangente = somma normalizzata
+///   delle direzioni adiacenti.
+/// - `twist_rad` e `scale_end` crescono linearmente con la lunghezza d'arco.
+/// - Un percorso rettilineo lungo +Z riproduce `extrude_region`.
+/// - Errore se la curva e' troppo stretta per la dimensione del profilo (auto-intersezione).
+#[allow(clippy::needless_range_loop)]
+pub fn sweep_region(
+    region: &Region,
+    path: &[[f64; 3]],
+    twist_rad: f64,
+    scale_end: [f64; 2],
+) -> Result<Mesh, KernelError> {
+    let n = path.len();
+    if n < 2
+        || path.iter().flatten().any(|c| !c.is_finite())
+        || !twist_rad.is_finite()
+        || !scale_end[0].is_finite()
+        || !scale_end[1].is_finite()
+        || scale_end[0] < MIN_SCALE
+        || scale_end[1] < MIN_SCALE
+    {
+        return Err(KernelError::InvalidDimensions(
+            "sweep requires a finite path of at least 2 points and positive finite scale",
+        ));
+    }
+    let indexed = index_region(region)?;
+    let n_pts = indexed.points.len();
+    if n.saturating_mul(n_pts) > MAX_SWEEP_VERTICES {
+        return Err(KernelError::InvalidDimensions(
+            "sweep would produce too many vertices",
+        ));
+    }
+
+    // Direzioni e lunghezze dei segmenti.
+    let mut unit: Vec<V3> = Vec::with_capacity(n - 1);
+    let mut seg_len: Vec<f64> = Vec::with_capacity(n - 1);
+    let mut cum: Vec<f64> = vec![0.0; n];
+    for i in 0..n - 1 {
+        let d = v_sub(path[i + 1], path[i]);
+        let u = v_unit(d).ok_or(KernelError::InvalidDimensions(
+            "sweep path has coincident consecutive points",
+        ))?;
+        let l = v_dot(d, d).sqrt();
+        unit.push(u);
+        seg_len.push(l);
+        cum[i + 1] = cum[i] + l;
+    }
+    let total = cum[n - 1];
+
+    // Tangenti ai vertici.
+    let mut tan: Vec<V3> = Vec::with_capacity(n);
+    tan.push(unit[0]);
+    for i in 1..n - 1 {
+        let s = v_add(unit[i - 1], unit[i]);
+        tan.push(v_unit(s).ok_or(KernelError::InvalidDimensions(
+            "sweep path doubles back on itself",
+        ))?);
+    }
+    tan.push(unit[n - 2]);
+
+    // Curvatura: la parte interna di una curva non deve collassare.
+    let extent = indexed
+        .points
+        .iter()
+        .map(|p| {
+            let (x, y) = (p[0] as f64 / GRID, p[1] as f64 / GRID);
+            (x * x + y * y).sqrt()
+        })
+        .fold(0.0_f64, f64::max);
+    let s_max = scale_end[0].max(scale_end[1]).max(1.0);
+    let reach = extent * s_max;
+    for i in 1..n - 1 {
+        let c = v_dot(unit[i - 1], unit[i]).clamp(-1.0, 1.0);
+        let tan_half = ((1.0 - c) / (1.0 + c).max(1e-12)).sqrt();
+        if reach * tan_half > 0.5 * seg_len[i - 1].min(seg_len[i]) {
+            return Err(KernelError::InvalidDimensions(
+                "sweep path curvature is too tight for the profile size: the result would self-intersect",
+            ));
+        }
+    }
+
+    // Frame iniziale deterministico: proiezione di X (di Y se il percorso parte lungo X).
+    let t0 = tan[0];
+    let refv: V3 = if t0[0].abs() > 0.9 {
+        [0.0, 1.0, 0.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let n0 = v_unit(v_sub(refv, v_mul(t0, v_dot(refv, t0))))
+        .ok_or(KernelError::InvalidDimensions("sweep frame is degenerate"))?;
+    let mut normals: Vec<V3> = Vec::with_capacity(n);
+    normals.push(n0);
+    for i in 0..n - 1 {
+        let r = normals[i];
+        let v1 = v_sub(path[i + 1], path[i]);
+        let c1 = v_dot(v1, v1);
+        let r_l = v_sub(r, v_mul(v1, 2.0 / c1 * v_dot(v1, r)));
+        let t_l = v_sub(tan[i], v_mul(v1, 2.0 / c1 * v_dot(v1, tan[i])));
+        let v2 = v_sub(tan[i + 1], t_l);
+        let c2 = v_dot(v2, v2);
+        let r_next = if c2 < 1e-24 {
+            r_l
+        } else {
+            v_sub(r_l, v_mul(v2, 2.0 / c2 * v_dot(v2, r_l)))
+        };
+        // Riortogonalizza contro la tangente e normalizza.
+        let r_next = v_sub(r_next, v_mul(tan[i + 1], v_dot(r_next, tan[i + 1])));
+        normals.push(
+            v_unit(r_next).ok_or(KernelError::InvalidDimensions("sweep frame is degenerate"))?,
+        );
+    }
+
+    // Vertici: uno strato per punto del percorso.
+    let mut vertices: Vec<Vec3> = Vec::with_capacity(n * n_pts);
+    for i in 0..n {
+        let u = if total > 0.0 { cum[i] / total } else { 0.0 };
+        let sx = 1.0 + (scale_end[0] - 1.0) * u;
+        let sy = 1.0 + (scale_end[1] - 1.0) * u;
+        let (s, c) = (twist_rad * u).sin_cos();
+        let nrm = normals[i];
+        let bin = v_cross(tan[i], nrm);
+        for &pt in &indexed.points {
+            let x = pt[0] as f64 / GRID * sx;
+            let y = pt[1] as f64 / GRID * sy;
+            let xr = x * c - y * s;
+            let yr = x * s + y * c;
+            vertices.push(Vec3::new(
+                path[i][0] + xr * nrm[0] + yr * bin[0],
+                path[i][1] + xr * nrm[1] + yr * bin[1],
+                path[i][2] + xr * nrm[2] + yr * bin[2],
+            ));
+        }
+    }
+
+    // Topologia identica a `extrude_region`: coperchi + pareti con indici condivisi.
+    let steps = n - 1;
+    let cap_tris = indexed.triangles.len() * 2;
+    let wall_edges: usize = indexed.rings.iter().map(Vec::len).sum();
+    let mut triangles = Vec::with_capacity(cap_tris + wall_edges * steps * 2);
+    for &[a, b, c] in &indexed.triangles {
+        triangles.push([a, c, b]);
+    }
+    let top_offset = (steps * n_pts) as u32;
+    for &[a, b, c] in &indexed.triangles {
+        triangles.push([top_offset + a, top_offset + b, top_offset + c]);
+    }
+    for layer in 0..steps {
+        let base0 = (layer * n_pts) as u32;
+        let base1 = ((layer + 1) * n_pts) as u32;
+        for ring in &indexed.rings {
+            let m = ring.len();
+            for i in 0..m {
+                let a = ring[i];
+                let b = ring[(i + 1) % m];
+                let (a0, b0, b1, a1) = (base0 + a, base0 + b, base1 + b, base1 + a);
+                triangles.push([a0, b0, b1]);
+                triangles.push([a0, b1, a1]);
+            }
+        }
+    }
+
+    let mesh = Mesh::new(vertices, triangles);
+    let chk = mesh.check_manifold();
+    if !chk.is_valid_solid() {
+        return Err(KernelError::NonManifoldResult(chk));
+    }
+    Ok(mesh)
+}
+
+/// Sweep a partire dai nodi IR (profilo 2D e nodo `Path` aperto).
+pub fn sweep_from_ir(
+    arena: &IrArena,
+    profile: NodeId,
+    path: NodeId,
+    twist_rad: f64,
+    scale_end: [f64; 2],
+) -> Result<Mesh, KernelError> {
+    let region = crate::region::realize_region(arena, profile)?;
+    match &arena.get(path).op {
+        IrOp::Path {
+            closed: false,
+            points,
+            ..
+        } => sweep_region(&region, points, twist_rad, scale_end),
+        IrOp::Path { .. } => Err(KernelError::InvalidDimensions(
+            "sweep along a closed path is not supported yet",
+        )),
+        _ => Err(KernelError::InvalidDimensions("sweep expects a path node")),
+    }
 }
 
 #[cfg(test)]

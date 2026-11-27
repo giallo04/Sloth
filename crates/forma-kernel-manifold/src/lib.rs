@@ -330,6 +330,25 @@ impl ManifoldKernel {
                     )?
                 }
             }
+            IrOp::Sweep {
+                profile,
+                path,
+                twist_rad,
+                scale_end,
+            } => {
+                let mesh = forma_kernel::sweep::sweep_from_ir(
+                    arena, *profile, *path, *twist_rad, *scale_end,
+                )?;
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
             IrOp::Hull(children) => self.combine(arena, children, |w, hs| w.hull(hs), csg_hull)?,
             IrOp::Intersection(children) => match children.len() {
                 0 => self.reimport(Mesh::default()),

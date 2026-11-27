@@ -333,6 +333,12 @@ impl FallbackMeshKernel {
                 }
                 csg_hull(&inputs)
             }
+            IrOp::Sweep {
+                profile,
+                path,
+                twist_rad,
+                scale_end,
+            } => sweep::sweep_from_ir(arena, *profile, *path, *twist_rad, *scale_end)?,
             other => {
                 return Err(unsupported_error(other));
             }

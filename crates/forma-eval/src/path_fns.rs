@@ -314,6 +314,91 @@ pub(crate) fn eval_offset_path(
     make_path(ctx, "offset_path", 2, closed, out)
 }
 
+fn read_path(v: &Value, who: &str) -> Result<NodeId, String> {
+    match v {
+        Value::Path(id) => Ok(*id),
+        _ => Err(format!("E4010: `{who}` expects a `Path2` or `Path3`")),
+    }
+}
+
+fn build_sweep(
+    ctx: &mut EvalContext<'_>,
+    profile: NodeId,
+    path: NodeId,
+    twist: f64,
+    scale: [f64; 2],
+) -> Result<Value, String> {
+    if !twist.is_finite() {
+        return Err("E5310: `twist` must be finite".into());
+    }
+    if !scale[0].is_finite() || !scale[1].is_finite() || scale[0] <= 0.0 || scale[1] <= 0.0 {
+        return Err("E5310: `scale` must be > 0".into());
+    }
+    let node = ctx.arena.intern(forma_ir::IrOp::Sweep {
+        profile,
+        path,
+        twist_rad: twist,
+        scale_end: scale,
+    });
+    // Valida subito: gli errori del kernel (curva troppo stretta, percorso chiuso, ...)
+    // escono come diagnostici dell'evaluator invece che alla tassellazione.
+    forma_kernel::sweep::sweep_from_ir(ctx.arena, profile, path, twist, scale)
+        .map_err(|e| format!("E5310: {e}"))?;
+    Ok(Value::Solid(SolidVal::body(node)))
+}
+
+pub(crate) fn eval_sweep(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let profile = crate::shape2_fns::req_shape2(args, 0, "profile")?;
+    let pv = arg(args, 1, "path").ok_or("E5313: missing `path` in `sweep`")?;
+    let path = read_path(pv, "sweep")?;
+    let twist = arg(args, usize::MAX, "twist")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let scale = match arg(args, usize::MAX, "scale") {
+        None => [1.0, 1.0],
+        Some(v) => {
+            if let Some(vec) = v.as_vec2() {
+                vec
+            } else if let Some(s) = v.as_f64() {
+                [s, s]
+            } else {
+                return Err("E4010: `scale` in `sweep` expects `Num` or `Vec2<Num>`".into());
+            }
+        }
+    };
+    build_sweep(ctx, profile, path, twist, scale)
+}
+
+pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `pipe`")?;
+    let path = read_path(pv, "pipe")?;
+    let d = arg(args, 1, "d").and_then(Value::as_f64);
+    let r = arg(args, usize::MAX, "r").and_then(Value::as_f64);
+    let radius = match (d, r) {
+        (Some(_), Some(_)) => return Err("E5313: specify either `d` or `r`, not both".into()),
+        (Some(dv), None) => dv * 0.5,
+        (None, Some(rv)) => rv,
+        (None, None) => return Err("E5313: missing diameter `d` or radius `r` in `pipe`".into()),
+    };
+    if !radius.is_finite() || radius <= 0.0 {
+        return Err("E5310: `pipe` radius must be > 0".into());
+    }
+    let n = match arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
+        Some(s) if (3..=10_000).contains(&s) => s as usize,
+        Some(_) => return Err("E5310: `pipe` segments must be in 3..=10000".into()),
+        None => (auto_segments(radius, ctx.process.sag) as usize).max(8),
+    };
+    let pts: Vec<[f64; 2]> = (0..n)
+        .map(|i| {
+            let th = TAU * (i as f64) / (n as f64);
+            [radius * th.cos(), radius * th.sin()]
+        })
+        .collect();
+    let reg = Region::polygon(&pts, &[]).map_err(|e| format!("{}: {e}", e.code()))?;
+    let profile = ctx.arena.shape2(reg);
+    build_sweep(ctx, profile, path, 0.0, [1.0, 1.0])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,6 +459,41 @@ mod tests {
             } => (*dim, *closed, points.clone()),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn pipe_on_straight_path_builds_a_solid() {
+        let mut ar = IrArena::new();
+        let p = call(
+            &mut ar,
+            "path",
+            vec![a(Value::List(vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 10.0)]))],
+        )
+        .unwrap();
+        let s = call(&mut ar, "pipe", vec![a(p), nm("d", mm(2.0))]).unwrap();
+        assert!(matches!(s, Value::Solid(_)));
+    }
+
+    #[test]
+    fn pipe_rejects_closed_path_and_missing_diameter() {
+        let mut ar = IrArena::new();
+        let sq = vec![p2(0.0, 0.0), p2(10.0, 0.0), p2(10.0, 10.0), p2(0.0, 10.0)];
+        let closed = call(
+            &mut ar,
+            "path",
+            vec![a(Value::List(sq)), nm("closed", Value::Bool(true))],
+        )
+        .unwrap();
+        let r = call(&mut ar, "pipe", vec![a(closed), nm("d", mm(1.0))]);
+        assert!(r.unwrap_err().starts_with("E5310"));
+        let open = call(
+            &mut ar,
+            "path",
+            vec![a(Value::List(vec![p2(0.0, 0.0), p2(5.0, 0.0)]))],
+        )
+        .unwrap();
+        let r = call(&mut ar, "pipe", vec![a(open)]);
+        assert!(r.unwrap_err().starts_with("E5313"));
     }
 
     fn near(a: f64, b: f64) -> bool {

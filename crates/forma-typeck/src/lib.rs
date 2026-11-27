@@ -958,6 +958,33 @@ impl<'a> TypeChecker<'a> {
                 }
                 path_ty(&arg_tys)
             }
+            "sweep" => {
+                if let Some((_, got, Some(expr))) = bound_arg(&fn_name, &arg_tys, "profile") {
+                    self.expect_type(&Ty::Shape2, got, expr);
+                }
+                if let Some((_, got, Some(expr))) = bound_arg(&fn_name, &arg_tys, "path")
+                    && !matches!(got, Ty::Path2 | Ty::Path3 | Ty::Error)
+                {
+                    self.err(
+                        "E4010",
+                        format!("expected `Path2` or `Path3`, found `{got}`"),
+                        expr.span,
+                    );
+                }
+                Ty::Solid(SolidRole::Body)
+            }
+            "pipe" => {
+                if let Some((_, got, Some(expr))) = bound_arg(&fn_name, &arg_tys, "path")
+                    && !matches!(got, Ty::Path2 | Ty::Path3 | Ty::Error)
+                {
+                    self.err(
+                        "E4010",
+                        format!("expected `Path2` or `Path3`, found `{got}`"),
+                        expr.span,
+                    );
+                }
+                Ty::Solid(SolidRole::Body)
+            }
             "arc" | "offset_path" => Ty::Path2,
             "helix" => Ty::Path3,
             "bbox" => Ty::BBox,

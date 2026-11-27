@@ -160,6 +160,13 @@ pub enum IrOp {
         closed: bool,
         points: Vec<[f64; 3]>,
     },
+    /// Sweep di un profilo 2D lungo un percorso (frame a minima rotazione). M-29.
+    Sweep {
+        profile: NodeId,
+        path: NodeId,
+        twist_rad: f64,
+        scale_end: [f64; 2],
+    },
     /// Affine 2D row-major `[a, b, tx, c, d, ty]`.
     Transform2 {
         child: NodeId,
@@ -185,6 +192,10 @@ impl IrOp {
             | IrOp::Polyhedron { .. } => {}
             IrOp::Shape2(_) => {}
             IrOp::Path { .. } => {}
+            IrOp::Sweep { profile, path, .. } => {
+                f(*profile);
+                f(*path);
+            }
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter().for_each(|&x| f(x)),
             IrOp::Difference2 { base, subtract } => {
                 f(*base);
@@ -215,6 +226,10 @@ impl IrOp {
             | IrOp::Polyhedron { .. } => {}
             IrOp::Shape2(_) => {}
             IrOp::Path { .. } => {}
+            IrOp::Sweep { profile, path, .. } => {
+                *profile = f(*profile);
+                *path = f(*path);
+            }
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter_mut().for_each(|x| *x = f(*x)),
             IrOp::Difference2 { base, subtract } => {
                 *base = f(*base);
@@ -444,6 +459,19 @@ impl IrOp {
                 for p in points {
                     h.update_f64_slice(p);
                 }
+                h.finalize()
+            }
+            IrOp::Sweep {
+                profile,
+                path,
+                twist_rad,
+                scale_end,
+            } => {
+                let mut h = IrHasher::new("Sweep");
+                h.update_hash(&child_hash(*profile));
+                h.update_hash(&child_hash(*path));
+                h.update_f64(*twist_rad);
+                h.update_f64_slice(scale_end);
                 h.finalize()
             }
             IrOp::Transform2 { child, m } => {

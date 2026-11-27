@@ -117,6 +117,8 @@ pub fn call_shape2(
         "arc" => crate::path_fns::eval_arc(args, ctx),
         "helix" => crate::path_fns::eval_helix(args, ctx),
         "offset_path" => crate::path_fns::eval_offset_path(args, ctx),
+        "sweep" => crate::path_fns::eval_sweep(args, ctx),
+        "pipe" => crate::path_fns::eval_pipe(args, ctx),
         _ => return None,
     };
     Some(res)

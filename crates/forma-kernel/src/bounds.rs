@@ -434,6 +434,16 @@ impl BoundsMemo {
                 }
                 out.unwrap_or(None)
             }
+            IrOp::Sweep {
+                profile,
+                path,
+                twist_rad,
+                scale_end,
+            } => {
+                let m =
+                    crate::sweep::sweep_from_ir(arena, *profile, *path, *twist_rad, *scale_end)?;
+                Some(m.aabb())
+            }
             other => {
                 return Err(unsupported_error(other));
             }

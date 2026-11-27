@@ -142,6 +142,11 @@ pub mod catalog {
 
     pub static ENTRIES: &[Entry] = &[
         e(
+            "FRM-E9901",
+            "the mesh is closed but its normals point inward (negative signed volume): typical of a mirrored or hand-built solid; if it comes from a plain builtin call it is a compiler bug, please report it with the source",
+            "la mesh \u{e8} chiusa ma le normali puntano verso l'interno (volume con segno negativo): tipico di un solido specchiato o costruito a mano; se nasce da una normale chiamata a un builtin \u{e8} un bug del compilatore, segnalalo con il sorgente",
+        ),
+        e(
             "FRM-E6105",
             "the geometry kernel failed on this part: build it alone with `--only <part>` and try the other `--kernel` (manifold/fallback); the message carries the kernel error",
             "il kernel geometrico \u{e8} fallito su questa parte: costruiscila da sola con `--only <parte>` e prova l'altro `--kernel` (manifold/fallback); il messaggio riporta l'errore del kernel",
@@ -433,8 +438,8 @@ pub mod catalog {
         ),
         e(
             "FRM-E9900",
-            "mesh not closed or inverted; if not closed try `--kernel manifold` (the `fallback` BSP leaves open edges on dense meshes)",
-            "mesh non chiusa o capovolta; se non chiusa prova `--kernel manifold` (il BSP `fallback` lascia spigoli aperti su mesh dense)",
+            "mesh not closed; try `--kernel manifold` (the `fallback` BSP leaves open edges on dense meshes)",
+            "mesh non chiusa; prova `--kernel manifold` (il BSP `fallback` lascia spigoli aperti su mesh dense)",
         ),
         e(
             "FRM-W5301",

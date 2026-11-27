@@ -454,7 +454,7 @@ fn build_single_target(
             let chk = mesh.check_manifold();
             if chk.is_closed_manifold && !chk.is_outward_oriented {
                 local_diags.push(Diagnostic::new(
-                    "E9900",
+                    "E9901",
                     format!(
                         "generated mesh for `{}` is closed but inverted (signed volume <= 0): normals point inward",
                         art.ir.name

@@ -117,6 +117,10 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 - `P0001-P0010` in `SELF_DOCUMENTED`: i rilievi DFAM portano un `help` proprio da `Finding::new` (dipende dai valori), passato con `.with_help`. `E6105` ed `E7001` registrati con `help` prudente (`--only`, altro `--kernel`).
 - `NOT_YET_REGISTERED` contiene ora solo sentinelle di test: `E9999` e `P0011` (codice non valido in `dfam.rs`). Il registro dei codici usati e' completo.
 - Da fare: separare `E9900` (non chiusa / capovolta) in due codici, campo severita' nel catalogo con test, fixture in `tests/diag`; il test di completezza scansiona anche `i18n.rs` (un codice rimosso dal sorgente non verrebbe segnalato).
+## Lavori del 27/11/2026 (M-21, quinta tranche)
+
+- `E9900` separato: resta "non chiusa" (con suggerimento `--kernel manifold`); la mesh chiusa ma capovolta ora emette `E9901` (`forma-core/src/lib.rs`), registrato nel catalogo con `help`.
+- Test end-to-end di `E9901` ancora da scrivere: `polyhedron` raddrizza l'input invertito, quindi serve un sorgente che produca davvero una mesh capovolta (candidato: `mirror` su un solido, da verificare con `forma build`).
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.

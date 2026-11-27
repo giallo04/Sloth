@@ -81,5 +81,6 @@ impl LimitsConfig {
         opts.max_steps = self.max_steps;
         opts.max_loop_iterations = self.max_loop_iterations;
         opts.timeout_ms = self.timeout_ms;
+        opts.max_triangles = self.max_triangles;
     }
 }

@@ -553,7 +553,13 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     let typeck_out = typecheck(&sf, &parse_out.module, &resolve_out.table);
     diagnostics.extend(typeck_out.diagnostics);
 
-    let mut eval_opts = EvalOptions::default();
+    let mut eval_opts = EvalOptions {
+        base_dir: Some(match std::path::Path::new(file_name).parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => std::path::PathBuf::from("."),
+        }),
+        ..Default::default()
+    };
     opts.limits.apply_to_eval(&mut eval_opts);
     match kernel_factory(opts.kernel) {
         Ok(f) => eval_opts.kernel = f,

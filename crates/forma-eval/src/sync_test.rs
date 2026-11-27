@@ -10,7 +10,7 @@ use forma_resolve::builtins::{
 
 /// Lista chiusa dei builtin dichiarati ma ancora mancanti nel runtime (M-25).
 /// Svuotare una voce alla volta man mano che vengono implementati; aggiungere non è permesso.
-const UNIMPLEMENTED: &[&str] = &["mesh"];
+const UNIMPLEMENTED: &[&str] = &[];
 
 fn all_declared() -> Vec<&'static str> {
     PRELUDE_BUILTINS
@@ -32,6 +32,8 @@ fn returns_e9910(name: &str) -> bool {
         kernel: &mut kernel,
         process: &proc,
         tolerances: &mut tolerances,
+        base_dir: None,
+        max_triangles: 1_000_000,
     };
     matches!(call_builtin(name, &[], &mut ctx), Err(msg) if msg.starts_with("E9910:"))
 }

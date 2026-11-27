@@ -33,7 +33,6 @@ fn probe_report() {
 
 /// Criterio di chiusura di M-25: da abilitare (togliere `ignore`) a fine sprint.
 #[test]
-#[ignore = "abilitare quando UNIMPLEMENTED è vuota"]
 fn probe_has_no_unimplemented_builtins() {
     let out = build_source("probe_builtins.forma", PROBE, &BuildOptions::default());
     let bad: Vec<_> = out

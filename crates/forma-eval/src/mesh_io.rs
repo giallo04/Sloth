@@ -13,6 +13,8 @@ pub struct RawMesh {
     pub vertices: Vec<[f64; 3]>,
     pub triangles: Vec<[u32; 3]>,
     /// Triangoli scartati perche' degeneri dopo il weld (due o tre vertici coincidenti).
+    // Letto solo dai test: il builtin non ha ancora un canale per gli avvisi.
+    #[allow(dead_code)]
     pub dropped_degenerate: usize,
 }
 
@@ -267,6 +269,47 @@ fn parse_obj(text: &str, max: usize) -> Result<RawMesh, MeshError> {
     b.finish()
 }
 
+/// Numero di spigoli orientati senza il gemello opposto (0 = chiusa e coerente).
+pub fn open_edge_count(mesh: &RawMesh) -> usize {
+    let mut count: HashMap<(u32, u32), u32> = HashMap::new();
+    for t in &mesh.triangles {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            *count.entry((a, b)).or_insert(0) += 1;
+        }
+    }
+    count
+        .iter()
+        .filter(|&(&(a, b), &n)| n != 1 || count.get(&(b, a)) != Some(&1))
+        .count()
+}
+
+#[cfg(test)]
+mod closure_tests {
+    use super::*;
+
+    const TET_OBJ: &str = "v 0 0 0\nv 0 1 0\nv 1 0 0\nv 0 0 1\n\
+                           f 1 2 3\nf 1 3 4\nf 1 4 2\nf 3 2 4\n";
+
+    #[test]
+    fn closed_tetrahedron_has_no_open_edges() {
+        let m = parse_mesh(TET_OBJ.as_bytes(), 100).unwrap();
+        assert_eq!(open_edge_count(&m), 0);
+    }
+
+    #[test]
+    fn missing_face_leaves_open_edges() {
+        let txt = "v 0 0 0\nv 0 1 0\nv 1 0 0\nv 0 0 1\nf 1 2 3\nf 1 3 4\nf 1 4 2\n";
+        let m = parse_mesh(txt.as_bytes(), 100).unwrap();
+        assert!(open_edge_count(&m) > 0);
+    }
+
+    #[test]
+    fn inconsistent_winding_is_reported() {
+        let txt = "v 0 0 0\nv 0 1 0\nv 1 0 0\nv 0 0 1\nf 1 2 3\nf 1 3 4\nf 1 2 4\nf 3 2 4\n";
+        let m = parse_mesh(txt.as_bytes(), 100).unwrap();
+        assert!(open_edge_count(&m) > 0);
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

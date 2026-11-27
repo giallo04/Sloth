@@ -432,6 +432,26 @@ pub mod catalog {
             "argomento del tipo sbagliato: passa un numero con unit\u{e0}, una stringa tra virgolette, ecc.",
         ),
         e(
+            "FRM-E5320",
+            "mesh file not readable or path not allowed: use a path relative to the .forma file, without `..`",
+            "file mesh non leggibile o percorso non ammesso: usa un percorso relativo al file .forma, senza `..`",
+        ),
+        e(
+            "FRM-E5321",
+            "unrecognized mesh format: `mesh` reads binary STL, ASCII STL and OBJ",
+            "formato mesh non riconosciuto: `mesh` legge STL binario, STL ASCII e OBJ",
+        ),
+        e(
+            "FRM-E5322",
+            "invalid mesh: it must be a closed solid with consistent face orientation; repair it in the modelling tool",
+            "mesh non valida: deve essere un solido chiuso con orientamento coerente delle facce; riparala nel programma di modellazione",
+        ),
+        e(
+            "FRM-E5323",
+            "mesh too large: reduce the triangles or raise the limit with `--limit max_triangles=N`",
+            "mesh troppo grande: riduci i triangoli o alza il limite con `--limit max_triangles=N`",
+        ),
+        e(
             "FRM-E6104",
             "self-intersecting polygon: reorder the points so edges do not cross",
             "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",

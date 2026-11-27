@@ -1,10 +1,9 @@
 //! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08 / M-20).
 
-// Temporaneo: collegato a `mesh` nel passo 2 di M-26.
 mod core_fns;
 pub mod features;
 pub mod kernel_factory;
-#[allow(dead_code)]
+mod mesh_fn;
 mod mesh_io;
 pub mod shape2_fns;
 mod solid_fns;
@@ -53,6 +52,9 @@ pub struct EvalOptions {
     pub max_steps: usize,
     pub timeout_ms: Option<u64>,
     pub kernel: KernelFactory,
+    /// Cartella del file sorgente: base dei percorsi relativi di mesh.
+    pub base_dir: Option<std::path::PathBuf>,
+    pub max_triangles: usize,
 }
 
 impl Default for EvalOptions {
@@ -64,6 +66,8 @@ impl Default for EvalOptions {
             max_steps: 20_000_000,
             timeout_ms: None,
             kernel: KernelFactory::default(),
+            base_dir: None,
+            max_triangles: 1_000_000,
         }
     }
 }
@@ -1172,6 +1176,8 @@ impl<'a> Evaluator<'a> {
                     kernel: &mut *self.kernel,
                     process: &self.process,
                     tolerances: &mut self.tolerances,
+                    base_dir: self.opts.base_dir.as_deref(),
+                    max_triangles: self.opts.max_triangles,
                 };
                 call_builtin(name, &eval_args, &mut ctx).map_err(|msg| {
                     let (code, text) = split_error_code(&msg);

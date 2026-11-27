@@ -129,6 +129,9 @@ pub struct EvalContext<'a> {
     pub kernel: &'a mut dyn GeometryKernel,
     pub process: &'a ProcessParams,
     pub tolerances: &'a mut Vec<ToleranceRecord>,
+    /// Cartella del file .forma (percorsi relativi di mesh).
+    pub base_dir: Option<&'a std::path::Path>,
+    pub max_triangles: usize,
 }
 
 /// Calcolo automatico del numero di segmenti (§10.6).
@@ -602,6 +605,7 @@ fn call_builtin_inner(
             }
             Ok(Value::Solid(SolidVal::body(node)))
         }
+        "mesh" => crate::mesh_fn::eval_mesh(args, ctx),
         "polyhedron" => {
             let Some(Value::List(pts_list)) = get_arg(args, 0, "points") else {
                 return Err("E4010: `polyhedron` expects `points: List<Vec3<Length>>`".into());

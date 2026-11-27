@@ -124,6 +124,159 @@ pub fn one_of(name: &str) -> Option<&'static [&'static str]> {
     ONE_OF.iter().find(|(n, _)| *n == name).map(|(_, g)| *g)
 }
 
+/// Errore di associazione fra argomenti di una chiamata e parametri di una firma.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BindError {
+    UnknownName {
+        name: String,
+        suggestion: Option<&'static str>,
+    },
+    Duplicate {
+        name: String,
+    },
+    TooManyPositional {
+        max: usize,
+        got: usize,
+    },
+    Missing {
+        name: &'static str,
+    },
+    OneOf {
+        group: &'static [&'static str],
+        given: usize,
+    },
+}
+
+impl std::fmt::Display for BindError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            BindError::UnknownName { name, suggestion } => {
+                write!(f, "unknown argument `{name}`")?;
+                if let Some(s) = suggestion {
+                    write!(f, " (did you mean `{s}`?)")?;
+                }
+                Ok(())
+            }
+            BindError::Duplicate { name } => write!(f, "duplicate argument `{name}`"),
+            BindError::TooManyPositional { max, got } => {
+                write!(
+                    f,
+                    "too many positional arguments: {got} given, at most {max}"
+                )
+            }
+            BindError::Missing { name } => write!(f, "missing argument `{name}`"),
+            BindError::OneOf { group, given } => write!(
+                f,
+                "exactly one of {} is required, {given} given",
+                group
+                    .iter()
+                    .map(|g| format!("`{g}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        }
+    }
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut cur = vec![i + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let sub = prev[j] + usize::from(ca != *cb);
+            cur.push(sub.min(prev[j + 1] + 1).min(cur[j] + 1));
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+fn closest_param(name: &str, params: &[Param]) -> Option<&'static str> {
+    let limit = (name.chars().count() / 3).max(2);
+    params
+        .iter()
+        .map(|p| (edit_distance(name, p.name), p.name))
+        .filter(|(d, _)| *d <= limit)
+        .min_by_key(|(d, _)| *d)
+        .map(|(_, n)| n)
+}
+
+/// Associa gli argomenti di una chiamata ai parametri di `sig`.
+///
+/// `args[i]` e' il nome dell'i-esimo argomento (`None` se posizionale). I posizionali
+/// sono contati in ordine fra i soli posizionali, a prescindere dai nominati.
+/// Restituisce, per ogni parametro, l'indice dell'argomento assegnato. Non controlla
+/// tipi o valori.
+pub fn bind_positions(sig: &Sig, args: &[Option<&str>]) -> Result<Vec<Option<usize>>, BindError> {
+    let params = sig.params.unwrap_or(&[]);
+    let mut slots: Vec<Option<usize>> = vec![None; params.len()];
+
+    for (i, a) in args.iter().enumerate() {
+        let Some(name) = *a else { continue };
+        let Some(idx) = params.iter().position(|p| p.name == name) else {
+            return Err(BindError::UnknownName {
+                name: name.to_string(),
+                suggestion: closest_param(name, params),
+            });
+        };
+        if slots[idx].is_some() {
+            return Err(BindError::Duplicate {
+                name: name.to_string(),
+            });
+        }
+        slots[idx] = Some(i);
+    }
+
+    let mut order: Vec<usize> = (0..params.len())
+        .filter(|&i| params[i].pos.is_some())
+        .collect();
+    order.sort_by_key(|&i| params[i].pos);
+    let n_pos = args.iter().filter(|a| a.is_none()).count();
+    if n_pos > order.len() {
+        return Err(BindError::TooManyPositional {
+            max: order.len(),
+            got: n_pos,
+        });
+    }
+    let mut k = 0;
+    for (i, a) in args.iter().enumerate() {
+        if a.is_some() {
+            continue;
+        }
+        let idx = order[k];
+        k += 1;
+        if slots[idx].is_some() {
+            return Err(BindError::Duplicate {
+                name: params[idx].name.to_string(),
+            });
+        }
+        slots[idx] = Some(i);
+    }
+
+    for (i, p) in params.iter().enumerate() {
+        if p.default.is_none() && slots[i].is_none() {
+            return Err(BindError::Missing { name: p.name });
+        }
+    }
+
+    if let Some(group) = one_of(sig.name) {
+        let given = group
+            .iter()
+            .filter(|g| {
+                params
+                    .iter()
+                    .position(|p| p.name == **g)
+                    .is_some_and(|i| slots[i].is_some())
+            })
+            .count();
+        if given != 1 {
+            return Err(BindError::OneOf { group, given });
+        }
+    }
+    Ok(slots)
+}
+
 /// Cerca una firma per nome.
 pub fn find(name: &str) -> Option<&'static Sig> {
     REGISTRY.iter().find(|s| s.name == name)
@@ -931,6 +1084,70 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn bind_positional_and_named() {
+        let cyl = find("cylinder").unwrap();
+        let r = bind_positions(cyl, &[None, None]).unwrap();
+        assert_eq!(&r[..2], &[Some(0), Some(1)]);
+        let r = bind_positions(cyl, &[Some("h"), Some("r")]).unwrap();
+        assert_eq!(r[0], Some(0));
+        // un nominato non sposta i posizionali: `box(align: .., size)` = size e' il primo posizionale
+        let b = find("box").unwrap();
+        let r = bind_positions(b, &[Some("align"), None]).unwrap();
+        assert_eq!(&r[..2], &[Some(1), Some(0)]);
+    }
+
+    #[test]
+    fn bind_errors() {
+        let cyl = find("cylinder").unwrap();
+        let b = find("box").unwrap();
+        assert!(matches!(
+            bind_positions(cyl, &[Some("h"), Some("d"), Some("r")]),
+            Err(BindError::OneOf { given: 2, .. })
+        ));
+        assert!(matches!(
+            bind_positions(cyl, &[Some("h")]),
+            Err(BindError::OneOf { given: 0, .. })
+        ));
+        assert_eq!(
+            bind_positions(b, &[None, Some("alig")]),
+            Err(BindError::UnknownName {
+                name: "alig".to_string(),
+                suggestion: Some("align")
+            })
+        );
+        assert!(matches!(
+            bind_positions(b, &[Some("size"), None]),
+            Err(BindError::Duplicate { .. })
+        ));
+        assert_eq!(
+            bind_positions(b, &[None, None, None]),
+            Err(BindError::TooManyPositional { max: 2, got: 3 })
+        );
+        assert_eq!(
+            bind_positions(b, &[]),
+            Err(BindError::Missing { name: "size" })
+        );
+    }
+
+    #[test]
+    fn every_migrated_signature_binds_its_required_params() {
+        // ogni firma accetta una chiamata con tutti gli obbligatori passati per nome
+        // (le firme con ONE_OF ricevono il primo parametro del gruppo)
+        for sig in REGISTRY {
+            let params = sig.params.expect("firma migrata");
+            let group = one_of(sig.name);
+            let names: Vec<Option<&str>> = params
+                .iter()
+                .filter(|p| {
+                    p.default.is_none() || group.is_some_and(|g| g.first() == Some(&p.name))
+                })
+                .map(|p| Some(p.name))
+                .collect();
+            bind_positions(sig, &names).unwrap_or_else(|e| panic!("{}: {e}", sig.name));
         }
     }
 

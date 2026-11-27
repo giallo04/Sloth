@@ -56,6 +56,7 @@ pub struct EvalOptions {
     /// Cartella del file sorgente: base dei percorsi relativi di mesh.
     pub base_dir: Option<std::path::PathBuf>,
     pub max_triangles: usize,
+    pub max_cells: usize,
 }
 
 impl Default for EvalOptions {
@@ -69,6 +70,7 @@ impl Default for EvalOptions {
             kernel: KernelFactory::default(),
             base_dir: None,
             max_triangles: 1_000_000,
+            max_cells: 8_000_000,
         }
     }
 }

@@ -1016,7 +1016,7 @@ fn m36_enum_values_are_validated() {
         );
     }
     let good = [
-        "trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], keep: \"below\")",
+        "trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], offset: 2mm, keep: \"below\")",
         "hollow(box([10mm, 10mm, 10mm]), 2mm, open: \"top\")",
         "symmetric(box([4mm, 4mm, 4mm]), axis: \"y\")",
         "box([10mm, 10mm, 10mm]) - screw_hole(\"M3\", depth: 3mm, head: \"countersink\", clearance: \"loose\")",

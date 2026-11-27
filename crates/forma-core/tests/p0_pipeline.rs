@@ -659,3 +659,58 @@ part P() {
         "Vec3<Length> * Length is not Vec3<Length>"
     );
 }
+
+#[test]
+fn m27_mixed_dimension_literal_is_rejected() {
+    let bad = r#"
+forma 1.2;
+part P() {
+    let v = [1mm, 2deg];
+    box([10mm, 10mm, 10mm])
+}
+"#;
+    let errs = typeck_errors("mixed_literal.forma", bad);
+    assert!(errs.iter().any(|e| e.starts_with("FRM-E4001")), "{errs:?}");
+
+    let ok = r#"
+forma 1.2;
+part P() {
+    let v = [1mm, 2mm];
+    let z = [0, 5mm];
+    box([v.x, v.y, z.y])
+}
+"#;
+    let errs = typeck_errors("same_dim_literal.forma", ok);
+    assert!(errs.is_empty(), "{errs:?}");
+}
+
+#[test]
+fn m27_for_body_vec2_literal_keeps_vec2() {
+    // A: range, B: lista di Length, C: lista letterale con annotazione su r[0]
+    let cases = [
+        (
+            "for_a.forma",
+            "forma 1.2;\npart P() { let r = for i in 0..3 { [i * 2mm, 1mm] }; box([10mm, 10mm, 10mm]) }\n",
+        ),
+        (
+            "for_b.forma",
+            "forma 1.2;\npart P() { let xs = [1mm, 2mm, 3mm]; let r = for x in xs { [x, 1mm] }; box([10mm, 10mm, 10mm]) }\n",
+        ),
+        (
+            "for_c.forma",
+            "forma 1.2;\npart P() { let r = for x in [1mm, 2mm] { [x, x] }; let p: Vec2<Length> = r[0]; box([10mm, 10mm, 10mm]) }\n",
+        ),
+    ];
+    for (name, src) in cases {
+        let errs = typeck_errors(name, src);
+        assert!(errs.is_empty(), "{name}: {errs:?}");
+    }
+
+    // Controllo negativo: l'annotazione su r[0] viene davvero verificata.
+    let bad = "forma 1.2;\npart P() { let r = for x in [1mm, 2mm] { [x, x] }; let p: Vec2<Area> = r[0]; box([10mm, 10mm, 10mm]) }\n";
+    let errs = typeck_errors("for_bad.forma", bad);
+    assert!(
+        !errs.is_empty(),
+        "Vec2<Area> su r[0] dovrebbe essere rifiutato"
+    );
+}

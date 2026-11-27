@@ -125,6 +125,15 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 
 - `E9901` (mesh chiusa ma capovolta): **irraggiungibile da sorgente oggi**. Verificato il 27/11 con `mirror(box(...), [1, 0, 0])`: exit 0, volume +1000 mm3, nessun diagnostico. Coperto dai test unitari del kernel (`orientation.rs`); da riprovare con M-26 (`mesh`) e M-30 (campi). Sostituisce la nota "test end-to-end da scrivere" della quinta tranche.
 - Test del typeck in `p0_pipeline.rs` (prefisso `m27_`): `dot` -> `Area`, `norm` -> `Length`, `Length / Length` -> `Num`, `vec3(1, 2, 3)` rifiutato dove serve `Vec3<Length>`, `Vec3<Length> * Length` -> `Vec3<Area>` (e non `Vec3<Length>`). Chiudono il residuo (c) di M-27 per la fase 2c.
+## Lavori del 27/11/2026 (M-27 residuo a)
+
+- Typeck: il letterale `[a, b]`/`[a, b, c]` con `Qty` di dimensioni diverse (`[1mm, 2deg]`) dÃ  `E4001` invece di diventare `Vec2<Length>`; `Int`/`Num` restano ammessi accanto ai `Qty`. Test `m27_mixed_dimension_literal_is_rejected`. Chiude il residuo (a).
+- Residuo (d) (`[a, b]` nel corpo di un `for` inferito `List`): ipotesi, elemento `Ty::Error` (iter di tipo non riconosciuto) che fa ricadere il letterale su `List`; serve il caso minimo.
+- Correzione: `E5313`/`E5314` (punto 12) coprono solo i messaggi senza prefisso; gli ~40 errori con prefisso `E5310:` restano `E5310`.
+## Lavori del 27/11/2026 (M-27 residuo d)
+
+- Residuo (d) (`[a, b]` nel corpo di un `for` inferito `List<Length>`): **non riproducibile il 27/11** con tre casi minimi (range, lista di Length, lista letterale con annotazione `Vec2<Length>` su `r[0]`), tutti exit 0. Probabilmente risolto da M-27 fase 2c. Test di regressione `m27_for_body_vec2_literal_keeps_vec2`, con controllo negativo (`Vec2<Area>` rifiutato).
+- M-27: restano solo il residuo (b) (`Vec + Vec` con dimensioni diverse a runtime, rimandato) e, per M-05, un caso `for` diverso dai tre se dovesse riapparire.
 ## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.

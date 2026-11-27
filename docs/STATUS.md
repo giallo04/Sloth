@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (M-30: builtin del campo). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (M-35: esempio del campo). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -43,7 +43,7 @@ Ultimo aggiornamento: 28/11/2026 (M-30: builtin del campo). Gate verde: fmt, cli
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` | P2 | TODO | M-30, M-31 |
 | M-33 | Kernel per `Offset`, `Shell`, `Fillet` 3D (oggi `UnsupportedOp`); `fillet`, `thicken`, `grow/shrink`; `offset` per tipo; `hollow(method: "offset")` | P1 | TODO | M-30 |
 | M-34 | DFAM per forme organiche: `max_cells`, soglia triangoli per BSP, diagnostici con `help` | P2 | TODO | M-13, M-21, M-30 |
-| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | TODO | M-29, M-30, M-33 |
+| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); restano esempi con `blend`/`lattice`, altri OS | M-29, M-30, M-33 |
 | M-36 | Registro unico dei builtin (`forma-builtins`) | P1 | WIP, vedi sotto | M-21 |
 | M-37 | Documentazione per LLM | P1 | WIP, vedi sotto | M-36, M-21, M-22 |
 
@@ -59,6 +59,7 @@ Blocchi: nessuno.
 ## Esempi
 
 - `examples/knob_loft.forma`: manopola con `loft`.
+- `examples/blob_field.forma`: maniglia a semi-ciottolo con campi SDF (`smooth_union`, `field_to_solid`) e base piana (`intersection`).
 - `examples/arduino_enclosure.forma`: milestone M2.
 - `examples/control_box_kit.forma`: builda con kernel `auto` (Manifold) e `manifold`; con `--kernel fallback` da' `E9900` (limite del BSP su mesh dense, M-34). Restano avvisi DFAM `P0002` (Base) e `P0004` (Lid): non dimostrato che i `P0004` dipendano da altro.
 

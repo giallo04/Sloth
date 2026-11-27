@@ -116,9 +116,9 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 - **`if cond { … } else { … }`** (anche `else if`): la condizione deve essere `Bool` (`FRM-E4010`); senza `else` il valore è `Unit`.
 - **`for x in lista { … }`** itera una lista, un intervallo o un `Vec2`/`Vec3` (altro → `FRM-E4010`), con filtro opzionale `where cond` (un filtro non booleano vale «falso», senza errore). **Il valore del `for` è la lista dei valori del corpo**, uno per iterazione non filtrata; ogni iterazione ha il proprio ambito. Gli elementi di un `for` su un vettore portano la dimensione del vettore. Intervalli `a..b` e `a..=b` (estremi `Int`). Anche un blocco `{ … }` è un'espressione.
 
-**Funzioni `fn` dell'utente.** Si chiamano con argomenti posizionali e/o con nome. Regole (dal codice di `call_user_fn`):
-- un argomento con nome è cercato per nome; un posizionale è assegnato **per indice assoluto** nella lista degli argomenti, quindi i posizionali vanno **prima** dei nominati (diverso dai builtin);
-- un nome sconosciuto o un argomento in più sono **ignorati senza errore**; un argomento obbligatorio mancante dà `FRM-E4030`;
+**Funzioni `fn` dell'utente.** Si chiamano con argomenti posizionali e/o con nome, con le **stesse regole dei builtin**:
+- il k-esimo posizionale va al k-esimo parametro, i nominati non contano (`g(x: 1mm, 20mm)` assegna `20mm` al primo parametro libero);
+- nome sconosciuto `FRM-E5311` (con «did you mean»), nome duplicato (anche un posizionale su un parametro già passato per nome) `FRM-E5312`, obbligatorio mancante `FRM-E5313`, posizionali in eccesso `FRM-E5315`;
 - i default sono valutati nell'ambito del chiamante: non usare parametri precedenti nei default.
 
 ```forma

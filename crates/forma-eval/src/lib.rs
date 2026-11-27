@@ -1265,21 +1265,95 @@ impl<'a> Evaluator<'a> {
         }
     }
 
+    /// Lega gli argomenti di una chiamata ai parametri di una `fn`/`part` dell'utente
+    /// con le stesse regole dei builtin: il k-esimo posizionale va al k-esimo parametro
+    /// (i nominati non contano), nome sconosciuto `E5311`, duplicato `E5312`,
+    /// posizionali in eccesso `E5315`. Restituisce, per ogni parametro, l'indice dell'argomento.
+    fn bind_user_args(
+        fname: &str,
+        params: &[&str],
+        args: &[Option<&str>],
+    ) -> Result<Vec<Option<usize>>, (&'static str, String)> {
+        fn edit_distance(a: &str, b: &str) -> usize {
+            let a: Vec<char> = a.chars().collect();
+            let b: Vec<char> = b.chars().collect();
+            let mut prev: Vec<usize> = (0..=b.len()).collect();
+            for i in 1..=a.len() {
+                let mut cur = vec![i; b.len() + 1];
+                for j in 1..=b.len() {
+                    let sub = prev[j - 1] + usize::from(a[i - 1] != b[j - 1]);
+                    cur[j] = sub.min(prev[j] + 1).min(cur[j - 1] + 1);
+                }
+                prev = cur;
+            }
+            prev[b.len()]
+        }
+
+        let mut slots: Vec<Option<usize>> = vec![None; params.len()];
+        for (i, a) in args.iter().enumerate() {
+            let Some(name) = *a else { continue };
+            let Some(idx) = params.iter().position(|p| *p == name) else {
+                let hint = params
+                    .iter()
+                    .filter(|p| edit_distance(p, name) <= 2)
+                    .min_by_key(|p| edit_distance(p, name));
+                let mut msg = format!("unknown argument `{name}` in `{fname}`");
+                if let Some(h) = hint {
+                    msg.push_str(&format!(" (did you mean `{h}`?)"));
+                }
+                return Err(("E5311", msg));
+            };
+            if slots[idx].is_some() {
+                return Err(("E5312", format!("duplicate argument `{name}` in `{fname}`")));
+            }
+            slots[idx] = Some(i);
+        }
+        let n_pos = args.iter().filter(|a| a.is_none()).count();
+        let mut k = 0;
+        for (i, a) in args.iter().enumerate() {
+            if a.is_some() {
+                continue;
+            }
+            if k >= params.len() {
+                return Err((
+                    "E5315",
+                    format!(
+                        "too many positional arguments in `{fname}` (max {}, got {n_pos})",
+                        params.len()
+                    ),
+                ));
+            }
+            if slots[k].is_some() {
+                return Err((
+                    "E5312",
+                    format!("duplicate argument `{}` in `{fname}`", params[k]),
+                ));
+            }
+            slots[k] = Some(i);
+            k += 1;
+        }
+        Ok(slots)
+    }
+
     fn call_user_fn(&mut self, func: &UserFn, args: &[EvalArg], span: Span) -> Result<Value, ()> {
+        let arg_names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();
+        let param_names: Vec<&str> = func.params.iter().map(|p| p.name.name.as_str()).collect();
+        let slots = match Self::bind_user_args(&func.name, &param_names, &arg_names) {
+            Ok(s) => s,
+            Err((code, msg)) => {
+                self.err(code, msg, span);
+                return Err(());
+            }
+        };
         let mut local_scope = HashMap::with_capacity(func.params.len());
         for (i, param) in func.params.iter().enumerate() {
-            let bound = if let Some(named) = args
-                .iter()
-                .find(|a| a.name.as_deref() == Some(param.name.name.as_str()))
-            {
-                named.value.clone()
-            } else if let Some(pos_arg) = args.get(i).filter(|a| a.name.is_none()) {
-                pos_arg.value.clone()
+            let bound = if let Some(ai) = slots[i] {
+                args[ai].value.clone()
             } else if let Some(def_expr) = &param.default {
                 self.eval_expr(def_expr)?
             } else {
                 self.err(
-                    "E4030",
+                    "E5313",
                     format!(
                         "missing required argument `{}` in `{}`",
                         param.name.name, func.name

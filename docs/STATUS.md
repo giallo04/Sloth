@@ -100,7 +100,7 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy
 
 ## Debito aperto
 
-- **Funzioni `fn` dell'utente (`call_user_fn`, `forma-eval/src/lib.rs:1268`) non usano il registro:** posizionali per indice assoluto (`args.get(i)`), nomi sconosciuti e argomenti in eccesso ignorati in silenzio, mancante = `E4030`, default valutati nell'ambito del chiamante. Proposta: stesso `bind_positions` (`E5311`, `E5312`, `E5313`, `E5315`). Documentato in `language.md`.
+- **Funzioni `fn` dell'utente:** ora allineate ai builtin (`bind_user_args` in `forma-eval/src/lib.rs`: `E5311`, `E5312`, `E5313`, `E5315`; test `m36_user_fn_*`). Resta che i default sono valutati nell'ambito del chiamante e che `bind_user_args` duplica la logica di `bind_positions` (unificare quando il registro supporterà firme non statiche).
 - **Typeck e posizionali:** `check_call` usa `arg_tys.first()` anche per `extrude`/`revolve` e per i tipi di ritorno di `move`/`rotate`/`trim`...: con un nominato per primo legge l'argomento sbagliato. Va risolto con il typeck guidato dal registro (M-36 punto 4).
 - **`E4050` ormai irraggiungibile:** tolto dal typeck (13c); resta in `shape2_fns.rs:23` e nel catalogo `i18n.rs:380`. Rimuovere dopo un test che lo conferma. `ONE_OF` per `circle`/`ngon` non ancora verificato (il test `m36_*` copre `cylinder`).
 - **DFAM:** `P0004` (e `P0002`) emessi molte volte con valori vicini (0,65-0,68 mm) nella stessa build di `arduino_lid`/`Lid`: deduplicare in `forma-core/dfam.rs` per (codice, parte, intervallo).

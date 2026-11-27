@@ -875,3 +875,31 @@ fn m36_positional_after_named_binds_by_order() {
     );
     assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
 }
+
+// ---- M-36: funzioni utente allineate al registro ----
+
+#[test]
+fn m36_user_fn_binding_errors() {
+    let pre = "forma 1.2;\nfn f(a: Length) -> Length { a }\n";
+    let cases = [
+        ("f(b: 1mm)", "E5311"),
+        ("f(1mm, a: 2mm)", "E5312"),
+        ("f(1mm, 2mm)", "E5315"),
+        ("f()", "E5313"),
+    ];
+    for (call, code) in cases {
+        let src = format!("{pre}part P() {{ let x = {call}; box([x, x, x]) }}\n");
+        let codes = m36_codes("m36_user.forma", &src);
+        assert!(codes.iter().any(|c| c.contains(code)), "{call}: {codes:?}");
+    }
+}
+
+#[test]
+fn m36_user_fn_positional_after_named_binds_by_order() {
+    let out = build_source(
+        "m36_user_order.forma",
+        "forma 1.2;\nfn g(a: Length, x: Length) -> Length { a }\npart P() { let y = g(x: 1mm, 20mm); assert y == 20mm, \"a\"; box([y, y, y]) }\n",
+        &BuildOptions::default(),
+    );
+    assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
+}

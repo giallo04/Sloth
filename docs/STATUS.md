@@ -76,7 +76,6 @@ Fatto:
 - Test di coerenza: `names_read.rs` (ogni nome dichiarato e' letto dall'evaluator), `param_effects.rs` (ogni parametro opzionale cambia il risultato; un nuovo parametro va aggiunto a `CASES`), `m36_registry_examples_compile` (ogni esempio del registro compila), `sync_test.rs` (registro = resolver). Test `m36_*` in `p0_pipeline.rs` e `m36_kinds.rs`.
 
 Da fare:
-1. `BuiltinError { code, message, help, data }` al posto di `Err(String)`: un codice per causa e `help` per ogni errore (oggi ~40 errori restano `E5310`). Serve al ciclo di correzione automatica degli LLM (M-37 punto 7).
 2. Typeck guidato dal registro per il resto del `match fn_name`: `norm`, `distance`, `dot`, `abs/min/max/clamp/lerp/round_to`, `range/linspace`, `union/hull/intersection`, `vec2/vec3`, `offset`. `Sig.ret` non basta (`Kind::Solid` non distingue body da void, molti ritorni `Any`). Il typeck non usa ancora `check_value` per gli enumerati.
 3. Usare `BBox/Volume/Area/Mass` anche come parametri; `hull` come `ShapeList` se accetta solo solidi; `sign` e' `Int` nel typeck; `polar_pattern.axis` e' `Any`.
 4. Potare i `unwrap_or`/`opt_f64` ridondanti per i parametri non `Any`.
@@ -157,7 +156,7 @@ Da fare: eseguire il job `manifold` su GitHub; rivedere `rust-version = "1.85"`;
 ## Prossimi sprint
 
 - Sprint 8 (in corso): `control_box_kit` (`P0004` sul Lid); M-27 residuo; hardening CI e M-02; M-16 -> M-19 (MCP); M-21 (severita', fixture).
-- Sprint 9: M-36 (errori strutturati, typeck da registro), bozza M-37 con guida breve e primo cookbook.
+- Sprint 9: M-36 (typeck da registro), bozza M-37 con guida breve e primo cookbook; spike M-30a anticipato (decide M-30/M-32/M-33/M-35).
 - Sprint 10: M-29 (vaso con maniglia, percorsi chiusi), `forma-spatial`, spike M-30a.
 - Sprint 11: M-30 completo (se lo spike passa) con `blend`, `lattice`, `displace`; M-31.
 - Sprint 12: M-33, M-32, M-34.

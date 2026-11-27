@@ -434,6 +434,22 @@ pub fn eval_bbox(ctx: &mut EvalContext<'_>, node: NodeId) -> Result<BBoxVal, Str
     })
 }
 
+/// Modalita' ombra (M-36 fase 9): con `FORMA_BIND_SHADOW` impostata, confronta ogni
+/// chiamata riuscita con la firma del registro e stampa su stderr le discrepanze.
+/// Non cambia il comportamento.
+fn shadow_bind(name: &str, args: &[EvalArg]) {
+    if std::env::var_os("FORMA_BIND_SHADOW").is_none() {
+        return;
+    }
+    let Some(sig) = forma_builtins::find(name) else {
+        return;
+    };
+    let names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();
+    if let Err(e) = forma_builtins::bind_positions(sig, &names) {
+        eprintln!("[bind-shadow] {name}: {e}");
+    }
+}
+
 pub fn call_builtin(
     name: &str,
     args: &[EvalArg],
@@ -455,6 +471,7 @@ pub fn call_builtin(
     });
     let value = result?;
     check_named_args(name, args, &queried)?;
+    shadow_bind(name, args);
     Ok(value)
 }
 

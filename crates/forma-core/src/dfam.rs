@@ -92,7 +92,51 @@ pub fn params_for(printer: &str, material: &str, nozzle: f64) -> DfamParams {
 
 /// Converte i rilievi di una `part` in diagnostici, applicando gli override `[dfam]`.
 /// Le regole impostate a `off` vengono scartate.
+/// Converte i rilievi in diagnostici, fondendo quelli con lo stesso codice nella stessa
+/// parte (regioni simili ripetute): un solo diagnostico con `count`, area totale nel
+/// messaggio ed elenco `regions` in `data`. Un gruppo di uno resta invariato.
 pub fn findings_to_diagnostics(
+    sf: &SourceFile,
+    part: &str,
+    findings: &[Finding],
+    cfg: &DfamConfig,
+) -> Vec<Diagnostic> {
+    let raw = findings_to_diagnostics_raw(sf, part, findings, cfg);
+    let mut groups: Vec<(String, Vec<Diagnostic>)> = Vec::new();
+    for d in raw {
+        let key = d.code.to_string();
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, v)) => v.push(d),
+            None => groups.push((key, vec![d])),
+        }
+    }
+    let mut out = Vec::new();
+    for (_, mut v) in groups {
+        if v.len() == 1 {
+            out.push(v.remove(0));
+            continue;
+        }
+        let n = v.len();
+        let total: f64 = v
+            .iter()
+            .filter_map(|d| d.data["region"]["area_mm2"].as_f64())
+            .sum();
+        let regions: Vec<_> = v.iter().map(|d| d.data["region"].clone()).collect();
+        let mut first = v.remove(0);
+        first.message = format!(
+            "{} (and {} more similar regions, {:.1} mm\u{b2} in total)",
+            first.message,
+            n - 1,
+            total
+        );
+        first.data["count"] = json!(n);
+        first.data["regions"] = json!(regions);
+        out.push(first);
+    }
+    out
+}
+
+fn findings_to_diagnostics_raw(
     sf: &SourceFile,
     part: &str,
     findings: &[Finding],

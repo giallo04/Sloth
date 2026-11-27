@@ -102,8 +102,8 @@ Ultimo aggiornamento: **27/11/2026**, fino a M-36 fase 13c. Gate (`fmt`, `clippy
 
 - **Funzioni `fn` dell'utente:** ora allineate ai builtin (`bind_user_args` in `forma-eval/src/lib.rs`: `E5311`, `E5312`, `E5313`, `E5315`; test `m36_user_fn_*`). Resta che i default sono valutati nell'ambito del chiamante e che `bind_user_args` duplica la logica di `bind_positions` (unificare quando il registro supporterà firme non statiche).
 - **Typeck e posizionali:** `check_call` usa `arg_tys.first()` anche per `extrude`/`revolve` e per i tipi di ritorno di `move`/`rotate`/`trim`...: con un nominato per primo legge l'argomento sbagliato. Va risolto con il typeck guidato dal registro (M-36 punto 4).
-- **`E4050` ormai irraggiungibile:** tolto dal typeck (13c); resta in `shape2_fns.rs:23` e nel catalogo `i18n.rs:380`. Rimuovere dopo un test che lo conferma. `ONE_OF` per `circle`/`ngon` non ancora verificato (il test `m36_*` copre `cylinder`).
-- **DFAM:** `P0004` (e `P0002`) emessi molte volte con valori vicini (0,65-0,68 mm) nella stessa build di `arduino_lid`/`Lid`: deduplicare in `forma-core/dfam.rs` per (codice, parte, intervallo).
+- **`E4050`:** rimosso (b69b3bb). `d`/`r` insieme o assenti = `E5313` via `ONE_OF` (cylinder, sphere, capsule, circle, ngon). Il test `m36_*` copre solo `cylinder`.
+- **DFAM:** i rilievi con lo stesso codice nella stessa parte sono fusi in un diagnostico (`count`, `regions` in `data`, area totale nel messaggio) in `findings_to_diagnostics`. Resta che tutti i diagnostici DFAM puntano a `1:1` (`sf.span(0, 0)`): servirebbe la posizione sorgente della parte; il messaggio non dice dove sta la regione.
 - **Registro vs runtime sui tipi:** `sin/cos/tan` dichiarano `a: Angle` nel registro ma il typeck restituisce `Num` e la guida dice «numero grezzo»; `sign` è `Int` nel typeck. Verificare con un test e allineare.
 - **Guida:** `use std::<modulo>::*;` serve solo per `std::fasteners` (`fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`) e `std::enclosure` (`box_with_lid`); senza, `E3002` su un nome esistente (aggiunto alla guida). Non verificato `use std::fasteners::screw_hole;` senza `*`.
 

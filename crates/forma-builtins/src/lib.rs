@@ -104,12 +104,24 @@ pub fn find(name: &str) -> Option<&'static Sig> {
 
 use Kind::{Angle, Any, Bool, Frame, Int, Length, List, Num, Record, Shape2, Solid, Str, Vec3};
 
+use Kind::Vec2;
+
 pub static REGISTRY: &[Sig] = &[
     // std::core
-    s("abs", "std::core"),
+    m("abs", "std::core", Any, &[Param::req("x", Any, 0)]),
     m("sign", "std::core", Int, &[Param::req("x", Any, 0)]),
-    s("min", "std::core"),
-    s("max", "std::core"),
+    m(
+        "min",
+        "std::core",
+        Any,
+        &[Param::req("a", Any, 0), Param::req("b", Any, 1)],
+    ),
+    m(
+        "max",
+        "std::core",
+        Any,
+        &[Param::req("a", Any, 0), Param::req("b", Any, 1)],
+    ),
     m(
         "clamp",
         "std::core",
@@ -120,8 +132,13 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("hi", Any, 2),
         ],
     ),
-    s("sqrt", "std::core"),
-    s("pow", "std::core"),
+    m("sqrt", "std::core", Any, &[Param::req("x", Any, 0)]),
+    m(
+        "pow",
+        "std::core",
+        Any,
+        &[Param::req("x", Any, 0), Param::req("n", Int, 1)],
+    ),
     m("sin", "std::core", Num, &[Param::req("a", Angle, 0)]),
     m("cos", "std::core", Num, &[Param::req("a", Angle, 0)]),
     m("tan", "std::core", Num, &[Param::req("a", Angle, 0)]),
@@ -134,9 +151,9 @@ pub static REGISTRY: &[Sig] = &[
         Angle,
         &[Param::req("y", Any, 0), Param::req("x", Any, 1)],
     ),
-    s("floor", "std::core"),
-    s("ceil", "std::core"),
-    s("round", "std::core"),
+    m("floor", "std::core", Int, &[Param::req("x", Any, 0)]),
+    m("ceil", "std::core", Int, &[Param::req("x", Any, 0)]),
+    m("round", "std::core", Int, &[Param::req("x", Any, 0)]),
     m(
         "round_to",
         "std::core",
@@ -173,7 +190,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("count", Int, 2),
         ],
     ),
-    s("len", "std::core"),
+    m("len", "std::core", Int, &[Param::req("x", Any, 0)]),
     m("sum", "std::core", Any, &[Param::req("l", List, 0)]),
     m("reverse", "std::core", List, &[Param::req("l", List, 0)]),
     m(
@@ -192,9 +209,23 @@ pub static REGISTRY: &[Sig] = &[
         Num,
         &[Param::req("seed", Int, 0), Param::req("index", Int, 1)],
     ),
-    s("str", "std::core"),
-    s("vec2", "std::core"),
-    s("vec3", "std::core"),
+    m("str", "std::core", Str, &[Param::req("x", Any, 0)]),
+    m(
+        "vec2",
+        "std::core",
+        Vec2,
+        &[Param::req("x", Any, 0), Param::req("y", Any, 1)],
+    ),
+    m(
+        "vec3",
+        "std::core",
+        Vec3,
+        &[
+            Param::req("x", Any, 0),
+            Param::req("y", Any, 1),
+            Param::req("z", Any, 2),
+        ],
+    ),
     m(
         "dot",
         "std::core",
@@ -775,6 +806,6 @@ mod tests {
     #[test]
     fn migrated_count_does_not_shrink() {
         let n = REGISTRY.iter().filter(|s| s.params.is_some()).count();
-        assert!(n >= 70, "firme migrate: {n}");
+        assert!(n >= 82, "firme migrate: {n}");
     }
 }

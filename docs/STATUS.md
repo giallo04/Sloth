@@ -141,7 +141,12 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 - Il fix dell'header mancante inserisce `forma 1.2;` (parser.rs).
 - Verificato: `--limit k=v` esiste e `LimitsConfig` ha `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`: i `help` di E9001-E9004 sono corretti. Non verificato: la sezione `[limits]` di forma.toml.
 - Test: `sprint8_p10_grid_pattern_align_is_validated`, `sprint8_p10_trim_normal_respects_keep`.
-## Esempi
+## Lavori del 27/11/2026 (M-37, language.md v1.6)
+
+- `docs/language.md` aggiornata: E5311/E5312 (argomenti sconosciuti e duplicati), E5313/E5314, dimensioni nei vettori (`dot`, `norm`, `distance`, `vec2`/`vec3`, `Vec * Qty`), letterale `[1mm, 2deg]` -> E4001, `grid_pattern.align`, `trim` con `keep`, header `forma 1.2;`, help del catalogo nel JSON, E9900/E9901, `control_box_kit` solo con `--kernel manifold`.
+- Test `m37_language_md_complete_forma_blocks_compile`: compila i blocchi ```forma che iniziano con `forma `; i frammenti sono saltati. Chiude il vincolo CI di M-37 per i blocchi completi.
+- Ancora da fare nella guida: rilettura delle firme matematiche/liste e di `call_user_fn`; frammenti (`assembly`/`plate`) non compilati.
+- Debito M-36: l'uguaglianza fra record nel typeck e' esatta (nomi e tipi dei campi) e il messaggio E4010 stampa solo "expected Record, found Record": Display di Ty::Record deve elencare i campi. Il blocco della sezione 1 di language.md dichiarava un record con due campi mentre box_with_lid ne restituisce tre.## Esempi
 
 - `examples/arduino_enclosure.forma`: milestone M2, test `milestone_m2_arduino_enclosure_builds_base_and_lid` verde; `check` exit 0.
 - `examples/control_box_kit.forma` (26/11): kit centralina (scatola con coperchio, manopola, pignone; usa Shape2, misure, `assembly`, `plate`). `check` exit 0. **Causa dell'exit 1 chiarita:** con `--kernel fallback` `build` dà due `E9900` veri (non chiusa) su `Base` e `Pinion` (numeri nella tabella «Verifiche»); con `--kernel manifold` exit 0, nessun `E9900` né `W9900`. Conclusione: limite del BSP `fallback` su mesh dense, non difetto del sorgente né del controllo di orientamento. **L'esempio è affidabile solo con `--kernel manifold`** (decidere se documentarlo o farlo scegliere dall'esempio/`forma.toml`).

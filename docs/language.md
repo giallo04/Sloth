@@ -1,7 +1,7 @@
-# Forma: guida rapida (bozza v1.5)
+# Forma: guida rapida (bozza v1.6)
 
 > **Fonte:** solo codice e test attuali (AST, token, parser, evaluator, `forma-units`, diagnostici, CLI, esempi `arduino_enclosure.forma` e `control_box_kit.forma`). Il README e la spec precedente non sono usati.
-> Le forme non confermate sono in fondo («Da verificare»). `control_box_kit.forma` è ancora in verifica (esce con codice 1): ne uso la **sintassi**, non la garanzia che compili.
+> Le forme non confermate sono in fondo. `control_box_kit.forma` compila senza errori solo con `--kernel manifold`: con `--kernel fallback` il BSP lascia spigoli aperti su mesh dense (`FRM-E9900`). Aggiornato al 27/11/2026 (sprint 8).
 > Novità rispetto alla v1.4: tutti gli operatori (`%`, confronti, unari), `drill` completo (profondità di default = passante), ordine delle rotazioni, `target`, campi di `Frame`/`Vec2`/`Vec3`. Non ci sono più punti aperti sui builtin; i limiti residui sono in fondo.
 
 ## 1. Forma di un file
@@ -20,7 +20,7 @@ param wall: Length = 2.4mm in 1.6mm..=4mm step 0.2mm;   // intervallo e passo op
 const board = [70mm, 50mm];                             // il tipo si può omettere
 const outer = [board.x + 2 * wall, board.y + 2 * wall]; // .x .y .z sulle liste
 
-fn shell() -> { base: Solid, lid: Solid } {             // `-> Tipo` è obbligatorio; può essere un record
+fn shell() -> { base: Solid, lid: Solid, lid_closed: Solid } {             // `-> Tipo` è obbligatorio; può essere un record
     box_with_lid(inner: [60mm, 40mm, 20mm], wall: wall)
 }
 
@@ -41,7 +41,7 @@ Regole del parser (confermate):
 
 ### Versione
 
-La riga `forma MAJOR.MINOR;` è obbligatoria (senza: `FRM-E2001`, con suggerimento e fix automatico che inserisce `forma 1.0;`). Il compilatore supporta la versione `1.2`: è accettato `MAJOR = 1` con `MINOR` da 0 a 2 (`1.0`, `1.1`, `1.2`). `1.3` o `2.0` danno `FRM-E2001` «incompatible pragma version» (senza `help`). Negli esempi si usa `forma 1.2;`.
+La riga `forma MAJOR.MINOR;` è obbligatoria (senza: `FRM-E2001`, con suggerimento e fix automatico che inserisce `forma 1.2;`). Il compilatore supporta la versione `1.2`: è accettato `MAJOR = 1` con `MINOR` da 0 a 2 (`1.0`, `1.1`, `1.2`). `1.3` o `2.0` danno `FRM-E2001` «incompatible pragma version» (senza `help`). Negli esempi si usa `forma 1.2;`.
 
 ## 2. Lessico
 
@@ -106,14 +106,14 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 - **`for` su `Vec2`/`Vec3`:** gli elementi arrivano **sempre come `Length`**, anche se il vettore contiene numeri puri.
 - Operatori (letti in evaluator e type checker).
   - `+`: numeri e quantità **della stessa dimensione** (`Int` e `Num` si mescolano), concatenazione di `Str`, unione di `Shape2`, `Vec2`/`Vec3` componente per componente, concatenazione di liste. `-`: come `+` senza stringhe e liste, più la differenza fra `Shape2`.
-  - `*` e `/`: numeri e quantità (la dimensione risultante è il prodotto o il quoziente: `Length * Length` è `Area`, `Length / Length` è `Num`) e **`Vec3` per scalare**. Divisione o resto per zero → `FRM-E5102`.
+  - `*` e `/`: numeri e quantità (la dimensione risultante è il prodotto o il quoziente: `Length * Length` è `Area`, `Length / Length` è `Num`) e **`Vec2`/`Vec3` per scalare o per grandezza** (la dimensione del vettore si combina: `Vec3<Length> * Length` e' `Vec3<Area>`). Divisione o resto per zero → `FRM-E5102`.
   - `%`: solo numeri e quantità, con operandi **dello stesso tipo** (altrimenti `FRM-E4001`).
   - `==`, `!=`: confronto fra `Bool`, fra `Str` e fra grandezze (tolleranza relativa 1e-9, a runtime la dimensione non conta); fra altri tipi (solidi, liste, …) il risultato è «falso» senza errore. Il type checker però segnala `FRM-E4001` se i tipi differiscono (`Int` e `Num` esclusi).
   - `<`, `<=`, `>`, `>=`: solo grandezze, stesso tipo su entrambi i lati.
   - `&&`, `||`: richiedono `Bool` (`FRM-E4010`) e valutano a corto circuito.
   - Unari: `-` su `Int`, `Num`, quantità, `Vec2`, `Vec3` (altro → `FRM-E4010`); `!` solo su `Bool`.
   - Operandi incompatibili → `FRM-E4001`; esponente di dimensione fuori intervallo → `FRM-E4003`; un intervallo `a..b` richiede estremi `Int`.
-  - **Attenzione:** il type checker accetta `Vec2 * Num` e `Vec2 / Num`, ma a runtime solo `Vec3` supporta moltiplicazione e divisione per scalare: con un `Vec2` si ottiene `FRM-E4001`.
+  - `Vec2` e `Vec3` supportano moltiplicazione e divisione per scalare o per grandezza, sia nel type checker sia a runtime. Il letterale `[a, b]` con grandezze di dimensioni diverse (`[1mm, 2deg]`) dà `FRM-E4001`; `Int`/`Num` (per esempio lo zero nudo) si mescolano con le grandezze.
 
 ## 6. Ruoli `body` e `void`
 
@@ -122,16 +122,16 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 ## 7. Funzioni di libreria
 
 > **Attenzione, confermato dal codice:**
-> 1. Un argomento **con nome sconosciuto non dà errore: viene ignorato in silenzio** (i builtin leggono solo i nomi che si aspettano). Esempi: `box_with_lid(corner_r: 4mm)` non fa nulla; `screw_hole(…, kind: "countersunk")` non fa nulla (il nome giusto è `head`). Anche gli argomenti posizionali in eccesso e i duplicati non danno errore (vince il primo).
+> 1. Un argomento **con nome sconosciuto** o **duplicato** dà errore: `FRM-E5311` (con suggerimento «did you mean») e `FRM-E5312`. Il controllo si basa sui nomi che il builtin ha effettivamente letto. Restano **non rilevati** gli argomenti posizionali in eccesso.
 > 2. Molti parametri **opzionali con tipo sbagliato tornano al default senza errore** (si legge il valore e, se non ha il tipo atteso, si usa il default). Esempio: un `lip_h` non numerico in `box_with_lid` vale 3 mm. Eccezione: `fit` (vedi sotto) dà errore se non è testo o lunghezza.
 > 3. Un argomento posizionale vale solo alla posizione prevista e solo se non ha nome; la posizione conta nella lista completa degli argomenti, quindi mescolare nominati e posizionali può lasciare scoperti i posizionali successivi. In caso di dubbio **usare sempre i nomi**.
-> 4. Gli errori dei builtin sono stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E4050`, `E5110`, `E5310`) quello è il codice del diagnostico; **se non inizia con un codice, il diagnostico esce comunque come `FRM-E5310`**, qualunque sia la causa (argomento mancante, tipo sbagliato, valore fuori intervallo). Con i builtin si legge il messaggio, non il codice.
+> 4. Gli errori dei builtin sono stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E4050`, `E5110`, `E5310`) quello è il codice del diagnostico; senza codice: `FRM-E5313` se inizia con «missing» (argomento mancante), `FRM-E5314` per argomento non numerico o non valido, altrimenti `FRM-E5310`. I valori fuori intervallo restano `FRM-E5310`: leggere sempre il messaggio.
 >
 > Usare solo i nomi elencati qui sotto.
 
 ### Confermate da codice o da esempi che compilano
 
-**Matematica:** `abs sign min max clamp sqrt pow sin cos tan asin acos atan atan2 floor ceil round round_to lerp`, costanti `PI`, `TAU`. **Liste:** `range`, `linspace`, `len`, `sum`, `reverse`, `slice(lista, a, b)` (sottolista; indici fuori intervallo → `E5110`); **altro:** `str`, `rand(seed, indice)` (deterministico, in [0, 1)). **Vettori:** `vec2 vec3 dot cross norm normalize distance angle_between`. Nota: `dot`, `norm`, `distance` restituiscono `Num`, non una grandezza con unità (limite noto, M-27).
+**Matematica:** `abs sign min max clamp sqrt pow sin cos tan asin acos atan atan2 floor ceil round round_to lerp`, costanti `PI`, `TAU`. **Liste:** `range`, `linspace`, `len`, `sum`, `reverse`, `slice(lista, a, b)` (sottolista; indici fuori intervallo → `E5110`); **altro:** `str`, `rand(seed, indice)` (deterministico, in [0, 1)). **Vettori:** `vec2 vec3 dot cross norm normalize distance angle_between`. I vettori portano la dimensione fisica: `dot` dà il prodotto delle dimensioni (due `Vec3<Length>` → `Area`), `norm` e `distance` la dimensione del vettore (`Length`), `normalize` è adimensionale. `vec2`/`vec3` con soli numeri puri danno vettori adimensionali: dove serve una lunghezza servono le unità (`vec3(10mm, 20mm, 30mm)`; `vec3(1, 2, 3)` è un errore di tipo).
 
 **Solidi:** `box(size, align:)` con `size` = `Vec3` oppure `Length` (cubo); `cylinder(h, d)` con `d` o `r` (solo col nome `d2`/`r2` per il cono, altrimenti cilindro; `r2 = 0` dà un cono; `h > 0`, `r > 0`); `sphere(d)` o `sphere(r:)`; `torus(major_r, minor_r)` con `0 < minor_r < major_r`; `capsule(h, d)` con `h ≥ 2r`; `polyhedron(vertici, triangoli)`; `rounded_box(size, r:)`; `chamfer_box(size, c:)`. **Il secondo argomento posizionale di `cylinder` e `capsule` e il primo di `sphere` sono diametri: il raggio si passa solo col nome `r:`.** Passare insieme `d` e `r` è un errore. `cylinder`, `sphere`, `capsule` e `ellipse` accettano `segments:` (solo col nome, opzionale; di norma lo decide la tolleranza `sag`; minimo 3 per `cylinder`, 6 per `sphere`, 4 per `ellipse`). Dimensioni ≤ 0 → errore.
 
@@ -154,7 +154,7 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 - `rotate_about(s, angle, axis, pivot)`: `angle` e `axis` (`Vec3`) obbligatori, `pivot` opzionale (default origine).
 - `scale(s, by)`: su un solido `by` è `Num` o `Vec3`; su un profilo `Num`, `Vec2` o `Vec3` (si usano x e y); i fattori devono essere > 0 (per riflettere usare `mirror`).
 - `mirror(s, normal)`: su un solido `normal` è un `Vec3` (normale del piano di riflessione); su un profilo è un vettore oppure `"x"` / `"y"` (altro → `E5310`); normale nulla → errore.
-- `trim(s, plane, keep: "above"|"below")` con `plane: Frame` (tiene il lato verso cui punta lo z del frame con `"above"`, default). In alternativa `trim(s, normal: Vec3, offset:)`: si **rimuove** il lato verso cui punta la normale e si tiene l'altro (in questa forma `keep` non ha effetto). Esempio: `trim(box, normal: [0, 0, 1])` dimezza il box tenendo la metà inferiore.
+- `trim(s, plane, keep: "above"|"below")` con `plane: Frame` (con `"above"`, default, tiene il lato verso cui punta lo z del frame). In alternativa `trim(s, normal: Vec3, offset:)`: senza `keep` si **rimuove** il lato verso cui punta la normale e si tiene l'altro; con `keep: "above"` esplicito si tiene invece il lato della normale. Esempio: `trim(box, normal: [0, 0, 1])` tiene la metà inferiore.
 - `project(s, plane: Frame)`: ombra del solido come `Shape2` (default piano mondo).
 - `slice(s, z: quota)` oppure `slice(s, plane: Frame)`: sezione di un solido come `Shape2`; il secondo argomento può essere posizionale (quota o frame). Senza `z` né `plane` → `E4010`.
 
@@ -177,7 +177,7 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 - `standoff(h, d, hole_d, hole_depth, fit:)`: `d` è il diametro esterno; `hole_d` (default 0 = nessun foro) e `hole_depth` (default `h`) sono opzionali e, se non numerici, valgono il default
 - `rib(length, height, thickness, taper = 0mm)`: nervatura lungo X, base a `z = 0`, centrata in XY; `taper` accorcia ciascuna estremità in cima (`taper ≥ 0` e `< length / 2`)
 - `hollow(s, wall:, open: "none"|"top"|"bottom")`: scala rispetto al bounding box, la parete è corretta solo per forme prismatiche
-- `grid_pattern(s, nx:, ny:, dx:, dy:, align:)`: **default `"corner"`**; solo il valore `"center"` centra la griglia, qualunque altro valore equivale a `"corner"`
+- `grid_pattern(s, nx:, ny:, dx:, dy:, align:)`: default `"corner"`; `align` accetta solo `"corner"` e `"center"` (altro → `FRM-E4013`)
 - `linear_pattern(s, count, step)`: `count ≥ 1`, `step` è un `Vec3` obbligatorio; `polar_pattern(s, count, angle)`: `count ≥ 1`, `angle` opzionale (default giro completo)
 - `fastener("M3")` → record con `.d`, `.tap_d`, …
 - `box_with_lid(inner:, wall: 2.4mm, lid_t: =wall, lip_h: 3mm, screw: "M3", insert: false)` → record con `.base`, `.lid`, `.lid_closed` (`lid` è in posa di stampa, `lid_closed` è capovolto e chiuso sulla base). `inner` (`Vec3`) e `wall` sono posizionali; `lid_t`, `lip_h`, `screw`, `insert` solo col nome. **Gli unici nomi letti sono questi:** `corner_r`, `lip_height` e `fit` (usati in `control_box_kit.forma`) sono ignorati. Condizioni di validità: tutte le misure > 0; `inner.z > lip_h + 3.5mm`; `inner.x` e `inner.y` abbastanza grandi per le quattro torrette (più di `2 × (diametro foro + 3.2mm)`) e per il labbro; altrimenti errore.
@@ -206,6 +206,8 @@ Ogni errore ha un codice stabile `FRM-Exxxx` (`W` avvisi, `I` info). Con `--form
 
 Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "machine"` sono sicuri e li applica `forma check --fix`; quelli `suggestion` richiedono giudizio.
 
+Il campo `help` arriva dal catalogo dei codici anche nel JSON (`Diagnostic::new` lo riempie; i call site possono sovrascriverlo). `FRM-E9900` = mesh non chiusa (prova `--kernel manifold`); `FRM-E9901` = mesh chiusa ma con normali verso l'interno (oggi non raggiungibile da codice utente valido). I rilievi DFAM `FRM-P0001`-`P0010` portano un `help` proprio con i valori misurati.
+
 ## 9. Riga di comando
 
 `forma build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|manifold|fallback] [--jobs N] [--limit k=v] [--format text|json] [--lang it|en] [--deny-warnings]`
@@ -225,5 +227,5 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `FRM-E5201` | `assert` fallita | correggere il modello o la condizione |
 | `FRM-E9910` | funzione dichiarata ma non implementata | oggi solo `mesh` |
 | `FRM-E2001 expected …` su `assert`/`expect`/`inspect`/`fn` | manca `, "messaggio"` o `-> Tipo` | completare la sintassi (sezione 1) |
-| nessun errore, ma l'effetto manca | argomento con nome sconosciuto (ignorato), per esempio `kind:` invece di `head:` in `screw_hole` | usare i nomi della sezione 7 |
+| argomento con nome sbagliato | `kind:` invece di `head:` in `screw_hole` | `FRM-E5311` indica il nome sconosciuto e propone quello più vicino |
 | nessun errore, ma il valore è quello di default | argomento opzionale con tipo sbagliato | passare il tipo atteso (lunghezza con unità, testo tra virgolette) |

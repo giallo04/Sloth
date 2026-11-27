@@ -761,3 +761,46 @@ part P() {
     let out = build_source("trim_above.forma", above_src, &BuildOptions::default());
     assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
 }
+
+#[test]
+fn m37_language_md_complete_forma_blocks_compile() {
+    let md = include_str!("../../../docs/language.md");
+    let mut blocks: Vec<String> = Vec::new();
+    let mut cur: Option<String> = None;
+    for line in md.lines() {
+        if let Some(buf) = cur.as_mut() {
+            if line.trim_end() == "```" {
+                blocks.push(cur.take().unwrap());
+            } else {
+                buf.push_str(line);
+                buf.push('\n');
+            }
+        } else if line.trim_end() == "```forma" {
+            cur = Some(String::new());
+        }
+    }
+    // Compila solo i blocchi completi (iniziano con `forma `); i frammenti sono saltati.
+    let complete: Vec<&String> = blocks
+        .iter()
+        .filter(|b| b.trim_start().starts_with("forma "))
+        .collect();
+    assert!(
+        !complete.is_empty(),
+        "nessun blocco completo in docs/language.md"
+    );
+    let mut failures = Vec::new();
+    for (i, b) in complete.iter().enumerate() {
+        let out = check_source(&format!("language_block_{i}.forma"), b, false, false);
+        if out.exit_code != 0 {
+            let errs: Vec<String> = out
+                .report
+                .diagnostics
+                .iter()
+                .filter(|d| d.severity == Severity::Error)
+                .map(|d| format!("{}: {}", d.code, d.message))
+                .collect();
+            failures.push(format!("blocco {i}: {errs:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}

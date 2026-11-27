@@ -1,10 +1,10 @@
-//! M-30a (spike): campo SDF + marching tetrahedra deterministico.
+//! Campo SDF + marching tetrahedra deterministico (nato come spike M-30a).
 //!
-//! Isolato dal resto del kernel: serve a misurare determinismo, volume con segno e tempi
-//! prima di introdurre i nodi IR `F*`. Solo operazioni IEEE esatte (+, -, *, /, sqrt, abs,
-//! min, max): nessuna funzione trascendente.
+//! `IrOp::FToSolid` valuta il sottografo di campo `F*` e ne estrae la superficie `campo = 0`.
+//! Solo operazioni IEEE esatte (+, -, *, /, sqrt, abs, min, max): nessuna funzione trascendente.
 
-use crate::{KernelError, Mesh, Vec3};
+use crate::{Aabb, KernelError, Mesh, Vec3};
+use forma_ir::{IrArena, IrOp, NodeId};
 use std::collections::HashMap;
 
 /// Albero SDF minimo per lo spike.
@@ -155,6 +155,114 @@ impl Builder<'_> {
             _ => {}
         }
     }
+}
+
+/// Limite di celle quando il chiamante non ne impone uno (`LimitsConfig::max_cells`).
+pub const DEFAULT_MAX_CELLS: usize = 8_000_000;
+
+impl Sdf {
+    /// Costruisce l'albero SDF dal sottografo IR di un campo.
+    pub fn from_ir(arena: &IrArena, id: NodeId) -> Result<Sdf, KernelError> {
+        match &arena.get(id).op {
+            IrOp::FSphere { r } => {
+                if !(r.is_finite() && *r > 0.0) {
+                    return Err(KernelError::InvalidDimensions(
+                        "field sphere radius must be finite and > 0",
+                    ));
+                }
+                Ok(Sdf::Sphere { r: *r })
+            }
+            IrOp::FTranslate { child, offset } => {
+                if offset.iter().any(|o| !o.is_finite()) {
+                    return Err(KernelError::InvalidDimensions(
+                        "field translation must be finite",
+                    ));
+                }
+                Ok(Sdf::Translate {
+                    child: Box::new(Sdf::from_ir(arena, *child)?),
+                    by: *offset,
+                })
+            }
+            IrOp::FSmoothUnion { a, b, k } => {
+                if !(k.is_finite() && *k > 0.0) {
+                    return Err(KernelError::InvalidDimensions(
+                        "smooth union radius must be finite and > 0",
+                    ));
+                }
+                Ok(Sdf::SmoothUnion {
+                    a: Box::new(Sdf::from_ir(arena, *a)?),
+                    b: Box::new(Sdf::from_ir(arena, *b)?),
+                    k: *k,
+                })
+            }
+            _ => Err(KernelError::InvalidDimensions("node is not a field")),
+        }
+    }
+}
+
+/// Estensione conservativa della regione `campo < 0` (min, max).
+/// L'unione liscia sporge al piu' `k/4` dall'unione dei figli.
+fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]), KernelError> {
+    match &arena.get(id).op {
+        IrOp::FSphere { r } => Ok(([-*r; 3], [*r; 3])),
+        IrOp::FTranslate { child, offset } => {
+            let (lo, hi) = field_extent(arena, *child)?;
+            Ok((
+                std::array::from_fn(|i| lo[i] + offset[i]),
+                std::array::from_fn(|i| hi[i] + offset[i]),
+            ))
+        }
+        IrOp::FSmoothUnion { a, b, k } => {
+            let (la, ha) = field_extent(arena, *a)?;
+            let (lb, hb) = field_extent(arena, *b)?;
+            let m = *k * 0.25;
+            Ok((
+                std::array::from_fn(|i| la[i].min(lb[i]) - m),
+                std::array::from_fn(|i| ha[i].max(hb[i]) + m),
+            ))
+        }
+        _ => Err(KernelError::InvalidDimensions("node is not a field")),
+    }
+}
+
+/// Bbox analitico (conservativo) di un nodo `FToSolid`.
+pub fn solid_bounds(arena: &IrArena, id: NodeId) -> Result<Aabb, KernelError> {
+    let IrOp::FToSolid { field, .. } = &arena.get(id).op else {
+        return Err(KernelError::InvalidDimensions("node is not field_to_solid"));
+    };
+    Sdf::from_ir(arena, *field)?;
+    let (lo, hi) = field_extent(arena, *field)?;
+    Ok(Aabb {
+        min: Vec3::new(lo[0], lo[1], lo[2]),
+        max: Vec3::new(hi[0], hi[1], hi[2]),
+    })
+}
+
+/// Valuta un nodo `FToSolid`: griglia allineata a multipli di `cell`, con un margine di una cella
+/// (il campo deve essere positivo sul bordo).
+pub fn realize_field_solid(
+    arena: &IrArena,
+    id: NodeId,
+    max_cells: usize,
+) -> Result<Mesh, KernelError> {
+    let IrOp::FToSolid { field, cell } = &arena.get(id).op else {
+        return Err(KernelError::InvalidDimensions("node is not field_to_solid"));
+    };
+    let cell = *cell;
+    if !(cell.is_finite() && cell > 0.0) {
+        return Err(KernelError::InvalidDimensions(
+            "field cell must be finite and > 0",
+        ));
+    }
+    let sdf = Sdf::from_ir(arena, *field)?;
+    let (lo, hi) = field_extent(arena, *field)?;
+    let g = GridSpec {
+        min: std::array::from_fn(|i| (lo[i] / cell).floor() * cell - cell),
+        max: std::array::from_fn(|i| (hi[i] / cell).ceil() * cell + cell),
+        cell,
+        max_cells,
+    };
+    field_to_mesh(&sdf, &g)
 }
 
 /// Estrae la superficie `campo = 0` come mesh chiusa con normali uscenti.
@@ -349,7 +457,7 @@ mod tests {
     }
 
     /// Celle fini: informativo, stampa la validita' senza fallire.
-    /// `cargo test -p forma-kernel --release field_spike -- --ignored --nocapture`
+    /// `cargo test -p forma-kernel --release field:: -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn canonicalize_fine_cells_report() {
@@ -377,7 +485,7 @@ mod tests {
     }
 
     /// Misura dei tempi su griglia 200^3:
-    /// `cargo test -p forma-kernel --release field_spike -- --ignored --nocapture`
+    /// `cargo test -p forma-kernel --release field:: -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn timing_200_cubed() {
@@ -425,6 +533,78 @@ mod tests {
         println!(
             "dopo canonicalize: valido = {}",
             m.check_manifold().is_valid_solid()
+        );
+    }
+}
+
+#[cfg(test)]
+mod ir_tests {
+    use super::*;
+    use crate::bounds::analytic_bounds;
+    use crate::{FallbackMeshKernel, GeometryKernel};
+
+    fn blob_solid(arena: &mut IrArena, cell: f64) -> NodeId {
+        let s1 = arena.field_sphere(4.0).unwrap();
+        let s2 = arena.field_sphere(4.0).unwrap();
+        let s2 = arena.field_translate(s2, [5.0, 0.0, 0.0]).unwrap();
+        let u = arena.field_smooth_union(s1, s2, 3.0).unwrap();
+        arena.field_to_solid(u, cell).unwrap()
+    }
+
+    #[test]
+    fn field_to_solid_node_gives_valid_solid_with_expected_volume() {
+        let mut arena = IrArena::new();
+        let s = arena.field_sphere(4.0).unwrap();
+        let n = arena.field_to_solid(s, 0.25).unwrap();
+        let m = FallbackMeshKernel::new().evaluate(&arena, n).unwrap();
+        assert!(m.check_manifold().is_valid_solid());
+        let want = 4.0 / 3.0 * std::f64::consts::PI * 64.0;
+        assert!(
+            (m.signed_volume_mm3() - want).abs() / want < 0.03,
+            "{} vs {want}",
+            m.signed_volume_mm3()
+        );
+    }
+
+    #[test]
+    fn field_to_solid_is_deterministic_across_kernels() {
+        let mut arena = IrArena::new();
+        let n = blob_solid(&mut arena, 0.5);
+        let a = FallbackMeshKernel::new().evaluate(&arena, n).unwrap();
+        let b = FallbackMeshKernel::new().evaluate(&arena, n).unwrap();
+        assert_eq!(*a, *b);
+    }
+
+    #[test]
+    fn analytic_bounds_contain_the_mesh() {
+        let mut arena = IrArena::new();
+        let n = blob_solid(&mut arena, 0.5);
+        let m = FallbackMeshKernel::new().evaluate(&arena, n).unwrap();
+        let b = analytic_bounds(&arena, n).unwrap().expect("bounds");
+        let mb = m.aabb();
+        let tol = 0.01;
+        assert!(b.min.x <= mb.min.x + tol && b.max.x >= mb.max.x - tol);
+        assert!(b.min.y <= mb.min.y + tol && b.max.y >= mb.max.y - tol);
+        assert!(b.min.z <= mb.min.z + tol && b.max.z >= mb.max.z - tol);
+    }
+
+    #[test]
+    fn max_cells_is_enforced_for_ir_nodes() {
+        let mut arena = IrArena::new();
+        let n = blob_solid(&mut arena, 0.5);
+        assert_eq!(
+            realize_field_solid(&arena, n, 100).unwrap_err(),
+            KernelError::InvalidDimensions("field grid exceeds max_cells")
+        );
+    }
+
+    #[test]
+    fn bare_field_node_is_not_a_solid() {
+        let mut arena = IrArena::new();
+        let s = arena.field_sphere(1.0).unwrap();
+        assert_eq!(
+            FallbackMeshKernel::new().evaluate(&arena, s).unwrap_err(),
+            KernelError::UnsupportedOp("field")
         );
     }
 }

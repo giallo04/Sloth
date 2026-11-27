@@ -303,6 +303,20 @@ impl IrArena {
         Ok(self.intern(IrOp::FSmoothUnion { a, b, k }))
     }
 
+    /// Solido da un campo. Rifiuta `cell` non finita o non positiva e figli che non sono campi.
+    pub fn field_to_solid(&mut self, field: NodeId, cell: f64) -> Result<NodeId, &'static str> {
+        if !cell.is_finite() || cell <= 0.0 {
+            return Err("field cell must be finite and > 0");
+        }
+        if !matches!(
+            self.get(field).op,
+            IrOp::FSphere { .. } | IrOp::FTranslate { .. } | IrOp::FSmoothUnion { .. }
+        ) {
+            return Err("field_to_solid expects a field");
+        }
+        Ok(self.intern(IrOp::FToSolid { field, cell }))
+    }
+
     pub fn union(&mut self, children: Vec<NodeId>) -> NodeId {
         self.intern(IrOp::Union(children))
     }
@@ -497,5 +511,41 @@ mod field_ir_tests {
         let p = a.field_translate(s, [0.0, 0.0, 0.0]).unwrap();
         let n = a.field_translate(s, [-0.0, -0.0, -0.0]).unwrap();
         assert!(p == n);
+    }
+}
+
+#[cfg(test)]
+mod field_solid_ir_tests {
+    use super::*;
+
+    #[test]
+    fn cell_is_part_of_the_hash() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(2.0).unwrap();
+        let n1 = a.field_to_solid(s, 0.5).unwrap();
+        let n2 = a.field_to_solid(s, 0.25).unwrap();
+        assert!(a.get(n1).hash != a.get(n2).hash);
+        assert!(a.field_to_solid(s, 0.5).unwrap() == n1);
+    }
+
+    #[test]
+    fn rejects_bad_cell_and_non_field_child() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(2.0).unwrap();
+        for c in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(a.field_to_solid(s, c).is_err());
+        }
+        let b = a.box3(1.0, 1.0, 1.0, true);
+        assert!(a.field_to_solid(b, 0.5).is_err());
+    }
+
+    #[test]
+    fn child_is_visited() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(2.0).unwrap();
+        let n = a.field_to_solid(s, 0.5).unwrap();
+        let mut v = Vec::new();
+        a.get(n).op.for_each_child(|c| v.push(c));
+        assert!(v == vec![s]);
     }
 }

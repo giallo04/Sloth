@@ -2,7 +2,7 @@
 
 pub mod bounds;
 pub mod csg;
-pub mod field_spike;
+pub mod field;
 pub mod loft;
 pub mod measure;
 pub mod mesh;
@@ -348,6 +348,9 @@ impl FallbackMeshKernel {
                 smooth,
                 steps,
             } => loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?,
+            IrOp::FToSolid { .. } => {
+                field::realize_field_solid(arena, id, field::DEFAULT_MAX_CELLS)?
+            }
             other => {
                 return Err(unsupported_error(other));
             }

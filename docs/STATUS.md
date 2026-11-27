@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 27/11/2026 (M-30: nodi IR del campo). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 27/11/2026 (M-30: field_to_solid nel kernel). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -38,7 +38,7 @@ Ultimo aggiornamento: 27/11/2026 (M-30: nodi IR del campo). Gate verde: fmt, cli
 | M-27 | Dimensione fisica nei `Vec2/Vec3` | P1 | WIP: resta `Vec + Vec` con dimensioni diverse non controllato a runtime | M-05 |
 | M-28 | Curve e percorsi (`path`, `spline`, `arc`, `helix`, `offset_path`) | P1 | DONE | M-27, M-25, M-36 |
 | M-29 | `sweep`, `loft`, `pipe` | P1 | WIP: fatti tutti e tre; restano i percorsi chiusi per `sweep` | M-28 |
-| M-30 | Layer Field (SDF): nodi IR `F*`, `field_from_solid`, `field_to_solid`, `blend`, `lattice`, `displace`. Si parte dallo spike M-30a | P1 | WIP: fatti `max_cells` e nodi IR `FSphere`/`FTranslate`/`FSmoothUnion` con `Value::Field`, `Ty::Field`; restano `field_to_solid`, builtin, diagnostici | M-06, M-07, M-20, M-21, M-36, `forma-spatial` |
+| M-30 | Layer Field (SDF): nodi IR `F*`, `field_from_solid`, `field_to_solid`, `blend`, `lattice`, `displace`. Si parte dallo spike M-30a | P1 | WIP: fatti `max_cells`, nodi IR `FSphere`/`FTranslate`/`FSmoothUnion`/`FToSolid`, `Value::Field`, `Ty::Field` e `field_to_solid` nel kernel (`field.rs`; limite fisso a 8M celle finche' il builtin non propaga `max_cells`); restano builtin, diagnostici | M-06, M-07, M-20, M-21, M-36, `forma-spatial` |
 | M-31 | `refine`/`subdivide`, `smooth`, `simplify`, `remesh` (spike M-31a) | P2 | TODO | M-26, M-07 |
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` | P2 | TODO | M-30, M-31 |
 | M-33 | Kernel per `Offset`, `Shell`, `Fillet` 3D (oggi `UnsupportedOp`); `fillet`, `thicken`, `grow/shrink`; `offset` per tipo; `hollow(method: "offset")` | P1 | TODO | M-30 |
@@ -137,12 +137,12 @@ Rischi: determinismo cross-platform dei campi; esplosione di triangoli/celle; pr
 
 ## Spike M-30a (superato, 27/11)
 
-Modulo isolato `crates/forma-kernel/src/field_spike.rs`: albero SDF (`Sphere`, `Translate`, `SmoothUnion`) e marching tetrahedra su griglia Kuhn, solo operazioni IEEE esatte. Nessun nodo IR, nessun evaluator.
+Modulo isolato `crates/forma-kernel/src/field.rs`: albero SDF (`Sphere`, `Translate`, `SmoothUnion`) e marching tetrahedra su griglia Kuhn, solo operazioni IEEE esatte. Nessun nodo IR, nessun evaluator.
 
 Criteri di superamento:
 1. Mesh chiusa 2-manifold con volume con segno positivo (sfera entro 2% del valore analitico). Test: `sphere_has_signed_volume_and_is_valid_solid`, `smooth_union_is_valid_and_bigger_than_one_blob`.
 2. Determinismo: due esecuzioni identiche, anche dopo `canonicalize`. Test: `meshing_is_deterministic`.
-3. Tempi su 200^3 incluso `canonicalize`: `cargo test -p forma-kernel --release field_spike -- --ignored --nocapture`. Risultato: meshing 0.81 s, canonicalize 0.98 s, 743076 triangoli, volume 275540.6, mesh valida. Senza il clamp di `t` in [0.001, 0.999] la mesh risultava non valida dopo `canonicalize` (18 s). `stitch_t_junctions(5e-4)` da solo la rende non valida; `canonicalize` la ripristina (soglia 2e-4 + `repair_after_quantization`): fragile, da verificare con celle fini (test `canonicalize_keeps_field_mesh_valid_across_cells`, `canonicalize_fine_cells_report`).
+3. Tempi su 200^3 incluso `canonicalize`: `cargo test -p forma-kernel --release field:: -- --ignored --nocapture`. Risultato: meshing 0.81 s, canonicalize 0.98 s, 743076 triangoli, volume 275540.6, mesh valida. Senza il clamp di `t` in [0.001, 0.999] la mesh risultava non valida dopo `canonicalize` (18 s). `stitch_t_junctions(5e-4)` da solo la rende non valida; `canonicalize` la ripristina (soglia 2e-4 + `repair_after_quantization`): fragile, da verificare con celle fini (test `canonicalize_keeps_field_mesh_valid_across_cells`, `canonicalize_fine_cells_report`).
 4. `max_cells` rispettato (`max_cells_is_enforced`).
 
 Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_solid`, `max_cells` in `LimitsConfig`) e poi M-30, M-32, M-33, M-35.

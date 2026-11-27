@@ -410,6 +410,15 @@ impl ManifoldKernel {
                     )?
                 }
             }
+            IrOp::FToSolid { .. } => {
+                let mesh = forma_kernel::field::realize_field_solid(
+                    arena,
+                    id,
+                    forma_kernel::field::DEFAULT_MAX_CELLS,
+                )
+                .map_err(Fail::Kernel)?;
+                self.reimport(mesh)
+            }
             other => {
                 return Err(Fail::Kernel(unsupported_error(other)));
             }

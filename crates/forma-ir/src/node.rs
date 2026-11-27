@@ -149,6 +149,11 @@ pub enum IrOp {
         b: NodeId,
         k: f64,
     },
+    /// Solido estratto dalla superficie `campo = 0`; `cell` in mm e' la risoluzione gia' risolta.
+    FToSolid {
+        field: NodeId,
+        cell: f64,
+    },
     /// Offset 3D uniforme.
     Offset {
         child: NodeId,
@@ -243,6 +248,7 @@ impl IrOp {
                 f(*a);
                 f(*b);
             }
+            IrOp::FToSolid { field, .. } => f(*field),
         }
     }
 
@@ -286,6 +292,7 @@ impl IrOp {
                 *a = f(*a);
                 *b = f(*b);
             }
+            IrOp::FToSolid { field, .. } => *field = f(*field),
         }
     }
 
@@ -452,6 +459,12 @@ impl IrOp {
                 h.update_hash(&child_hash(*a));
                 h.update_hash(&child_hash(*b));
                 h.update_f64(*k);
+                h.finalize()
+            }
+            IrOp::FToSolid { field, cell } => {
+                let mut h = IrHasher::new("FToSolid");
+                h.update_hash(&child_hash(*field));
+                h.update_f64(*cell);
                 h.finalize()
             }
             IrOp::Shape2(region) => {

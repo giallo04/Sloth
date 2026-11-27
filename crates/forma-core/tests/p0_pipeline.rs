@@ -910,6 +910,15 @@ fn m36_loft_at_without_unit_is_e4012() {
     assert!(codes.iter().any(|c| c.contains("E4012")), "{codes:?}");
 }
 
+#[test]
+fn m36_loft_at_four_without_unit_is_e4012() {
+    let codes = m36_codes(
+        "m36_loft_at_bare4.forma",
+        "forma 1.2;\npart P() { loft([circle(d: 20mm), circle(d: 14mm), circle(d: 12mm), circle(d: 10mm)], at: [0, 5, 8, 10]) }\n",
+    );
+    assert!(codes.iter().any(|c| c.contains("E4012")), "{codes:?}");
+}
+
 // ---- M-36: funzioni utente allineate al registro ----
 
 #[test]

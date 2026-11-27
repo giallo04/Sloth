@@ -881,10 +881,12 @@ impl<'a> TypeChecker<'a> {
             }
             "move" | "rotate" | "rotate_about" | "scale" | "mirror" | "symmetric" | "to_frame"
             | "attach" | "trim" | "with_anchor" | "linear_pattern" | "grid_pattern"
-            | "polar_pattern" => arg_tys
-                .first()
-                .map(|(_, t, _)| t.clone())
-                .unwrap_or(Ty::Solid(SolidRole::Body)),
+            | "polar_pattern" => {
+                let param = if fn_name == "attach" { "child" } else { "s" };
+                bound_arg(&fn_name, &arg_tys, param)
+                    .map(|(_, t, _)| t.clone())
+                    .unwrap_or(Ty::Error)
+            }
             "union" | "hull" | "intersection" => {
                 if let Some((_, Ty::List(inner), _)) = arg_tys.first() {
                     (**inner).clone()

@@ -953,3 +953,29 @@ fn m36_typeck_reads_the_bound_argument_not_the_first() {
     );
     assert!(codes.iter().any(|c| c.contains("E4010")), "{codes:?}");
 }
+
+#[test]
+fn m36_typeck_transforms_return_the_bound_operand_type() {
+    let ok = [
+        "let a = move(by: [1mm, 0mm, 0mm], box([4mm, 4mm, 4mm])); a + box([2mm, 2mm, 2mm])",
+        "let a = rotate(by: [0deg, 0deg, 90deg], box([4mm, 4mm, 4mm])); a + box([2mm, 2mm, 2mm])",
+        "let a = scale(by: 2, box([4mm, 4mm, 4mm])); a + box([2mm, 2mm, 2mm])",
+        "let a = linear_pattern(step: [5mm, 0mm, 0mm], count: 2, box([2mm, 2mm, 2mm])); a + box([1mm, 1mm, 1mm])",
+        "let a = box([4mm, 4mm, 4mm]).move([1mm, 0mm, 0mm]); a + box([2mm, 2mm, 2mm])",
+    ];
+    for body in ok {
+        let out = build_source(
+            "m36_tc_xf.forma",
+            &format!("forma 1.2;\npart P() {{ {body} }}\n"),
+            &BuildOptions::default(),
+        );
+        let errs: Vec<_> = out
+            .diagnostic_report
+            .diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| format!("{}: {}", d.code, d.message))
+            .collect();
+        assert!(errs.is_empty(), "{body}: {errs:?}");
+    }
+}

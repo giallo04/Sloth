@@ -7,6 +7,10 @@
 /// Tipo di un parametro o di un valore di ritorno.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    BBox,
+    Volume,
+    Area,
+    Mass,
     Any,
     Bool,
     Int,
@@ -86,6 +90,38 @@ const fn m(name: &'static str, module: &'static str, ret: Kind, params: &'static
         ret,
         params: Some(params),
     }
+}
+
+/// Gruppi Â«esattamente uno diÂ»: il runtime rifiuta sia nessuno sia piu' di uno.
+/// Il parametro posizionale del gruppo (se c'e') e' il primo elencato.
+pub static ONE_OF: &[(&str, &[&str])] = &[
+    ("cylinder", &["d", "r"]),
+    ("sphere", &["d", "r"]),
+    ("capsule", &["d", "r"]),
+    ("circle", &["d", "r"]),
+    ("ngon", &["d", "r"]),
+];
+
+/// Overload oggi registrati con una sola firma `Any`: descrizione a parole,
+/// da sostituire con firme tipizzate quando il registro le supportera'.
+pub static OVERLOADS: &[(&str, &str)] = &[
+    ("union", "List<Solid> -> Solid | List<Shape2> -> Shape2"),
+    (
+        "intersection",
+        "List<Solid> -> Solid | List<Shape2> -> Shape2",
+    ),
+    ("move", "Solid: by Vec3 | Shape2: by Vec2 o Vec3 (x e y)"),
+    (
+        "rotate",
+        "Solid: by Vec3 di angoli | Shape2: by Angle o Vec3 (z)",
+    ),
+    ("area", "Solid -> Area | Shape2 -> Area"),
+    ("ellipse", "size Vec2 (dimensioni totali) | rx, ry (raggi)"),
+];
+
+/// Gruppo Â«uno diÂ» di una funzione, se esiste.
+pub fn one_of(name: &str) -> Option<&'static [&'static str]> {
+    ONE_OF.iter().find(|(n, _)| *n == name).map(|(_, g)| *g)
 }
 
 /// Cerca una firma per nome.
@@ -902,6 +938,25 @@ mod tests {
     fn find_works() {
         assert_eq!(find("rib").map(|s| s.module), Some("std::features"));
         assert!(find("nope").is_none());
+    }
+
+    #[test]
+    fn one_of_and_overloads_reference_real_entries() {
+        for (name, group) in ONE_OF {
+            let sig = find(name).unwrap_or_else(|| panic!("ONE_OF: `{name}` non registrato"));
+            let params = sig.params.expect("firma migrata");
+            for g in *group {
+                assert!(
+                    params.iter().any(|p| p.name == *g),
+                    "ONE_OF: `{name}` non ha il parametro `{g}`"
+                );
+            }
+        }
+        for (name, _) in OVERLOADS {
+            assert!(find(name).is_some(), "OVERLOADS: `{name}` non registrato");
+        }
+        assert_eq!(one_of("cylinder"), Some(&["d", "r"][..]));
+        assert_eq!(one_of("box"), None);
     }
 
     #[test]

@@ -1060,3 +1060,22 @@ fn m36_wrong_optional_types_are_rejected() {
         );
     }
 }
+
+#[test]
+fn m36_dimension_of_length_and_angle_is_checked() {
+    let cases = [
+        ("cylinder(h: 45deg, d: 4mm)", "E4010"),
+        (
+            "rotate_about(box([4mm, 4mm, 4mm]), 5mm, [0, 0, 1])",
+            "E4010",
+        ),
+        ("cylinder(h: 10, d: 4mm)", "E4012"),
+    ];
+    for (body, code) in cases {
+        let codes = m36_codes(
+            "m36_dim_bad.forma",
+            &format!("forma 1.2;\npart P() {{ {body} }}\n"),
+        );
+        assert!(codes.iter().any(|c| c.contains(code)), "{body}: {codes:?}");
+    }
+}

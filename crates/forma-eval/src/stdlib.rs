@@ -392,6 +392,29 @@ fn kind_accepts(kind: forma_builtins::Kind, v: &Value) -> bool {
     }
 }
 
+/// Dimensione di un argomento `Length`/`Angle`: zero nudo ammesso, numero nudo = E4012.
+fn dim_error(kind: forma_builtins::Kind, v: &Value) -> Option<String> {
+    use forma_builtins::Kind as K;
+    let (want, label) = match kind {
+        K::Length => (forma_units::Dim::LENGTH, "a length"),
+        K::Angle => (forma_units::Dim::ANGLE, "an angle"),
+        _ => return None,
+    };
+    match v {
+        Value::Int(0) => None,
+        Value::Num(n) if *n == 0.0 => None,
+        Value::Int(_) | Value::Num(_) => Some(format!(
+            "E4012: expected {label} with a unit, got a bare number"
+        )),
+        other => match other.as_dim() {
+            Some(d) if d != want => Some(format!(
+                "E4010: expected {label}, got a quantity of a different dimension"
+            )),
+            _ => None,
+        },
+    }
+}
+
 fn value_type_name(v: &Value) -> &'static str {
     match v {
         Value::Int(_) => "Int",
@@ -435,6 +458,11 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
                             p.kind,
                             value_type_name(&args[*ai].value)
                         ));
+                    }
+                    if let Some(Some(ai)) = slots.get(pi)
+                        && let Some(m) = dim_error(p.kind, &args[*ai].value)
+                    {
+                        return Err(format!("{m} (`{}` of `{name}`)", p.name));
                     }
                     if let Some(Some(ai)) = slots.get(pi)
                         && let Some(s) = args[*ai].value.as_str()

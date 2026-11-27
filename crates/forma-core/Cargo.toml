@@ -26,3 +26,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+forma-builtins.workspace = true

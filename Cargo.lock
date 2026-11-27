@@ -415,6 +415,7 @@ version = "1.2.0"
 name = "forma-cli"
 version = "1.2.0"
 dependencies = [
+ "forma-builtins",
  "forma-core",
  "forma-diag",
  "forma-export",
@@ -426,6 +427,7 @@ name = "forma-core"
 version = "1.2.0"
 dependencies = [
  "forma-analysis",
+ "forma-builtins",
  "forma-diag",
  "forma-eval",
  "forma-export",

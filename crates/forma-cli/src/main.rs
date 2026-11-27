@@ -21,6 +21,8 @@ USAGE:
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
+    forma builtins [--json]
+    forma docs [--topic <module>] [--format md|json]
     forma version
 
 ENV:
@@ -152,6 +154,8 @@ fn main() -> ExitCode {
         "check" => cmd_check(&args[1..], default_json),
         "fmt" => cmd_fmt(&args[1..]),
         "schema" => cmd_schema(&args[1..]),
+        "builtins" => cmd_builtins(&args[1..]),
+        "docs" => cmd_docs(&args[1..]),
         "version" | "--version" | "-V" => {
             println!(
                 "{COMPILER_NAME} {COMPILER_VERSION} (kernel: {})",
@@ -591,4 +595,78 @@ fn cmd_schema(args: &[String]) -> ExitCode {
     };
     println!("{s}");
     ExitCode::SUCCESS
+}
+
+fn cmd_builtins(args: &[String]) -> ExitCode {
+    for arg in args {
+        match arg.as_str() {
+            "--json" => {}
+            "-h" | "--help" => {
+                eprintln!("usage: forma builtins [--json]");
+                return ExitCode::SUCCESS;
+            }
+            other => {
+                eprintln!("unknown argument `{other}` (usage: forma builtins [--json])");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    match forma_builtins::docs::registry_json(None) {
+        Ok(s) => {
+            println!("{s}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn cmd_docs(args: &[String]) -> ExitCode {
+    let usage = "usage: forma docs [--topic <module>] [--format md|json]";
+    let mut topic: Option<String> = None;
+    let mut format = "md".to_string();
+    let mut i = 0;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        if let Some(v) = arg.strip_prefix("--topic=") {
+            topic = Some(v.to_string());
+        } else if let Some(v) = arg.strip_prefix("--format=") {
+            format = v.to_string();
+        } else if arg == "--topic" || arg == "--format" {
+            i += 1;
+            let Some(v) = args.get(i) else {
+                eprintln!("`{arg}` needs a value ({usage})");
+                return ExitCode::from(2);
+            };
+            if arg == "--topic" {
+                topic = Some(v.clone());
+            } else {
+                format = v.clone();
+            }
+        } else if arg == "-h" || arg == "--help" {
+            eprintln!("{usage}");
+            return ExitCode::SUCCESS;
+        } else {
+            eprintln!("unknown argument `{arg}` ({usage})");
+            return ExitCode::from(2);
+        }
+        i += 1;
+    }
+    let out = match format.as_str() {
+        "md" => forma_builtins::docs::registry_markdown(topic.as_deref()),
+        "json" => forma_builtins::docs::registry_json(topic.as_deref()),
+        other => Err(format!("unknown format `{other}` (expected `md` or `json`)")),
+    };
+    match out {
+        Ok(s) => {
+            println!("{s}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(2)
+        }
+    }
 }

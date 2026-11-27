@@ -4,6 +4,8 @@
 //! coincidano con le liste del resolver. Le firme (`params`) sono `None` finche' la funzione
 //! non e' stata migrata; vanno compilate solo dopo averle lette dal codice.
 
+pub mod docs;
+
 /// Tipo di un parametro o di un valore di ritorno.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

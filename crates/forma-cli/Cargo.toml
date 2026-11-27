@@ -13,6 +13,7 @@ path = "src/main.rs"
 forma-core.workspace = true
 forma-diag.workspace = true
 forma-export.workspace = true
+forma-builtins.workspace = true
 serde_json.workspace = true
 
 [lints]

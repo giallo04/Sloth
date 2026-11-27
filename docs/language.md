@@ -163,7 +163,7 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 3. **Posizionali:** si contano in ordine fra i soli posizionali, ignorando i nominati: `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. In caso di dubbio usare i nomi.
 4. **Errori durante l'esecuzione** (valori fuori intervallo, ecc.): stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) quello è il codice; senza codice: `FRM-E5313` se inizia con «missing», `FRM-E5314` per argomento non numerico o non valido, altrimenti `FRM-E5310`. **Leggere sempre il messaggio.**
 
-Usare solo i nomi elencati qui sotto.
+Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, generata dal registro: `forma docs [--topic core|shapes|ops|features|pattern|measure|tolerance|fasteners|enclosure]` oppure `forma builtins --json`.
 
 **Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
 

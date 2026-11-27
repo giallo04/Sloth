@@ -188,8 +188,12 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 ### Sulla sonda `probe_builtins.forma`
 La sonda controlla solo l'assenza di `FRM-E9910`, quindi i suoi nomi non provano nulla (per `slot` usa `length:`/`width:` mentre il codice legge `w` e `l`; per `rib` usa `base:`/`thick:` mentre il codice legge `length`, `height`, `thickness`).
 
+### Importazione
+
+`mesh(path, scale: 1, unit: "mm")` importa un solido chiuso da STL (binario o ASCII) o OBJ. `path` e' relativo alla cartella del file `.forma` e non puo' contenere `..` (`FRM-E5320`). `unit` e' `"mm"`, `"um"`, `"cm"`, `"m"` o `"inch"`; `scale` e' un numero > 0. Il formato e' riconosciuto dal contenuto (`FRM-E5321`). La mesh deve essere chiusa e con facce coerenti, altrimenti `FRM-E5322`; le normali capovolte vengono raddrizzate. Troppi triangoli: `FRM-E5323` (`--limit max_triangles=N`).
+
 ### Non implementate oggi
-`mesh` (`FRM-E9910`); `text`, `text2d`, `text_cut` non esistono (fuori scope: nome non definito).
+`text`, `text2d`, `text_cut` non esistono (fuori scope: nome non definito).
 
 ## 8. Diagnostici
 
@@ -225,7 +229,7 @@ Il campo `help` arriva dal catalogo dei codici anche nel JSON (`Diagnostic::new`
 | errore «incompatible pragma version» | versione con `MAJOR ≠ 1` o `MINOR > 2` | usare `forma 1.2;` |
 | `FRM-E1003` | stringa su più righe | chiuderla sulla stessa riga |
 | `FRM-E5201` | `assert` fallita | correggere il modello o la condizione |
-| `FRM-E9910` | funzione dichiarata ma non implementata | oggi solo `mesh` |
+| `FRM-E9910` | funzione dichiarata ma non implementata | oggi nessuna |
 | `FRM-E2001 expected …` su `assert`/`expect`/`inspect`/`fn` | manca `, "messaggio"` o `-> Tipo` | completare la sintassi (sezione 1) |
 | argomento con nome sbagliato | `kind:` invece di `head:` in `screw_hole` | `FRM-E5311` indica il nome sconosciuto e propone quello più vicino |
 | nessun errore, ma il valore è quello di default | argomento opzionale con tipo sbagliato | passare il tipo atteso (lunghezza con unità, testo tra virgolette) |

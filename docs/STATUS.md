@@ -14,7 +14,7 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 | M-05 | Type checker | P0 | DONE | Gemini (sprint 2) + sprint 7 | M-04 |
 | M-06 | IR, hash-consing | P0 | DONE | Gemini (sprint 2) | M-01 |
 | M-07 | Kernel Manifold, tassellazione | P0 | DONE | Gemini (sprint 2) | M-00, M-06 |
-| M-08 | Evaluator + stdlib base | P0 | DONE (restano `mesh` → M-26 da implementare; `text`, `text2d`, `text_cut` fuori scope, vedi M-12) | Gemini (sprint 2) + Claude (sprint 7) | M-05, M-06, M-07 |
+| M-08 | Evaluator + stdlib base | P0 | DONE (M-26 chiuso il 27/11; `text`, `text2d`, `text_cut` fuori scope, vedi M-12) | Gemini (sprint 2) + Claude (sprint 7) | M-05, M-06, M-07 |
 | M-09 | Profili, tolleranze | P1 | DONE | Gemini (sprint 2) | M-08 |
 | M-10 | Features, fasteners, enclosure | P1 | DONE | Gemini (sprint 2) | M-08, M-09 |
 | M-11 | Exporter STL + report | P0 | DONE | Gemini (sprint 2) | M-07, M-08 |
@@ -32,7 +32,7 @@ Ultima verifica reale: **26/11/2026** (audit dello STATUS contro repo e output d
 | M-23 | Valutazione LLM, benchmark: compile rate e pass@1 su compiti campione, con e senza docs; serve a iterare M-37 | P3 | TODO | — | M-19, M-20, M-22, M-35, M-37 |
 | M-24 | Hardening di release | P3 | TODO | — | tutti |
 | M-25 | Completamento runtime stdlib | P0 | DONE (sprint 7: Shape2, core, misure, rounded/chamfer, trim/capsule/polyhedron) | Claude + Gemini (sprint 6–7) | M-07, M-08 |
-| M-26 | `mesh`: import STL/OBJ come `Solid` | P2 | **TODO** (da implementare; oggi `E9910`) | — | M-08, M-07 |
+| M-26 | `mesh`: import STL/OBJ come `Solid` | P2 | **DONE** (27/11: STL binario/ASCII e OBJ, nodo `Polyhedron`, E5320-E5323) | — | M-08, M-07 |
 | M-27 | Dimensione fisica nei `Vec2/Vec3`, a runtime e nel typeck. **Fasi 1, 2a, 2b, 2c FATTE (26/11, gate verde):** `Value::Vec2([f64;2], Dim)` / `Vec3([f64;3], Dim)`; dimensione propagata in letterali, indice, `for`, campi `.x/.y/.z`, `Display`, `Vec * k`, `Vec / k`, `dot`, `norm`, `distance`, `normalize`, `vec2`, `vec3`; typeck allineato (vedi «Lavori del 26/11»). **Residui:** (a) controllo di coerenza delle dimensioni nel letterale `[a, b]` (`[1mm, 2deg]` → `E4001`); (b) errore a runtime per `Vec + Vec` con dimensioni diverse (rimandato finché non si vede l'effetto sugli esempi: `check` sugli esempi è pulito); (c) test propri nel typeck (`forma-typeck` ha 0 test); (d) `[a, b]` nel corpo di un `for` inferito `List<Length>` (M-05) | P1 | **WIP** (fasi 1–2c fatte; restano i residui a–d) | Claude | M-05 |
 | M-28 | Curve e percorsi: `Value::Path(NodeId)` + `Ty::Path2/Path3` (foglia IR come `Shape2`); builtin `path(points)`, `spline(points, closed)`, `arc`, `helix`, campionamento per lunghezza d'arco, tangente/normale, frame a minima rotazione, `offset_path` | P1 | TODO | — | M-27, M-25, M-36 |
 | M-29 | Sweep, loft, pipe: `sweep(Shape2, Path3, twist, scale)`, `loft([Shape2], …)`, `pipe(Path3, r)` a raggio variabile (`Extrude` copre già il caso rettilineo con `twist_rad`/`scale_top`) | P1 | TODO | — | M-28 |
@@ -371,3 +371,15 @@ M-33 (`Offset`/`Shell`/`Fillet`, `thicken`), M-32 (deformazioni), M-34 (DFAM org
 
 ### Sprint 13 — chiusura M3.5
 M-35 (esempi + determinismo cross-OS e fallback vs manifold), M-22 sulla stdlib completa, M-37 finale (bundle, `forma docs`, risorse MCP), baseline M-23, chiusura M3.5.
+
+## Lavori del 27/11/2026 (sprint 8: punto 2 e M-26)
+
+- **Testo rimosso** (`text`, `text2d`, `text_cut`): fuori da resolver, typeck e `sync_test`; ramo morto `slice(Solid)` di `core_fns.rs` eliminato. Test `text_builtins_are_not_declared`.
+- **M-26 `mesh(path, scale: 1, unit: "mm")` FATTO.** Nessun nuovo `IrOp`: il builtin legge il file e crea un `IrOp::Polyhedron` (validazione e raddrizzamento delle normali in `build_polyhedron_mesh`). L'hash IR dipende dalla geometria dopo unita' e scala, non dal percorso.
+  - `forma-eval/src/mesh_io.rs`: parser STL binario/ASCII e OBJ (formato riconosciuto dal contenuto), weld esatto con `-0.0` normalizzato, triangoli degeneri scartati, limite triangoli, `open_edge_count` (mesh non chiusa o orientata in modo incoerente).
+  - `forma-eval/src/mesh_fn.rs`: percorso relativo alla cartella del `.forma`; rifiuta percorsi assoluti, `..` e symlink che escono (`E5320`); unita' `mm|um|cm|m|inch`; file oltre 512 MiB rifiutato.
+  - `EvalOptions` e `EvalContext` hanno `base_dir` e `max_triangles` (`LimitsConfig::apply_to_eval` copia `max_triangles`); la cartella base e' il genitore di `file_name` in `build_source`.
+  - Diagnostici registrati con `help` en/it: `E5320` (file/percorso), `E5321` (formato), `E5322` (mesh non valida o non chiusa), `E5323` (troppo grande).
+  - `UNIMPLEMENTED` e' vuota; sonda `probe_has_no_unimplemented_builtins` abilitata. Test end-to-end in `forma-core/tests/mesh_import.rs`.
+- **Limiti noti:** `mesh` non ripara mesh aperte; i triangoli degeneri scartati non generano ancora un avviso; `E9901` resta da riprovare con una mesh importata; il ramo `None =>` di `call_builtin` (`E9910`) non e' piu' raggiungibile da codice valido e va coperto con un test diretto.
+- **Metodo:** negli script PowerShell non usare nomi di funzione che coincidono con alias (`R`, `rd`, `sc`...): `rd` ha cancellato un file.

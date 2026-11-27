@@ -76,6 +76,7 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         IrOp::Chamfer { .. } => Some("chamfer"),
         IrOp::Shell { .. } => Some("shell"),
         IrOp::Offset { .. } => Some("offset"),
+        IrOp::FSphere { .. } | IrOp::FTranslate { .. } | IrOp::FSmoothUnion { .. } => Some("field"),
         _ => None,
     }
 }

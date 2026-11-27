@@ -269,6 +269,40 @@ impl IrArena {
         self.intern(IrOp::Sphere { r, segments })
     }
 
+    /// Campo sfera. Rifiuta raggi non finiti o non positivi.
+    pub fn field_sphere(&mut self, r: f64) -> Result<NodeId, &'static str> {
+        if !r.is_finite() || r <= 0.0 {
+            return Err("field sphere radius must be finite and > 0");
+        }
+        Ok(self.intern(IrOp::FSphere { r }))
+    }
+
+    /// Campo traslato. Rifiuta NaN/infiniti; `-0.0` e' normalizzato a `0.0` (hash stabile).
+    pub fn field_translate(
+        &mut self,
+        child: NodeId,
+        offset: [f64; 3],
+    ) -> Result<NodeId, &'static str> {
+        if offset.iter().any(|o| !o.is_finite()) {
+            return Err("field translation must be finite");
+        }
+        let offset = [offset[0] + 0.0, offset[1] + 0.0, offset[2] + 0.0];
+        Ok(self.intern(IrOp::FTranslate { child, offset }))
+    }
+
+    /// Unione liscia di due campi. Rifiuta `k` non finito o non positivo.
+    pub fn field_smooth_union(
+        &mut self,
+        a: NodeId,
+        b: NodeId,
+        k: f64,
+    ) -> Result<NodeId, &'static str> {
+        if !k.is_finite() || k <= 0.0 {
+            return Err("smooth union radius must be finite and > 0");
+        }
+        Ok(self.intern(IrOp::FSmoothUnion { a, b, k }))
+    }
+
     pub fn union(&mut self, children: Vec<NodeId>) -> NodeId {
         self.intern(IrOp::Union(children))
     }
@@ -380,5 +414,88 @@ mod tests {
             let h = n.op.compute_hash(|c| lean.nodes[c.0 as usize].hash);
             assert_eq!(h, n.hash);
         }
+    }
+}
+
+#[cfg(test)]
+mod field_ir_tests {
+    use super::*;
+
+    fn blob(a: &mut IrArena, r: f64, dx: f64, k: f64) -> NodeId {
+        let s1 = a.field_sphere(r).unwrap();
+        let s2 = a.field_sphere(r).unwrap();
+        let s2 = a.field_translate(s2, [dx, 0.0, 0.0]).unwrap();
+        a.field_smooth_union(s1, s2, k).unwrap()
+    }
+
+    #[test]
+    fn same_tree_same_hash_across_arenas() {
+        let mut a = IrArena::new();
+        let mut b = IrArena::new();
+        let x = blob(&mut a, 5.0, 6.0, 2.0);
+        let y = blob(&mut b, 5.0, 6.0, 2.0);
+        assert!(a.get(x).hash == b.get(y).hash);
+    }
+
+    #[test]
+    fn hash_consing_dedups_identical_trees() {
+        let mut a = IrArena::new();
+        let x = blob(&mut a, 5.0, 6.0, 2.0);
+        let n = a.nodes().len();
+        let y = blob(&mut a, 5.0, 6.0, 2.0);
+        assert!(x == y);
+        assert_eq!(a.nodes().len(), n);
+    }
+
+    #[test]
+    fn different_parameters_give_different_hashes() {
+        let mut a = IrArena::new();
+        let base = blob(&mut a, 5.0, 6.0, 2.0);
+        for other in [
+            blob(&mut a, 5.5, 6.0, 2.0),
+            blob(&mut a, 5.0, 6.5, 2.0),
+            blob(&mut a, 5.0, 6.0, 2.5),
+        ] {
+            assert!(a.get(base).hash != a.get(other).hash);
+        }
+    }
+
+    #[test]
+    fn children_are_visited_in_declaration_order() {
+        let mut a = IrArena::new();
+        let s1 = a.field_sphere(1.0).unwrap();
+        let s2 = a.field_sphere(2.0).unwrap();
+        let u = a.field_smooth_union(s1, s2, 0.5).unwrap();
+        let t = a.field_translate(s1, [1.0, 0.0, 0.0]).unwrap();
+        let visit = |a: &IrArena, id: NodeId| {
+            let mut v = Vec::new();
+            a.get(id).op.for_each_child(|c| v.push(c));
+            v
+        };
+        assert!(visit(&a, s1).is_empty());
+        assert!(visit(&a, t) == vec![s1]);
+        assert!(visit(&a, u) == vec![s1, s2]);
+    }
+
+    #[test]
+    fn constructors_reject_non_finite_and_non_positive() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(1.0).unwrap();
+        assert!(a.field_sphere(f64::NAN).is_err());
+        assert!(a.field_sphere(f64::INFINITY).is_err());
+        assert!(a.field_sphere(0.0).is_err());
+        assert!(a.field_translate(s, [f64::NAN, 0.0, 0.0]).is_err());
+        assert!(a.field_translate(s, [0.0, f64::NEG_INFINITY, 0.0]).is_err());
+        assert!(a.field_smooth_union(s, s, f64::NAN).is_err());
+        assert!(a.field_smooth_union(s, s, 0.0).is_err());
+    }
+
+    #[test]
+    fn negative_zero_offset_hashes_like_zero() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(1.0).unwrap();
+        let p = a.field_translate(s, [0.0, 0.0, 0.0]).unwrap();
+        let n = a.field_translate(s, [-0.0, -0.0, -0.0]).unwrap();
+        assert!(p == n);
     }
 }

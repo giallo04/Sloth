@@ -134,6 +134,21 @@ pub enum IrOp {
         child: NodeId,
         thickness: f64,
     },
+    /// Campo SDF: sfera di raggio `r` in mm centrata nell'origine.
+    FSphere {
+        r: f64,
+    },
+    /// Campo SDF traslato di `offset` mm.
+    FTranslate {
+        child: NodeId,
+        offset: [f64; 3],
+    },
+    /// Unione liscia di due campi con raggio di raccordo `k` in mm (ordine dei figli significativo).
+    FSmoothUnion {
+        a: NodeId,
+        b: NodeId,
+        k: f64,
+    },
     /// Offset 3D uniforme.
     Offset {
         child: NodeId,
@@ -222,6 +237,12 @@ impl IrOp {
             | IrOp::Chamfer { child, .. }
             | IrOp::Shell { child, .. }
             | IrOp::Offset { child, .. } => f(*child),
+            IrOp::FSphere { .. } => {}
+            IrOp::FTranslate { child, .. } => f(*child),
+            IrOp::FSmoothUnion { a, b, .. } => {
+                f(*a);
+                f(*b);
+            }
         }
     }
 
@@ -259,6 +280,12 @@ impl IrOp {
             | IrOp::Chamfer { child, .. }
             | IrOp::Shell { child, .. }
             | IrOp::Offset { child, .. } => *child = f(*child),
+            IrOp::FSphere { .. } => {}
+            IrOp::FTranslate { child, .. } => *child = f(*child),
+            IrOp::FSmoothUnion { a, b, .. } => {
+                *a = f(*a);
+                *b = f(*b);
+            }
         }
     }
 
@@ -405,6 +432,26 @@ impl IrOp {
                 let mut h = IrHasher::new("Shell");
                 h.update_hash(&child_hash(*child));
                 h.update_f64(*thickness);
+                h.finalize()
+            }
+            IrOp::FSphere { r } => {
+                let mut h = IrHasher::new("FSphere");
+                h.update_f64(*r);
+                h.finalize()
+            }
+            IrOp::FTranslate { child, offset } => {
+                let mut h = IrHasher::new("FTranslate");
+                h.update_hash(&child_hash(*child));
+                for o in offset {
+                    h.update_f64(*o);
+                }
+                h.finalize()
+            }
+            IrOp::FSmoothUnion { a, b, k } => {
+                let mut h = IrHasher::new("FSmoothUnion");
+                h.update_hash(&child_hash(*a));
+                h.update_hash(&child_hash(*b));
+                h.update_f64(*k);
                 h.finalize()
             }
             IrOp::Shape2(region) => {

@@ -463,6 +463,7 @@ fn value_type_name(v: &Value) -> &'static str {
         Value::Record(_) => "Record",
         Value::Fn(_) | Value::Builtin(_) => "function",
         Value::Path(_) => "Path",
+        Value::Field(_) => "Field",
         Value::Unit => "Unit",
     }
 }

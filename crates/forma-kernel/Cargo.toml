@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 forma-ir.workspace = true
 forma-geom2.workspace = true
+forma-spatial.workspace = true
 serde.workspace = true
 
 [lints]

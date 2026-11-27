@@ -860,6 +860,18 @@ fn call_builtin_inner(
                 .map_err(|e| format!("E5332: {e}"))?;
             Ok(Value::Field(id))
         }
+        "field_from_solid" => {
+            let node = match get_arg(args, 0, "s") {
+                Some(Value::Solid(s)) => s.node,
+                Some(_) => return Err("E4010: `s` expects a `Solid`".into()),
+                None => return Err("E5313: missing `s`".into()),
+            };
+            let id = ctx
+                .arena
+                .field_from_solid(node)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
         "field_to_solid" => {
             let f = req_field(args, 0, "f")?;
             let quality = get_arg(args, usize::MAX, "quality");

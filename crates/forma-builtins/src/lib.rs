@@ -1198,6 +1198,12 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "field_from_solid",
+        "std::ops",
+        Kind::Field,
+        &[Param::req("s", Solid, 0)],
+    ),
+    m(
         "field_to_solid",
         "std::ops",
         Solid,

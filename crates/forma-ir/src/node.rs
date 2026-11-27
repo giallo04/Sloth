@@ -154,6 +154,10 @@ pub enum IrOp {
         field: NodeId,
         cell: f64,
     },
+    /// Campo di distanza con segno di un solido (mesh chiusa con normali uscenti).
+    FFromSolid {
+        solid: NodeId,
+    },
     /// Offset 3D uniforme.
     Offset {
         child: NodeId,
@@ -249,6 +253,7 @@ impl IrOp {
                 f(*b);
             }
             IrOp::FToSolid { field, .. } => f(*field),
+            IrOp::FFromSolid { solid } => f(*solid),
         }
     }
 
@@ -293,6 +298,7 @@ impl IrOp {
                 *b = f(*b);
             }
             IrOp::FToSolid { field, .. } => *field = f(*field),
+            IrOp::FFromSolid { solid } => *solid = f(*solid),
         }
     }
 
@@ -465,6 +471,11 @@ impl IrOp {
                 let mut h = IrHasher::new("FToSolid");
                 h.update_hash(&child_hash(*field));
                 h.update_f64(*cell);
+                h.finalize()
+            }
+            IrOp::FFromSolid { solid } => {
+                let mut h = IrHasher::new("FFromSolid");
+                h.update_hash(&child_hash(*solid));
                 h.finalize()
             }
             IrOp::Shape2(region) => {

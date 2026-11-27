@@ -46,6 +46,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "torus",
     "field_sphere",
     "smooth_union",
+    "field_from_solid",
     "field_to_solid",
     "capsule",
     "polyhedron",

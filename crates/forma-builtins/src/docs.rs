@@ -408,6 +408,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(smooth_union(field_sphere(r: 5mm), move(field_sphere(r: 5mm), by: [6mm, 0mm, 0mm]), k: 3mm), quality: "draft")"#,
     ),
     (
+        "field_from_solid",
+        "Signed distance field of a closed solid; combine it with smooth_union and turn it back into a solid with field_to_solid.",
+        r#"field_to_solid(field_from_solid(sphere(d: 10mm)), quality: "draft")"#,
+    ),
+    (
         "field_to_solid",
         "Extract the solid of a field. quality (draft|normal|fine) sets the grid from the field bbox; cell sets it explicitly (never both).",
         r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,

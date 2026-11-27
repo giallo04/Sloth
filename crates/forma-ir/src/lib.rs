@@ -303,6 +303,27 @@ impl IrArena {
         Ok(self.intern(IrOp::FSmoothUnion { a, b, k }))
     }
 
+    /// Campo di distanza con segno di un solido. Rifiuta campi, regioni 2D e percorsi.
+    pub fn field_from_solid(&mut self, solid: NodeId) -> Result<NodeId, &'static str> {
+        if matches!(
+            self.get(solid).op,
+            IrOp::FSphere { .. }
+                | IrOp::FTranslate { .. }
+                | IrOp::FSmoothUnion { .. }
+                | IrOp::FFromSolid { .. }
+                | IrOp::Shape2(_)
+                | IrOp::Union2(_)
+                | IrOp::Intersection2(_)
+                | IrOp::Difference2 { .. }
+                | IrOp::Offset2 { .. }
+                | IrOp::Transform2 { .. }
+                | IrOp::Path { .. }
+        ) {
+            return Err("field_from_solid expects a solid");
+        }
+        Ok(self.intern(IrOp::FFromSolid { solid }))
+    }
+
     /// Solido da un campo. Rifiuta `cell` non finita o non positiva e figli che non sono campi.
     pub fn field_to_solid(&mut self, field: NodeId, cell: f64) -> Result<NodeId, &'static str> {
         if !cell.is_finite() || cell <= 0.0 {
@@ -310,7 +331,10 @@ impl IrArena {
         }
         if !matches!(
             self.get(field).op,
-            IrOp::FSphere { .. } | IrOp::FTranslate { .. } | IrOp::FSmoothUnion { .. }
+            IrOp::FSphere { .. }
+                | IrOp::FTranslate { .. }
+                | IrOp::FSmoothUnion { .. }
+                | IrOp::FFromSolid { .. }
         ) {
             return Err("field_to_solid expects a field");
         }

@@ -5,14 +5,27 @@
 
 use crate::{Aabb, KernelError, Mesh, Vec3};
 use forma_ir::{IrArena, IrOp, NodeId};
+use forma_spatial::Bvh;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Albero SDF minimo per lo spike.
 #[derive(Debug, Clone)]
 pub enum Sdf {
-    Sphere { r: f64 },
-    Translate { child: Box<Sdf>, by: [f64; 3] },
-    SmoothUnion { a: Box<Sdf>, b: Box<Sdf>, k: f64 },
+    Sphere {
+        r: f64,
+    },
+    Translate {
+        child: Box<Sdf>,
+        by: [f64; 3],
+    },
+    SmoothUnion {
+        a: Box<Sdf>,
+        b: Box<Sdf>,
+        k: f64,
+    },
+    /// Distanza con segno di una mesh chiusa (BVH di forma-spatial).
+    Mesh(Arc<Bvh>),
 }
 
 impl Sdf {
@@ -26,6 +39,7 @@ impl Sdf {
                 let h = (k - (da - db).abs()).max(0.0) / k;
                 da.min(db) - h * h * k * 0.25
             }
+            Sdf::Mesh(bvh) => bvh.signed_distance(p),
         }
     }
 }
@@ -166,7 +180,12 @@ pub const HARD_MAX_CELLS: usize = 64_000_000;
 
 impl Sdf {
     /// Costruisce l'albero SDF dal sottografo IR di un campo.
-    pub fn from_ir(arena: &IrArena, id: NodeId) -> Result<Sdf, KernelError> {
+    /// `solids` valuta i solidi sorgente (`FFromSolid`) con la cache del kernel chiamante.
+    pub fn from_ir(
+        arena: &IrArena,
+        id: NodeId,
+        solids: &mut dyn FnMut(NodeId) -> Result<Arc<Mesh>, KernelError>,
+    ) -> Result<Sdf, KernelError> {
         match &arena.get(id).op {
             IrOp::FSphere { r } => {
                 if !(r.is_finite() && *r > 0.0) {
@@ -183,7 +202,7 @@ impl Sdf {
                     ));
                 }
                 Ok(Sdf::Translate {
-                    child: Box::new(Sdf::from_ir(arena, *child)?),
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
                     by: *offset,
                 })
             }
@@ -194,10 +213,17 @@ impl Sdf {
                     ));
                 }
                 Ok(Sdf::SmoothUnion {
-                    a: Box::new(Sdf::from_ir(arena, *a)?),
-                    b: Box::new(Sdf::from_ir(arena, *b)?),
+                    a: Box::new(Sdf::from_ir(arena, *a, solids)?),
+                    b: Box::new(Sdf::from_ir(arena, *b, solids)?),
                     k: *k,
                 })
+            }
+            IrOp::FFromSolid { solid } => {
+                let mesh = solids(*solid)?;
+                let verts: Vec<[f64; 3]> = mesh.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
+                let bvh =
+                    Bvh::new(&verts, &mesh.triangles).map_err(KernelError::InvalidDimensions)?;
+                Ok(Sdf::Mesh(Arc::new(bvh)))
             }
             _ => Err(KernelError::InvalidDimensions("node is not a field")),
         }
@@ -225,6 +251,12 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
                 std::array::from_fn(|i| ha[i].max(hb[i]) + m),
             ))
         }
+        IrOp::FFromSolid { solid } => {
+            let b = crate::bounds::analytic_bounds(arena, *solid)?.ok_or(
+                KernelError::InvalidDimensions("source solid of field_from_solid is empty"),
+            )?;
+            Ok(([b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z]))
+        }
         _ => Err(KernelError::InvalidDimensions("node is not a field")),
     }
 }
@@ -234,7 +266,6 @@ pub fn solid_bounds(arena: &IrArena, id: NodeId) -> Result<Aabb, KernelError> {
     let IrOp::FToSolid { field, .. } = &arena.get(id).op else {
         return Err(KernelError::InvalidDimensions("node is not field_to_solid"));
     };
-    Sdf::from_ir(arena, *field)?;
     let (lo, hi) = field_extent(arena, *field)?;
     Ok(Aabb {
         min: Vec3::new(lo[0], lo[1], lo[2]),
@@ -249,6 +280,20 @@ pub fn realize_field_solid(
     id: NodeId,
     max_cells: usize,
 ) -> Result<Mesh, KernelError> {
+    // Chi non ha una cache propria (backend manifold) valuta i solidi sorgente col BSP.
+    let mut k = crate::FallbackMeshKernel::new();
+    realize_field_solid_with(arena, id, max_cells, &mut |n| {
+        crate::GeometryKernel::evaluate(&mut k, arena, n)
+    })
+}
+
+/// Come [`realize_field_solid`], ma i solidi sorgente li valuta `solids` (cache del chiamante).
+pub fn realize_field_solid_with(
+    arena: &IrArena,
+    id: NodeId,
+    max_cells: usize,
+    solids: &mut dyn FnMut(NodeId) -> Result<Arc<Mesh>, KernelError>,
+) -> Result<Mesh, KernelError> {
     let IrOp::FToSolid { field, cell } = &arena.get(id).op else {
         return Err(KernelError::InvalidDimensions("node is not field_to_solid"));
     };
@@ -258,7 +303,7 @@ pub fn realize_field_solid(
             "field cell must be finite and > 0",
         ));
     }
-    let sdf = Sdf::from_ir(arena, *field)?;
+    let sdf = Sdf::from_ir(arena, *field, solids)?;
     let (lo, hi) = field_extent(arena, *field)?;
     let g = GridSpec {
         min: std::array::from_fn(|i| (lo[i] / cell).floor() * cell - cell),
@@ -610,5 +655,71 @@ mod ir_tests {
             FallbackMeshKernel::new().evaluate(&arena, s).unwrap_err(),
             KernelError::UnsupportedOp("field")
         );
+    }
+}
+
+#[cfg(test)]
+mod from_solid_tests {
+    use super::*;
+    use crate::{FallbackMeshKernel, GeometryKernel};
+
+    fn box_field(arena: &mut IrArena) -> NodeId {
+        let b = arena.box3(10.0, 8.0, 6.0, true);
+        arena.field_from_solid(b).unwrap()
+    }
+
+    #[test]
+    fn extent_is_the_solid_bbox() {
+        let mut arena = IrArena::new();
+        let f = box_field(&mut arena);
+        let (lo, hi) = field_extent(&arena, f).unwrap();
+        for i in 0..3 {
+            let (l, h) = ([-5.0, -4.0, -3.0][i], [5.0, 4.0, 3.0][i]);
+            assert!((lo[i] - l).abs() < 1e-9 && (hi[i] - h).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn roundtrip_is_valid_with_expected_volume() {
+        let mut arena = IrArena::new();
+        let f = box_field(&mut arena);
+        let n = arena.field_to_solid(f, 0.37).unwrap();
+        let m = FallbackMeshKernel::new().evaluate(&arena, n).unwrap();
+        assert!(m.check_manifold().is_valid_solid());
+        let v = m.signed_volume_mm3();
+        assert!(((v - 480.0) / 480.0).abs() < 0.03, "volume {v}");
+    }
+
+    #[test]
+    fn roundtrip_is_deterministic() {
+        let mut arena = IrArena::new();
+        let f = box_field(&mut arena);
+        let n = arena.field_to_solid(f, 0.37).unwrap();
+        let a = FallbackMeshKernel::new().evaluate(&arena, n).unwrap();
+        let b = FallbackMeshKernel::new().evaluate(&arena, n).unwrap();
+        assert_eq!(*a, *b);
+        let c = realize_field_solid(&arena, n, HARD_MAX_CELLS).unwrap();
+        assert_eq!(*a, c);
+    }
+
+    #[test]
+    fn composes_with_translate_and_smooth_union() {
+        let mut arena = IrArena::new();
+        let f = box_field(&mut arena);
+        let t = arena.field_translate(f, [2.0, 0.0, 0.0]).unwrap();
+        let s = arena.field_sphere(3.0).unwrap();
+        let s = arena.field_translate(s, [7.0, 0.3, 0.1]).unwrap();
+        let u = arena.field_smooth_union(t, s, 2.0).unwrap();
+        let n = arena.field_to_solid(u, 0.43).unwrap();
+        let m = FallbackMeshKernel::new().evaluate(&arena, n).unwrap();
+        assert!(m.check_manifold().is_valid_solid());
+        assert!(m.signed_volume_mm3() > 480.0);
+    }
+
+    #[test]
+    fn field_sources_are_rejected() {
+        let mut arena = IrArena::new();
+        let s = arena.field_sphere(1.0).unwrap();
+        assert!(arena.field_from_solid(s).is_err());
     }
 }

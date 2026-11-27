@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (M-30: forma-spatial). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (M-30: field_from_solid). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -38,7 +38,7 @@ Ultimo aggiornamento: 28/11/2026 (M-30: forma-spatial). Gate verde: fmt, clippy,
 | M-27 | Dimensione fisica nei `Vec2/Vec3` | P1 | WIP: resta `Vec + Vec` con dimensioni diverse non controllato a runtime | M-05 |
 | M-28 | Curve e percorsi (`path`, `spline`, `arc`, `helix`, `offset_path`) | P1 | DONE | M-27, M-25, M-36 |
 | M-29 | `sweep`, `loft`, `pipe` | P1 | WIP: fatti tutti e tre; restano i percorsi chiusi per `sweep` | M-28 |
-| M-30 | Layer Field (SDF): nodi IR `F*`, `field_from_solid`, `field_to_solid`, `blend`, `lattice`, `displace`. Si parte dallo spike M-30a | P1 | WIP: fatti `max_cells`, nodi IR `FSphere`/`FTranslate`/`FSmoothUnion`/`FToSolid`, `Value::Field`, `Ty::Field` e `field_to_solid` nel kernel (`field.rs`), builtin `field_sphere`, `smooth_union`, `field_to_solid(quality|cell)`, `move` su `Field`, `max_cells` propagato (`E5330`, `E5332`); `forma-spatial` fatto (BVH, distanza con segno, primo colpo; non ancora usato dal kernel); restano `field_from_solid`, `blend`/`lattice`/`displace` | M-06, M-07, M-20, M-21, M-36, `forma-spatial` |
+| M-30 | Layer Field (SDF): nodi IR `F*`, `field_from_solid`, `field_to_solid`, `blend`, `lattice`, `displace`. Si parte dallo spike M-30a | P1 | WIP: fatti `max_cells`, nodi IR `FSphere`/`FTranslate`/`FSmoothUnion`/`FToSolid`/`FFromSolid`, `Value::Field`, `Ty::Field` e `field_to_solid` nel kernel (`field.rs`), builtin `field_sphere`, `smooth_union`, `field_to_solid(quality|cell)`, `move` su `Field`, `max_cells` propagato (`E5330`, `E5332`); `forma-spatial` fatto (BVH, distanza con segno, primo colpo, usato dal kernel); `field_from_solid`; restano `blend`/`lattice`/`displace` | M-06, M-07, M-20, M-21, M-36, `forma-spatial` |
 | M-31 | `refine`/`subdivide`, `smooth`, `simplify`, `remesh` (spike M-31a) | P2 | TODO | M-26, M-07 |
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` | P2 | TODO | M-30, M-31 |
 | M-33 | Kernel per `Offset`, `Shell`, `Fillet` 3D (oggi `UnsupportedOp`); `fillet`, `thicken`, `grow/shrink`; `offset` per tipo; `hollow(method: "offset")` | P1 | TODO | M-30 |
@@ -155,6 +155,7 @@ Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_s
 - M-05: `.origin` su `Frame` da' `E4040`; regressione `m27_for_body_vec2_literal_keeps_vec2` per un caso `for` con `[a, b]`.
 - `mesh`: non ripara mesh aperte; i triangoli degeneri scartati non danno avviso.
 - Kernel: il BSP `fallback` lascia boundary edge su mesh dense (M-34); `KERNEL.md` e' datato (precede il volume con segno).
+- Kernel: `field_from_solid` con `--kernel manifold` valuta il solido sorgente col BSP, non con Manifold.
 - Pulizia: commenti con caratteri corrotti (mojibake) in `sync_test.rs`, `probe_builtins.rs`, `value.rs`, `KERNEL.md`, `mesh.rs`, `forma-units/src/lib.rs`, `core_fns.rs`, `wasm.rs` e altri; riferimenti `Â§x` alla spec obsoleta in `ast.rs`, `dfam.rs`, `core_fns.rs`, `stdlib.rs`.
 - Sonda `probe_builtins.forma`: chiamate scritte a mano, da rigenerare dal registro; `min`/`max` con lista non esistono (da decidere).
 - `examples/aereo.forma` rimosso; `test.forma` in root e' un file personale non tracciato.

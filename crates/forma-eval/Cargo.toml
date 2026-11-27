@@ -16,5 +16,8 @@ forma-units.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 forma-geom2 = { path = "../forma-geom2" }
+[dev-dependencies]
+forma-builtins.workspace = true
+
 [lints]
 workspace = true

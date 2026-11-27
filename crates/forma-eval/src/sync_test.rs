@@ -67,3 +67,14 @@ fn declared_builtins_match_runtime() {
 fn unknown_builtin_name_returns_e9910() {
     assert!(returns_e9910("no_such_builtin_for_test"));
 }
+
+/// Il registro (M-36) e le liste del resolver devono dichiarare gli stessi builtin.
+#[test]
+fn registry_matches_resolver() {
+    let mut declared: Vec<&str> = all_declared();
+    declared.sort_unstable();
+    declared.dedup();
+    let mut registry: Vec<&str> = forma_builtins::REGISTRY.iter().map(|s| s.name).collect();
+    registry.sort_unstable();
+    assert_eq!(declared, registry, "registro e resolver non coincidono");
+}

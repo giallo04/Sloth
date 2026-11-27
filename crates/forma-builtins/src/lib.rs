@@ -1,0 +1,714 @@
+//! Registro unico dei builtin (M-36, fase 1).
+//!
+//! Per ora e' solo dati: nessun altro crate lo consuma, ma `forma-eval` verifica che i nomi
+//! coincidano con le liste del resolver. Le firme (`params`) sono `None` finche' la funzione
+//! non e' stata migrata; vanno compilate solo dopo averle lette dal codice.
+
+/// Tipo di un parametro o di un valore di ritorno.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Any,
+    Bool,
+    Int,
+    Num,
+    Str,
+    Length,
+    Angle,
+    Vec2,
+    Vec3,
+    Shape2,
+    Solid,
+    Frame,
+    List,
+    Record,
+}
+
+/// Un parametro. `pos = None` significa che si passa solo col nome.
+/// `default = None` significa obbligatorio.
+#[derive(Debug, Clone, Copy)]
+pub struct Param {
+    pub name: &'static str,
+    pub kind: Kind,
+    pub pos: Option<usize>,
+    pub default: Option<&'static str>,
+}
+
+impl Param {
+    pub const fn req(name: &'static str, kind: Kind, pos: usize) -> Self {
+        Self {
+            name,
+            kind,
+            pos: Some(pos),
+            default: None,
+        }
+    }
+    pub const fn opt(name: &'static str, kind: Kind, pos: usize, default: &'static str) -> Self {
+        Self {
+            name,
+            kind,
+            pos: Some(pos),
+            default: Some(default),
+        }
+    }
+    /// Opzionale, solo col nome.
+    pub const fn named(name: &'static str, kind: Kind, default: &'static str) -> Self {
+        Self {
+            name,
+            kind,
+            pos: None,
+            default: Some(default),
+        }
+    }
+    /// Obbligatorio, solo col nome.
+    pub const fn named_req(name: &'static str, kind: Kind) -> Self {
+        Self {
+            name,
+            kind,
+            pos: None,
+            default: None,
+        }
+    }
+}
+
+/// Una firma. `params = None`: funzione dichiarata ma firma non ancora migrata.
+#[derive(Debug, Clone, Copy)]
+pub struct Sig {
+    pub name: &'static str,
+    pub module: &'static str,
+    pub ret: Kind,
+    pub params: Option<&'static [Param]>,
+}
+
+const fn s(name: &'static str, module: &'static str) -> Sig {
+    Sig {
+        name,
+        module,
+        ret: Kind::Any,
+        params: None,
+    }
+}
+
+const fn m(name: &'static str, module: &'static str, ret: Kind, params: &'static [Param]) -> Sig {
+    Sig {
+        name,
+        module,
+        ret,
+        params: Some(params),
+    }
+}
+
+/// Cerca una firma per nome.
+pub fn find(name: &str) -> Option<&'static Sig> {
+    REGISTRY.iter().find(|s| s.name == name)
+}
+
+use Kind::{Angle, Any, Bool, Frame, Int, Length, Num, Record, Shape2, Solid, Str, Vec3};
+
+pub static REGISTRY: &[Sig] = &[
+    // std::core
+    s("abs", "std::core"),
+    s("sign", "std::core"),
+    s("min", "std::core"),
+    s("max", "std::core"),
+    m(
+        "clamp",
+        "std::core",
+        Any,
+        &[
+            Param::req("x", Any, 0),
+            Param::req("lo", Any, 1),
+            Param::req("hi", Any, 2),
+        ],
+    ),
+    s("sqrt", "std::core"),
+    s("pow", "std::core"),
+    m("sin", "std::core", Num, &[Param::req("a", Angle, 0)]),
+    m("cos", "std::core", Num, &[Param::req("a", Angle, 0)]),
+    m("tan", "std::core", Num, &[Param::req("a", Angle, 0)]),
+    m("asin", "std::core", Angle, &[Param::req("x", Num, 0)]),
+    m("acos", "std::core", Angle, &[Param::req("x", Num, 0)]),
+    m("atan", "std::core", Angle, &[Param::req("x", Num, 0)]),
+    m(
+        "atan2",
+        "std::core",
+        Angle,
+        &[Param::req("y", Any, 0), Param::req("x", Any, 1)],
+    ),
+    s("floor", "std::core"),
+    s("ceil", "std::core"),
+    s("round", "std::core"),
+    s("round_to", "std::core"),
+    s("lerp", "std::core"),
+    s("range", "std::core"),
+    s("linspace", "std::core"),
+    s("len", "std::core"),
+    s("sum", "std::core"),
+    s("reverse", "std::core"),
+    s("slice", "std::core"),
+    s("rand", "std::core"),
+    s("str", "std::core"),
+    s("vec2", "std::core"),
+    s("vec3", "std::core"),
+    s("dot", "std::core"),
+    s("cross", "std::core"),
+    s("norm", "std::core"),
+    s("normalize", "std::core"),
+    s("distance", "std::core"),
+    s("angle_between", "std::core"),
+    // std::shapes
+    m(
+        "box",
+        "std::shapes",
+        Solid,
+        &[
+            Param::req("size", Any, 0),
+            Param::opt("align", Str, 1, "\"bottom\""),
+        ],
+    ),
+    s("cylinder", "std::shapes"),
+    s("sphere", "std::shapes"),
+    m(
+        "torus",
+        "std::shapes",
+        Solid,
+        &[
+            Param::req("major_r", Length, 0),
+            Param::req("minor_r", Length, 1),
+            Param::opt("align", Str, 2, "\"bottom\""),
+        ],
+    ),
+    s("capsule", "std::shapes"),
+    s("polyhedron", "std::shapes"),
+    m(
+        "mesh",
+        "std::shapes",
+        Solid,
+        &[
+            Param::req("path", Str, 0),
+            Param::opt("scale", Num, 1, "1"),
+            Param::opt("unit", Str, 2, "\"mm\""),
+        ],
+    ),
+    m(
+        "rect",
+        "std::shapes",
+        Shape2,
+        &[
+            Param::req("size", Any, 0),
+            Param::opt("align", Str, 1, "\"center\""),
+            Param::named("r", Length, "0mm"),
+        ],
+    ),
+    s("circle", "std::shapes"),
+    s("ellipse", "std::shapes"),
+    s("ngon", "std::shapes"),
+    m(
+        "polygon",
+        "std::shapes",
+        Shape2,
+        &[
+            Param::req("points", Any, 0),
+            Param::opt("holes", Any, 1, "none"),
+        ],
+    ),
+    m(
+        "slot2d",
+        "std::shapes",
+        Shape2,
+        &[
+            Param::req("length", Length, 0),
+            Param::req("width", Length, 1),
+            Param::opt("align", Str, 2, "\"center\""),
+        ],
+    ),
+    // std::ops
+    s("union", "std::ops"),
+    s("intersection", "std::ops"),
+    s("hull", "std::ops"),
+    s("cutter", "std::ops"),
+    s("move", "std::ops"),
+    s("rotate", "std::ops"),
+    m(
+        "rotate_about",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("angle", Angle, 1),
+            Param::req("axis", Vec3, 2),
+            Param::opt("pivot", Vec3, 3, "origin"),
+        ],
+    ),
+    m(
+        "scale",
+        "std::ops",
+        Solid,
+        &[Param::req("s", Solid, 0), Param::req("by", Kind::Any, 1)],
+    ),
+    m(
+        "mirror",
+        "std::ops",
+        Solid,
+        &[Param::req("s", Solid, 0), Param::req("normal", Vec3, 1)],
+    ),
+    s("symmetric", "std::ops"),
+    s("to_frame", "std::ops"),
+    s("bbox", "std::ops"),
+    m(
+        "anchor",
+        "std::ops",
+        Frame,
+        &[Param::req("s", Solid, 0), Param::req("name", Str, 1)],
+    ),
+    m(
+        "with_anchor",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("name", Str, 1),
+            Param::req("at", Frame, 2),
+        ],
+    ),
+    m(
+        "frame",
+        "std::ops",
+        Frame,
+        &[
+            Param::opt("origin", Vec3, 0, "origin"),
+            Param::opt("x", Vec3, 1, "[1,0,0]"),
+            Param::opt("z", Vec3, 2, "[0,0,1]"),
+        ],
+    ),
+    m(
+        "shift",
+        "std::ops",
+        Frame,
+        &[Param::req("f", Frame, 0), Param::req("by", Vec3, 1)],
+    ),
+    m(
+        "attach",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("child", Solid, 0),
+            Param::req("to", Frame, 1),
+            Param::opt("from", Any, 2, "\"bottom\""),
+            Param::opt("offset", Any, 3, "none"),
+            Param::opt("spin", Angle, 4, "0deg"),
+        ],
+    ),
+    m(
+        "offset",
+        "std::ops",
+        Shape2,
+        &[
+            Param::req("shape", Shape2, 0),
+            Param::req("delta", Length, 1),
+            Param::opt("join", Str, 2, "\"miter\""),
+        ],
+    ),
+    m(
+        "round2",
+        "std::ops",
+        Shape2,
+        &[Param::req("shape", Shape2, 0), Param::req("r", Length, 1)],
+    ),
+    m(
+        "extrude",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("profile", Shape2, 0),
+            Param::req("h", Length, 1),
+            Param::named("twist", Angle, "0deg"),
+            Param::named("scale", Any, "1"),
+        ],
+    ),
+    s("revolve", "std::ops"),
+    m(
+        "project",
+        "std::ops",
+        Shape2,
+        &[
+            Param::req("s", Solid, 0),
+            Param::opt("plane", Frame, 1, "world"),
+        ],
+    ),
+    m(
+        "trim",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::opt("plane", Frame, 1, "none"),
+            Param::opt("keep", Str, 2, "\"above\""),
+            Param::named("normal", Vec3, "none"),
+            Param::named("offset", Length, "0mm"),
+        ],
+    ),
+    // std::features
+    m(
+        "hole",
+        "std::features",
+        Solid,
+        &[
+            Param::req("d", Any, 0),
+            Param::req("depth", Length, 1),
+            Param::named("fit", Any, "0"),
+            Param::named("comp", Bool, "true"),
+        ],
+    ),
+    m(
+        "slot",
+        "std::features",
+        Solid,
+        &[
+            Param::req("w", Any, 0),
+            Param::req("l", Length, 1),
+            Param::req("depth", Length, 2),
+            Param::named("fit", Any, "0"),
+            Param::named("comp", Bool, "true"),
+        ],
+    ),
+    m(
+        "pocket",
+        "std::features",
+        Solid,
+        &[Param::req("size", Any, 0), Param::req("depth", Length, 1)],
+    ),
+    m(
+        "counterbore",
+        "std::features",
+        Solid,
+        &[
+            Param::req("d", Any, 0),
+            Param::req("depth", Length, 1),
+            Param::req("head_d", Length, 2),
+            Param::req("head_depth", Length, 3),
+            Param::named("fit", Any, "0"),
+            Param::named("comp", Bool, "true"),
+        ],
+    ),
+    m(
+        "countersink",
+        "std::features",
+        Solid,
+        &[
+            Param::req("d", Any, 0),
+            Param::req("depth", Length, 1),
+            Param::req("head_d", Length, 2),
+            Param::opt("angle", Angle, 3, "90deg"),
+            Param::named("fit", Any, "0"),
+            Param::named("comp", Bool, "true"),
+        ],
+    ),
+    m(
+        "drill",
+        "std::features",
+        Solid,
+        &[
+            Param::req("target", Solid, 0),
+            Param::req("at", Any, 1),
+            Param::req("d", Any, 2),
+            Param::opt("depth", Any, 3, "\"through\""),
+            Param::named("fit", Any, "0"),
+            Param::named("comp", Bool, "true"),
+        ],
+    ),
+    m(
+        "cut_at",
+        "std::features",
+        Solid,
+        &[
+            Param::req("target", Solid, 0),
+            Param::req("cutter", Solid, 1),
+            Param::req("at", Any, 2),
+        ],
+    ),
+    m(
+        "standoff",
+        "std::features",
+        Solid,
+        &[
+            Param::req("h", Length, 0),
+            Param::req("d", Length, 1),
+            Param::opt("hole_d", Length, 2, "0mm"),
+            Param::opt("hole_depth", Length, 3, "h"),
+            Param::named("fit", Any, "0"),
+        ],
+    ),
+    m(
+        "rib",
+        "std::features",
+        Solid,
+        &[
+            Param::req("length", Length, 0),
+            Param::req("height", Length, 1),
+            Param::req("thickness", Length, 2),
+            Param::opt("taper", Length, 3, "0mm"),
+        ],
+    ),
+    m(
+        "rounded_box",
+        "std::features",
+        Solid,
+        &[
+            Param::req("size", Any, 0),
+            Param::req("r", Length, 1),
+            Param::opt("align", Str, 2, "\"bottom\""),
+        ],
+    ),
+    m(
+        "chamfer_box",
+        "std::features",
+        Solid,
+        &[
+            Param::req("size", Any, 0),
+            Param::req("c", Length, 1),
+            Param::opt("align", Str, 2, "\"bottom\""),
+        ],
+    ),
+    m(
+        "hollow",
+        "std::features",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("wall", Length, 1),
+            Param::opt("open", Str, 2, "\"none\""),
+        ],
+    ),
+    // std::pattern
+    m(
+        "linear_pattern",
+        "std::pattern",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("count", Int, 1),
+            Param::req("step", Vec3, 2),
+        ],
+    ),
+    m(
+        "grid_pattern",
+        "std::pattern",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("nx", Int, 1),
+            Param::req("ny", Int, 2),
+            Param::req("dx", Length, 3),
+            Param::req("dy", Length, 4),
+            Param::opt("align", Str, 5, "\"corner\""),
+        ],
+    ),
+    m(
+        "polar_pattern",
+        "std::pattern",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("count", Int, 1),
+            Param::opt("angle", Angle, 2, "360deg"),
+            Param::opt("axis", Vec3, 3, "z"),
+        ],
+    ),
+    // std::measure
+    s("volume", "std::measure"),
+    s("area", "std::measure"),
+    s("mass", "std::measure"),
+    s("center_of_mass", "std::measure"),
+    m(
+        "min_distance",
+        "std::measure",
+        Any,
+        &[Param::req("a", Solid, 0), Param::req("b", Solid, 1)],
+    ),
+    m(
+        "overlap_volume",
+        "std::measure",
+        Any,
+        &[Param::req("a", Solid, 0), Param::req("b", Solid, 1)],
+    ),
+    m(
+        "no_overlap",
+        "std::measure",
+        Bool,
+        &[Param::req("a", Solid, 0), Param::req("b", Solid, 1)],
+    ),
+    m(
+        "contains",
+        "std::measure",
+        Any,
+        &[Param::req("outer", Solid, 0), Param::req("inner", Any, 1)],
+    ),
+    s("component_count", "std::measure"),
+    // std::tolerance
+    m(
+        "tol",
+        "std::tolerance",
+        Any,
+        &[
+            Param::req("nominal", Length, 0),
+            Param::opt("plus", Length, 1, "0mm"),
+            Param::opt("minus", Length, 2, "0mm"),
+            Param::named("pm", Length, "none"),
+        ],
+    ),
+    m(
+        "fit_gap",
+        "std::tolerance",
+        Length,
+        &[Param::req("kind", Str, 0)],
+    ),
+    s("hole_comp", "std::tolerance"),
+    s("process_capability", "std::tolerance"),
+    m(
+        "in_tol",
+        "std::tolerance",
+        Bool,
+        &[Param::req("value", Length, 0), Param::req("d", Any, 1)],
+    ),
+    m(
+        "target",
+        "std::tolerance",
+        Length,
+        &[Param::req("d", Any, 0)],
+    ),
+    // std::fasteners
+    m(
+        "fastener",
+        "std::fasteners",
+        Record,
+        &[Param::req("size", Str, 0)],
+    ),
+    m(
+        "screw_hole",
+        "std::fasteners",
+        Solid,
+        &[
+            Param::req("size", Str, 0),
+            Param::req("depth", Length, 1),
+            Param::named("clearance", Str, "\"normal\""),
+            Param::named("head", Str, "\"none\""),
+        ],
+    ),
+    m(
+        "nut_trap",
+        "std::fasteners",
+        Solid,
+        &[
+            Param::req("size", Str, 0),
+            Param::opt("depth", Length, 1, "nut height + 0.4mm"),
+            Param::named("fit", Any, "0"),
+            Param::named("comp", Bool, "true"),
+        ],
+    ),
+    m(
+        "heat_insert_hole",
+        "std::fasteners",
+        Solid,
+        &[
+            Param::req("size", Str, 0),
+            Param::opt("depth", Length, 1, "insert depth + 1mm"),
+            Param::named("fit", Any, "0"),
+            Param::named("comp", Bool, "true"),
+        ],
+    ),
+    // std::enclosure
+    m(
+        "box_with_lid",
+        "std::enclosure",
+        Kind::Record,
+        &[
+            Param::req("inner", Vec3, 0),
+            Param::opt("wall", Length, 1, "2.4mm"),
+            Param::named("lid_t", Length, "wall"),
+            Param::named("lip_h", Length, "3mm"),
+            Param::named("screw", Str, "\"M3\""),
+            Param::named("insert", Kind::Bool, "false"),
+        ],
+    ),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn names_are_unique() {
+        let mut seen = BTreeSet::new();
+        for sig in REGISTRY {
+            assert!(
+                seen.insert(sig.name),
+                "nome duplicato nel registro: {}",
+                sig.name
+            );
+        }
+    }
+
+    #[test]
+    fn modules_look_valid() {
+        for sig in REGISTRY {
+            assert!(
+                sig.module.starts_with("std::"),
+                "{}: {}",
+                sig.name,
+                sig.module
+            );
+        }
+    }
+
+    #[test]
+    fn migrated_signatures_are_well_formed() {
+        for sig in REGISTRY {
+            let Some(params) = sig.params else { continue };
+            let mut names = BTreeSet::new();
+            for p in params {
+                assert!(
+                    names.insert(p.name),
+                    "{}: parametro duplicato {}",
+                    sig.name,
+                    p.name
+                );
+            }
+            let mut pos: Vec<usize> = params.iter().filter_map(|p| p.pos).collect();
+            pos.sort_unstable();
+            let expected: Vec<usize> = (0..pos.len()).collect();
+            assert_eq!(
+                pos, expected,
+                "{}: posizioni con buchi o duplicati",
+                sig.name
+            );
+            // fra i posizionali, nessun obbligatorio dopo un opzionale
+            let mut positional: Vec<&Param> = params.iter().filter(|p| p.pos.is_some()).collect();
+            positional.sort_by_key(|p| p.pos);
+            let mut seen_opt = false;
+            for p in positional {
+                if p.default.is_some() {
+                    seen_opt = true;
+                } else {
+                    assert!(
+                        !seen_opt,
+                        "{}: `{}` obbligatorio dopo un opzionale",
+                        sig.name, p.name
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn find_works() {
+        assert_eq!(find("rib").map(|s| s.module), Some("std::features"));
+        assert!(find("nope").is_none());
+    }
+
+    #[test]
+    fn migrated_count_does_not_shrink() {
+        let n = REGISTRY.iter().filter(|s| s.params.is_some()).count();
+        assert!(n >= 55, "firme migrate: {n}");
+    }
+}

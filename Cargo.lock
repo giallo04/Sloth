@@ -408,6 +408,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "forma-builtins"
+version = "1.2.0"
+
+[[package]]
 name = "forma-cli"
 version = "1.2.0"
 dependencies = [
@@ -449,6 +453,7 @@ dependencies = [
 name = "forma-eval"
 version = "1.2.0"
 dependencies = [
+ "forma-builtins",
  "forma-diag",
  "forma-geom2",
  "forma-ir",

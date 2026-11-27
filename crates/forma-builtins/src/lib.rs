@@ -281,6 +281,46 @@ pub fn bind_positions(sig: &Sig, args: &[Option<&str>]) -> Result<Vec<Option<usi
     Ok(slots)
 }
 
+/// Valori ammessi dei parametri testuali enumerati semplici: (funzione, parametro, valori).
+/// `align` composito (`"left-front-top"`) e `fit` hanno regole proprie e non sono qui.
+pub static ENUMS: &[(&str, &str, &[&str])] = &[
+    ("trim", "keep", &["above", "below"]),
+    ("hollow", "open", &["none", "top", "bottom"]),
+    (
+        "screw_hole",
+        "head",
+        &["none", "counterbore", "countersink"],
+    ),
+    ("screw_hole", "clearance", &["close", "normal", "loose"]),
+    ("offset", "join", &["miter", "bevel", "round"]),
+    ("symmetric", "axis", &["x", "y", "z"]),
+];
+
+/// Verifica un valore testuale enumerato. `Ok` anche se la coppia non e' in tabella.
+/// L'errore e' un messaggio che elenca i valori validi, con suggerimento.
+pub fn check_enum(func: &str, param: &str, value: &str) -> Result<(), String> {
+    let Some((_, _, allowed)) = ENUMS.iter().find(|(f, p, _)| *f == func && *p == param) else {
+        return Ok(());
+    };
+    if allowed.contains(&value) {
+        return Ok(());
+    }
+    let hint = allowed
+        .iter()
+        .filter(|v| edit_distance(v, value) <= 2)
+        .min_by_key(|v| edit_distance(v, value));
+    let list = allowed
+        .iter()
+        .map(|v| format!("\"{v}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut msg = format!("`{param}` of `{func}` must be one of {list}, got \"{value}\"");
+    if let Some(h) = hint {
+        msg.push_str(&format!(" (did you mean \"{h}\"?)"));
+    }
+    Err(msg)
+}
+
 /// Firme alternative per i nomi con overload che una sola firma non copre.
 /// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
 pub static ALT_SIGS: &[Sig] = &[m(

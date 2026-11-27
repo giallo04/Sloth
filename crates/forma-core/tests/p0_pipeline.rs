@@ -996,3 +996,44 @@ fn m36_typeck_slice_on_list_is_a_list() {
         .collect();
     assert!(errs.is_empty(), "{errs:?}");
 }
+
+#[test]
+fn m36_enum_values_are_validated() {
+    let bad = [
+        "trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], keep: \"abov\")",
+        "hollow(box([10mm, 10mm, 10mm]), 2mm, open: \"topp\")",
+        "symmetric(box([4mm, 4mm, 4mm]), axis: \"w\")",
+        "box([10mm, 10mm, 10mm]) - screw_hole(\"M3\", depth: 3mm, head: \"countersunk\")",
+    ];
+    for body in bad {
+        let codes = m36_codes(
+            "m36_enum_bad.forma",
+            &format!("forma 1.2;\nuse std::fasteners::*;\npart P() {{ {body} }}\n"),
+        );
+        assert!(
+            codes.iter().any(|c| c.contains("E4013")),
+            "{body}: {codes:?}"
+        );
+    }
+    let good = [
+        "trim(box([4mm, 4mm, 4mm]), normal: [0, 0, 1], keep: \"below\")",
+        "hollow(box([10mm, 10mm, 10mm]), 2mm, open: \"top\")",
+        "symmetric(box([4mm, 4mm, 4mm]), axis: \"y\")",
+        "box([10mm, 10mm, 10mm]) - screw_hole(\"M3\", depth: 3mm, head: \"countersink\", clearance: \"loose\")",
+    ];
+    for body in good {
+        let out = build_source(
+            "m36_enum_ok.forma",
+            &format!("forma 1.2;\nuse std::fasteners::*;\npart P() {{ {body} }}\n"),
+            &BuildOptions::default(),
+        );
+        let errs: Vec<_> = out
+            .diagnostic_report
+            .diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| format!("{}: {}", d.code, d.message))
+            .collect();
+        assert!(errs.is_empty(), "{body}: {errs:?}");
+    }
+}

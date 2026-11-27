@@ -381,7 +381,21 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     }
     let names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();
     match forma_builtins::bind_any(name, &names) {
-        Ok(_) => Ok(()),
+        Ok(slots) => {
+            if let Some(sig) = forma_builtins::find(name)
+                && let Some(params) = sig.params
+            {
+                for (pi, p) in params.iter().enumerate() {
+                    if let Some(Some(ai)) = slots.get(pi)
+                        && let Some(s) = args[*ai].value.as_str()
+                    {
+                        forma_builtins::check_enum(name, p.name, s)
+                            .map_err(|m| format!("E4013: {m}"))?;
+                    }
+                }
+            }
+            Ok(())
+        }
         Err(e) => {
             let code = match &e {
                 forma_builtins::BindError::UnknownName { .. } => "E5311",

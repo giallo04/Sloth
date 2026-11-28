@@ -38,6 +38,7 @@ pub enum Sdf {
         child: Box<Sdf>,
         cell: f64,
         thickness: f64,
+        kind: u8,
     },
     Displace {
         child: Box<Sdf>,
@@ -104,7 +105,8 @@ impl Sdf {
                 child,
                 cell,
                 thickness,
-            } => child.eval(p).max(gyroid_sheet(p, *cell, *thickness)),
+                kind,
+            } => child.eval(p).max(tpms_sheet(*kind, p, *cell, *thickness)),
             Sdf::Displace {
                 child,
                 amp,
@@ -401,6 +403,32 @@ fn gyroid_sheet(p: [f64; 3], cell: f64, thickness: f64) -> f64 {
     g.abs() * cell / (std::f64::consts::TAU * GYROID_GRAD) - thickness * 0.5
 }
 
+/// Gradiente tipico (in coordinate scalate) della funzione TPMS sulla superficie `g = 0`,
+/// per normalizzare lo spessore in mm: [gyroide (usa GYROID_GRAD), schwarz-p, diamond].
+const TPMS_GRAD: [f64; 3] = [GYROID_GRAD, 1.34, 1.5];
+
+/// Funzione implicita di Schwarz-P (kind 1) o diamond (kind 2) in coordinate scalate.
+fn tpms_raw(kind: u8, x: f64, y: f64, z: f64) -> f64 {
+    if kind == 1 {
+        libm::cos(x) + libm::cos(y) + libm::cos(z)
+    } else {
+        let (sx, cx) = (libm::sin(x), libm::cos(x));
+        let (sy, cy) = (libm::sin(y), libm::cos(y));
+        let (sz, cz) = (libm::sin(z), libm::cos(z));
+        sx * sy * sz + sx * cy * cz + cx * sy * cz + cx * cy * sz
+    }
+}
+
+/// Lamina TPMS: negativa dentro la parete. Il gyroide (kind 0) resta `gyroid_sheet`.
+fn tpms_sheet(kind: u8, p: [f64; 3], cell: f64, thickness: f64) -> f64 {
+    if kind == 0 {
+        return gyroid_sheet(p, cell, thickness);
+    }
+    let w = std::f64::consts::TAU / cell;
+    let g = tpms_raw(kind, p[0] * w, p[1] * w, p[2] * w);
+    g.abs() * cell / (std::f64::consts::TAU * TPMS_GRAD[kind as usize]) - thickness * 0.5
+}
+
 /// Griglia di campionamento. Il campo deve essere positivo sul bordo del box,
 /// altrimenti la mesh risulta aperta e viene rifiutata.
 #[derive(Debug, Clone, Copy)]
@@ -604,7 +632,11 @@ impl Sdf {
                 child,
                 cell,
                 thickness,
+                kind,
             } => {
+                if *kind > 2 {
+                    return Err(KernelError::InvalidDimensions("unknown lattice kind"));
+                }
                 if !(cell.is_finite() && *cell > 0.0 && thickness.is_finite() && *thickness > 0.0) {
                     return Err(KernelError::InvalidDimensions(
                         "lattice period and thickness must be finite and > 0",
@@ -614,6 +646,7 @@ impl Sdf {
                     child: Box::new(Sdf::from_ir(arena, *child, solids)?),
                     cell: *cell,
                     thickness: *thickness,
+                    kind: *kind,
                 })
             }
             IrOp::FDisplace {
@@ -1510,6 +1543,7 @@ mod fine_cell_tests {
             child: Box::new(Sdf::Sphere { r: 4.0 }),
             cell: 4.0,
             thickness: 0.8,
+            kind: 0,
         };
         let g = GridSpec {
             min: [-5.013, -5.027, -5.041],
@@ -1583,5 +1617,62 @@ mod small_component_tests {
         let (out, dropped) = drop_small_components(m.clone(), 1000.0);
         assert_eq!(dropped, 0);
         assert_eq!(out, m);
+    }
+}
+
+#[cfg(test)]
+mod tpms_tests {
+    use super::*;
+
+    /// `cargo test -p forma-kernel tpms_gradient_report -- --nocapture`
+    #[test]
+    fn tpms_gradient_report() {
+        for kind in 1..=2u8 {
+            let n = 80;
+            let h = 1.0e-4;
+            let (mut sum, mut lo, mut hi, mut cnt) = (0.0_f64, f64::MAX, 0.0_f64, 0usize);
+            for i in 0..n {
+                for j in 0..n {
+                    for k in 0..n {
+                        let t = std::f64::consts::TAU / n as f64;
+                        let (x, y, z) = (i as f64 * t, j as f64 * t, k as f64 * t);
+                        if tpms_raw(kind, x, y, z).abs() > 0.02 {
+                            continue;
+                        }
+                        let gx =
+                            (tpms_raw(kind, x + h, y, z) - tpms_raw(kind, x - h, y, z)) / (2.0 * h);
+                        let gy =
+                            (tpms_raw(kind, x, y + h, z) - tpms_raw(kind, x, y - h, z)) / (2.0 * h);
+                        let gz =
+                            (tpms_raw(kind, x, y, z + h) - tpms_raw(kind, x, y, z - h)) / (2.0 * h);
+                        let g = (gx * gx + gy * gy + gz * gz).sqrt();
+                        sum += g;
+                        lo = lo.min(g);
+                        hi = hi.max(g);
+                        cnt += 1;
+                    }
+                }
+            }
+            let mean = sum / cnt as f64;
+            println!(
+                "kind {kind}: campioni {cnt}, gradiente medio {mean:.3}, min {lo:.3}, max {hi:.3}"
+            );
+            assert!(
+                cnt > 100 && (0.5..3.0).contains(&mean),
+                "kind {kind}: media {mean}"
+            );
+        }
+    }
+
+    #[test]
+    fn tpms_sheet_is_a_wall_around_the_surface() {
+        // Sulla superficie g = 0 il campo vale -thickness/2 (dentro la parete).
+        let cell = 4.0;
+        let w = std::f64::consts::TAU / cell;
+        // Schwarz-P: cos(pi/2) * 3 = 0 in (pi/2, pi/2, pi/2) scalati.
+        let p = [std::f64::consts::FRAC_PI_2 / w; 3];
+        assert!((tpms_sheet(1, p, cell, 1.0) + 0.5).abs() < 1.0e-9);
+        // Diamond: origine, g = 0.
+        assert!((tpms_sheet(2, [0.0; 3], cell, 1.0) + 0.5).abs() < 1.0e-9);
     }
 }

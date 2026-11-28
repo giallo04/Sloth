@@ -879,10 +879,23 @@ fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
     if !(period.is_finite() && period > 0.0 && thickness.is_finite() && thickness > 0.0) {
         return Err("E5332: `period` and `thickness` must be finite and > 0".into());
     }
+    let kind = match get_arg(args, usize::MAX, "kind") {
+        None => 0,
+        Some(v) => match v.as_str() {
+            Some("gyroid") => 0,
+            Some("schwarz-p") => 1,
+            Some("diamond") => 2,
+            _ => {
+                return Err(
+                    "E4013: `kind` must be \"gyroid\", \"schwarz-p\" or \"diamond\"".into(),
+                );
+            }
+        },
+    };
     let src = source_field(ctx, args)?;
     let f = ctx
         .arena
-        .field_lattice(src, period, thickness)
+        .field_lattice_kind(src, period, thickness, kind)
         .map_err(|e| format!("E5332: {e}"))?;
     let (quality, explicit) = grid_args(args);
     resolve_field_solid(ctx, f, quality, explicit)

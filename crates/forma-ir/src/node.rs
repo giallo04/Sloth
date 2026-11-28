@@ -184,6 +184,8 @@ pub enum IrOp {
         child: NodeId,
         cell: f64,
         thickness: f64,
+        /// Famiglia TPMS (M-48c): 0 gyroide, 1 schwarz-p, 2 diamond. Nell'hash solo se != 0.
+        kind: u8,
     },
     /// Campo spostato da rumore di valore (`amp` mm, lunghezza d'onda `scale` mm) con `seed`.
     FDisplace {
@@ -617,11 +619,15 @@ impl IrOp {
                 child,
                 cell,
                 thickness,
+                kind,
             } => {
                 let mut h = IrHasher::new("FLattice");
                 h.update_hash(&child_hash(*child));
                 h.update_f64(*cell);
                 h.update_f64(*thickness);
+                if *kind != 0 {
+                    h.update_u32(u32::from(*kind));
+                }
                 h.finalize()
             }
             IrOp::FDisplace {

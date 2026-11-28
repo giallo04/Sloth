@@ -540,7 +540,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "lattice",
-        "Fill a solid with a gyroid lattice: period is the cell size, thickness the approximate wall; quality or cell set the grid (use a grid finer than thickness).",
+        "Fill a solid with a TPMS lattice: kind is \"gyroid\" (default), \"schwarz-p\" or \"diamond\"; period is the cell size, thickness the approximate wall (exact on average, thinner or thicker locally); quality or cell set the grid (use a grid finer than thickness).",
         r#"lattice(box(20mm), period: 8mm, thickness: 1.5mm, quality: "normal")"#,
     ),
     (

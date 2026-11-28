@@ -1491,6 +1491,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("s", Solid, 0),
             Param::req("period", Length, 1),
             Param::req("thickness", Length, 2),
+            Param::named("kind", Str, "\"gyroid\""),
             Param::named("quality", Str, "\"normal\""),
             Param::named("cell", Length, "(from quality)"),
         ],

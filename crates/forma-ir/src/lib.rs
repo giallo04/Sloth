@@ -447,6 +447,20 @@ impl IrArena {
         cell: f64,
         thickness: f64,
     ) -> Result<NodeId, &'static str> {
+        self.field_lattice_kind(child, cell, thickness, 0)
+    }
+
+    /// Come `field_lattice` con la famiglia TPMS (M-48c): 0 gyroide, 1 schwarz-p, 2 diamond.
+    pub fn field_lattice_kind(
+        &mut self,
+        child: NodeId,
+        cell: f64,
+        thickness: f64,
+        kind: u8,
+    ) -> Result<NodeId, &'static str> {
+        if kind > 2 {
+            return Err("unknown lattice kind");
+        }
         if !cell.is_finite() || cell <= 0.0 {
             return Err("lattice period must be finite and > 0");
         }
@@ -460,6 +474,7 @@ impl IrArena {
             child,
             cell,
             thickness,
+            kind,
         }))
     }
 

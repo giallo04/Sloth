@@ -111,6 +111,11 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, cell: 0.5mm)"#,
     ),
     (
+        "lattice.kind",
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm)"#,
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, kind: "schwarz-p")"#,
+    ),
+    (
         "lattice.quality",
         r#"lattice(box(10mm), period: 5mm, thickness: 1mm)"#,
         r#"lattice(box(10mm), period: 5mm, thickness: 1mm, quality: "draft")"#,

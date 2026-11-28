@@ -329,6 +329,8 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E9001`–`E9004` | limiti di valutazione superati (`--limit k=v`) |
 | `E5330` Â· `E5332` | campi (SDF): griglia oltre `max_cells` Â· parametro non valido (raggio, `k`, `cell`, `by`, `wall`, `period`, `thickness`, `amp`, `scale`) |
 | `E9900` | mesh non chiusa: prova `--kernel manifold` |
+| `W9900` | pochi spigoli di bordo aperti (al massimo 32, nessuno non-manifold): sicura per lo slicing |
+| `W9902` | mesh non chiusa esportata per `--allow-open-mesh`: va bene per il render, non per lo slicing |
 | `E9901` | mesh chiusa ma con normali verso l'interno (oggi non raggiungibile da codice valido) |
 | `E9910` | builtin dichiarato ma non implementato (oggi nessuno) |
 | `P0001`–`P0010` | rilievi DFAM, con `help` proprio e i valori misurati |
@@ -338,6 +340,7 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 ```
 forma build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|manifold|fallback]
                    [--jobs N] [--limit k=v] [--format text|json] [--lang it|en] [--deny-warnings]
+                   [--dfam P0008=warning]... [--lenient] [--allow-open-mesh]
 forma check <file> [--fix] [--format text|json] [--lang it|en] [--deny-warnings]
 forma fmt   <file> [--check] [--lang it|en]
 forma schema diagnostic|report · forma version · forma help

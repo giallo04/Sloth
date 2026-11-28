@@ -46,7 +46,7 @@ Ultimo aggiornamento: 28/11/2026 (bone_bracket: indagine lattice+taglio, M-38; M
 | M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); fatto `bone_bracket` (smooth_union + lattice, con `--lenient`); fatti i test lenti `m35_bone_bracket` (validita' e determinismo, `#[ignore]`); restano esempio con `blend`, altri OS, un solo corpo connesso | M-29, M-30, M-33 |
 | M-36 | Registro unico dei builtin (`forma-builtins`) | P1 | WIP, vedi sotto | M-21 |
 | M-37 | Documentazione per LLM | P1 | WIP, vedi sotto | M-36, M-21, M-22 |
-| M-38 | Esportazione permissiva (`--lenient`): i diagnostici DFAM `P*` non bloccano l'STL; opzione per esportare mesh non chiuse con avviso `W9900` (uso Blender/render) | P1 | WIP: `--dfam CODICE=severita` e `--lenient` (regole P0001-P0010 a warning se non impostate) fatti e testati (`forma-cli/tests/m38_lenient.rs`); `forma.toml [dfam]` gia' funzionante. Mancano: lenient che demota solo gli error (oggi alza a warning anche eventuali info), export di mesh non chiuse (E9900) con avviso | M-13, M-15 |
+| M-38 | Esportazione permissiva (`--lenient`): i diagnostici DFAM `P*` non bloccano l'STL; opzione per esportare mesh non chiuse con avviso `W9902` (uso Blender/render) | P1 | DONE: `--dfam CODICE=severita` e `--lenient` (regole P0001-P0010 a warning se non impostate) fatti e testati (`forma-cli/tests/m38_lenient.rs`); `forma.toml [dfam]` gia' funzionante. `--allow-open-mesh` porta `E9900` a `W9902` (`open_mesh_code`, test `m38_open_mesh`); una mesh vuota resta `E9900` | M-13, M-15 |
 
 ## Milestone
 
@@ -152,10 +152,8 @@ Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_s
 ## Debito aperto
 - Il gate è diventato troppo grande (troppi test) e rallenta un po troppo lo sviluppo bisogna valutare approcci alternativi
 - Test lenti (`#[ignore]`), da eseguire in release: `cargo test --release -p forma-core --test m35_bone_bracket -- --ignored bone_bracket_is_closed bone_bracket_is_deterministic` (il terzo, `bone_bracket_is_a_single_connected_body`, resta ignorato finche' ci sono 5 corpi). Valutare un profilo `ci-full` che li includa e un gate rapido senza.
-- `lattice` + `intersection`: la mesh risultante spesso non e' 2-manifold (`E9900`, `W9900`) e l'esito dipende dalla quota del piano di taglio (z = 0 e 2 mm ok; 0.3 mm `W9900`; 5.5 mm `E9900`; box piccolo `E9900`). `lattice` su corpi chiusi interi e' valido. `lattice` su un corpo con faccia piana a z minimo da' `E6105` (varia cella, periodo e spessore). Un caso identico ha dato esiti diversi in due esecuzioni: da verificare il determinismo. Blocca `examples/bone_bracket.forma`.
-- `bone_bracket`: anche con piastra di base (1.2 e 1.6 mm, `union` con mesh dense, che da' `W9900`) `P0008` ("il corpo galleggia") resta un errore DFAM: capire quale regione e' segnalata (reticolo disconnesso o falso positivo del rilevatore). Oggi l'esempio richiede `--lenient`.
-- `bone_bracket`: `P0008`/`P0009` nascono da 5 corpi disconnessi (frammenti del gyroide nel fusto sottile; 2 regioni a 2.33 mm sopra il piatto, area ~0): non e' un falso positivo. Il CLI non scrive nessun STL se `exit_code != 0`, nemmeno per un solo `E9900`: la modalita' permissiva per mesh non chiuse richiede codice in `forma-core/src/lib.rs` (nuovo codice, es. `W9902`, in `i18n.rs`) e nel CLI.
-- I diagnostici DFAM di tipo errore (`P0008` "galleggia", ecc.) impediscono la scrittura dell'STL anche se la geometria e' valida: serve la modalita' permissiva (M-38).
+- `lattice` + `intersection`: la mesh puo' avere pochi bordi aperti (`W9900`, es. taglio a 0.3 mm). `lattice` su corpi chiusi interi e' valido. `lattice` su un corpo con faccia piana a z minimo da' `E6105` (varia cella, periodo e spessore).
+- `bone_bracket`: `P0008`/`P0009` nascono da 5 corpi disconnessi (frammenti del gyroide nel fusto sottile; 2 regioni a 2.33 mm sopra il piatto, area ~0): non e' un falso positivo.
 - DFAM: tutti i diagnostici puntano a `1:1`; serve la posizione sorgente della parte.
 - Guida: `use std::fasteners::screw_hole;` senza `*` non verificato.
 - Diagnostici: `E9901` (mesh capovolta) irraggiungibile da sorgente, coperto solo dai test del kernel; parole chiave usate come identificatori danno `E2001` senza `help`.

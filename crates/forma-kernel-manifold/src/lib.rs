@@ -54,6 +54,7 @@ pub struct ManifoldKernel {
     manifold_ops: u64,
     fallback_ops: u64,
     conversions: u64,
+    dropped_components: u64,
 }
 
 impl ManifoldKernel {
@@ -73,6 +74,7 @@ impl ManifoldKernel {
             manifold_ops: 0,
             fallback_ops: 0,
             conversions: 0,
+            dropped_components: 0,
         })
     }
 
@@ -411,12 +413,13 @@ impl ManifoldKernel {
                 }
             }
             IrOp::FToSolid { .. } => {
-                let mesh = forma_kernel::field::realize_field_solid(
+                let (mesh, dropped) = forma_kernel::field::realize_field_solid_counted(
                     arena,
                     id,
                     forma_kernel::field::HARD_MAX_CELLS,
                 )
                 .map_err(Fail::Kernel)?;
+                self.dropped_components += dropped as u64;
                 self.reimport(mesh)
             }
             other => {
@@ -475,6 +478,7 @@ impl GeometryKernel for ManifoldKernel {
             manifold_ops: self.manifold_ops,
             fallback_ops: self.fallback_ops,
             conversions: self.conversions,
+            dropped_components: self.dropped_components,
             ..KernelStats::default()
         }
     }

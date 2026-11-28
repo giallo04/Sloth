@@ -111,6 +111,8 @@ pub struct KernelStats {
     pub fallback_ops: u64,
     /// Importazioni di mesh in Manifold.
     pub conversions: u64,
+    /// Componenti sotto `cell^3` scartate da `field_to_solid`.
+    pub dropped_components: u64,
 }
 
 /// Costruisce e valida una mesh poliedrica chiusa 2-manifold con orientamento esterno positivo.
@@ -150,6 +152,7 @@ pub struct FallbackMeshKernel {
     pub frozen_hits: u64,
     pub bounds_skips: u64,
     pub csg: CsgCounters,
+    pub dropped_components: u64,
 }
 
 impl FallbackMeshKernel {
@@ -184,6 +187,7 @@ impl FallbackMeshKernel {
             cache_misses: self.cache_misses,
             bounds_skips: self.bounds_skips,
             csg: self.csg,
+            dropped_components: self.dropped_components,
             ..KernelStats::default()
         }
     }
@@ -349,9 +353,14 @@ impl FallbackMeshKernel {
                 steps,
             } => loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?,
             IrOp::FToSolid { .. } => {
-                field::realize_field_solid_with(arena, id, field::HARD_MAX_CELLS, &mut |n| {
-                    self.eval_node(arena, n)
-                })?
+                let (m, dropped) = field::realize_field_solid_counted_with(
+                    arena,
+                    id,
+                    field::HARD_MAX_CELLS,
+                    &mut |n| self.eval_node(arena, n),
+                )?;
+                self.dropped_components += dropped as u64;
+                m
             }
             other => {
                 return Err(unsupported_error(other));

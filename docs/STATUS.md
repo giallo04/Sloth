@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (scarto delle componenti sotto cell^3 in `field_to_solid`, bone_bracket a corpo unico; bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (avviso W9903 sugli scarti di `field_to_solid`; scarto delle componenti sotto cell^3 in `field_to_solid`, bone_bracket a corpo unico; bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -154,7 +154,7 @@ Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_s
 - Test lenti (`#[ignore]`), da eseguire in release: `cargo test --release -p forma-core --test m35_bone_bracket -- --ignored bone_bracket_is_closed bone_bracket_is_deterministic` (il terzo, `bone_bracket_is_a_single_connected_body`, ora e' attivo (corpo unico)). Valutare un profilo `ci-full` che li includa e un gate rapido senza.
 - `lattice` + `intersection`: la mesh puo' avere pochi bordi aperti (`W9900`, es. taglio a 0.3 mm). `lattice` su corpi chiusi interi e' valido. `lattice` su un corpo con faccia piana a z minimo da' `E6105` (varia cella, periodo e spessore).
 - `bone_bracket`: i `P0008`/`P0009` venivano da un collo non connesso (`smooth_union` con `k_join` 9 mm lasciava ~2.8 mm di vuoto fra lobo e fusto) e da sliver da 24 triangoli del meshing; risolti con `k_join` 14 mm e `drop_small_components`. Restano `P0002` (sporgenze), `P0004` (pareti < 0.8 mm, fino a 0.1 mm) e `P0005` (gap 0.12 mm, nuovo col collo largo): proprieta' della lamina gyroide (`GYROID_GRAD`, `thickness`). Idea scartata: `lattice(skin:)` non collegava nulla e aumentava gli sliver.
-- `drop_small_components` (kernel, soglia `cell^3` sul volume assoluto) scarta senza avviso: serve un canale kernel -> diagnostici (oggi `evaluate` restituisce solo la mesh) e un codice con `help`; vale per ogni `field_to_solid`, quindi un frammento voluto sotto `cell^3` sparisce in silenzio.
+- `drop_small_components` (soglia `cell^3` sul volume assoluto) segnala con `W9903` (`KernelStats::dropped_components`, `note_kernel`, entrambi i backend). Il contatore e' cumulativo per kernel: con piu' parti nello stesso kernel l'avviso si ripete con lo stesso numero (come `I9901`); da rendere per parte. Il `help` e' solo nella voce i18n.
 - DFAM: tutti i diagnostici puntano a `1:1`; serve la posizione sorgente della parte.
 - Guida: `use std::fasteners::screw_hole;` senza `*` non verificato.
 - Diagnostici: `E9901` (mesh capovolta) irraggiungibile da sorgente, coperto solo dai test del kernel; parole chiave usate come identificatori danno `E2001` senza `help`.

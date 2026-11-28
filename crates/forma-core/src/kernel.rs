@@ -92,4 +92,14 @@ pub(crate) fn note_kernel(
             sf.span(0, 0),
         ));
     }
+    if st.dropped_components > 0 {
+        out.push(Diagnostic::new(
+            "W9903",
+            format!(
+                "`{name}`: {} disconnected fragment(s) smaller than one grid cell (volume < cell^3) were dropped from a field solid; use a finer `cell` or `quality` if they were intended",
+                st.dropped_components
+            ),
+            sf.span(0, 0),
+        ));
+    }
 }

@@ -445,9 +445,18 @@ pub fn realize_field_solid(
     id: NodeId,
     max_cells: usize,
 ) -> Result<Mesh, KernelError> {
+    realize_field_solid_counted(arena, id, max_cells).map(|(m, _)| m)
+}
+
+/// Come [`realize_field_solid`], e restituisce quante componenti sotto soglia ha scartato.
+pub fn realize_field_solid_counted(
+    arena: &IrArena,
+    id: NodeId,
+    max_cells: usize,
+) -> Result<(Mesh, usize), KernelError> {
     // Chi non ha una cache propria (backend manifold) valuta i solidi sorgente col BSP.
     let mut k = crate::FallbackMeshKernel::new();
-    realize_field_solid_with(arena, id, max_cells, &mut |n| {
+    realize_field_solid_counted_with(arena, id, max_cells, &mut |n| {
         crate::GeometryKernel::evaluate(&mut k, arena, n)
     })
 }
@@ -459,6 +468,16 @@ pub fn realize_field_solid_with(
     max_cells: usize,
     solids: &mut dyn FnMut(NodeId) -> Result<Arc<Mesh>, KernelError>,
 ) -> Result<Mesh, KernelError> {
+    realize_field_solid_counted_with(arena, id, max_cells, solids).map(|(m, _)| m)
+}
+
+/// Come [`realize_field_solid_with`], e restituisce quante componenti sotto soglia ha scartato.
+pub fn realize_field_solid_counted_with(
+    arena: &IrArena,
+    id: NodeId,
+    max_cells: usize,
+    solids: &mut dyn FnMut(NodeId) -> Result<Arc<Mesh>, KernelError>,
+) -> Result<(Mesh, usize), KernelError> {
     let IrOp::FToSolid { field, cell } = &arena.get(id).op else {
         return Err(KernelError::InvalidDimensions("node is not field_to_solid"));
     };
@@ -478,8 +497,8 @@ pub fn realize_field_solid_with(
     };
     let mesh = field_to_mesh(&sdf, &g)?;
     // Frammenti sotto la risoluzione della griglia (volume < cell^3): non sono geometria affidabile.
-    let (mesh, _dropped) = drop_small_components(mesh, cell * cell * cell);
-    Ok(mesh)
+    let (mesh, dropped) = drop_small_components(mesh, cell * cell * cell);
+    Ok((mesh, dropped))
 }
 
 fn uf_find(parent: &mut [usize], mut x: usize) -> usize {

@@ -486,6 +486,11 @@ pub mod catalog {
             "open mesh exported because of `--allow-open-mesh`: fine for rendering (Blender), not for slicing; remove the flag to make it an error again",
             "mesh aperta esportata per `--allow-open-mesh`: va bene per il render (Blender), non per lo slicing; togli il flag per riavere l'errore",
         ),
+        e(
+            "FRM-W9903",
+            "disconnected fragments smaller than one grid cell (volume < cell^3) were dropped from a field solid; use a finer `cell` or `quality` if they were intended",
+            "frammenti disconnessi pi\u{f9} piccoli di una cella della griglia (volume < cell^3) scartati da un solido da campo; usa una `cell` o una `quality` pi\u{f9} fine se erano voluti",
+        ),
     ];
 
     /// Cerca la voce di un codice (`FRM-Exxxx`).

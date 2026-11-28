@@ -1,0 +1,5 @@
+forma 1.2;
+process { printer: "bambu-a1", colour: "red" };
+part A() {
+    box(size: 5mm)
+}

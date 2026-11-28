@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-W5301",
+      "severity": "warning",
+      "message": "unknown `process` field `colour` ignored",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 32,
+          "offset": 42
+        },
+        "end": {
+          "line": 2,
+          "col": 38,
+          "offset": 48
+        }
+      },
+      "labels": [],
+      "help": "unknown field in `process`/`print`: ignored; check the allowed field names",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "infos": 0
+  }
+}

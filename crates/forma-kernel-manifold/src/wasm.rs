@@ -4,6 +4,7 @@
 //! stub che falliscono, così non serve nessuna dipendenza WASI e il modulo non può toccare il
 //! sistema host.
 
+use std::collections::HashMap;
 use std::sync::OnceLock;
 use wasmtime::{
     Engine, Instance, Linker, Memory, Module, Store, TypedFunc, WasmParams, WasmResults,
@@ -191,6 +192,17 @@ impl Wasm {
         )
     }
 
+    /// Copia con un nuovo `originalID` unico (Manifold condensa le facce coplanari).
+    pub(crate) fn as_original(&mut self, h: Handle) -> Result<Handle, String> {
+        let mem = self.alloc_manifold()?;
+        self.call("manifold_as_original", (mem, h))
+    }
+
+    /// `originalID` del solido (negativo se non e' un originale, p.es. dopo una booleana).
+    pub(crate) fn original_id(&mut self, h: Handle) -> Result<i32, String> {
+        self.call("manifold_original_id", h)
+    }
+
     fn vec_of(&mut self, items: &[Handle]) -> Result<i32, String> {
         let raw: i32 = self.call("manifold_alloc_manifold_vec", ())?;
         let v: i32 = self.call("manifold_manifold_empty_vec", raw)?;
@@ -217,7 +229,11 @@ impl Wasm {
     }
 
     /// Estrae la mesh (f64) di un solido.
-    pub(crate) fn export_mesh(&mut self, h: Handle) -> Result<forma_kernel::Mesh, String> {
+    pub(crate) fn export_mesh(
+        &mut self,
+        h: Handle,
+        table: &HashMap<u32, u32>,
+    ) -> Result<forma_kernel::Mesh, String> {
         let gl_mem: i32 = self.call("manifold_alloc_meshgl64", ())?;
         let gl: i32 = self.call("manifold_get_meshgl64", (gl_mem, h))?;
         let np: i32 = self.call("manifold_meshgl64_num_prop", gl)?;
@@ -231,6 +247,41 @@ impl Wasm {
         let tp: i32 = self.call("manifold_meshgl64_tri_verts", (tbuf, gl))?;
         let pbytes = self.read(pp, props_len * 8)?;
         let tbytes = self.read(tp, nt * 3 * 8)?;
+        // M-39b: regione per triangolo dai run (`originalID`). Si legge solo se serve una
+        // tabella: il percorso senza colore resta identico.
+        let mut regions: Vec<u32> = Vec::new();
+        if !table.is_empty() {
+            let n_idx: i32 = self.call("manifold_meshgl64_run_index_length", gl)?;
+            let n_id: i32 = self.call("manifold_meshgl64_run_original_id_length", gl)?;
+            let (n_idx, n_id) = (n_idx as usize, n_id as usize);
+            if n_id > 0 && n_idx == n_id + 1 {
+                let rbuf = self.malloc(n_idx * 8)?;
+                let ibuf = self.malloc(n_id * 4)?;
+                let rp: i32 = self.call("manifold_meshgl64_run_index", (rbuf, gl))?;
+                let ip: i32 = self.call("manifold_meshgl64_run_original_id", (ibuf, gl))?;
+                let rbytes = self.read(rp, n_idx * 8)?;
+                let ibytes = self.read(ip, n_id * 4)?;
+                self.free(rbuf);
+                self.free(ibuf);
+                let rd = |i: usize| {
+                    u64::from_le_bytes(rbytes[i * 8..i * 8 + 8].try_into().expect("8 byte"))
+                        as usize
+                };
+                regions = vec![0u32; nt];
+                for r in 0..n_id {
+                    let id =
+                        u32::from_le_bytes(ibytes[r * 4..r * 4 + 4].try_into().expect("4 byte"));
+                    let reg = table.get(&id).copied().unwrap_or(0);
+                    let (s, e) = (rd(r) / 3, (rd(r + 1) / 3).min(nt));
+                    if reg != 0 && s < e {
+                        regions[s..e].fill(reg);
+                    }
+                }
+                if regions.iter().all(|&r| r == 0) {
+                    regions.clear();
+                }
+            }
+        }
         self.free(pbuf);
         self.free(tbuf);
         let _ = self.call::<i32, ()>("manifold_delete_meshgl64", gl);
@@ -260,7 +311,7 @@ impl Wasm {
         Ok(forma_kernel::Mesh {
             vertices,
             triangles,
-            regions: Vec::new(),
+            regions,
         })
     }
 }

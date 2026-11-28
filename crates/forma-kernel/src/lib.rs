@@ -70,6 +70,10 @@ pub trait GeometryKernel {
         KernelStats::default()
     }
 
+    /// Assegna una regione (colore/materiale) a tutti i triangoli del risultato del nodo con
+    /// questo hash; `0` la rimuove. Va chiamato prima di valutare il nodo. Default: ignorato (M-39).
+    fn set_region(&mut self, _hash: IrHash, _region: u32) {}
+
     /// Restituisce la mesh condivisa: nessuna copia se il nodo è in cache.
     fn evaluate(&mut self, arena: &IrArena, root: NodeId) -> Result<Arc<Mesh>, KernelError>;
 
@@ -153,6 +157,8 @@ pub struct FallbackMeshKernel {
     pub bounds_skips: u64,
     pub csg: CsgCounters,
     pub dropped_components: u64,
+    /// Regione per nodo (hash), applicata al risultato del nodo (M-39).
+    paint: HashMap<IrHash, u32>,
 }
 
 impl FallbackMeshKernel {
@@ -213,7 +219,7 @@ impl FallbackMeshKernel {
         }
         self.cache_misses += 1;
 
-        let mesh = match &node.op {
+        let mut mesh = match &node.op {
             op @ (IrOp::Box { .. }
             | IrOp::Cylinder { .. }
             | IrOp::Sphere { .. }
@@ -367,6 +373,9 @@ impl FallbackMeshKernel {
             }
         };
 
+        if let Some(&region) = self.paint.get(&node.hash) {
+            mesh.set_all_regions(region);
+        }
         let mesh = Arc::new(mesh);
         self.cache.insert(node.hash, Arc::clone(&mesh));
         Ok(mesh)
@@ -376,6 +385,14 @@ impl FallbackMeshKernel {
 impl GeometryKernel for FallbackMeshKernel {
     fn backend_name(&self) -> &'static str {
         "fallback-bsp-rust"
+    }
+
+    fn set_region(&mut self, hash: IrHash, region: u32) {
+        if region == 0 {
+            self.paint.remove(&hash);
+        } else {
+            self.paint.insert(hash, region);
+        }
     }
 
     fn stats(&self) -> KernelStats {
@@ -774,6 +791,22 @@ mod tests {
         ));
         assert_eq!(plain.vertices, col.vertices);
         assert_eq!(plain.triangles, col.triangles);
+    }
+    #[test]
+    fn m39_kernel_paint_survives_transform_and_union() {
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        let b0 = arena.box3(8.0, 8.0, 8.0, true);
+        let b = arena.transform(b0, Mat4::translation(5.0, 0.0, 0.0));
+        let u = arena.union(vec![a, b]);
+        let mut k = FallbackMeshKernel::new();
+        k.set_region(arena.hash_of(a), 1);
+        k.set_region(arena.hash_of(b0), 2);
+        let m = canonical(&k.evaluate(&arena, u).unwrap());
+        assert!(m.area_of_region(1) > 100.0);
+        assert!(m.area_of_region(2) > 100.0);
+        assert!((m.area_of_region(1) + m.area_of_region(2) - m.area_mm2()).abs() < 1e-6);
+        assert!(m.check_manifold().is_closed_manifold);
     }
     #[test]
     #[ignore = "stampa le metriche per tarare le soglie: cargo test boolean_work_report -- --ignored --nocapture"]

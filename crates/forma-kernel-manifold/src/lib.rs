@@ -42,6 +42,10 @@ pub struct ManifoldKernel {
     wasm: Wasm,
     slots: HashMap<IrHash, Slot>,
     meshes: HashMap<IrHash, Arc<Mesh>>,
+    /// Regione per nodo (hash), applicata al risultato del nodo (M-39).
+    paint: HashMap<IrHash, u32>,
+    /// `originalID` Manifold -> regione (solo lookup, mai iterata).
+    region_of_id: HashMap<u32, u32>,
     bounds: BoundsMemo,
     allow_fallback: bool,
     /// Ultimo errore del backend (anche quando assorbito dal fallback).
@@ -65,6 +69,8 @@ impl ManifoldKernel {
             wasm: Wasm::new()?,
             slots: HashMap::new(),
             meshes: HashMap::new(),
+            paint: HashMap::new(),
+            region_of_id: HashMap::new(),
             bounds: BoundsMemo::new(),
             allow_fallback: true,
             last_error: None,
@@ -124,9 +130,35 @@ impl ManifoldKernel {
                 Err(_) => Slot::Mesh(Arc::new(mesh)),
             };
         }
+        // Mesh colorata: Manifold la riceve solo se la regione e' uniforme (il C API non
+        // permette di impostare i run in import); altrimenti resta nel mondo BSP.
+        let region = if mesh.has_regions() {
+            let first = mesh.regions[0];
+            let uniform = mesh.regions.len() == mesh.triangles.len()
+                && mesh.regions.iter().all(|&r| r == first);
+            if !uniform {
+                return Slot::Mesh(Arc::new(mesh));
+            }
+            first
+        } else {
+            0
+        };
         self.conversions += 1;
         match self.wasm.import_mesh(&mesh) {
-            Ok(h) => Slot::Solid(h),
+            Ok(h) => {
+                if region != 0 {
+                    match self.wasm.original_id(h) {
+                        Ok(id) if id >= 0 => {
+                            self.region_of_id.insert(id as u32, region);
+                        }
+                        _ => {
+                            self.wasm.delete(h);
+                            return Slot::Mesh(Arc::new(mesh));
+                        }
+                    }
+                }
+                Slot::Solid(h)
+            }
             Err(e) => {
                 self.last_error = Some(e);
                 Slot::Mesh(Arc::new(mesh))
@@ -141,7 +173,7 @@ impl ManifoldKernel {
         }
         let m = match slot {
             Slot::Mesh(m) => Arc::clone(m),
-            Slot::Solid(h) => Arc::new(self.wasm.export_mesh(*h)?),
+            Slot::Solid(h) => Arc::new(self.wasm.export_mesh(*h, &self.region_of_id)?),
         };
         self.meshes.insert(hash, Arc::clone(&m));
         Ok(m)
@@ -195,6 +227,54 @@ impl ManifoldKernel {
         }
         self.fallback_ops += 1;
         Ok(self.reimport(fallback(&meshes)))
+    }
+
+    /// Rende tracciabile un solido: una foglia appena importata ha gia' un `originalID`
+    /// unico; ogni altro nodo (puo' condividere l'id con un figlio) passa da `as_original`.
+    fn track_solid(&mut self, h: Handle, fresh: bool) -> Result<Option<(Handle, u32)>, String> {
+        if fresh {
+            let id = self.wasm.original_id(h)?;
+            if id >= 0 {
+                return Ok(Some((h, id as u32)));
+            }
+        }
+        let n = self.wasm.as_original(h)?;
+        let n = self.check(n)?;
+        let id = self.wasm.original_id(n)?;
+        if id >= 0 {
+            Ok(Some((n, id as u32)))
+        } else {
+            self.wasm.delete(n);
+            Ok(None)
+        }
+    }
+
+    /// Applica la regione al risultato di un nodo.
+    fn paint_slot(&mut self, slot: Slot, region: u32, fresh: bool) -> Result<Slot, Fail> {
+        match slot {
+            Slot::Mesh(m) => {
+                let mut m = (*m).clone();
+                m.set_all_regions(region);
+                Ok(Slot::Mesh(Arc::new(m)))
+            }
+            Slot::Solid(h) => {
+                match self.track_solid(h, fresh) {
+                    Ok(Some((nh, id))) => {
+                        self.region_of_id.insert(id, region);
+                        return Ok(Slot::Solid(nh));
+                    }
+                    Ok(None) => {}
+                    Err(e) => self.degrade(e)?,
+                }
+                // Non tracciabile: colora la mesh e resta nel mondo BSP.
+                let mut m = self
+                    .wasm
+                    .export_mesh(h, &self.region_of_id)
+                    .map_err(Fail::Backend)?;
+                m.set_all_regions(region);
+                Ok(Slot::Mesh(Arc::new(m)))
+            }
+        }
     }
 
     fn eval(&mut self, arena: &IrArena, id: NodeId) -> Result<Slot, Fail> {
@@ -426,6 +506,24 @@ impl ManifoldKernel {
                 return Err(Fail::Kernel(unsupported_error(other)));
             }
         };
+        let slot = match self.paint.get(&node.hash).copied() {
+            None => slot,
+            Some(region) => {
+                let fresh = matches!(
+                    node.op,
+                    IrOp::Box { .. }
+                        | IrOp::Cylinder { .. }
+                        | IrOp::Sphere { .. }
+                        | IrOp::Torus { .. }
+                        | IrOp::Polyhedron { .. }
+                        | IrOp::Extrude { .. }
+                        | IrOp::Revolve { .. }
+                        | IrOp::Sweep { .. }
+                        | IrOp::Loft { .. }
+                );
+                self.paint_slot(slot, region, fresh)?
+            }
+        };
         self.slots.insert(node.hash, slot.clone());
         Ok(slot)
     }
@@ -450,6 +548,14 @@ impl Drop for ManifoldKernel {
 }
 
 impl GeometryKernel for ManifoldKernel {
+    fn set_region(&mut self, hash: IrHash, region: u32) {
+        if region == 0 {
+            self.paint.remove(&hash);
+        } else {
+            self.paint.insert(hash, region);
+        }
+    }
+
     fn backend_name(&self) -> &'static str {
         if self.allow_fallback {
             "manifold-wasm+bsp-fallback"
@@ -665,6 +771,86 @@ mod tests {
         assert_eq!(k.stats().fallback_ops, 0);
     }
 
+    fn painted_pair(arena: &mut IrArena) -> (NodeId, NodeId, NodeId) {
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        let b0 = arena.box3(8.0, 8.0, 8.0, true);
+        let b = arena.transform(b0, Mat4::translation(5.0, 0.0, 0.0));
+        (a, b0, b)
+    }
+
+    #[test]
+    fn m39_regions_survive_boolean_ops_and_match_fallback() {
+        let mut arena = IrArena::new();
+        let (a, b0, b) = painted_pair(&mut arena);
+        let roots = [
+            arena.union(vec![a, b]),
+            arena.difference(a, vec![b]),
+            arena.intersection(vec![a, b]),
+        ];
+        for root in roots {
+            let mut k = ManifoldKernel::new().expect("wasm");
+            k.set_region(arena.hash_of(a), 1);
+            k.set_region(arena.hash_of(b0), 2);
+            let m = k.evaluate(&arena, root).expect("manifold");
+            let mut f = FallbackMeshKernel::new();
+            f.set_region(arena.hash_of(a), 1);
+            f.set_region(arena.hash_of(b0), 2);
+            let fm = f.evaluate(&arena, root).expect("fallback");
+            assert_eq!(k.stats().fallback_ops, 0, "deve restare su Manifold");
+            for r in [1u32, 2] {
+                let (am, af) = (m.area_of_region(r), fm.area_of_region(r));
+                assert!(am > 1.0, "regione {r} assente in Manifold: {am}");
+                assert!(
+                    (am - af).abs() < 1e-3,
+                    "regione {r}: manifold {am} vs fallback {af}"
+                );
+            }
+            assert!((m.area_of_region(1) + m.area_of_region(2) - m.area_mm2()).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn m39_painting_an_aliasing_node_does_not_recolor_its_child() {
+        let mut arena = IrArena::new();
+        let (a, b0, b) = painted_pair(&mut arena);
+        let u = arena.union(vec![a, b]);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        k.set_region(arena.hash_of(a), 1);
+        k.set_region(arena.hash_of(b0), 2);
+        k.set_region(arena.hash_of(b), 3);
+        let m = k.evaluate(&arena, u).expect("manifold");
+        let mut f = FallbackMeshKernel::new();
+        f.set_region(arena.hash_of(a), 1);
+        f.set_region(arena.hash_of(b0), 2);
+        f.set_region(arena.hash_of(b), 3);
+        let fm = f.evaluate(&arena, u).expect("fallback");
+        for r in [1u32, 2, 3] {
+            assert!(
+                (m.area_of_region(r) - fm.area_of_region(r)).abs() < 1e-3,
+                "regione {r}: {} vs {}",
+                m.area_of_region(r),
+                fm.area_of_region(r)
+            );
+        }
+        assert!(m.area_of_region(3) > 1.0);
+        assert_eq!(m.area_of_region(2), 0.0);
+    }
+
+    #[test]
+    fn m39_regions_survive_per_operation_fallback() {
+        let mut arena = IrArena::new();
+        let (a, b0, b) = painted_pair(&mut arena);
+        let u = arena.union(vec![a, b]);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        k.inject_failure = true;
+        k.set_region(arena.hash_of(a), 1);
+        k.set_region(arena.hash_of(b0), 2);
+        let m = k
+            .evaluate(&arena, u)
+            .expect("il fallback deve coprire l'errore");
+        assert!(k.stats().fallback_ops > 0);
+        assert!(m.area_of_region(1) > 1.0 && m.area_of_region(2) > 1.0);
+    }
     #[test]
     fn polyhedron_tetrahedron_imports_without_fallback() {
         let mut arena = IrArena::new();

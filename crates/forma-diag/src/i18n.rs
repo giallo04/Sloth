@@ -519,7 +519,7 @@ mod catalog_tests {
     ];
 
     /// Codici usati nel sorgente e non ancora registrati (M-21): la lista deve solo accorciarsi.
-    const NOT_YET_REGISTERED: &[&str] = &["E9999", "P0011"];
+    const NOT_YET_REGISTERED: &[&str] = &[];
 
     fn walk(dir: &Path, out: &mut BTreeSet<String>) {
         let Ok(rd) = std::fs::read_dir(dir) else {
@@ -530,7 +530,17 @@ mod catalog_tests {
             if p.is_dir() {
                 walk(&p, out);
             } else if p.extension().is_some_and(|x| x == "rs") {
-                let Ok(src) = std::fs::read(&p) else { continue };
+                let Ok(full) = std::fs::read(&p) else {
+                    continue;
+                };
+                // Solo codice di produzione: i moduli di test usano codici finti
+                // (es. `E9999`, `P0011`) per provare il rifiuto dei codici sconosciuti.
+                let marker: &[u8] = b"#[cfg(test)]";
+                let end = full
+                    .windows(marker.len())
+                    .position(|w| w == marker)
+                    .unwrap_or(full.len());
+                let src = &full[..end];
                 for w in src.windows(7) {
                     if w[0] == b'"'
                         && matches!(w[1], b'E' | b'W' | b'I' | b'P')

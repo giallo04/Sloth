@@ -407,6 +407,7 @@ fn kind_accepts(kind: forma_builtins::Kind, v: &Value) -> bool {
         },
         K::Record => matches!(v, Value::Record(_)),
         K::Field => matches!(v, Value::Field(_)),
+        K::Color => matches!(v, Value::Color(_)),
     }
 }
 
@@ -467,6 +468,7 @@ fn value_type_name(v: &Value) -> &'static str {
         Value::Fn(_) | Value::Builtin(_) => "function",
         Value::Path(_) => "Path",
         Value::Field(_) => "Field",
+        Value::Color(_) => "Color",
         Value::Unit => "Unit",
     }
 }
@@ -809,6 +811,38 @@ pub(crate) fn offset_solid_signed(
     resolve_field_solid(ctx, f, quality, explicit)
 }
 
+fn color_channel(
+    args: &[EvalArg],
+    pos: usize,
+    name: &str,
+    default: Option<i64>,
+) -> Result<u32, String> {
+    match get_arg(args, pos, name) {
+        Some(Value::Int(i)) if (0..=255).contains(i) => Ok(*i as u32),
+        Some(Value::Int(i)) => Err(format!("E5340: `{name}` must be in 0..=255, got {i}")),
+        Some(_) => Err(format!("E4010: `{name}` expects an `Int`")),
+        None => default
+            .map(|d| d as u32)
+            .ok_or_else(|| format!("E5313: missing `{name}`")),
+    }
+}
+
+/// `#RRGGBB` o `#RRGGBBAA` (un solo formato) -> `0xRRGGBBAA`.
+fn parse_hex_color(s: &str) -> Result<u32, String> {
+    let bad = || format!("E5341: invalid color `{s}`, expected \"#RRGGBB\" or \"#RRGGBBAA\"");
+    let digits = s.strip_prefix('#').ok_or_else(bad)?;
+    if !digits.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(bad());
+    }
+    match digits.len() {
+        6 => u32::from_str_radix(digits, 16)
+            .map(|v| (v << 8) | 0xFF)
+            .map_err(|_| bad()),
+        8 => u32::from_str_radix(digits, 16).map_err(|_| bad()),
+        _ => Err(bad()),
+    }
+}
+
 fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeId, String> {
     match get_arg(args, pos, name) {
         Some(Value::Field(id)) => Ok(*id),
@@ -1107,6 +1141,36 @@ fn call_builtin_inner(
                 role: role.unwrap_or(SolidRole::Body),
                 anchors: BTreeMap::new(),
                 print: None,
+            }))
+        }
+        "rgb" => {
+            let r = color_channel(args, 0, "r", None)?;
+            let g = color_channel(args, 1, "g", None)?;
+            let b = color_channel(args, 2, "b", None)?;
+            let a = color_channel(args, 3, "a", Some(255))?;
+            Ok(Value::Color((r << 24) | (g << 16) | (b << 8) | a))
+        }
+        "hex" => match get_arg(args, 0, "s") {
+            Some(Value::Str(s)) => Ok(Value::Color(parse_hex_color(s)?)),
+            Some(_) => Err("E4010: `s` expects a `Str`".into()),
+            None => Err("E5313: missing `s`".into()),
+        },
+        "paint" | "material" => {
+            let s = req_solid(args, 0, "s")?;
+            let c = match get_arg(args, 1, "color") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `color` expects a `Color`".into()),
+                None => return Err("E5313: missing `color`".into()),
+            };
+            let node = ctx
+                .arena
+                .paint(s.node, c)
+                .map_err(|e| format!("E5340: {e}"))?;
+            Ok(Value::Solid(SolidVal {
+                node,
+                role: s.role,
+                anchors: s.anchors.clone(),
+                print: s.print.clone(),
             }))
         }
         "field_sphere" => {

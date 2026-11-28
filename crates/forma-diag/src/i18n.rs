@@ -71,9 +71,7 @@ pub fn translated_codes_it() -> &'static [&'static str] {
         "FRM-E5001",
         "FRM-I5001",
         "FRM-W2001",
-        "FRM-W3001",
         "FRM-W5201",
-        "FRM-W5401",
         "FRM-E9910",
     ]
 }
@@ -99,12 +97,9 @@ fn lookup_it(code: &str) -> (Option<&'static str>, Option<&'static str>) {
             Some("funzione della libreria standard non ancora implementata nel runtime"),
             Some("è un limite del compilatore, non del modello: vedi STATUS.md (M-25)"),
         ),
-        "FRM-W3001" => (
-            Some("il nome ombreggia un nome di primo livello o della prelude"),
-            None,
-        ),
+
         "FRM-W5201" => (Some("precondizione `expect` non soddisfatta"), None),
-        "FRM-W5401" => (Some("chiave ignota nel blocco `meta`"), None),
+
         _ => (None, None),
     }
 }
@@ -469,6 +464,16 @@ pub mod catalog {
             "parametro del campo non valido: raggi, `k`, `cell`, `by`, `wall`, `period` e `thickness` devono essere finiti e maggiori di 0 (`amp` puo' essere 0); `move` vuole un `Vec3` di lunghezze",
         ),
         e(
+            "FRM-E5340",
+            "invalid color value: `rgb` channels must be integers in 0..=255, and `paint` needs a solid and a color with alpha > 0",
+            "valore di colore non valido: i canali di `rgb` sono interi in 0..=255, e `paint` vuole un solido e un colore con alpha > 0",
+        ),
+        e(
+            "FRM-E5341",
+            "invalid hex color: use \"#RRGGBB\" or \"#RRGGBBAA\" (hex digits only, with the leading #)",
+            "colore esadecimale non valido: usa \"#RRGGBB\" o \"#RRGGBBAA\" (solo cifre esadecimali, con il # iniziale)",
+        ),
+        e(
             "FRM-E6104",
             "self-intersecting polygon: reorder the points so edges do not cross",
             "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",
@@ -521,15 +526,17 @@ mod catalog_tests {
     /// Codici usati nel sorgente e non ancora registrati (M-21): la lista deve solo accorciarsi.
     const NOT_YET_REGISTERED: &[&str] = &[];
 
-    fn walk(dir: &Path, out: &mut BTreeSet<String>) {
+    fn walk(dir: &Path, out: &mut BTreeSet<String>, skip_i18n: bool) {
         let Ok(rd) = std::fs::read_dir(dir) else {
             return;
         };
         for ent in rd.flatten() {
             let p = ent.path();
             if p.is_dir() {
-                walk(&p, out);
-            } else if p.extension().is_some_and(|x| x == "rs") {
+                walk(&p, out, skip_i18n);
+            } else if p.extension().is_some_and(|x| x == "rs")
+                && !(skip_i18n && p.file_name().is_some_and(|n| n == "i18n.rs"))
+            {
                 let Ok(full) = std::fs::read(&p) else {
                     continue;
                 };
@@ -573,7 +580,7 @@ mod catalog_tests {
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut used = BTreeSet::new();
         for ent in std::fs::read_dir(&crates).unwrap().flatten() {
-            walk(&ent.path().join("src"), &mut used);
+            walk(&ent.path().join("src"), &mut used, false);
         }
         let reg = registered();
         let allow: BTreeSet<String> = NOT_YET_REGISTERED.iter().map(|s| s.to_string()).collect();
@@ -598,6 +605,25 @@ mod catalog_tests {
             stale.is_empty(),
             "da togliere da NOT_YET_REGISTERED: {stale:?}"
         );
+    }
+
+    /// Controllo inverso: ogni codice con traduzione o voce di catalogo deve essere emesso
+    /// da codice di produzione (fuori da `i18n.rs`). Evita codici morti.
+    #[test]
+    fn every_registered_code_is_emitted_somewhere() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut emitted = BTreeSet::new();
+        for ent in std::fs::read_dir(&crates).unwrap().flatten() {
+            walk(&ent.path().join("src"), &mut emitted, true);
+        }
+        let dead: Vec<&str> = translated_codes_it()
+            .iter()
+            .copied()
+            .chain(catalog::ENTRIES.iter().map(|e| e.code))
+            .map(|c| c.trim_start_matches("FRM-"))
+            .filter(|c| !emitted.contains(*c))
+            .collect();
+        assert!(dead.is_empty(), "codici registrati ma mai emessi: {dead:?}");
     }
 
     #[test]

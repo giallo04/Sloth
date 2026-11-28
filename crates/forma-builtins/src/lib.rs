@@ -33,6 +33,8 @@ pub enum Kind {
     Record,
     /// Campo SDF (`Value::Field`).
     Field,
+    /// Colore RGBA (`Value::Color`).
+    Color,
 }
 
 /// Un parametro. `pos = None` significa che si passa solo col nome.
@@ -1198,6 +1200,38 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("method", Str, "\"bbox\""),
             Param::named("quality", Str, "\"normal\""),
             Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    // colore (M-40)
+    m(
+        "rgb",
+        "std::ops",
+        Kind::Color,
+        &[
+            Param::req("r", Int, 0),
+            Param::req("g", Int, 1),
+            Param::req("b", Int, 2),
+            Param::opt("a", Int, 3, "255"),
+        ],
+    ),
+    m("hex", "std::ops", Kind::Color, &[Param::req("s", Str, 0)]),
+    m(
+        "paint",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("color", Kind::Color, 1),
+        ],
+    ),
+    m(
+        "material",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("color", Kind::Color, 1),
+            Param::named("name", Str, "\"\""),
         ],
     ),
     // campi (SDF)

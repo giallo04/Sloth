@@ -35,6 +35,7 @@ impl Kind {
             Kind::ShapeList => "ShapeList",
             Kind::Record => "Record",
             Kind::Field => "Field",
+            Kind::Color => "Color",
         }
     }
 }
@@ -396,6 +397,26 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         "sphere",
         "Sphere; give d or r (never both).",
         r#"sphere(d: 10mm)"#,
+    ),
+    (
+        "rgb",
+        "Color from integer channels 0-255 (alpha `a` defaults to 255).",
+        r#"paint(box(size: 10mm), color: rgb(255, 0, 0))"#,
+    ),
+    (
+        "hex",
+        "Color from a \"#RRGGBB\" or \"#RRGGBBAA\" string.",
+        r##"paint(box(size: 10mm), color: hex("#2288CC"))"##,
+    ),
+    (
+        "paint",
+        "Colors a solid; the geometry (and the STL) does not change. The last paint wins.",
+        r#"paint(box(size: 10mm), color: rgb(0, 128, 255))"#,
+    ),
+    (
+        "material",
+        "Like paint; `name` labels the material (not used by the exporters yet).",
+        r##"material(box(size: 10mm), color: hex("#00FF00"), name: "lid")"##,
     ),
     (
         "field_sphere",

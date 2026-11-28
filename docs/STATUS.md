@@ -1,8 +1,10 @@
-# Forma - Stato
+﻿# Forma - Stato
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026. Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (M-40b1). Gate verde: fmt, clippy, test, check/build degli esempi.
+
+Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 
 ## Moduli
 
@@ -29,7 +31,7 @@ Ultimo aggiornamento: 28/11/2026. Gate verde: fmt, clippy, test, check/build deg
 | M-18 | Host JS e distribuzione | P2 | TODO | M-15 |
 | M-19 | Server MCP | P2 | TODO | M-15, M-16 |
 | M-20 | Limiti, isolamento, `--jobs` | P1 | DONE | M-15 |
-| M-21 | Catalogo diagnostici | P2 | WIP: registro codici completo, `help` en/it. Severita' nel catalogo fatta (`Severity::for_code`, `Entry::severity`, test `catalog_severity_matches_code_letter`). Restano fixture in `tests/diag`: E1001-E1008 (test del lexer) piu' `E4010`, `E4012`, `E4013`, `E5311`, `E5312`, `E5313`, `E5315` (runner `crates/forma-core/tests/diag_fixtures.rs`, usa `build_source`, rigenera con `UPDATE_EXPECT=1`); piu' `E3001`, `E3003`, `E4001`, `E5102`, `E5201`, `E5330`, `E5332`, `E9001`, `E9003` (`opts.txt` opzionale per i limiti). Senza fixture: `E5320` (il messaggio contiene l'errore dell'OS, dipende dalla lingua), `E4030`, `E5110`, `E5111`, `E5120`, `W5301`, `W9903` (gia' in `w9903_dropped.rs`). Codici morti da rimuovere dal catalogo: `W3001`, `W5401` (mai emessi nel sorgente), completezza: `NOT_YET_REGISTERED` svuotata (lo scanner ignora i moduli `#[cfg(test)]`; `E9999` e `P0011` erano solo in test, `P0011` non e' un codice reale perche' `DfamConfig::set` lo rifiuta). Resta il controllo inverso (voci di catalogo mai emesse: candidati `E4030`, `E5320`, `E5330`, `E9910`, `W3001`, `W5401`) | M-05, M-08 |
+| M-21 | Catalogo diagnostici | P2 | WIP: registro codici completo, `help` en/it. Severita' nel catalogo fatta (`Severity::for_code`, `Entry::severity`, test `catalog_severity_matches_code_letter`). Restano fixture in `tests/diag`: E1001-E1008 (test del lexer) piu' `E4010`, `E4012`, `E4013`, `E5311`, `E5312`, `E5313`, `E5315` (runner `crates/forma-core/tests/diag_fixtures.rs`, usa `build_source`, rigenera con `UPDATE_EXPECT=1`); piu' `W5301` e `E3001`, `E3003`, `E4001`, `E5102`, `E5201`, `E5330`, `E5332`, `E9001`, `E9003` (`opts.txt` opzionale per i limiti). Senza fixture: `E5320` (il messaggio contiene l'errore dell'OS, dipende dalla lingua), `E4030`, `E5110`, `E5111`, `E5120`, `W9903` (gia' in `w9903_dropped.rs`). Codici morti `W3001` e `W5401` rimossi (erano solo nelle traduzioni it; `meta` non e' mai letto); test inverso `every_registered_code_is_emitted_somewhere`. Debito: l'`help` di `E9003` parla di "piatto" ma scatta anche per un singolo artefatto, completezza: `NOT_YET_REGISTERED` svuotata (lo scanner ignora i moduli `#[cfg(test)]`; `E9999` e `P0011` erano solo in test, `P0011` non e' un codice reale perche' `DfamConfig::set` lo rifiuta). Resta il controllo inverso (voci di catalogo mai emesse: candidati `E4030`, `E5320`, `E5330`, `E9910`, `W3001`, `W5401`) | M-05, M-08 |
 | M-22 | Reference dei builtin generata dal registro | P2 | WIP: `forma docs [--topic] [--format md/json]` e `forma builtins --json` fatti. Mancano indice per scopo (tag), bundle, reference in CI | M-21, M-36 |
 | M-23 | Valutazione LLM (compile rate, pass@1, con/senza docs) | P3 | TODO | M-19, M-20, M-22, M-35, M-37 |
 | M-24 | Hardening di release | P3 | TODO | tutti |
@@ -47,13 +49,26 @@ Ultimo aggiornamento: 28/11/2026. Gate verde: fmt, clippy, test, check/build deg
 | M-36 | Registro unico dei builtin (`forma-builtins`) | P1 | WIP, vedi sotto | M-21 |
 | M-37 | Documentazione per LLM | P1 | WIP, vedi sotto | M-36, M-21, M-22 |
 | M-38 | Esportazione permissiva | P1 | DONE: `--dfam CODICE=severita` e `--lenient` (gli errori DFAM diventano warning, gli override espliciti vincono); `forma.toml [dfam]`; `--allow-open-mesh` porta `E9900` a `W9902` (una mesh vuota resta `E9900`); test `m38_lenient`, `m38_open_mesh` | M-13, M-15 |
+| M-39 | Spike colore: attributo per triangolo (id regione) che sopravvive alle booleane in Manifold e nel fallback BSP | P1 | DONE (spike): `Mesh.regions` per triangolo su BSP (M-39a) e Manifold (M-39b, `originalID` + `run_index`/`run_original_id`); test `m39_*` in `forma-kernel` e `forma-kernel-manifold` (colori corretti dopo union/difference/intersection, area per regione uguale fra i backend, `inject_failure`, STL invariato senza colore). Limiti in "Spike M-39" | M-06, M-07 |
+| M-40 | Tipo `Color` (`Ty`/`Value`/`Kind`), stdlib colore (`rgb`, `hex`, `oklch`, `mix`, `palette`), `paint`/`material` su `Solid` | P1 | WIP: M-40a fatto (`IrOp::Paint { child, rgba }`, `arena.paint`, kernel BSP e Manifold, test `m40_*`). M-40b1 fatto (`Value::Color(u32)`, `Ty::Color`, `Kind::Color`, `rgb`, `hex`, `paint`, `material` come alias di `paint`, registro, docs, `E5340`/`E5341`, fixture `tests/diag/E5340` e `E5341`, test `m40b_*` in `forma-eval/src/color_test.rs`). Mancano M-40b2: `oklch`, `mix` (OKLab, `libm`, quantizzato a 8 bit), `palette`; docs/cookbook del colore; caso `param_effects` per `material(name:)` (il nome non ha effetto finche' M-41 non definisce l'export) | M-39, M-36 |
+| M-41 | Export a colori: 3MF (colorgroup/basematerials, multi-materiale), OBJ+MTL, PLY; STL con avviso di colore perso | P1 | TODO | M-40, M-11 |
+| M-42 | Colore da regioni e campi: `paint_where`, `gradient`, `paint_by_normal`, `paint_field` | P2 | TODO | M-40, M-30 |
+| M-43 | DFAM e report del colore: `max_colors`, area/volume per colore, anteprima PNG a colori | P2 | TODO | M-41, M-13, M-16 |
+| M-44 | Selettori (`edges`, `faces`), `chamfer` (oggi `UnsupportedOp`), `fillet(edges:)` selettivo, `draft` | P1 | TODO | M-33, M-36 |
+| M-45 | Utility 3D: `split`, `section`, `minkowski`, `mirror` completo (con ancore), `align`/`attach`, `wrap`; `hollow(open)` | P1 | TODO | M-07, M-44 |
+| M-46 | Operazioni 2D: `fillet2d`/`chamfer2d`, `minkowski2d`, `voronoi2d`, `hatch`, poligoni da punti/path SVG (testo: vedi M-12/M-17) | P2 | TODO | M-03, M-36 |
+| M-47 | Pattern e distribuzioni: `grid_pattern`, `path_pattern`, `scatter` (Poisson, `seed` obbligatorio), `surface_pattern` | P2 | TODO | M-28, M-30 |
+| M-48 | Campi estesi: primitive (`field_box/cylinder/torus/capsule/plane`), booleane lisce, TPMS (schwarz-p, diamond), `noise`/`worley` con seed, lattice graduato, `f_repeat`/`f_mirror` | P1 | TODO | M-30, M-32 |
+| M-49 | Superfici e rilievi: `patch` (Coons/Bezier), `heightmap` da PNG, `emboss`/`engrave`, `thread` (filettature) | P2 | TODO | M-31, M-48 |
+| M-50 | Interrogazione nel linguaggio: `closest_point`, `distance_between`, `ray_cast`, `section_area`, `min_wall` (da `forma-spatial`) | P2 | TODO | M-30, M-36 |
 
 ## Milestone
 
 - M0, M1 (cubo forato, staffa NEMA-17), M2 (`arduino_enclosure.forma`): DONE.
 - M3 (CLI + MCP + docs): CLI fatta; mancano server MCP (M-19), reference e docs generati in CI.
 - M3.5 (modellazione organica + documentazione per LLM, M-27..M-37): esempi target tutti presenti (manopola `knob_loft`, vaso `vase_handle`, staffa `bone_bracket`). Mancano M-31, M-32, M-34 e il completamento di M-36/M-37.
-- M4 (rilascio): dopo M3.5.
+- M3.6 (colore e operazioni estese, M-39..M-50): TODO, vedi sezioni "Colore e materiali" e "Operazioni aggiuntive".
+- M4 (rilascio): dopo M3.5 e M3.6.
 
 Blocchi: nessuno.
 
@@ -150,6 +165,47 @@ Esito sui criteri:
 3. Tempi su 200^3 incluso `canonicalize` (`cargo test -p forma-kernel --release field:: -- --ignored --nocapture`): meshing 0.81 s, canonicalize 0.98 s, 743076 triangoli, mesh valida. Il clamp di `t` in [0.001, 0.999] e' necessario (senza, la mesh risultava non valida dopo `canonicalize`); per celle < 1 mm `t` e' limitato a 1e-3/cell. `canonicalize` ripristina la validita' con soglia 2e-4 + `repair_after_quantization`: fragile, coperto da `canonicalize_keeps_field_mesh_valid_across_cells`, `canonicalize_fine_cells_report`, `canonicalize_keeps_fine_lattice_valid`.
 4. `max_cells` rispettato: `max_cells_is_enforced`.
 
+## Colore e materiali (M3.6): pianificazione
+
+Obiettivo: esprimere colore e materiali nel linguaggio e portarli fino all'export, senza toccare la geometria (l'STL resta identico con o senza colore).
+
+Decisioni proposte:
+1. Modello: ogni triangolo ha un id di regione (u32) che indicizza una tabella di materiali del `Solid` (colore RGBA, nome, `material` opzionale). Niente colore per vertice nel modello; il colore per vertice si deriva solo all'export (PLY) o da campi.
+2. Spazi colore: input sRGB (`hex("#RRGGBB")`, `rgb(r, g, b)` con interi 0-255) e `oklch(l, c, h)` per le miscele percettive (`mix`, `gradient`). Conversioni solo con operazioni IEEE esatte e `libm`; valore memorizzato quantizzato a 8 bit per canale dopo ogni `mix`, per il determinismo.
+3. Propagazione: `union` e `intersection` mantengono i colori delle parti; in `difference` le facce di taglio ereditano il colore dell'utensile (default) o del corpo (`cut_color: "tool" | "body"`). `hull` e `field_to_solid` danno colore unico, o da campo (M-42). Manifold: `originalID`/`runIndex` e canali di proprieta' (da verificare in M-39); fallback BSP: attributo per poligono portato negli split.
+4. Hash: hash geometrico separato da hash di aspetto, cosi' STL, cache e test di determinismo esistenti non cambiano. Il colore entra nell'hash di aspetto e nel report.
+5. Export: 3MF come formato colore di default (per triangolo; opzione un oggetto per materiale per AMS/MMU), poi OBJ+MTL e PLY. STL: nessun colore; se il `Solid` ne ha, avviso con codice da assegnare in M-21.
+6. API livello 1 (nessuna sintassi nuova, `Color` e' un `Ty`): `paint(solid, color)`, `material(solid, color:, name:)`, `paint_where(solid, color:, region:)` (box, campo, cono di normali), `gradient(solid, from:, to:, axis:)`, `palette([...])`. Hex invalido e canali fuori range: diagnostici con `help`.
+7. DFAM: `max_colors` in `forma.toml [dfam]`; il report elenca area e volume per colore; diagnostico se si supera il numero di materiali della stampante.
+8. Rischi: `canonicalize` puo' fondere vertici fra regioni diverse (va fatto per regione); costi del BSP su mesh dense; compatibilita' dei 3MF con gli slicer (Bambu, Prusa, Orca) da verificare con file reali; interazione con `drop_small_components`.
+
+Sequenza: M-39 (spike, criterio: colori corretti dopo `union`/`difference`/`intersection` su entrambi i backend e stesso STL) -> M-40 -> M-41 -> M-42 -> M-43.
+
+## Operazioni aggiuntive (M3.6): pianificazione
+
+Lacune oggi note: `chamfer` non supportato; `fillet` solo globale; nessun selettore di bordi/facce; `hollow(open)` non supportato; M-31/M-32 non iniziati; `min`/`max` su liste assenti; `pipe` per curve strette non fatto; testo fuori scope.
+
+Principi: restano validi quelli di M3.5 (livello 1 per LLM con parametri nominati e default, livello 2 con `Field`, nessuna sintassi nuova, `Solid` 2-manifold, determinismo). Ogni operazione nuova segue la "definizione di fatto" di M-36 punto 5.
+
+Ordine di priorita' (P1 prima):
+1. M-44 selettori, `chamfer`, `fillet` selettivo, `draft` (modellazione meccanica accurata).
+2. M-48 campi estesi (primitive, TPMS, rumore, graduati) e M-32 deformazioni.
+3. M-31 (`refine`, `simplify`, `smooth`, `remesh`), poi M-45 (`split`, `section`, `minkowski`, `align`/`attach`).
+4. M-47 pattern, M-46 operazioni 2D, M-49 superfici e filettature, M-50 interrogazione.
+
+Da decidere: rivalutare M-12 (testo) con M-17, perche' molta creativita' pratica (etichette, incisioni) lo richiede; `min`/`max` su liste.
+
+## Spike M-39 (colore per triangolo)
+
+M-39a (fallback BSP): `Mesh.regions` e' parallelo a `triangles`; vuoto = nessun colore, quindi le mesh senza colore restano identiche (test `m39_geometry_is_identical_with_and_without_regions`). Le facce di taglio di `difference` ereditano la regione dell'utensile. In `canonicalize` triangolo e regione si ordinano come coppia; la riparazione finale ripristina le regioni per triangolo e assegna 0 ai triangoli che crea o rimappa (debito: da misurare su mesh dense).
+M-39b (Manifold): ogni foglia importata ha un `originalID` unico; ogni altro nodo dipinto passa da `manifold_as_original` (un `Transform` condivide l'id col figlio). `export_mesh` legge `run_index`/`run_original_id` solo se la tabella `originalID -> regione` non e' vuota (percorso senza colore invariato). L'aspetto e' una tabella laterale del kernel (`GeometryKernel::set_region(hash, regione)`, da chiamare prima di valutare): nessun `IrOp::Paint`, la rappresentazione nell'IR si decide in M-40.
+Limiti noti: una mesh multi-regione resta nel mondo BSP (il C API non imposta i run in import, `reimport` la lascia `Slot::Mesh`); `as_original` condensa le facce coplanari dei nodi non-foglia dipinti (triangolazione diversa dal BSP); `hull` perde le regioni; nodi che restituiscono lo slot del figlio senza calcolo (es. `difference` senza tagli utili) non ricevono la regione propria in BSP; l'handle precedente a `as_original` non viene liberato fino al drop del kernel; la tabella e' per kernel.
+## M-40: colore nell'IR (M-40a)
+
+`IrOp::Paint { child, rgba }` con `rgba = 0xRRGGBBAA` e alpha > 0: geometricamente un'identita', con hash proprio (cambia solo `ir_hash` dei pezzi dipinti; STL dei pezzi non colorati invariato). L'`rgba` e' direttamente l'id di regione per triangolo (0 = nessun colore): nessuna tabella laterale ne' chiamate del core. `paint(paint(x, c1), c2)` si riduce a `paint(x, c2)` (l'ultimo vince). BSP: valuta il figlio e applica `set_all_regions`. Manifold: sempre `as_original` (anche su foglie, per non condividere l'`originalID` fra due colori sullo stesso figlio) e `paint_slot` di M-39b. `set_region` resta come strumento dei test.
+Decisione: il nome del materiale (`material(name:)`) non entra nell'IR; `material` e' un alias di `paint` finche' M-41 non definisce l'export (nodo o attributo dedicato).
+Limiti noti: quelli di M-39b (mesh multi-regione resta nel mondo BSP; `as_original` condensa le facce coplanari; `hull` perde le regioni); `Paint` esposto al linguaggio con `paint`/`material` (M-40b1).
+Facce complanari sovrapposte con colori diversi: BSP e Manifold possono assegnare la regione a operandi diversi (stessa geometria, area per colore diversa nella striscia comune); i test usano operandi senza facce complanari. Regola da definire in M-41 se serve (es. priorita' al colore dell'ultimo operando).
 ## Debito aperto
 
 - Gate (debug, profilo `dev` ottimizzato): circa 158 s. Restano lenti `m30_derived_fields` (60 s) e `param_effects` (31 s). Se il gate torna a pesare: `lattice`/`displace` e `param_effects` in `#[ignore]` e job `ci-full` in release con `--include-ignored`.
@@ -167,7 +223,7 @@ Esito sui criteri:
 - M-34, misure del BSP `fallback` (28/11/2026), triangoli / bordi aperti: `arduino_base` 6435/3 e `Lid` 7869/3 (`W9900`); `Pinion` 7770/128, `Base` 20157/67, `Pull` 51398/826, `OrganicSculpture` 303189/8691, `BoneBracket` 589942/6068 (`E9900`); `knob_loft` e `vase_handle` chiusi. I triangoli totali non separano i casi (`Pinion` < `Lid`): il guasto dipende dalla composizione (`polar_pattern` + `+`/`-` con facce quasi coplanari; booleane su mesh da campo). Ipotesi `Pinion`: tolleranza `EPS` 1e-5 in `split_polygon`; da confermare con `coplanar_hits`.
 - M-34, esperimenti sul BSP `fallback` (28/11/2026), tutti senza esito risolutivo, da non ripetere: stitch anche in `csg_intersection` (-4% bordi aperti su `Pull`/`BoneBracket`); stitch con 16 passate invece di 4 (nessun effetto, converge gia'); weld globale a 1e-4 (da -5% a -28% ma scarta triangoli veri); `heal_open_edges` con fusione dei vertici gemelli a scalini 1e-4..1e-1 (peggiora `arduino_base`, `BoneBracket`, `Pinion`, `OrganicSculpture`); punto di split indipendente dal verso dello spigolo (output identico bit per bit). Classificazione dei bordi aperti (`control_box_kit`): nessun `hole`; `Pinion` 128 = 57 gemelli entro 1e-4, 36 entro 1e-3, 28 entro 1e-2, 7 entro 1e-1; `Base` 67 = 18/14/13/18 + 4 T-junction; `Lid` 3 gemelli entro 1e-3. Quindi la geometria c'e', ma i vertici sui due lati di una giunzione divergono fino a 0.1 mm: causa probabile i predicati con `EPS` fisso su facce quasi coplanari (denti elicoidali, mesh da campo). Soluzione vera = predicati robusti o BSP riscritto: fuori proporzione finche' Manifold e' il percorso di default.
 - `FallbackMeshKernel` non implementava `GeometryKernel::stats`: via `dyn` i contatori erano a zero (`W9903` col fallback e i contatori del messaggio non potevano scattare). Corretto con test `trait_stats_exposes_fallback_counters`; verificare che `W9903` compaia ora anche col fallback.
-- Pulizia: commenti con caratteri corrotti (mojibake) in `sync_test.rs`, `probe_builtins.rs`, `value.rs`, `KERNEL.md`, `mesh.rs`, `forma-units/src/lib.rs`, `core_fns.rs`, `wasm.rs`, `features.rs` e altri; riferimenti `Ã‚Â§x` alla spec obsoleta in `ast.rs`, `dfam.rs`, `core_fns.rs`, `stdlib.rs`.
+- Pulizia: commenti con caratteri corrotti (mojibake) in `sync_test.rs`, `probe_builtins.rs`, `value.rs`, `KERNEL.md`, `mesh.rs`, `forma-units/src/lib.rs`, `core_fns.rs`, `wasm.rs`, `features.rs` e altri; riferimenti `Ãƒâ€šÃ‚Â§x` alla spec obsoleta in `ast.rs`, `dfam.rs`, `core_fns.rs`, `stdlib.rs`.
 - Sonda `probe_builtins.forma`: chiamate scritte a mano, da rigenerare dal registro; `min`/`max` con lista non esistono (da decidere).
 - `test.forma` in root e' un file personale non tracciato.
 
@@ -185,3 +241,4 @@ Ordine proposto:
 3. M-36/M-37/M-21/M-22: registro, guida e cookbook, catalogo diagnostici, reference e bundle `llms-*.txt`.
 4. M-16..M-19: anteprima PNG, `calibrate`, host JS, server MCP.
 5. M-35 (altri OS), M-23 (valutazione LLM), M-24 (hardening di release) e README.
+6. M3.6: M-39..M-43 (colore) e M-44/M-48 (operazioni P1) prima del rilascio; il resto (M-45..M-47, M-49, M-50) se serve, altrimenti FUORI SCOPE.

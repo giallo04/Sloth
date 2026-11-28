@@ -211,6 +211,7 @@ pub enum Value {
     Shape2(NodeId),
     Path(NodeId),
     Field(NodeId),
+    Color(u32),
     Solid(SolidVal),
     Frame(FrameVal),
     BBox(BBoxVal),
@@ -379,6 +380,13 @@ impl fmt::Display for Value {
             Value::Shape2(n) => write!(f, "Shape2(#{})", n.0),
             Value::Path(n) => write!(f, "Path(#{})", n.0),
             Value::Field(n) => write!(f, "Field(#{})", n.0),
+            Value::Color(c) => {
+                if c & 0xFF == 0xFF {
+                    write!(f, "#{:06X}", c >> 8)
+                } else {
+                    write!(f, "#{c:08X}")
+                }
+            }
             Value::Solid(s) => write!(f, "Solid(#{}, {:?})", s.node.0, s.role),
             Value::Frame(fr) => write!(f, "Frame({:?})", fr.origin),
             Value::BBox(b) => write!(

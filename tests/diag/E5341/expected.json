@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5341",
+      "severity": "error",
+      "message": "invalid color `red`, expected \"#RRGGBB\" or \"#RRGGBBAA\"",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 35,
+          "offset": 56
+        },
+        "end": {
+          "line": 3,
+          "col": 45,
+          "offset": 66
+        }
+      },
+      "labels": [],
+      "help": "invalid hex color: use \"#RRGGBB\" or \"#RRGGBBAA\" (hex digits only, with the leading #)",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

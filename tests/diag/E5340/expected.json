@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5340",
+      "severity": "error",
+      "message": "`r` must be in 0..=255, got 300",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 35,
+          "offset": 56
+        },
+        "end": {
+          "line": 3,
+          "col": 49,
+          "offset": 70
+        }
+      },
+      "labels": [],
+      "help": "invalid color value: `rgb` channels must be integers in 0..=255, and `paint` needs a solid and a color with alpha > 0",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

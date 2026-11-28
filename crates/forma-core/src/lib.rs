@@ -40,6 +40,8 @@ pub struct BuildOptions {
     pub limits: limits::LimitsConfig,
     pub jobs: Option<usize>,
     pub kernel: KernelChoice,
+    /// Esporta anche mesh non chiuse (E9900 diventa W9902): uso render, non stampa.
+    pub allow_open_mesh: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -79,6 +81,31 @@ fn check_pragma_version(
             ),
             sf.span(sp.start as u32, sp.end as u32),
         ));
+    }
+}
+
+/// Classifica l'esito del controllo di chiusura della mesh.
+/// `None` = mesh chiusa; `W9900` = pochi bordi aperti (sicura per lo slicing);
+/// `W9902` = mesh aperta esportata per scelta (`allow_open_mesh`); `E9900` = errore.
+/// Una mesh vuota resta sempre `E9900`.
+pub fn open_mesh_code(
+    chk: &forma_kernel::ManifoldCheck,
+    triangles: usize,
+    allow_open_mesh: bool,
+) -> Option<&'static str> {
+    if chk.is_closed_manifold {
+        return None;
+    }
+    if triangles == 0 {
+        return Some("E9900");
+    }
+    if chk.non_manifold_edges == 0 && chk.boundary_edges <= 32 {
+        return Some("W9900");
+    }
+    if allow_open_mesh {
+        Some("W9902")
+    } else {
+        Some("E9900")
     }
 }
 
@@ -462,34 +489,22 @@ fn build_single_target(
                     sf.span(0, 0),
                 ));
             }
-            if !chk.is_closed_manifold {
-                if !mesh.triangles.is_empty()
-                    && chk.non_manifold_edges == 0
-                    && chk.boundary_edges <= 32
-                {
-                    local_diags.push(Diagnostic::new(
-                        "W9900",
-                        format!(
-                            "generated mesh for `{}` has minor sub-millimeter boundary gaps (triangles={}, boundary_edges={}); safe for slicing",
-                            art.ir.name,
-                            p_rep.triangles,
-                            chk.boundary_edges
-                        ),
-                        sf.span(0, 0),
-                    ));
-                } else {
-                    local_diags.push(Diagnostic::new(
-                        "E9900",
-                        format!(
-                            "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={})",
-                            art.ir.name,
-                            p_rep.triangles,
-                            chk.boundary_edges,
-                            chk.non_manifold_edges
-                        ),
-                        sf.span(0, 0),
-                    ));
-                }
+            if let Some(code) = open_mesh_code(&chk, mesh.triangles.len(), opts.allow_open_mesh) {
+                let message = match code {
+                    "W9900" => format!(
+                        "generated mesh for `{}` has minor sub-millimeter boundary gaps (triangles={}, boundary_edges={}); safe for slicing",
+                        art.ir.name, p_rep.triangles, chk.boundary_edges
+                    ),
+                    "W9902" => format!(
+                        "mesh for `{}` is not a closed 2-manifold but is exported anyway (triangles={}, boundary_edges={}, non_manifold_edges={}); fine for rendering, not for slicing",
+                        art.ir.name, p_rep.triangles, chk.boundary_edges, chk.non_manifold_edges
+                    ),
+                    _ => format!(
+                        "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={})",
+                        art.ir.name, p_rep.triangles, chk.boundary_edges, chk.non_manifold_edges
+                    ),
+                };
+                local_diags.push(Diagnostic::new(code, message, sf.span(0, 0)));
             }
 
             match encode_stl_binary(&mesh, COMPILER_VERSION, &art.ir.name) {

@@ -99,3 +99,50 @@ fn lenient_builds_and_writes_stl() {
     assert_eq!(run(&d, &["--lenient"]), 0);
     assert!(has_stl(&d.join("out")), "nessun STL scritto");
 }
+
+const FLOATING_SRC: &str = "forma 1.2;\n\npart T() {\n    union([\n        box([10mm, 10mm, 10mm], align: \"bottom\"),\n        move(box([10mm, 10mm, 10mm], align: \"bottom\"), by: [0mm, 0mm, 20mm])\n    ])\n}\n";
+
+fn run_floating(dir: &Path, extra: &[&str]) -> i32 {
+    let src = dir.join("f.forma");
+    std::fs::write(&src, FLOATING_SRC).unwrap();
+    Command::new(BIN)
+        .current_dir(dir)
+        .arg("build")
+        .arg(&src)
+        .arg("--out")
+        .arg(dir.join("out"))
+        .args(extra)
+        .output()
+        .expect("avvio del binario")
+        .status
+        .code()
+        .unwrap_or(-1)
+}
+
+#[test]
+fn floating_body_fails_without_lenient() {
+    let d = tmp("float_strict");
+    assert_eq!(run_floating(&d, &[]), 1);
+    assert!(!has_stl(&d.join("out")), "STL scritto nonostante l'errore");
+}
+
+#[test]
+fn floating_body_builds_with_lenient() {
+    let d = tmp("float_lenient");
+    assert_eq!(run_floating(&d, &["--lenient"]), 0);
+    assert!(has_stl(&d.join("out")), "nessun STL scritto");
+}
+
+#[test]
+fn explicit_dfam_override_beats_lenient() {
+    let d = tmp("float_override");
+    assert_eq!(run_floating(&d, &["--lenient", "--dfam", "P0008=error"]), 1);
+    assert!(!has_stl(&d.join("out")));
+}
+
+#[test]
+fn allow_open_mesh_flag_is_accepted() {
+    let d = tmp("open_mesh");
+    assert_eq!(run(&d, &["--allow-open-mesh"]), 0);
+    assert!(has_stl(&d.join("out")), "nessun STL scritto");
+}

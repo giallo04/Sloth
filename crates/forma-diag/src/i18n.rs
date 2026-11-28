@@ -481,6 +481,11 @@ pub mod catalog {
             "open boundary edges in the mesh; try `--kernel manifold`",
             "spigoli di bordo aperti nella mesh; prova `--kernel manifold`",
         ),
+        e(
+            "FRM-W9902",
+            "open mesh exported because of `--allow-open-mesh`: fine for rendering (Blender), not for slicing; remove the flag to make it an error again",
+            "mesh aperta esportata per `--allow-open-mesh`: va bene per il render (Blender), non per lo slicing; togli il flag per riavere l'errore",
+        ),
     ];
 
     /// Cerca la voce di un codice (`FRM-Exxxx`).

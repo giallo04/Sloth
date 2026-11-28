@@ -17,7 +17,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient]
+    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
@@ -187,6 +187,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut deny_warnings = false;
     let mut dfam_overrides: Vec<(String, String)> = Vec::new();
     let mut lenient = false;
+    let mut allow_open_mesh = false;
     let mut lang_flag: Option<String> = None;
 
     let mut i = 0;
@@ -298,6 +299,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                 dfam_overrides.push((k.trim().to_string(), v.trim().to_string()));
             }
             "--lenient" => lenient = true,
+            "--allow-open-mesh" => allow_open_mesh = true,
             "--deny-warnings" => deny_warnings = true,
             flag if flag.starts_with('-') => {
                 eprintln!("unknown flag `{flag}`");
@@ -384,6 +386,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         limits,
         jobs,
         kernel,
+        allow_open_mesh,
     };
     let out = build_source(&file_name, &raw, &opts);
 

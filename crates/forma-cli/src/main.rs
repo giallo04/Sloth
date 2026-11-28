@@ -17,7 +17,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings]
+    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
@@ -185,6 +185,8 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut only: Option<BTreeSet<String>> = None;
     let mut json_format = default_json;
     let mut deny_warnings = false;
+    let mut dfam_overrides: Vec<(String, String)> = Vec::new();
+    let mut lenient = false;
     let mut lang_flag: Option<String> = None;
 
     let mut i = 0;
@@ -283,6 +285,19 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                 };
                 lang_flag = Some(s.clone());
             }
+            "--dfam" => {
+                i += 1;
+                let Some(spec) = args.get(i) else {
+                    eprintln!("missing `CODE=SEVERITY` after `--dfam`");
+                    return ExitCode::from(2);
+                };
+                let Some((k, v)) = spec.split_once('=') else {
+                    eprintln!("invalid `--dfam` argument `{spec}`: expected `CODE=SEVERITY`");
+                    return ExitCode::from(2);
+                };
+                dfam_overrides.push((k.trim().to_string(), v.trim().to_string()));
+            }
+            "--lenient" => lenient = true,
             "--deny-warnings" => deny_warnings = true,
             flag if flag.starts_with('-') => {
                 eprintln!("unknown flag `{flag}`");
@@ -309,7 +324,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     };
 
     let ProjectConfig {
-        dfam,
+        mut dfam,
         mut limits,
         kernel: cfg_kernel,
     } = project_cfg;
@@ -338,6 +353,20 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         }
     }
 
+    if lenient {
+        for n in 1..=10 {
+            let code = format!("P{n:04}");
+            if dfam.get(&code).is_none() {
+                let _ = dfam.set(&code, "warning");
+            }
+        }
+    }
+    for (k, v) in &dfam_overrides {
+        if let Err(msg) = dfam.set(k, v) {
+            eprintln!("error[FRM-E8001]: {msg}");
+            return ExitCode::from(3);
+        }
+    }
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {

@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (bone_bracket: indagine lattice+taglio, M-38; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -43,15 +43,16 @@ Ultimo aggiornamento: 28/11/2026 (M-30, M-33: lattice, displace, grow/shrink, ho
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` | P2 | TODO | M-30, M-31 |
 | M-33 | Kernel per `Offset`, `Shell`, `Fillet` 3D (oggi `UnsupportedOp`); `fillet`, `thicken`, `grow/shrink`; `offset` per tipo; `hollow(method: "offset")` | P1 | WIP: fatti `grow`/`shrink` e `hollow(method: "offset")` (via campo, nodi `FOffset`/`FShell`; `open` non supportato); restano `fillet`, `thicken`, `offset` per tipo, kernel per `IrOp::Offset`/`Shell`/`Fillet` | M-30 |
 | M-34 | DFAM per forme organiche: `max_cells`, soglia triangoli per BSP, diagnostici con `help` | P2 | TODO | M-13, M-21, M-30 |
-| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); restano esempi con `blend`/`lattice`, altri OS | M-29, M-30, M-33 |
+| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); fatto `bone_bracket` (smooth_union + lattice, con `--lenient`); fatti i test lenti `m35_bone_bracket` (validita' e determinismo, `#[ignore]`); restano esempio con `blend`, altri OS, un solo corpo connesso | M-29, M-30, M-33 |
 | M-36 | Registro unico dei builtin (`forma-builtins`) | P1 | WIP, vedi sotto | M-21 |
 | M-37 | Documentazione per LLM | P1 | WIP, vedi sotto | M-36, M-21, M-22 |
+| M-38 | Esportazione permissiva (`--lenient`): i diagnostici DFAM `P*` non bloccano l'STL; opzione per esportare mesh non chiuse con avviso `W9900` (uso Blender/render) | P1 | WIP: `--dfam CODICE=severita` e `--lenient` (regole P0001-P0010 a warning se non impostate) fatti e testati (`forma-cli/tests/m38_lenient.rs`); `forma.toml [dfam]` gia' funzionante. Mancano: lenient che demota solo gli error (oggi alza a warning anche eventuali info), export di mesh non chiuse (E9900) con avviso | M-13, M-15 |
 
 ## Milestone
 
 - M0, M1 (cubo forato, staffa NEMA-17), M2 (`arduino_enclosure.forma`): DONE.
 - M3 (CLI + MCP + docs): CLI fatta; mancano server MCP, reference e docs generati in CI.
-- M3.5 (modellazione organica + documentazione per LLM, M-27..M-37): in corso. Esempi target: manopola con `loft` (fatta, `examples/knob_loft.forma`), vaso con maniglia a `pipe`, staffa "ossea" con `blend` e `lattice`.
+- M3.5 (modellazione organica + documentazione per LLM, M-27..M-37): in corso. Esempi target: manopola con `loft` (fatta, `examples/knob_loft.forma`), vaso con maniglia a `pipe`, staffa "ossea" con campi e `lattice` (fatta, `examples/bone_bracket.forma`; stampabilita' da risolvere, `P0008`).
 - M4 (rilascio): dopo M3.5.
 
 Blocchi: nessuno.
@@ -60,6 +61,7 @@ Blocchi: nessuno.
 
 - `examples/knob_loft.forma`: manopola con `loft`.
 - `examples/blob_field.forma`: maniglia a semi-ciottolo con campi SDF (`smooth_union`, `field_to_solid`) e base piana (`intersection`).
+- `examples/bone_bracket.forma`: staffa "ossea" a doppio condilo: campi SDF (`smooth_union`, `field_to_solid`), riempimento gyroide (`lattice`) e POI taglio a z = 0 (`intersection`). Geometria valida; richiede `--lenient` per `P0008`; test lenti `m35_bone_bracket` (`#[ignore]`, in release); 5 corpi disconnessi da risolvere.
 - `examples/arduino_enclosure.forma`: milestone M2.
 - `examples/control_box_kit.forma`: builda con kernel `auto` (Manifold) e `manifold`; con `--kernel fallback` da' `E9900` (limite del BSP su mesh dense, M-34). Restano avvisi DFAM `P0002` (Base) e `P0004` (Lid): non dimostrato che i `P0004` dipendano da altro.
 
@@ -149,6 +151,11 @@ Criteri di superamento:
 Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_solid`, `max_cells` in `LimitsConfig`) e poi M-30, M-32, M-33, M-35.
 ## Debito aperto
 - Il gate è diventato troppo grande (troppi test) e rallenta un po troppo lo sviluppo bisogna valutare approcci alternativi
+- Test lenti (`#[ignore]`), da eseguire in release: `cargo test --release -p forma-core --test m35_bone_bracket -- --ignored bone_bracket_is_closed bone_bracket_is_deterministic` (il terzo, `bone_bracket_is_a_single_connected_body`, resta ignorato finche' ci sono 5 corpi). Valutare un profilo `ci-full` che li includa e un gate rapido senza.
+- `lattice` + `intersection`: la mesh risultante spesso non e' 2-manifold (`E9900`, `W9900`) e l'esito dipende dalla quota del piano di taglio (z = 0 e 2 mm ok; 0.3 mm `W9900`; 5.5 mm `E9900`; box piccolo `E9900`). `lattice` su corpi chiusi interi e' valido. `lattice` su un corpo con faccia piana a z minimo da' `E6105` (varia cella, periodo e spessore). Un caso identico ha dato esiti diversi in due esecuzioni: da verificare il determinismo. Blocca `examples/bone_bracket.forma`.
+- `bone_bracket`: anche con piastra di base (1.2 e 1.6 mm, `union` con mesh dense, che da' `W9900`) `P0008` ("il corpo galleggia") resta un errore DFAM: capire quale regione e' segnalata (reticolo disconnesso o falso positivo del rilevatore). Oggi l'esempio richiede `--lenient`.
+- `bone_bracket`: `P0008`/`P0009` nascono da 5 corpi disconnessi (frammenti del gyroide nel fusto sottile; 2 regioni a 2.33 mm sopra il piatto, area ~0): non e' un falso positivo. Il CLI non scrive nessun STL se `exit_code != 0`, nemmeno per un solo `E9900`: la modalita' permissiva per mesh non chiuse richiede codice in `forma-core/src/lib.rs` (nuovo codice, es. `W9902`, in `i18n.rs`) e nel CLI.
+- I diagnostici DFAM di tipo errore (`P0008` "galleggia", ecc.) impediscono la scrittura dell'STL anche se la geometria e' valida: serve la modalita' permissiva (M-38).
 - DFAM: tutti i diagnostici puntano a `1:1`; serve la posizione sorgente della parte.
 - Guida: `use std::fasteners::screw_hole;` senza `*` non verificato.
 - Diagnostici: `E9901` (mesh capovolta) irraggiungibile da sorgente, coperto solo dai test del kernel; parole chiave usate come identificatori danno `E2001` senza `help`.

@@ -1,0 +1,56 @@
+forma 1.2;
+
+// Staffa "ossea": due estremita' a doppio condilo e un fusto sottile, fusi in un unico
+// corpo organico con campi SDF (smooth_union). Il corpo intero e' riempito con un reticolo
+// gyroide (lattice) e SOLO DOPO tagliato a z = 0 per ottenere la base piana di stampa.
+// Ordine importante: lattice su un corpo gia' tagliato, o tagli a quote diverse, possono
+// dare mesh non chiuse (vedi STATUS.md, debito su lattice e intersection).
+// Nota: il rilevatore DFAM segnala P0008 (corpo che "galleggia"): costruire con --lenient.
+part BoneBracket(
+    spacing: Length = 34mm,
+    shaft_x: Length = 13.6mm,
+    dy: Length = 7mm,
+    d_lobe: Length = 22mm,
+    d_shaft: Length = 10mm,
+    k_end: Length = 5mm,
+    k_join: Length = 9mm,
+    period: Length = 7mm,
+    wall: Length = 1.6mm
+) {
+    intersection([
+        lattice(
+            field_to_solid(
+                smooth_union(
+                    smooth_union(
+                        smooth_union(
+                            move(field_sphere(d: d_lobe), by: [-spacing, dy, 0mm]),
+                            move(field_sphere(d: d_lobe), by: [-spacing, -dy, 0mm]),
+                            k: k_end
+                        ),
+                        smooth_union(
+                            smooth_union(
+                                move(field_sphere(d: d_shaft), by: [-shaft_x, 0mm, 0mm]),
+                                field_sphere(d: d_shaft),
+                                k: k_join
+                            ),
+                            move(field_sphere(d: d_shaft), by: [shaft_x, 0mm, 0mm]),
+                            k: k_join
+                        ),
+                        k: k_join
+                    ),
+                    smooth_union(
+                        move(field_sphere(d: d_lobe), by: [spacing, dy, 0mm]),
+                        move(field_sphere(d: d_lobe), by: [spacing, -dy, 0mm]),
+                        k: k_end
+                    ),
+                    k: k_join
+                ),
+                cell: 1mm
+            ),
+            period: period,
+            thickness: wall,
+            cell: 0.8mm
+        ),
+        box([120mm, 60mm, 30mm], align: "bottom")
+    ])
+}

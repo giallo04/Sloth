@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5342",
+      "severity": "error",
+      "message": "`mix` `t` must be in 0..=1, got 1.5",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 35,
+          "offset": 56
+        },
+        "end": {
+          "line": 3,
+          "col": 77,
+          "offset": 98
+        }
+      },
+      "labels": [],
+      "help": "invalid `mix` or `palette` argument: `t` must be in 0..=1, and a palette needs a non-empty list of colors",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

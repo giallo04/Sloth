@@ -843,6 +843,27 @@ fn parse_hex_color(s: &str) -> Result<u32, String> {
     }
 }
 
+fn req_color(args: &[EvalArg], pos: usize, name: &str) -> Result<u32, String> {
+    match get_arg(args, pos, name) {
+        Some(Value::Color(c)) => Ok(*c),
+        Some(_) => Err(format!("E4010: `{name}` expects a `Color`")),
+        None => Err(format!("E5313: missing `{name}`")),
+    }
+}
+
+/// Interpolazione per canale in sRGB: solo operazioni IEEE esatte, arrotondamento
+/// half-up a 8 bit (deterministico fra piattaforme).
+fn mix_colors(a: u32, b: u32, t: f64) -> u32 {
+    let mut out = 0u32;
+    for shift in [24u32, 16, 8, 0] {
+        let x = ((a >> shift) & 0xFF) as f64;
+        let y = ((b >> shift) & 0xFF) as f64;
+        let v = x + (y - x) * t;
+        out |= (((v + 0.5).floor()) as u32) << shift;
+    }
+    out
+}
+
 fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeId, String> {
     match get_arg(args, pos, name) {
         Some(Value::Field(id)) => Ok(*id),
@@ -1154,6 +1175,30 @@ fn call_builtin_inner(
             Some(Value::Str(s)) => Ok(Value::Color(parse_hex_color(s)?)),
             Some(_) => Err("E4010: `s` expects a `Str`".into()),
             None => Err("E5313: missing `s`".into()),
+        },
+        "mix" => {
+            let a = req_color(args, 0, "a")?;
+            let b = req_color(args, 1, "b")?;
+            let t = get_arg(args, 2, "t")
+                .and_then(Value::as_f64)
+                .ok_or("E5313: missing `t`")?;
+            if !(0.0..=1.0).contains(&t) {
+                return Err(format!("E5342: `mix` `t` must be in 0..=1, got {t}"));
+            }
+            Ok(Value::Color(mix_colors(a, b, t)))
+        }
+        "palette" => match get_arg(args, 0, "colors") {
+            Some(Value::List(items)) => {
+                if items.is_empty() {
+                    return Err("E5342: `palette` needs at least one color".into());
+                }
+                if let Some(i) = items.iter().position(|v| !matches!(v, Value::Color(_))) {
+                    return Err(format!("E5342: `palette` element {i} is not a `Color`"));
+                }
+                Ok(Value::List(items.clone()))
+            }
+            Some(_) => Err("E4010: `colors` expects a `List`".into()),
+            None => Err("E5313: missing `colors`".into()),
         },
         "paint" | "material" => {
             let s = req_solid(args, 0, "s")?;

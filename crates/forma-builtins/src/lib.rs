@@ -1234,6 +1234,22 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("name", Str, "\"\""),
         ],
     ),
+    m(
+        "mix",
+        "std::ops",
+        Kind::Color,
+        &[
+            Param::req("a", Kind::Color, 0),
+            Param::req("b", Kind::Color, 1),
+            Param::req("t", Num, 2),
+        ],
+    ),
+    m(
+        "palette",
+        "std::ops",
+        Kind::List,
+        &[Param::req("colors", Kind::List, 0)],
+    ),
     // campi (SDF)
     m(
         "field_sphere",

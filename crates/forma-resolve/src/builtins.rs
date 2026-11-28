@@ -59,6 +59,8 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "hex",
     "paint",
     "material",
+    "mix",
+    "palette",
     "capsule",
     "polyhedron",
     "mesh",

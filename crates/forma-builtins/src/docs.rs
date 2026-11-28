@@ -419,6 +419,16 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r##"material(box(size: 10mm), color: hex("#00FF00"), name: "lid")"##,
     ),
     (
+        "mix",
+        "Interpolates two colors channel by channel in sRGB (t in 0..=1, rounded to 8 bits).",
+        r#"paint(box(size: 10mm), color: mix(rgb(255, 0, 0), rgb(0, 0, 255), 0.5))"#,
+    ),
+    (
+        "palette",
+        "Checks a non-empty list of colors and returns it; index it with p[i].",
+        r#"palette([rgb(255, 0, 0), rgb(0, 255, 0)])"#,
+    ),
+    (
         "field_sphere",
         "Implicit sphere field (SDF); turn it into a solid with field_to_solid. Give d or r (never both).",
         r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,

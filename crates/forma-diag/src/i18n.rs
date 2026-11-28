@@ -474,6 +474,11 @@ pub mod catalog {
             "colore esadecimale non valido: usa \"#RRGGBB\" o \"#RRGGBBAA\" (solo cifre esadecimali, con il # iniziale)",
         ),
         e(
+            "FRM-E5342",
+            "invalid `mix` or `palette` argument: `t` must be in 0..=1, and a palette needs a non-empty list of colors",
+            "argomento di `mix` o `palette` non valido: `t` deve essere in 0..=1 e una palette vuole una lista non vuota di colori",
+        ),
+        e(
             "FRM-E6104",
             "self-intersecting polygon: reorder the points so edges do not cross",
             "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",

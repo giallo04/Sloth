@@ -1,10 +1,14 @@
 //! Esportazione STL binario e `report.json` deterministico per Forma v1.2 (M-11).
 
+pub mod obj;
+pub mod ply;
 pub mod report;
 pub mod stl;
 pub mod threemf;
 pub mod zip;
 
+pub use obj::{ObjFiles, encode_obj};
+pub use ply::encode_ply;
 pub use report::{
     BBoxReport, DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport,
     ProjectReport,

@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5315",
+      "severity": "error",
+      "message": "too many positional arguments: 3 given, at most 2 in `box`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 62,
+          "offset": 83
+        }
+      },
+      "labels": [],
+      "help": "too many positional arguments: pass the extra ones by name or remove them",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

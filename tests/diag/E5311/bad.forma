@@ -1,0 +1,4 @@
+forma 1.2;
+part A() {
+    box(size: [10mm, 10mm, 10mm], colour: 1)
+}

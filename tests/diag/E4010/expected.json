@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E4010",
+      "severity": "error",
+      "message": "expected an angle, got a quantity of a different dimension (`twist` of `extrude`)",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 49,
+          "offset": 70
+        }
+      },
+      "labels": [],
+      "help": "wrong argument or operand type: check the signature of the function",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

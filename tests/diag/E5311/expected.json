@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5311",
+      "severity": "error",
+      "message": "unknown argument `colour` in `box`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 45,
+          "offset": 66
+        }
+      },
+      "labels": [],
+      "help": "unknown named argument (it used to be ignored silently): use the names from the guide, e.g. `head:` not `kind:`",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

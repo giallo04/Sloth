@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E4013",
+      "severity": "error",
+      "message": "`kind` of `fillet` must be one of \"convex\", \"concave\", \"both\", got \"round\"",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 51,
+          "offset": 72
+        }
+      },
+      "labels": [],
+      "help": "invalid value for an enumerated argument (e.g. align, join, orient)",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

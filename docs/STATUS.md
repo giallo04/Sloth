@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (scarto delle componenti sotto cell^3 in `field_to_solid`, bone_bracket a corpo unico; bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -43,7 +43,7 @@ Ultimo aggiornamento: 28/11/2026 (bone_bracket: indagine lattice+taglio, M-38 ch
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` | P2 | TODO | M-30, M-31 |
 | M-33 | Kernel per `Offset`, `Shell`, `Fillet` 3D (oggi `UnsupportedOp`); `fillet`, `thicken`, `grow/shrink`; `offset` per tipo; `hollow(method: "offset")` | P1 | WIP: fatti `grow`/`shrink` e `hollow(method: "offset")` (via campo, nodi `FOffset`/`FShell`; `open` non supportato); fatto `fillet` globale (`kind` convex|concave|both, passi di campo con mesh intermedia, `m30_derived_fields`); restano `thicken`, `offset` per tipo, kernel per `IrOp::Offset`/`Shell`/`Fillet` | M-30 |
 | M-34 | DFAM per forme organiche: `max_cells`, soglia triangoli per BSP, diagnostici con `help` | P2 | TODO | M-13, M-21, M-30 |
-| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); fatto `bone_bracket` (smooth_union + lattice, con `--lenient`); fatti i test lenti `m35_bone_bracket` (validita' e determinismo, `#[ignore]`); restano esempio con `blend`, altri OS, un solo corpo connesso | M-29, M-30, M-33 |
+| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); fatto `bone_bracket` (smooth_union + lattice, con `--lenient`); fatti i test lenti `m35_bone_bracket` (validita' e determinismo, `#[ignore]`); restano esempio con `blend`, altri OS; fatti lo scarto delle componenti sotto `cell^3` (`drop_small_components`, senza avviso) e `bone_bracket` a corpo unico (`k_join` 14 mm) | M-29, M-30, M-33 |
 | M-36 | Registro unico dei builtin (`forma-builtins`) | P1 | WIP, vedi sotto | M-21 |
 | M-37 | Documentazione per LLM | P1 | WIP, vedi sotto | M-36, M-21, M-22 |
 | M-38 | Esportazione permissiva (`--lenient`): i diagnostici DFAM `P*` non bloccano l'STL; opzione per esportare mesh non chiuse con avviso `W9902` (uso Blender/render) | P1 | DONE: `--dfam CODICE=severita` e `--lenient` (`DfamConfig::set_lenient`: gli errori diventano warning, gli override espliciti vincono) fatti e testati (`forma-cli/tests/m38_lenient.rs`); `forma.toml [dfam]` gia' funzionante. `--allow-open-mesh` porta `E9900` a `W9902` (`open_mesh_code`, test `m38_open_mesh`); una mesh vuota resta `E9900` | M-13, M-15 |
@@ -61,7 +61,7 @@ Blocchi: nessuno.
 
 - `examples/knob_loft.forma`: manopola con `loft`.
 - `examples/blob_field.forma`: maniglia a semi-ciottolo con campi SDF (`smooth_union`, `field_to_solid`) e base piana (`intersection`).
-- `examples/bone_bracket.forma`: staffa "ossea" a doppio condilo: campi SDF (`smooth_union`, `field_to_solid`), riempimento gyroide (`lattice`) e POI taglio a z = 0 (`intersection`). Geometria valida; richiede `--lenient` per `P0008`; test lenti `m35_bone_bracket` (`#[ignore]`, in release); 5 corpi disconnessi da risolvere.
+- `examples/bone_bracket.forma`: staffa "ossea" a doppio condilo: campi SDF (`smooth_union`, `field_to_solid`), riempimento gyroide (`lattice`) e POI taglio a z = 0 (`intersection`). Geometria valida, corpo unico (`k_join` 14 mm + scarto degli sliver); test lenti `m35_bone_bracket` (`#[ignore]`, in release); richiede `--lenient` per `P0002`/`P0004`/`P0005`.
 - `examples/arduino_enclosure.forma`: milestone M2.
 - `examples/control_box_kit.forma`: builda con kernel `auto` (Manifold) e `manifold`; con `--kernel fallback` da' `E9900` (limite del BSP su mesh dense, M-34). Restano avvisi DFAM `P0002` (Base) e `P0004` (Lid): non dimostrato che i `P0004` dipendano da altro.
 
@@ -151,9 +151,10 @@ Criteri di superamento:
 Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_solid`, `max_cells` in `LimitsConfig`) e poi M-30, M-32, M-33, M-35.
 ## Debito aperto
 - Gate (28/11, debug): 158 s con profilo `dev` ottimizzato (prima 479 s). Restano lenti `m30_derived_fields` (60 s) e `param_effects` (31 s); in release 40 s e 24 s. Se il gate torna a pesare: `lattice`/`displace` e `param_effects` in `#[ignore]` e job `ci-full` in release con `--include-ignored`.
-- Test lenti (`#[ignore]`), da eseguire in release: `cargo test --release -p forma-core --test m35_bone_bracket -- --ignored bone_bracket_is_closed bone_bracket_is_deterministic` (il terzo, `bone_bracket_is_a_single_connected_body`, resta ignorato finche' ci sono 5 corpi). Valutare un profilo `ci-full` che li includa e un gate rapido senza.
+- Test lenti (`#[ignore]`), da eseguire in release: `cargo test --release -p forma-core --test m35_bone_bracket -- --ignored bone_bracket_is_closed bone_bracket_is_deterministic` (il terzo, `bone_bracket_is_a_single_connected_body`, ora e' attivo (corpo unico)). Valutare un profilo `ci-full` che li includa e un gate rapido senza.
 - `lattice` + `intersection`: la mesh puo' avere pochi bordi aperti (`W9900`, es. taglio a 0.3 mm). `lattice` su corpi chiusi interi e' valido. `lattice` su un corpo con faccia piana a z minimo da' `E6105` (varia cella, periodo e spessore).
-- `bone_bracket`: `P0008`/`P0009` nascono da 5 corpi disconnessi (frammenti del gyroide nel fusto sottile; 2 regioni a 2.33 mm sopra il piatto, area ~0): non e' un falso positivo.
+- `bone_bracket`: i `P0008`/`P0009` venivano da un collo non connesso (`smooth_union` con `k_join` 9 mm lasciava ~2.8 mm di vuoto fra lobo e fusto) e da sliver da 24 triangoli del meshing; risolti con `k_join` 14 mm e `drop_small_components`. Restano `P0002` (sporgenze), `P0004` (pareti < 0.8 mm, fino a 0.1 mm) e `P0005` (gap 0.12 mm, nuovo col collo largo): proprieta' della lamina gyroide (`GYROID_GRAD`, `thickness`). Idea scartata: `lattice(skin:)` non collegava nulla e aumentava gli sliver.
+- `drop_small_components` (kernel, soglia `cell^3` sul volume assoluto) scarta senza avviso: serve un canale kernel -> diagnostici (oggi `evaluate` restituisce solo la mesh) e un codice con `help`; vale per ogni `field_to_solid`, quindi un frammento voluto sotto `cell^3` sparisce in silenzio.
 - DFAM: tutti i diagnostici puntano a `1:1`; serve la posizione sorgente della parte.
 - Guida: `use std::fasteners::screw_hole;` senza `*` non verificato.
 - Diagnostici: `E9901` (mesh capovolta) irraggiungibile da sorgente, coperto solo dai test del kernel; parole chiave usate come identificatori danno `E2001` senza `help`.

@@ -106,7 +106,7 @@ fn bone_bracket_is_deterministic_across_runs() {
 }
 
 #[test]
-#[ignore = "M-35: oggi 5 corpi disconnessi (P0008/P0009); abilitare quando risolto"]
+#[ignore = "lento: eseguire in release con --ignored"]
 fn bone_bracket_is_a_single_connected_body() {
     let b = build(KernelChoice::Auto);
     assert!(

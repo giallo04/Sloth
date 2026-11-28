@@ -476,7 +476,95 @@ pub fn realize_field_solid_with(
         cell,
         max_cells,
     };
-    field_to_mesh(&sdf, &g)
+    let mesh = field_to_mesh(&sdf, &g)?;
+    // Frammenti sotto la risoluzione della griglia (volume < cell^3): non sono geometria affidabile.
+    let (mesh, _dropped) = drop_small_components(mesh, cell * cell * cell);
+    Ok(mesh)
+}
+
+fn uf_find(parent: &mut [usize], mut x: usize) -> usize {
+    while parent[x] != x {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+    }
+    x
+}
+
+/// Scarta le componenti connesse con |volume| < `min_volume` (mm^3). Ritorna la mesh e quante
+/// componenti ha scartato. Deterministico (radice = indice minore, ordine dei triangoli
+/// preservato). Non scarta nulla se resta una sola componente o se tutte sono sotto soglia;
+/// se non scarta nulla, la mesh e' restituita invariata.
+pub fn drop_small_components(mesh: Mesh, min_volume: f64) -> (Mesh, usize) {
+    let nv = mesh.vertices.len();
+    if mesh.triangles.len() < 2 || min_volume.is_nan() || min_volume <= 0.0 {
+        return (mesh, 0);
+    }
+    let mut parent: Vec<usize> = (0..nv).collect();
+    for &[a, b, c] in &mesh.triangles {
+        for (u, v) in [(a, b), (b, c)] {
+            let ru = uf_find(&mut parent, u as usize);
+            let rv = uf_find(&mut parent, v as usize);
+            if ru != rv {
+                parent[ru.max(rv)] = ru.min(rv);
+            }
+        }
+    }
+    let mut vol6 = vec![0.0f64; nv];
+    let mut present = vec![false; nv];
+    for &[a, b, c] in &mesh.triangles {
+        let r = uf_find(&mut parent, a as usize);
+        let (pa, pb, pc) = (
+            mesh.vertices[a as usize],
+            mesh.vertices[b as usize],
+            mesh.vertices[c as usize],
+        );
+        vol6[r] += pa.dot(pb.cross(pc));
+        present[r] = true;
+    }
+    let mut count = 0usize;
+    let mut max_abs = 0.0f64;
+    for r in 0..nv {
+        if present[r] {
+            count += 1;
+            max_abs = max_abs.max((vol6[r] / 6.0).abs());
+        }
+    }
+    if count <= 1 || max_abs < min_volume {
+        return (mesh, 0);
+    }
+    let keep: Vec<bool> = (0..nv)
+        .map(|r| present[r] && (vol6[r] / 6.0).abs() >= min_volume)
+        .collect();
+    let dropped = (0..nv).filter(|&r| present[r] && !keep[r]).count();
+    if dropped == 0 {
+        return (mesh, 0);
+    }
+    let mut tris: Vec<[u32; 3]> = Vec::with_capacity(mesh.triangles.len());
+    let mut used = vec![false; nv];
+    for &t in &mesh.triangles {
+        if keep[uf_find(&mut parent, t[0] as usize)] {
+            tris.push(t);
+            for &i in &t {
+                used[i as usize] = true;
+            }
+        }
+    }
+    let mut remap = vec![u32::MAX; nv];
+    let mut verts = Vec::new();
+    for (i, v) in mesh.vertices.iter().enumerate() {
+        if used[i] {
+            remap[i] = verts.len() as u32;
+            verts.push(*v);
+        }
+    }
+    for t in &mut tris {
+        *t = [
+            remap[t[0] as usize],
+            remap[t[1] as usize],
+            remap[t[2] as usize],
+        ];
+    }
+    (Mesh::new(verts, tris), dropped)
 }
 
 /// Estrae la superficie `campo = 0` come mesh chiusa con normali uscenti.
@@ -1018,5 +1106,65 @@ mod fine_cell_tests {
         let chk = m.check_manifold();
         assert!(chk.is_valid_solid(), "dopo canonicalize: {chk:?}");
         assert!(m.signed_volume_mm3() > 0.0);
+    }
+}
+
+#[cfg(test)]
+mod small_component_tests {
+    use super::*;
+
+    fn sphere_mesh(r: f64, cell: f64) -> Mesh {
+        let e = r + 2.0 * cell;
+        let g = GridSpec {
+            min: [-e - 0.013, -e - 0.027, -e - 0.041],
+            max: [e, e, e],
+            cell,
+            max_cells: 50_000_000,
+        };
+        field_to_mesh(&Sdf::Sphere { r }, &g).expect("mesh")
+    }
+
+    fn merged(a: &Mesh, b: &Mesh, dx: f64) -> Mesh {
+        let mut v = a.vertices.clone();
+        let base = v.len() as u32;
+        v.extend(b.vertices.iter().map(|p| Vec3::new(p.x + dx, p.y, p.z)));
+        let mut t = a.triangles.clone();
+        t.extend(
+            b.triangles
+                .iter()
+                .map(|&[x, y, z]| [x + base, y + base, z + base]),
+        );
+        Mesh::new(v, t)
+    }
+
+    #[test]
+    fn tiny_island_is_dropped_and_big_body_untouched() {
+        let big = sphere_mesh(4.0, 0.2);
+        let tiny = sphere_mesh(0.6, 0.2);
+        let m = merged(&big, &tiny, 20.0);
+        let (out, dropped) = drop_small_components(m.clone(), 2.0);
+        assert_eq!(dropped, 1);
+        assert_eq!(out.triangles.len(), big.triangles.len());
+        assert!(out.check_manifold().is_valid_solid());
+        assert!((out.signed_volume_mm3() - big.signed_volume_mm3()).abs() < 1e-9);
+        // deterministico
+        let (out2, _) = drop_small_components(m, 2.0);
+        assert_eq!(out, out2);
+    }
+
+    #[test]
+    fn nothing_to_drop_returns_identical_mesh() {
+        let m = merged(&sphere_mesh(4.0, 0.2), &sphere_mesh(0.6, 0.2), 20.0);
+        let (out, dropped) = drop_small_components(m.clone(), 0.001);
+        assert_eq!(dropped, 0);
+        assert_eq!(out, m);
+    }
+
+    #[test]
+    fn all_components_below_threshold_are_kept() {
+        let m = merged(&sphere_mesh(0.6, 0.2), &sphere_mesh(0.6, 0.2), 20.0);
+        let (out, dropped) = drop_small_components(m.clone(), 1000.0);
+        assert_eq!(dropped, 0);
+        assert_eq!(out, m);
     }
 }

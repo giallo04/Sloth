@@ -5,7 +5,7 @@ forma 1.2;
 // gyroide (lattice) e SOLO DOPO tagliato a z = 0 per ottenere la base piana di stampa.
 // Ordine importante: lattice su un corpo gia' tagliato, o tagli a quote diverse, possono
 // dare mesh non chiuse (vedi STATUS.md, debito su lattice e intersection).
-// Nota: il rilevatore DFAM segnala P0008 (corpo che "galleggia"): costruire con --lenient.
+// Corpo unico. Restano P0002/P0004/P0005 della lamina gyroide: costruire con --lenient.
 part BoneBracket(
     spacing: Length = 34mm,
     shaft_x: Length = 13.6mm,
@@ -13,7 +13,7 @@ part BoneBracket(
     d_lobe: Length = 22mm,
     d_shaft: Length = 10mm,
     k_end: Length = 5mm,
-    k_join: Length = 9mm,
+    k_join: Length = 14mm,
     period: Length = 7mm,
     wall: Length = 1.6mm
 ) {

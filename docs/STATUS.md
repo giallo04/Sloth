@@ -46,7 +46,7 @@ Ultimo aggiornamento: 28/11/2026 (bone_bracket: indagine lattice+taglio, M-38 ch
 | M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); fatto `bone_bracket` (smooth_union + lattice, con `--lenient`); fatti i test lenti `m35_bone_bracket` (validita' e determinismo, `#[ignore]`); restano esempio con `blend`, altri OS, un solo corpo connesso | M-29, M-30, M-33 |
 | M-36 | Registro unico dei builtin (`forma-builtins`) | P1 | WIP, vedi sotto | M-21 |
 | M-37 | Documentazione per LLM | P1 | WIP, vedi sotto | M-36, M-21, M-22 |
-| M-38 | Esportazione permissiva (`--lenient`): i diagnostici DFAM `P*` non bloccano l'STL; opzione per esportare mesh non chiuse con avviso `W9902` (uso Blender/render) | P1 | DONE: `--dfam CODICE=severita` e `--lenient` (regole P0001-P0010 a warning se non impostate) fatti e testati (`forma-cli/tests/m38_lenient.rs`); `forma.toml [dfam]` gia' funzionante. `--allow-open-mesh` porta `E9900` a `W9902` (`open_mesh_code`, test `m38_open_mesh`); una mesh vuota resta `E9900` | M-13, M-15 |
+| M-38 | Esportazione permissiva (`--lenient`): i diagnostici DFAM `P*` non bloccano l'STL; opzione per esportare mesh non chiuse con avviso `W9902` (uso Blender/render) | P1 | DONE: `--dfam CODICE=severita` e `--lenient` (`DfamConfig::set_lenient`: gli errori diventano warning, gli override espliciti vincono) fatti e testati (`forma-cli/tests/m38_lenient.rs`); `forma.toml [dfam]` gia' funzionante. `--allow-open-mesh` porta `E9900` a `W9902` (`open_mesh_code`, test `m38_open_mesh`); una mesh vuota resta `E9900` | M-13, M-15 |
 
 ## Milestone
 
@@ -151,7 +151,6 @@ Criteri di superamento:
 Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_solid`, `max_cells` in `LimitsConfig`) e poi M-30, M-32, M-33, M-35.
 ## Debito aperto
 - Gate (28/11, debug): 158 s con profilo `dev` ottimizzato (prima 479 s). Restano lenti `m30_derived_fields` (60 s) e `param_effects` (31 s); in release 40 s e 24 s. Se il gate torna a pesare: `lattice`/`displace` e `param_effects` in `#[ignore]` e job `ci-full` in release con `--include-ignored`.
-- `--lenient`: il ciclo `P0001..P0010` e' cablato in `forma-cli/src/main.rs`; spostarlo in `DfamConfig` (campo `lenient`, precedenza override > lenient > default, test unitario in `dfam.rs`).
 - Test lenti (`#[ignore]`), da eseguire in release: `cargo test --release -p forma-core --test m35_bone_bracket -- --ignored bone_bracket_is_closed bone_bracket_is_deterministic` (il terzo, `bone_bracket_is_a_single_connected_body`, resta ignorato finche' ci sono 5 corpi). Valutare un profilo `ci-full` che li includa e un gate rapido senza.
 - `lattice` + `intersection`: la mesh puo' avere pochi bordi aperti (`W9900`, es. taglio a 0.3 mm). `lattice` su corpi chiusi interi e' valido. `lattice` su un corpo con faccia piana a z minimo da' `E6105` (varia cella, periodo e spessore).
 - `bone_bracket`: `P0008`/`P0009` nascono da 5 corpi disconnessi (frammenti del gyroide nel fusto sottile; 2 regioni a 2.33 mm sopra il piatto, area ~0): non e' un falso positivo.

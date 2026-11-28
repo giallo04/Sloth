@@ -356,12 +356,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     }
 
     if lenient {
-        for n in 1..=10 {
-            let code = format!("P{n:04}");
-            if dfam.get(&code).is_none() {
-                let _ = dfam.set(&code, "warning");
-            }
-        }
+        dfam.set_lenient(true);
     }
     for (k, v) in &dfam_overrides {
         if let Err(msg) = dfam.set(k, v) {

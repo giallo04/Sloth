@@ -31,6 +31,7 @@ impl DfamSeverity {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DfamConfig {
     overrides: BTreeMap<String, DfamSeverity>,
+    lenient: bool,
 }
 
 impl DfamConfig {
@@ -55,6 +56,16 @@ impl DfamConfig {
 
     pub fn get(&self, code: &str) -> Option<DfamSeverity> {
         self.overrides.get(code).copied()
+    }
+
+    /// Modalita' permissiva: i rilievi che di default sono errori diventano avvisi.
+    /// Un override esplicito (`set`) ha sempre la precedenza.
+    pub fn set_lenient(&mut self, on: bool) {
+        self.lenient = on;
+    }
+
+    pub fn is_lenient(&self) -> bool {
+        self.lenient
     }
 }
 
@@ -150,6 +161,7 @@ fn findings_to_diagnostics_raw(
             Some(DfamSeverity::Warning) => Severity::Warning,
             Some(DfamSeverity::Error) => Severity::Error,
             None => match f.level {
+                Level::Error if cfg.is_lenient() => Severity::Warning,
                 Level::Error => Severity::Error,
                 Level::Warning => Severity::Warning,
             },
@@ -271,6 +283,56 @@ mod tests {
         );
         let p2 = d.iter().find(|x| x.code.as_str() == "FRM-P0002").unwrap();
         assert!(p2.data.get("count").is_none());
+    }
+
+    fn lenient_severities(cfg: &DfamConfig) -> Vec<(String, Severity)> {
+        let sf = SourceFile::new("a.forma", "x");
+        let fs = [
+            finding("P0002", Level::Warning),
+            finding("P0008", Level::Error),
+            finding("P0009", Level::Warning),
+        ];
+        findings_to_diagnostics(&sf, "T", &fs, cfg)
+            .iter()
+            .map(|x| (x.code.to_string(), x.severity))
+            .collect()
+    }
+
+    #[test]
+    fn lenient_demotes_errors_and_keeps_warnings() {
+        let mut cfg = DfamConfig::new();
+        cfg.set_lenient(true);
+        assert_eq!(
+            lenient_severities(&cfg),
+            vec![
+                ("FRM-P0002".to_string(), Severity::Warning),
+                ("FRM-P0008".to_string(), Severity::Warning),
+                ("FRM-P0009".to_string(), Severity::Warning),
+            ]
+        );
+    }
+
+    #[test]
+    fn not_lenient_keeps_default_errors() {
+        let cfg = DfamConfig::new();
+        let sev = lenient_severities(&cfg);
+        assert_eq!(sev[1], ("FRM-P0008".to_string(), Severity::Error));
+    }
+
+    #[test]
+    fn explicit_override_beats_lenient() {
+        let mut cfg = DfamConfig::new();
+        cfg.set_lenient(true);
+        cfg.set("P0008", "error").unwrap();
+        cfg.set("P0009", "off").unwrap();
+        cfg.set("P0002", "info").unwrap();
+        assert_eq!(
+            lenient_severities(&cfg),
+            vec![
+                ("FRM-P0002".to_string(), Severity::Info),
+                ("FRM-P0008".to_string(), Severity::Error),
+            ]
+        );
     }
 
     #[test]

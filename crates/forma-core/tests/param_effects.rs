@@ -56,6 +56,11 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"thicken(sphere(d: 10mm), t: 1mm, side: "inner", quality: "draft")"#,
     ),
     (
+        "thicken.side_both",
+        r#"thicken(sphere(d: 10mm), t: 1mm, quality: "draft")"#,
+        r#"thicken(sphere(d: 10mm), t: 1mm, side: "both", quality: "draft")"#,
+    ),
+    (
         "thicken.quality",
         r#"thicken(sphere(d: 10mm), t: 1mm)"#,
         r#"thicken(sphere(d: 10mm), t: 1mm, quality: "draft")"#,

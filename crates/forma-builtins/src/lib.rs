@@ -299,7 +299,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("hollow", "open", &["none", "top", "bottom"]),
     ("hollow", "method", &["bbox", "offset"]),
     ("fillet", "kind", &["convex", "concave", "both"]),
-    ("thicken", "side", &["outer", "inner"]),
+    ("thicken", "side", &["outer", "inner", "both"]),
     (
         "screw_hole",
         "head",

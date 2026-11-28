@@ -738,7 +738,7 @@ pub(crate) fn hollow_offset(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Resu
     resolve_field_solid(ctx, f, quality, explicit)
 }
 
-/// `thicken(s, t, side: "outer"|"inner")`: fascia di spessore `t` lungo la superficie.
+/// `thicken(s, t, side: "outer"|"inner"|"both")`: fascia di spessore `t` lungo la superficie.
 /// `inner` = guscio interno (come la parete di `hollow(method: "offset")`);
 /// `outer` = solo lo strato aggiunto fuori dalla superficie (`grow` meno il solido).
 pub(crate) fn thicken_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
@@ -753,13 +753,17 @@ pub(crate) fn thicken_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Resu
     let src = source_field(ctx, args)?;
     let base = match side.as_str() {
         "inner" => src,
+        "both" => ctx
+            .arena
+            .field_offset(src, t * 0.5)
+            .map_err(|e| format!("E5332: {e}"))?,
         "outer" => ctx
             .arena
             .field_offset(src, t)
             .map_err(|e| format!("E5332: {e}"))?,
         other => {
             return Err(format!(
-                "E4013: unknown `side` `{other}` (expected outer or inner)"
+                "E4013: unknown `side` `{other}` (expected outer, inner or both)"
             ));
         }
     };

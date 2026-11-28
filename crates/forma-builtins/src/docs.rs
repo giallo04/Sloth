@@ -434,7 +434,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "thicken",
-        "Band of thickness `t` along the surface of a solid: side \"outer\" (default) is only the layer added outside it (grow minus the solid), \"inner\" is the inner shell; quality or cell, never both.",
+        "Band of thickness `t` along the surface of a solid: side \"outer\" (default) is only the layer added outside it (grow minus the solid), \"inner\" is the inner shell, \"both\" is a band centred on the surface; quality or cell, never both.",
         r#"thicken(sphere(d: 10mm), t: 1mm, side: "inner", quality: "draft")"#,
     ),
     (

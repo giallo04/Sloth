@@ -50,13 +50,24 @@ fn thicken_outer_is_the_default_side() {
 #[test]
 fn thicken_rejects_bad_side_and_thickness() {
     let bad_side = errors(&src(
-        r#"thicken(sphere(d: 10mm), t: 1mm, side: "both", quality: "draft")"#,
+        r#"thicken(sphere(d: 10mm), t: 1mm, side: "middle", quality: "draft")"#,
     ));
     assert!(bad_side.iter().any(|e| e.contains("E4013")), "{bad_side:?}");
     let bad_t = errors(&src(
         r#"thicken(sphere(d: 10mm), t: 0mm, quality: "draft")"#,
     ));
     assert!(bad_t.iter().any(|e| e.contains("E5332")), "{bad_t:?}");
+}
+
+#[test]
+fn thicken_both_is_centred_and_differs_from_outer_and_inner() {
+    let both = r#"thicken(sphere(d: 10mm), t: 2mm, side: "both", quality: "draft")"#;
+    let outer = r#"thicken(sphere(d: 10mm), t: 2mm, side: "outer", quality: "draft")"#;
+    let inner = r#"thicken(sphere(d: 10mm), t: 2mm, side: "inner", quality: "draft")"#;
+    let b = stl(both);
+    assert_ne!(b, stl(outer));
+    assert_ne!(b, stl(inner));
+    assert_eq!(b, stl(both));
 }
 
 #[test]

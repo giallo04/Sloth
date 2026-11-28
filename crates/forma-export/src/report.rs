@@ -88,6 +88,9 @@ pub struct PartReport {
     pub orientation: OrientationReport,
     pub tolerances: Vec<ToleranceRecord>,
     pub dfam: DfamReport,
+    /// Nomi dei file extra scritti con --export (3mf, obj, mtl, ply); omesso se vuoto.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub extra_files: Vec<String>,
 }
 
 impl PartReport {
@@ -120,6 +123,7 @@ impl PartReport {
             orientation,
             tolerances,
             dfam,
+            extra_files: Vec::new(),
         }
     }
 }

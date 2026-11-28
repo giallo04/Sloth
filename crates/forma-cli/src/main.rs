@@ -64,12 +64,14 @@ struct ProjectConfig {
     dfam: DfamConfig,
     limits: LimitsConfig,
     kernel: Option<KernelChoice>,
+    export: Option<Vec<String>>,
 }
 
 fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
     let mut dfam_cfg = DfamConfig::new();
     let mut limits_cfg = LimitsConfig::new();
     let mut kernel_cfg: Option<KernelChoice> = None;
+    let mut export_cfg: Option<Vec<String>> = None;
     let candidate = source_path
         .parent()
         .map(|p| p.join("forma.toml"))
@@ -83,6 +85,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
             dfam: dfam_cfg,
             limits: limits_cfg,
             kernel: None,
+            export: None,
         });
     };
     let content = fs::read_to_string(&toml_path)
@@ -93,6 +96,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
         Dfam,
         Limits,
         Kernel,
+        Export,
     }
     let mut section = Section::Other;
 
@@ -106,6 +110,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
                 "[dfam]" => Section::Dfam,
                 "[limits]" => Section::Limits,
                 "[kernel]" => Section::Kernel,
+                "[export]" => Section::Export,
                 _ => Section::Other,
             };
             continue;
@@ -129,6 +134,28 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
                         ));
                     }
                 },
+                Section::Export => match k.trim() {
+                    "formats" => {
+                        let mut list = Vec::new();
+                        for item in val.split(',') {
+                            let it = item.trim();
+                            match it {
+                                "stl" | "3mf" | "obj" | "ply" => list.push(it.to_string()),
+                                other => {
+                                    return Err(format!(
+                                        "unknown export format `{other}` in [export] (expected stl, 3mf, obj or ply)"
+                                    ));
+                                }
+                            }
+                        }
+                        export_cfg = Some(list);
+                    }
+                    other => {
+                        return Err(format!(
+                            "unknown export option `{other}` (expected formats)"
+                        ));
+                    }
+                },
                 Section::Other => {}
             }
         }
@@ -137,6 +164,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
         dfam: dfam_cfg,
         limits: limits_cfg,
         kernel: kernel_cfg,
+        export: export_cfg,
     })
 }
 
@@ -181,6 +209,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut export_3mf = false;
     let mut export_obj = false;
     let mut export_ply = false;
+    let mut export_flag = false;
     let mut set_overrides = HashMap::new();
     let mut limit_overrides: Vec<(String, String)> = Vec::new();
     let mut jobs: Option<usize> = None;
@@ -302,6 +331,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                 dfam_overrides.push((k.trim().to_string(), v.trim().to_string()));
             }
             "--export" => {
+                export_flag = true;
                 i += 1;
                 let Some(list) = args.get(i) else {
                     eprintln!("missing comma-separated formats after `--export`");
@@ -353,7 +383,20 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         mut dfam,
         mut limits,
         kernel: cfg_kernel,
+        export: cfg_export,
     } = project_cfg;
+
+    // forma.toml [export] vale solo se --export non e' stato dato.
+    if !export_flag && let Some(list) = &cfg_export {
+        for f in list {
+            match f.as_str() {
+                "3mf" => export_3mf = true,
+                "obj" => export_obj = true,
+                "ply" => export_ply = true,
+                _ => {}
+            }
+        }
+    }
 
     let env_kernel = match env::var("FORMA_KERNEL") {
         Ok(s) if !s.trim().is_empty() => match KernelChoice::parse(&s) {
@@ -738,5 +781,49 @@ fn cmd_docs(args: &[String]) -> ExitCode {
             eprintln!("{e}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod m41c3_tests {
+    use super::*;
+
+    fn cfg_in(name: &str, toml: &str) -> Result<ProjectConfig, String> {
+        let dir = env::temp_dir().join(format!("forma_m41c3_{name}_{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("forma.toml"), toml).unwrap();
+        let r = load_project_config(&dir.join("a.forma"));
+        let _ = fs::remove_dir_all(&dir);
+        r
+    }
+
+    #[test]
+    fn m41c3_toml_export_formats_are_parsed() {
+        let c = cfg_in("ok", "[export]\nformats = \"3mf, obj\"\n")
+            .ok()
+            .unwrap();
+        assert_eq!(c.export, Some(vec!["3mf".to_string(), "obj".to_string()]));
+    }
+
+    #[test]
+    fn m41c3_toml_without_export_is_none() {
+        let c = cfg_in("none", "[kernel]\nbackend = \"auto\"\n")
+            .ok()
+            .unwrap();
+        assert_eq!(c.export, None);
+    }
+
+    #[test]
+    fn m41c3_toml_unknown_export_format_is_an_error() {
+        let e = cfg_in("bad", "[export]\nformats = \"step\"\n")
+            .err()
+            .unwrap();
+        assert!(e.contains("unknown export format `step`"), "{e}");
+    }
+
+    #[test]
+    fn m41c3_toml_unknown_export_option_is_an_error() {
+        let e = cfg_in("opt", "[export]\nfoo = \"x\"\n").err().unwrap();
+        assert!(e.contains("unknown export option `foo`"), "{e}");
     }
 }

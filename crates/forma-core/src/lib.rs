@@ -577,6 +577,7 @@ fn build_single_target(
                     sf.span(0, 0),
                 ));
             }
+            let extra_names: Vec<String> = extra.iter().map(|f| f.file_name.clone()).collect();
             match encode_stl_binary(&mesh, COMPILER_VERSION, &art.ir.name) {
                 Ok(bytes) => ItemBuildResult {
                     extra,
@@ -584,7 +585,10 @@ fn build_single_target(
                         file_name: p_rep.file.clone(),
                         bytes,
                     }),
-                    report: Some(p_rep),
+                    report: Some(PartReport {
+                        extra_files: extra_names,
+                        ..p_rep
+                    }),
                     inspections: single.inspections,
                     diagnostics: local_diags,
                     steps_used: single.steps_used,

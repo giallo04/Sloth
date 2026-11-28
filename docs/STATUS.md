@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (M-29: sweep e pipe su percorsi chiusi (toro, olonomia distribuita); M-33: `thicken` (outer|inner) e `offset` smistato per tipo (Solid = grow/shrink, Path2 = offset_path); avviso W9903 sugli scarti di `field_to_solid`; scarto delle componenti sotto cell^3 in `field_to_solid`, bone_bracket a corpo unico; bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (esempio vase_handle (pipe + blend); M-02 chiuso (fuzz in CI); M-29: sweep e pipe su percorsi chiusi (toro, olonomia distribuita); M-33: `thicken` (outer|inner) e `offset` smistato per tipo (Solid = grow/shrink, Path2 = offset_path); avviso W9903 sugli scarti di `field_to_solid`; scarto delle componenti sotto cell^3 in `field_to_solid`, bone_bracket a corpo unico; bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -10,7 +10,7 @@ Ultimo aggiornamento: 28/11/2026 (M-29: sweep e pipe su percorsi chiusi (toro, o
 | --- | --- | --- | --- | --- |
 | M-00 | Spike WASM + Manifold | P0 | DONE | - |
 | M-01 | Workspace, CI, diag, units | P0 | DONE | M-00 |
-| M-02 | Lexer | P0 | WIP: manca run fuzz 5 min (`cargo +nightly fuzz run fuzz_lexer`) | M-01 |
+| M-02 | Lexer | P0 | DONE: fuzz di 5 min (`fuzz_lexer`) eseguito in CI a ogni push | M-01 |
 | M-03 | Parser, AST, formatter | P0 | DONE | M-02 |
 | M-04 | Resolver | P0 | DONE | M-03 |
 | M-05 | Type checker | P0 | DONE | M-04 |
@@ -43,7 +43,7 @@ Ultimo aggiornamento: 28/11/2026 (M-29: sweep e pipe su percorsi chiusi (toro, o
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` | P2 | TODO | M-30, M-31 |
 | M-33 | Kernel per `Offset`, `Shell`, `Fillet` 3D (oggi `UnsupportedOp`); `fillet`, `thicken`, `grow/shrink`; `offset` per tipo; `hollow(method: "offset")` | P1 | WIP: fatti `grow`/`shrink` e `hollow(method: "offset")` (via campo, nodi `FOffset`/`FShell`; `open` non supportato); fatto `fillet` globale (`kind` convex|concave|both, passi di campo con mesh intermedia, `m30_derived_fields`); fatti `thicken` (`side: "outer"|"inner"`, via `FShell`/`FOffset`, test `m33_thicken`) e `offset` per tipo (`Shape2` come prima, `Solid` come `grow`/`shrink`, `Path2` come `offset_path`); restano `thicken(side: "both")` e il kernel per `IrOp::Offset`/`Shell`/`Fillet` | M-30 |
 | M-34 | DFAM per forme organiche: `max_cells`, soglia triangoli per BSP, diagnostici con `help` | P2 | TODO | M-13, M-21, M-30 |
-| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); fatto `bone_bracket` (smooth_union + lattice, con `--lenient`); fatti i test lenti `m35_bone_bracket` (validita' e determinismo, `#[ignore]`); restano esempio con `blend`, altri OS; fatti lo scarto delle componenti sotto `cell^3` (`drop_small_components`, senza avviso) e `bone_bracket` a corpo unico (`k_join` 14 mm) | M-29, M-30, M-33 |
+| M-35 | Esempi organici + test di determinismo (hash IR e STL identici su piu' run/OS, fallback vs manifold) | P2 | WIP: fatti lob_field e determinismo (piu' run, fallback vs manifold); fatto `bone_bracket` (smooth_union + lattice, con `--lenient`); fatti i test lenti `m35_bone_bracket` (validita' e determinismo, `#[ignore]`); fatto `vase_handle` (pipe + blend); resta altri OS; fatti lo scarto delle componenti sotto `cell^3` (`drop_small_components`, senza avviso) e `bone_bracket` a corpo unico (`k_join` 14 mm) | M-29, M-30, M-33 |
 | M-36 | Registro unico dei builtin (`forma-builtins`) | P1 | WIP, vedi sotto | M-21 |
 | M-37 | Documentazione per LLM | P1 | WIP, vedi sotto | M-36, M-21, M-22 |
 | M-38 | Esportazione permissiva (`--lenient`): i diagnostici DFAM `P*` non bloccano l'STL; opzione per esportare mesh non chiuse con avviso `W9902` (uso Blender/render) | P1 | DONE: `--dfam CODICE=severita` e `--lenient` (`DfamConfig::set_lenient`: gli errori diventano warning, gli override espliciti vincono) fatti e testati (`forma-cli/tests/m38_lenient.rs`); `forma.toml [dfam]` gia' funzionante. `--allow-open-mesh` porta `E9900` a `W9902` (`open_mesh_code`, test `m38_open_mesh`); una mesh vuota resta `E9900` | M-13, M-15 |
@@ -52,7 +52,7 @@ Ultimo aggiornamento: 28/11/2026 (M-29: sweep e pipe su percorsi chiusi (toro, o
 
 - M0, M1 (cubo forato, staffa NEMA-17), M2 (`arduino_enclosure.forma`): DONE.
 - M3 (CLI + MCP + docs): CLI fatta; mancano server MCP, reference e docs generati in CI.
-- M3.5 (modellazione organica + documentazione per LLM, M-27..M-37): in corso. Esempi target: manopola con `loft` (fatta, `examples/knob_loft.forma`), vaso con maniglia a `pipe`, staffa "ossea" con campi e `lattice` (fatta, `examples/bone_bracket.forma`; stampabilita' da risolvere, `P0008`).
+- M3.5 (modellazione organica + documentazione per LLM, M-27..M-37): in corso. Esempi target: manopola con `loft` (fatta, `examples/knob_loft.forma`), vaso con maniglia a `pipe` (fatto, `examples/vase_handle.forma`), staffa "ossea" con campi e `lattice` (fatta, `examples/bone_bracket.forma`; stampabilita' da risolvere, `P0008`).
 - M4 (rilascio): dopo M3.5.
 
 Blocchi: nessuno.
@@ -60,6 +60,7 @@ Blocchi: nessuno.
 ## Esempi
 
 - `examples/knob_loft.forma`: manopola con `loft`.
+- `examples/vase_handle.forma`: vaso cavo (`revolve` di un profilo con parete) con maniglia a `pipe` lungo una `spline`, raccordata con `blend`; test `m35_vase_handle` (rapidi, nel gate).
 - `examples/blob_field.forma`: maniglia a semi-ciottolo con campi SDF (`smooth_union`, `field_to_solid`) e base piana (`intersection`).
 - `examples/bone_bracket.forma`: staffa "ossea" a doppio condilo: campi SDF (`smooth_union`, `field_to_solid`), riempimento gyroide (`lattice`) e POI taglio a z = 0 (`intersection`). Geometria valida, corpo unico (`k_join` 14 mm + scarto degli sliver); test lenti `m35_bone_bracket` (`#[ignore]`, in release); richiede `--lenient` per `P0002`/`P0004`/`P0005`.
 - `examples/arduino_enclosure.forma`: milestone M2.
@@ -173,7 +174,7 @@ Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_s
 
 Fatto: `.gitattributes` (LF), `rustfmt.toml`, `rust-cache`, toolchain `1.100.0`, `deny.toml` (advisories e sources), wasmtime 51, job `check`, `manifold` e `deny`.
 
-Da fare: eseguire il job `manifold` su GitHub; rivedere `rust-version = "1.85"`; job per la sonda (nessun `E9910`, STL 2-manifold); test comparativo fallback vs manifold su `arduino_enclosure`; test end-to-end CLI/env/TOML per `--kernel` e `I9901`; fuzz lexer 5 min (M-02); verificare la sezione `[limits]` di `forma.toml`.
+Da fare: eseguire il job `manifold` su GitHub; rivedere `rust-version = "1.85"`; job per la sonda (nessun `E9910`, STL 2-manifold); test comparativo fallback vs manifold su `arduino_enclosure`; test end-to-end CLI/env/TOML per `--kernel` e `I9901`; verificare la sezione `[limits]` di `forma.toml`.
 
 ## Prossimi sprint
 

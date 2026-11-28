@@ -1,0 +1,33 @@
+forma 1.2;
+
+// Vaso tornito con maniglia a pipe lungo una spline, raccordata al corpo con blend.
+// Il profilo (r, z) include la parete: vaso cavo, aperto in alto, fondo di 4 mm.
+part Vase(handle_d: Length = 8mm, blend_r: Length = 5mm) {
+    blend(
+        revolve(polygon([
+            [0mm, 0mm],
+            [24mm, 0mm],
+            [28mm, 20mm],
+            [32mm, 50mm],
+            [24mm, 80mm],
+            [21mm, 90mm],
+            [18mm, 90mm],
+            [21mm, 80mm],
+            [29mm, 50mm],
+            [25mm, 20mm],
+            [0mm, 4mm]
+        ])),
+        pipe(
+            spline([
+                [26mm, 0mm, 72mm],
+                [40mm, 0mm, 70mm],
+                [47mm, 0mm, 52mm],
+                [40mm, 0mm, 34mm],
+                [28mm, 0mm, 32mm]
+            ], segments: 16),
+            d: handle_d
+        ),
+        r: blend_r,
+        quality: "normal"
+    )
+}

@@ -1,0 +1,5 @@
+forma 1.2;
+part Rounded() {
+    let body = box([30mm, 20mm, 10mm]);
+    fillet(body, r: 3mm, edges: edges(body, dir: "z"), quality: "draft")
+}

@@ -178,6 +178,29 @@ pub enum IrOp {
         scale: f64,
         seed: i64,
     },
+    /// Regione di capsule di raggio `radius` mm attorno agli spigoli vivi di `solid`:
+    /// angolo fra le normali >= angolo con coseno `cos_angle`; `dir` 0 qualsiasi, 1..3 = x,y,z;
+    /// `kind` 0 qualsiasi, 1 convessi, 2 concavi. M-44.
+    FEdges {
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        kind: u8,
+        radius: f64,
+    },
+    /// Cuneo di smusso di lato `c` mm sugli spigoli convessi vivi di `solid`. M-44.
+    FChamfer {
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        c: f64,
+    },
+    /// Booleana fra campi: `op` 0 intersezione, 1 sottrazione (a \ b), 2 unione. M-44.
+    FBool {
+        a: NodeId,
+        b: NodeId,
+        op: u8,
+    },
     /// Regione 2D canonica (foglia; griglia intera 1e-6 mm).
     Shape2(Region),
     Union2(Vec<NodeId>),
@@ -271,6 +294,11 @@ impl IrOp {
             IrOp::FShell { child, .. } => f(*child),
             IrOp::FLattice { child, .. } => f(*child),
             IrOp::FDisplace { child, .. } => f(*child),
+            IrOp::FEdges { solid, .. } | IrOp::FChamfer { solid, .. } => f(*solid),
+            IrOp::FBool { a, b, .. } => {
+                f(*a);
+                f(*b);
+            }
         }
     }
 
@@ -318,6 +346,11 @@ impl IrOp {
             IrOp::FShell { child, .. } => *child = f(*child),
             IrOp::FLattice { child, .. } => *child = f(*child),
             IrOp::FDisplace { child, .. } => *child = f(*child),
+            IrOp::FEdges { solid, .. } | IrOp::FChamfer { solid, .. } => *solid = f(*solid),
+            IrOp::FBool { a, b, .. } => {
+                *a = f(*a);
+                *b = f(*b);
+            }
         }
     }
 
@@ -487,6 +520,41 @@ impl IrOp {
                 let mut h = IrHasher::new("FToSolid");
                 h.update_hash(&child_hash(*field));
                 h.update_f64(*cell);
+                h.finalize()
+            }
+            IrOp::FEdges {
+                solid,
+                cos_angle,
+                dir,
+                kind,
+                radius,
+            } => {
+                let mut h = IrHasher::new("FEdges");
+                h.update_hash(&child_hash(*solid));
+                h.update_f64(*cos_angle);
+                h.update_u32(u32::from(*dir));
+                h.update_u32(u32::from(*kind));
+                h.update_f64(*radius);
+                h.finalize()
+            }
+            IrOp::FChamfer {
+                solid,
+                cos_angle,
+                dir,
+                c,
+            } => {
+                let mut h = IrHasher::new("FChamfer");
+                h.update_hash(&child_hash(*solid));
+                h.update_f64(*cos_angle);
+                h.update_u32(u32::from(*dir));
+                h.update_f64(*c);
+                h.finalize()
+            }
+            IrOp::FBool { a, b, op } => {
+                let mut h = IrHasher::new("FBool");
+                h.update_hash(&child_hash(*a));
+                h.update_hash(&child_hash(*b));
+                h.update_u32(u32::from(*op));
                 h.finalize()
             }
             IrOp::FFromSolid { solid } => {

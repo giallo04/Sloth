@@ -671,6 +671,12 @@ fn fillet_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
         }
     };
     let (quality, explicit) = grid_args(args);
+    if let Some(e) = get_arg(args, usize::MAX, "edges") {
+        let Value::Field(eid) = e else {
+            return Err("E4010: `edges` expects the result of `edges(...)`".into());
+        };
+        return fillet_selective(args, ctx, r, &kind, *eid, quality, explicit);
+    }
     let mut cur = match get_arg(args, 0, "s") {
         Some(v @ Value::Solid(_)) => v.clone(),
         Some(_) => return Err("E4010: `s` expects a `Solid`".into()),
@@ -682,7 +688,192 @@ fn fillet_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
     Ok(cur)
 }
 
-fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+fn solid_node(v: &Value) -> Result<forma_ir::NodeId, String> {
+    match v {
+        Value::Solid(s) => Ok(s.node),
+        _ => Err("E4010: `s` expects a `Solid`".into()),
+    }
+}
+
+fn fbool(
+    ctx: &mut EvalContext<'_>,
+    a: forma_ir::NodeId,
+    b: forma_ir::NodeId,
+    op: u8,
+) -> Result<forma_ir::NodeId, String> {
+    ctx.arena
+        .field_bool(a, b, op)
+        .map_err(|e| format!("E5332: {e}"))
+}
+
+/// `angle`, `dir`, `kind` di `edges`: (coseno della soglia, dir, kind).
+fn edge_select_args(args: &[EvalArg]) -> Result<(f64, u8, u8), String> {
+    let angle = match get_arg(args, usize::MAX, "angle") {
+        Some(v) => v.as_f64().ok_or("E4010: `angle` expects an angle")?,
+        None => 30.0_f64 * std::f64::consts::PI / 180.0,
+    };
+    if !(angle.is_finite() && angle > 0.0 && angle < std::f64::consts::PI) {
+        return Err("E5332: `angle` must be between 0 and 180deg".into());
+    }
+    let dir: u8 = match get_arg(args, usize::MAX, "dir")
+        .and_then(Value::as_str)
+        .unwrap_or("any")
+    {
+        "any" => 0,
+        "x" => 1,
+        "y" => 2,
+        "z" => 3,
+        other => {
+            return Err(format!(
+                "E4013: unknown `dir` `{other}` (expected any, x, y or z)"
+            ));
+        }
+    };
+    let kind: u8 = match get_arg(args, usize::MAX, "kind")
+        .and_then(Value::as_str)
+        .unwrap_or("any")
+    {
+        "any" => 0,
+        "convex" => 1,
+        "concave" => 2,
+        other => {
+            return Err(format!(
+                "E4013: unknown `kind` `{other}` (expected any, convex or concave)"
+            ));
+        }
+    };
+    Ok((libm::cos(angle), dir, kind))
+}
+
+fn edge_params(
+    ctx: &EvalContext<'_>,
+    id: forma_ir::NodeId,
+) -> Result<(forma_ir::NodeId, f64, u8, u8), String> {
+    match &ctx.arena.get(id).op {
+        forma_ir::IrOp::FEdges {
+            solid,
+            cos_angle,
+            dir,
+            kind,
+            ..
+        } => Ok((*solid, *cos_angle, *dir, *kind)),
+        _ => Err("E4010: `edges` expects the result of `edges(...)`".into()),
+    }
+}
+
+/// `edges(s, angle:, dir:, kind:, r:)`: capsule di raggio `r` attorno agli spigoli vivi.
+fn edges_field(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let node = match get_arg(args, 0, "s") {
+        Some(v) => solid_node(v)?,
+        None => return Err("E5313: missing `s`".into()),
+    };
+    let (cos, dir, kind) = edge_select_args(args)?;
+    let r = match get_arg(args, usize::MAX, "r") {
+        Some(v) => v.as_f64().ok_or("E4010: `r` expects a length")?,
+        None => 1.0,
+    };
+    if !(r.is_finite() && r > 0.0) {
+        return Err("E5332: `r` must be finite and > 0".into());
+    }
+    let id = ctx
+        .arena
+        .field_edges(node, cos, dir, kind, r)
+        .map_err(|e| format!("E5332: {e}"))?;
+    Ok(Value::Field(id))
+}
+
+/// `fillet(..., edges:)`: il fillet globale vale solo dentro la regione degli spigoli scelti.
+fn fillet_selective(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+    r: f64,
+    kind: &str,
+    eid: forma_ir::NodeId,
+    quality: Option<&Value>,
+    explicit: Option<&Value>,
+) -> Result<Value, String> {
+    let passes: &[bool] = match kind {
+        "convex" => &[true],
+        "concave" => &[false],
+        "both" => &[true, false],
+        other => {
+            return Err(format!(
+                "E4013: unknown `kind` `{other}` (expected convex, concave or both)"
+            ));
+        }
+    };
+    let (esolid, cos, dir, ekind) = edge_params(ctx, eid)?;
+    let region = ctx
+        .arena
+        .field_edges(esolid, cos, dir, ekind, 2.0 * r)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let mut cur = match get_arg(args, 0, "s") {
+        Some(v @ Value::Solid(_)) => v.clone(),
+        Some(_) => return Err("E4010: `s` expects a `Solid`".into()),
+        None => return Err("E5313: missing `s`".into()),
+    };
+    for &convex in passes {
+        let steps = if convex { [-r, r] } else { [r, -r] };
+        let mut global = cur.clone();
+        for d in steps {
+            global = offset_step(ctx, &global, d, quality, explicit)?;
+        }
+        let cur_node = solid_node(&cur)?;
+        let glob_node = solid_node(&global)?;
+        let fs = ctx
+            .arena
+            .field_from_solid(cur_node)
+            .map_err(|e| format!("E5332: {e}"))?;
+        let fm = ctx
+            .arena
+            .field_from_solid(glob_node)
+            .map_err(|e| format!("E5332: {e}"))?;
+        let f = if convex {
+            let diff = fbool(ctx, fs, fm, 1)?;
+            let removed = fbool(ctx, diff, region, 0)?;
+            fbool(ctx, fs, removed, 1)?
+        } else {
+            let diff = fbool(ctx, fm, fs, 1)?;
+            let added = fbool(ctx, diff, region, 0)?;
+            fbool(ctx, fs, added, 2)?
+        };
+        cur = resolve_field_solid(ctx, f, quality, explicit)?;
+    }
+    Ok(cur)
+}
+
+/// `chamfer(s, c, edges:)`: smusso piano di lato `c` sugli spigoli convessi vivi.
+fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let c = req_f64(args, 1, "c")?;
+    if !(c.is_finite() && c > 0.0) {
+        return Err("E5332: `c` must be finite and > 0".into());
+    }
+    let src = match get_arg(args, 0, "s") {
+        Some(v) => solid_node(v)?,
+        None => return Err("E5313: missing `s`".into()),
+    };
+    let (esolid, cos, dir) = match get_arg(args, usize::MAX, "edges") {
+        Some(Value::Field(eid)) => {
+            let (s, cs, d, _) = edge_params(ctx, *eid)?;
+            (s, cs, d)
+        }
+        Some(_) => return Err("E4010: `edges` expects the result of `edges(...)`".into()),
+        None => (src, libm::cos(30.0_f64 * std::f64::consts::PI / 180.0), 0u8),
+    };
+    let fs = ctx
+        .arena
+        .field_from_solid(src)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let cut = ctx
+        .arena
+        .field_chamfer(esolid, cos, dir, c)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let f = fbool(ctx, fs, cut, 1)?;
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, f, quality, explicit)
+}
+
+fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<''_>) -> Result<Value, String> {
     let period = req_f64(args, 1, "period")?;
     let thickness = req_f64(args, 2, "thickness")?;
     if !(period.is_finite() && period > 0.0 && thickness.is_finite() && thickness > 0.0) {
@@ -1291,6 +1482,8 @@ fn call_builtin_inner(
         "shrink" => offset_solid(args, ctx, -1.0),
         "thicken" => thicken_solid(args, ctx),
         "fillet" => fillet_solid(args, ctx),
+        "edges" => edges_field(args, ctx),
+        "chamfer" => chamfer_solid(args, ctx),
         "lattice" => lattice_solid(args, ctx),
         "displace" => displace_solid(args, ctx),
         "blend" => {

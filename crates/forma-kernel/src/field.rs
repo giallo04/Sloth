@@ -45,6 +45,22 @@ pub enum Sdf {
         scale: f64,
         seed: u64,
     },
+    /// Capsule di raggio `radius` attorno a segmenti di spigolo (M-44).
+    Edges {
+        segs: Arc<Vec<EdgeSeg>>,
+        radius: f64,
+    },
+    /// Cuneo di smusso di lato `c` sugli spigoli convessi (M-44).
+    Chamfer {
+        segs: Arc<Vec<EdgeSeg>>,
+        c: f64,
+    },
+    /// 0 intersezione, 1 sottrazione, 2 unione.
+    Bool {
+        a: Box<Sdf>,
+        b: Box<Sdf>,
+        op: u8,
+    },
 }
 
 impl Sdf {
@@ -78,8 +94,176 @@ impl Sdf {
                 let q = [p[0] / scale, p[1] / scale, p[2] / scale];
                 child.eval(p) - amp * value_noise(*seed, q)
             }
+            Sdf::Edges { segs, radius } => {
+                let mut best = f64::MAX;
+                for s in segs.iter() {
+                    let d = seg_dist(p, s.a, s.b);
+                    if d < best {
+                        best = d;
+                    }
+                }
+                if best == f64::MAX {
+                    1.0e30
+                } else {
+                    best - radius
+                }
+            }
+            Sdf::Chamfer { segs, c } => {
+                let mut best = 1.0e30_f64;
+                for s in segs.iter() {
+                    if !s.convex {
+                        continue;
+                    }
+                    let sum = [s.n1[0] + s.n2[0], s.n1[1] + s.n2[1], s.n1[2] + s.n2[2]];
+                    let sl = dot3(sum, sum).sqrt();
+                    if sl < 1.0e-9 {
+                        continue;
+                    }
+                    let k = dot3(s.n1, s.n2);
+                    let thr = c * (1.0 - k * k).max(0.0).sqrt() / sl;
+                    let m = [sum[0] / sl, sum[1] / sl, sum[2] / sl];
+                    let ap = [p[0] - s.a[0], p[1] - s.a[1], p[2] - s.a[2]];
+                    let dplane = dot3(m, ap) + thr;
+                    let w = (-dplane).max(seg_dist(p, s.a, s.b) - 2.0 * c);
+                    if w < best {
+                        best = w;
+                    }
+                }
+                best
+            }
+            Sdf::Bool { a, b, op } => {
+                let da = a.eval(p);
+                let db = b.eval(p);
+                match *op {
+                    0 => da.max(db),
+                    1 => da.max(-db),
+                    _ => da.min(db),
+                }
+            }
         }
     }
+}
+
+/// Segmento di spigolo vivo con le normali delle due facce adiacenti (M-44).
+#[derive(Debug, Clone)]
+pub struct EdgeSeg {
+    pub a: [f64; 3],
+    pub b: [f64; 3],
+    pub n1: [f64; 3],
+    pub n2: [f64; 3],
+    pub convex: bool,
+}
+
+/// Massimo di segmenti selezionabili (la valutazione e' lineare nei segmenti).
+const MAX_EDGE_SEGS: usize = 20_000;
+
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn seg_dist(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
+    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    let l2 = dot3(ab, ab);
+    let t = if l2 > 0.0 {
+        (dot3(ap, ab) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let q = [ap[0] - t * ab[0], ap[1] - t * ab[1], ap[2] - t * ab[2]];
+    dot3(q, q).sqrt()
+}
+
+/// Spigoli con angolo fra le normali >= angolo (coseno <= `cos_angle`), in ordine deterministico.
+/// `dir`: 0 qualsiasi, 1..3 = quasi paralleli a x, y, z. `kind`: 0 qualsiasi, 1 convessi, 2 concavi.
+pub fn collect_edges(mesh: &Mesh, cos_angle: f64, dir: u8, kind: u8) -> Vec<EdgeSeg> {
+    use std::collections::BTreeMap;
+    let q = |v: Vec3| -> [i64; 3] {
+        [
+            (v.x * 1.0e6).round() as i64,
+            (v.y * 1.0e6).round() as i64,
+            (v.z * 1.0e6).round() as i64,
+        ]
+    };
+    type Key = ([i64; 3], [i64; 3]);
+    let mut map: BTreeMap<Key, Vec<(usize, usize, usize, usize)>> = BTreeMap::new();
+    for (ti, t) in mesh.triangles.iter().enumerate() {
+        for k in 0..3 {
+            let ia = t[k] as usize;
+            let ib = t[(k + 1) % 3] as usize;
+            let io = t[(k + 2) % 3] as usize;
+            let (qa, qb) = (q(mesh.vertices[ia]), q(mesh.vertices[ib]));
+            if qa == qb {
+                continue;
+            }
+            let key = if qa < qb { (qa, qb) } else { (qb, qa) };
+            map.entry(key).or_default().push((ti, io, ia, ib));
+        }
+    }
+    let normal = |ti: usize| -> Option<[f64; 3]> {
+        let t = mesh.triangles[ti];
+        let a = mesh.vertices[t[0] as usize];
+        let b = mesh.vertices[t[1] as usize];
+        let c = mesh.vertices[t[2] as usize];
+        let n = b.sub(a).cross(c.sub(a));
+        let len = n.length();
+        if len < 1.0e-12 {
+            None
+        } else {
+            Some([n.x / len, n.y / len, n.z / len])
+        }
+    };
+    let mut out = Vec::new();
+    for entries in map.values() {
+        if entries.len() != 2 {
+            continue;
+        }
+        let (Some(n1), Some(n2)) = (normal(entries[0].0), normal(entries[1].0)) else {
+            continue;
+        };
+        if dot3(n1, n2) > cos_angle {
+            continue;
+        }
+        let va = mesh.vertices[entries[0].2];
+        let vb = mesh.vertices[entries[0].3];
+        let a = [va.x, va.y, va.z];
+        let b = [vb.x, vb.y, vb.z];
+        let o2 = mesh.vertices[entries[1].1];
+        let d = dot3(n1, [o2.x - a[0], o2.y - a[1], o2.z - a[2]]);
+        let convex = d < 0.0;
+        if (kind == 1 && !convex) || (kind == 2 && convex) {
+            continue;
+        }
+        if (1..=3).contains(&dir) {
+            let v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let len = dot3(v, v).sqrt();
+            if len <= 0.0 || v[(dir - 1) as usize].abs() / len < 0.99 {
+                continue;
+            }
+        }
+        out.push(EdgeSeg {
+            a,
+            b,
+            n1,
+            n2,
+            convex,
+        });
+    }
+    out
+}
+
+fn solid_box_grown(
+    arena: &IrArena,
+    solid: NodeId,
+    g: f64,
+) -> Result<([f64; 3], [f64; 3]), KernelError> {
+    let b = crate::bounds::analytic_bounds(arena, solid)?.ok_or(KernelError::InvalidDimensions(
+        "source solid of an edge selector is empty",
+    ))?;
+    Ok((
+        [b.min.x - g, b.min.y - g, b.min.z - g],
+        [b.max.x + g, b.max.y + g, b.max.z + g],
+    ))
 }
 
 /// Mix a 64 bit (splitmix64, solo operazioni intere): niente stato, quindi deterministico.
@@ -367,6 +551,58 @@ impl Sdf {
                     seed: *seed as u64,
                 })
             }
+            IrOp::FEdges {
+                solid,
+                cos_angle,
+                dir,
+                kind,
+                radius,
+            } => {
+                if !(radius.is_finite() && *radius > 0.0) {
+                    return Err(KernelError::InvalidDimensions(
+                        "edge region radius must be finite and > 0",
+                    ));
+                }
+                let mesh = solids(*solid)?;
+                let segs = collect_edges(&mesh, *cos_angle, *dir, *kind);
+                if segs.len() > MAX_EDGE_SEGS {
+                    return Err(KernelError::InvalidDimensions(
+                        "too many selected edges: raise `angle` or filter with `dir`/`kind`",
+                    ));
+                }
+                Ok(Sdf::Edges {
+                    segs: Arc::new(segs),
+                    radius: *radius,
+                })
+            }
+            IrOp::FChamfer {
+                solid,
+                cos_angle,
+                dir,
+                c,
+            } => {
+                if !(c.is_finite() && *c > 0.0) {
+                    return Err(KernelError::InvalidDimensions(
+                        "chamfer size must be finite and > 0",
+                    ));
+                }
+                let mesh = solids(*solid)?;
+                let segs = collect_edges(&mesh, *cos_angle, *dir, 1);
+                if segs.len() > MAX_EDGE_SEGS {
+                    return Err(KernelError::InvalidDimensions(
+                        "too many selected edges: raise `angle` or filter with `dir`/`kind`",
+                    ));
+                }
+                Ok(Sdf::Chamfer {
+                    segs: Arc::new(segs),
+                    c: *c,
+                })
+            }
+            IrOp::FBool { a, b, op } => Ok(Sdf::Bool {
+                a: Box::new(Sdf::from_ir(arena, *a, solids)?),
+                b: Box::new(Sdf::from_ir(arena, *b, solids)?),
+                op: *op,
+            }),
             IrOp::FFromSolid { solid } => {
                 let mesh = solids(*solid)?;
                 let verts: Vec<[f64; 3]> = mesh.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
@@ -415,6 +651,31 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
                 std::array::from_fn(|i| lo[i] - amp),
                 std::array::from_fn(|i| hi[i] + amp),
             ))
+        }
+        IrOp::FEdges { solid, radius, .. } => solid_box_grown(arena, *solid, *radius),
+        IrOp::FChamfer { solid, c, .. } => solid_box_grown(arena, *solid, 2.0 * *c),
+        IrOp::FBool { a, b, op } => {
+            let (la, ha) = field_extent(arena, *a)?;
+            match *op {
+                1 => Ok((la, ha)),
+                0 => {
+                    let (lb, hb) = field_extent(arena, *b)?;
+                    let lo: [f64; 3] = std::array::from_fn(|i| la[i].max(lb[i]));
+                    let hi: [f64; 3] = std::array::from_fn(|i| ha[i].min(hb[i]));
+                    if (0..3).any(|i| lo[i] > hi[i]) {
+                        Ok((la, ha))
+                    } else {
+                        Ok((lo, hi))
+                    }
+                }
+                _ => {
+                    let (lb, hb) = field_extent(arena, *b)?;
+                    Ok((
+                        std::array::from_fn(|i| la[i].min(lb[i])),
+                        std::array::from_fn(|i| ha[i].max(hb[i])),
+                    ))
+                }
+            }
         }
         IrOp::FFromSolid { solid } => {
             let b = crate::bounds::analytic_bounds(arena, *solid)?.ok_or(

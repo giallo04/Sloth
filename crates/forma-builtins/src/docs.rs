@@ -434,6 +434,16 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"palette([rgb(255, 0, 0), rgb(0, 255, 0)])"#,
     ),
     (
+        "edges",
+        "Selects the sharp edges of a solid (angle between face normals at least `angle`) as a Field of capsules of radius r. Pass it to fillet or chamfer with `edges:`. dir: any, x, y or z keeps edges parallel to an axis; kind: any, convex or concave.",
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm]), dir: "z", r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "chamfer",
+        "Cuts a flat bevel of size c on the convex sharp edges (all edges of at least 30deg, or those given with `edges:`). Computed in the field domain, so corners are approximate.",
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, quality: "draft")"#,
+    ),
+    (
         "field_sphere",
         "Implicit sphere field (SDF); turn it into a solid with field_to_solid. Give d or r (never both).",
         r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,

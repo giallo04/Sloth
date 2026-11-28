@@ -80,7 +80,10 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         | IrOp::FOffset { .. }
         | IrOp::FShell { .. }
         | IrOp::FLattice { .. }
-        | IrOp::FDisplace { .. } => Some("field"),
+        | IrOp::FDisplace { .. }
+        | IrOp::FEdges { .. }
+        | IrOp::FChamfer { .. }
+        | IrOp::FBool { .. } => Some("field"),
         _ => None,
     }
 }

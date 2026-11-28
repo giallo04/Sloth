@@ -302,6 +302,8 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("hollow", "method", &["bbox", "offset"]),
     ("fillet", "kind", &["convex", "concave", "both"]),
     ("thicken", "side", &["outer", "inner", "both"]),
+    ("edges", "dir", &["any", "x", "y", "z"]),
+    ("edges", "kind", &["any", "convex", "concave"]),
     (
         "screw_hole",
         "head",
@@ -1262,6 +1264,31 @@ pub static REGISTRY: &[Sig] = &[
         Kind::List,
         &[Param::req("colors", Kind::List, 0)],
     ),
+    // selettori di spigoli, smusso (M-44)
+    m(
+        "edges",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("s", Solid, 0),
+            Param::named("angle", Angle, "30deg"),
+            Param::named("dir", Str, "\"any\""),
+            Param::named("kind", Str, "\"any\""),
+            Param::named("r", Length, "1mm"),
+        ],
+    ),
+    m(
+        "chamfer",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("c", Length, 1),
+            Param::named("edges", Kind::Field, "(all)"),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
     // campi (SDF)
     m(
         "field_sphere",
@@ -1352,6 +1379,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("s", Solid, 0),
             Param::req("r", Length, 1),
             Param::named("kind", Str, "\"convex\""),
+            Param::named("edges", Kind::Field, "(all)"),
             Param::named("quality", Str, "\"normal\""),
             Param::named("cell", Length, "(from quality)"),
         ],

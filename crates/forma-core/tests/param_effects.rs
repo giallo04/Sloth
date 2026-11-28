@@ -445,6 +445,46 @@ const CASES: &[(&str, &str, &str)] = &[
         r##"material(box(10mm), color: hex("#00FF00"))"##,
         r##"material(box(10mm), color: hex("#00FF00"), name: "lid")"##,
     ),
+    (
+        "edges.r",
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm]), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm]), r: 2mm), quality: "draft")"#,
+    ),
+    (
+        "edges.dir",
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm]), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm]), dir: "z", r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "edges.kind",
+        r#"field_to_solid(edges(box([20mm, 10mm, 5mm]) + box([10mm, 10mm, 10mm]), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(box([20mm, 10mm, 5mm]) + box([10mm, 10mm, 10mm]), kind: "convex", r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "edges.angle",
+        r#"field_to_solid(edges(chamfer_box([10mm, 10mm, 10mm], c: 2mm), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(chamfer_box([10mm, 10mm, 10mm], c: 2mm), angle: 60deg, r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "chamfer.edges",
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, quality: "draft")"#,
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, edges: edges(box([10mm, 10mm, 10mm]), dir: "z"), quality: "draft")"#,
+    ),
+    (
+        "chamfer.quality",
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm)"#,
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, quality: "draft")"#,
+    ),
+    (
+        "chamfer.cell",
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm)"#,
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, cell: 0.5mm)"#,
+    ),
+    (
+        "fillet.edges",
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, quality: "draft")"#,
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, edges: edges(box([10mm, 10mm, 10mm]), dir: "z"), quality: "draft")"#,
+    ),
 ];
 
 /// Casi noti in cui il parametro non cambia il risultato. Ogni voce va motivata.

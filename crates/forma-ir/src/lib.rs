@@ -334,6 +334,9 @@ impl IrArena {
                 | IrOp::FShell { .. }
                 | IrOp::FLattice { .. }
                 | IrOp::FDisplace { .. }
+                | IrOp::FEdges { .. }
+                | IrOp::FChamfer { .. }
+                | IrOp::FBool { .. }
         )
     }
 
@@ -418,6 +421,77 @@ impl IrArena {
             scale,
             seed,
         }))
+    }
+
+    /// Regione di capsule attorno agli spigoli vivi di `solid` (M-44).
+    pub fn field_edges(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        kind: u8,
+        radius: f64,
+    ) -> Result<NodeId, &'static str> {
+        if self.is_field_node(solid) {
+            return Err("edges expects a solid");
+        }
+        if !(cos_angle.is_finite() && (-1.0..=1.0).contains(&cos_angle)) {
+            return Err("edge angle cosine must be in [-1, 1]");
+        }
+        if dir > 3 || kind > 2 {
+            return Err("invalid edge selector");
+        }
+        if !radius.is_finite() || radius <= 0.0 {
+            return Err("edge region radius must be finite and > 0");
+        }
+        let cos_angle = cos_angle + 0.0;
+        Ok(self.intern(IrOp::FEdges {
+            solid,
+            cos_angle,
+            dir,
+            kind,
+            radius,
+        }))
+    }
+
+    /// Cuneo di smusso `c` mm sugli spigoli convessi vivi di `solid` (M-44).
+    pub fn field_chamfer(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        c: f64,
+    ) -> Result<NodeId, &'static str> {
+        if self.is_field_node(solid) {
+            return Err("chamfer expects a solid");
+        }
+        if !(cos_angle.is_finite() && (-1.0..=1.0).contains(&cos_angle)) {
+            return Err("edge angle cosine must be in [-1, 1]");
+        }
+        if dir > 3 {
+            return Err("invalid edge selector");
+        }
+        if !c.is_finite() || c <= 0.0 {
+            return Err("chamfer size must be finite and > 0");
+        }
+        let cos_angle = cos_angle + 0.0;
+        Ok(self.intern(IrOp::FChamfer {
+            solid,
+            cos_angle,
+            dir,
+            c,
+        }))
+    }
+
+    /// Booleana fra campi: 0 intersezione, 1 sottrazione, 2 unione (M-44).
+    pub fn field_bool(&mut self, a: NodeId, b: NodeId, op: u8) -> Result<NodeId, &'static str> {
+        if op > 2 {
+            return Err("invalid field boolean");
+        }
+        if !self.is_field_node(a) || !self.is_field_node(b) {
+            return Err("field boolean expects fields");
+        }
+        Ok(self.intern(IrOp::FBool { a, b, op }))
     }
 
     /// Solido da un campo. Rifiuta `cell` non finita o non positiva e figli che non sono campi.

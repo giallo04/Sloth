@@ -47,6 +47,8 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "field_sphere",
     "smooth_union",
     "field_from_solid",
+    "edges",
+    "chamfer",
     "field_to_solid",
     "blend",
     "grow",

@@ -1,0 +1,4 @@
+forma 1.2;
+part Bevelled() {
+    chamfer(box([20mm, 20mm, 10mm]), c: 1.5mm, quality: "draft")
+}

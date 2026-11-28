@@ -997,12 +997,12 @@ impl<'a> TypeChecker<'a> {
                 }
                 Ty::Solid(SolidRole::Body)
             }
-            "field_sphere" | "smooth_union" | "field_from_solid" => Ty::Field,
+            "field_sphere" | "smooth_union" | "field_from_solid" | "edges" => Ty::Field,
             "rgb" | "hex" | "mix" | "oklch" => Ty::Color,
             "palette" => Ty::List(Box::new(Ty::Color)),
             "paint" | "material" => Ty::Solid(SolidRole::Body),
             "field_to_solid" | "blend" | "grow" | "shrink" | "thicken" | "fillet" | "lattice"
-            | "displace" => Ty::Solid(SolidRole::Body),
+            | "displace" | "chamfer" => Ty::Solid(SolidRole::Body),
             "arc" | "offset_path" => Ty::Path2,
             "helix" => Ty::Path3,
             "bbox" => Ty::BBox,

@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (bone_bracket: indagine lattice+taglio, M-38; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -150,7 +150,8 @@ Criteri di superamento:
 
 Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_solid`, `max_cells` in `LimitsConfig`) e poi M-30, M-32, M-33, M-35.
 ## Debito aperto
-- Il gate è diventato troppo grande (troppi test) e rallenta un po troppo lo sviluppo bisogna valutare approcci alternativi
+- Gate (28/11, debug): 158 s con profilo `dev` ottimizzato (prima 479 s). Restano lenti `m30_derived_fields` (60 s) e `param_effects` (31 s); in release 40 s e 24 s. Se il gate torna a pesare: `lattice`/`displace` e `param_effects` in `#[ignore]` e job `ci-full` in release con `--include-ignored`.
+- `--lenient`: il ciclo `P0001..P0010` e' cablato in `forma-cli/src/main.rs`; spostarlo in `DfamConfig` (campo `lenient`, precedenza override > lenient > default, test unitario in `dfam.rs`).
 - Test lenti (`#[ignore]`), da eseguire in release: `cargo test --release -p forma-core --test m35_bone_bracket -- --ignored bone_bracket_is_closed bone_bracket_is_deterministic` (il terzo, `bone_bracket_is_a_single_connected_body`, resta ignorato finche' ci sono 5 corpi). Valutare un profilo `ci-full` che li includa e un gate rapido senza.
 - `lattice` + `intersection`: la mesh puo' avere pochi bordi aperti (`W9900`, es. taglio a 0.3 mm). `lattice` su corpi chiusi interi e' valido. `lattice` su un corpo con faccia piana a z minimo da' `E6105` (varia cella, periodo e spessore).
 - `bone_bracket`: `P0008`/`P0009` nascono da 5 corpi disconnessi (frammenti del gyroide nel fusto sottile; 2 regioni a 2.33 mm sopra il piatto, area ~0): non e' un falso positivo.

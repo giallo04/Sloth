@@ -57,3 +57,10 @@ all = { level = "deny", priority = -1 }
 lto = true
 codegen-units = 1
 strip = true
+
+# Gate rapido: i crate geometrici ottimizzati anche in dev/test (gate da 479 s a 158 s).
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

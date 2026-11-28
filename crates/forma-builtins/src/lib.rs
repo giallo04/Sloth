@@ -305,6 +305,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("fillet", "kind", &["convex", "concave", "both"]),
     ("thicken", "side", &["outer", "inner", "both"]),
     ("edges", "dir", &["any", "x", "y", "z"]),
+    ("edges", "pos_axis", &["x", "y", "z"]),
     ("edges", "kind", &["any", "convex", "concave"]),
     (
         "screw_hole",
@@ -314,6 +315,10 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("screw_hole", "clearance", &["close", "normal", "loose"]),
     ("offset", "join", &["miter", "bevel", "round"]),
     ("symmetric", "axis", &["x", "y", "z"]),
+    ("f_repeat", "axis", &["x", "y", "z"]),
+    ("f_mirror", "axis", &["x", "y", "z"]),
+    ("lattice", "kind", &["gyroid", "schwarz-p", "diamond"]),
+    ("lattice", "grade_axis", &["x", "y", "z"]),
     ("loft", "interp", &["linear", "smooth"]),
     ("grid_pattern", "align", &["corner", "center"]),
 ];
@@ -1277,6 +1282,9 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("dir", Str, "\"any\""),
             Param::named("kind", Str, "\"any\""),
             Param::named("r", Length, "1mm"),
+            Param::named("above", Length, "(none)"),
+            Param::named("below", Length, "(none)"),
+            Param::named("pos_axis", Str, "\"z\""),
         ],
     ),
     m(
@@ -1370,6 +1378,27 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("scale", Length, 0),
             Param::req("seed", Int, 1),
             Param::req("r", Length, 2),
+        ],
+    ),
+    m(
+        "f_repeat",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("field", Kind::Field, 0),
+            Param::req("period", Length, 1),
+            Param::req("count", Int, 2),
+            Param::named("axis", Str, "\"x\""),
+        ],
+    ),
+    m(
+        "f_mirror",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("field", Kind::Field, 0),
+            Param::named("axis", Str, "\"x\""),
+            Param::named("offset", Length, "0mm"),
         ],
     ),
     m(
@@ -1513,6 +1542,10 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("period", Length, 1),
             Param::req("thickness", Length, 2),
             Param::named("kind", Str, "\"gyroid\""),
+            Param::named("thickness_end", Length, "(= thickness)"),
+            Param::named("grade_axis", Str, "\"z\""),
+            Param::named("grade_from", Length, "(with thickness_end)"),
+            Param::named("grade_to", Length, "(with thickness_end)"),
             Param::named("quality", Str, "\"normal\""),
             Param::named("cell", Length, "(from quality)"),
         ],

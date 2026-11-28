@@ -1005,6 +1005,8 @@ impl<'a> TypeChecker<'a> {
             | "field_plane"
             | "field_noise"
             | "field_worley"
+            | "f_repeat"
+            | "f_mirror"
             | "smooth_union"
             | "field_union"
             | "field_intersect"

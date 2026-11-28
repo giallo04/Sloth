@@ -212,6 +212,9 @@ pub enum IrOp {
         dir: u8,
         kind: u8,
         radius: f64,
+        /// Filtro di posizione (M-44b): `(asse, min, max)`; lo spigolo deve stare interamente
+        /// nell'intervallo. Nell'hash solo se presente.
+        pos: Option<(u8, f64, f64)>,
     },
     /// Cuneo di smusso di lato `c` mm sugli spigoli convessi vivi di `solid`. M-44.
     FChamfer {
@@ -219,12 +222,41 @@ pub enum IrOp {
         cos_angle: f64,
         dir: u8,
         c: f64,
+        /// Filtro di posizione (M-44b), come in `FEdges`.
+        pos: Option<(u8, f64, f64)>,
     },
     /// Booleana fra campi: `op` 0 intersezione, 1 sottrazione (a \ b), 2 unione. M-44.
     FBool {
         a: NodeId,
         b: NodeId,
         op: u8,
+    },
+    /// Ripetizione finita di un campo lungo `axis` (0..2): `count` copie a passo `period` mm a
+    /// partire dall'origine (passo negativo = verso l'asse negativo). M-48e.
+    FRepeat {
+        child: NodeId,
+        axis: u8,
+        period: f64,
+        count: u32,
+    },
+    /// Specchio di un campo: tiene il semispazio `p[axis] >= offset` e lo riflette. M-48e.
+    FMirror {
+        child: NodeId,
+        axis: u8,
+        offset: f64,
+    },
+    /// Reticolo TPMS con spessore lineare da `t0` a `t1` mm fra le quote `z0` e `z1` lungo
+    /// `axis` (costante fuori dall'intervallo). Nodo separato da `FLattice`: gli hash esistenti
+    /// non cambiano. M-48e.
+    FLatticeGrad {
+        child: NodeId,
+        cell: f64,
+        t0: f64,
+        t1: f64,
+        axis: u8,
+        z0: f64,
+        z1: f64,
+        kind: u8,
     },
     /// Regione 2D canonica (foglia; griglia intera 1e-6 mm).
     Shape2(Region),
@@ -318,6 +350,9 @@ impl IrOp {
             IrOp::FOffset { child, .. } => f(*child),
             IrOp::FShell { child, .. } => f(*child),
             IrOp::FLattice { child, .. } => f(*child),
+            IrOp::FRepeat { child, .. }
+            | IrOp::FMirror { child, .. }
+            | IrOp::FLatticeGrad { child, .. } => f(*child),
             IrOp::FDisplace { child, .. } => f(*child),
             IrOp::FEdges { solid, .. } | IrOp::FChamfer { solid, .. } => f(*solid),
             IrOp::FSmoothBool { a, b, .. } => {
@@ -374,6 +409,9 @@ impl IrOp {
             IrOp::FOffset { child, .. } => *child = f(*child),
             IrOp::FShell { child, .. } => *child = f(*child),
             IrOp::FLattice { child, .. } => *child = f(*child),
+            IrOp::FRepeat { child, .. }
+            | IrOp::FMirror { child, .. }
+            | IrOp::FLatticeGrad { child, .. } => *child = f(*child),
             IrOp::FDisplace { child, .. } => *child = f(*child),
             IrOp::FEdges { solid, .. } | IrOp::FChamfer { solid, .. } => *solid = f(*solid),
             IrOp::FSmoothBool { a, b, .. } => {
@@ -594,6 +632,7 @@ impl IrOp {
                 dir,
                 kind,
                 radius,
+                pos,
             } => {
                 let mut h = IrHasher::new("FEdges");
                 h.update_hash(&child_hash(*solid));
@@ -601,6 +640,11 @@ impl IrOp {
                 h.update_u32(u32::from(*dir));
                 h.update_u32(u32::from(*kind));
                 h.update_f64(*radius);
+                if let Some((axis, lo, hi)) = pos {
+                    h.update_u32(u32::from(*axis));
+                    h.update_f64(*lo);
+                    h.update_f64(*hi);
+                }
                 h.finalize()
             }
             IrOp::FChamfer {
@@ -608,12 +652,18 @@ impl IrOp {
                 cos_angle,
                 dir,
                 c,
+                pos,
             } => {
                 let mut h = IrHasher::new("FChamfer");
                 h.update_hash(&child_hash(*solid));
                 h.update_f64(*cos_angle);
                 h.update_u32(u32::from(*dir));
                 h.update_f64(*c);
+                if let Some((axis, lo, hi)) = pos {
+                    h.update_u32(u32::from(*axis));
+                    h.update_f64(*lo);
+                    h.update_f64(*hi);
+                }
                 h.finalize()
             }
             IrOp::FBool { a, b, op } => {
@@ -666,6 +716,51 @@ impl IrOp {
                 h.update_f64(*amp);
                 h.update_f64(*scale);
                 h.update_i64(*seed);
+                h.finalize()
+            }
+            IrOp::FRepeat {
+                child,
+                axis,
+                period,
+                count,
+            } => {
+                let mut h = IrHasher::new("FRepeat");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(u32::from(*axis));
+                h.update_f64(*period);
+                h.update_u32(*count);
+                h.finalize()
+            }
+            IrOp::FMirror {
+                child,
+                axis,
+                offset,
+            } => {
+                let mut h = IrHasher::new("FMirror");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(u32::from(*axis));
+                h.update_f64(*offset);
+                h.finalize()
+            }
+            IrOp::FLatticeGrad {
+                child,
+                cell,
+                t0,
+                t1,
+                axis,
+                z0,
+                z1,
+                kind,
+            } => {
+                let mut h = IrHasher::new("FLatticeGrad");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*cell);
+                h.update_f64(*t0);
+                h.update_f64(*t1);
+                h.update_u32(u32::from(*axis));
+                h.update_f64(*z0);
+                h.update_f64(*z1);
+                h.update_u32(u32::from(*kind));
                 h.finalize()
             }
             IrOp::Shape2(region) => {

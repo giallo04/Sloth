@@ -435,6 +435,9 @@ impl IrArena {
                 | IrOp::FChamfer { .. }
                 | IrOp::FBool { .. }
                 | IrOp::FSmoothBool { .. }
+                | IrOp::FRepeat { .. }
+                | IrOp::FMirror { .. }
+                | IrOp::FLatticeGrad { .. }
         )
     }
 
@@ -538,6 +541,20 @@ impl IrArena {
         }))
     }
 
+    fn norm_pos(pos: Option<(u8, f64, f64)>) -> Result<Option<(u8, f64, f64)>, &'static str> {
+        match pos {
+            None => Ok(None),
+            Some((axis, lo, hi)) => {
+                if axis > 2 {
+                    return Err("edge position axis must be x, y or z");
+                }
+                if !lo.is_finite() || !hi.is_finite() || lo > hi {
+                    return Err("edge position range must be finite with above <= below");
+                }
+                Ok(Some((axis, lo + 0.0, hi + 0.0)))
+            }
+        }
+    }
     /// Regione di capsule attorno agli spigoli vivi di `solid` (M-44).
     pub fn field_edges(
         &mut self,
@@ -547,9 +564,23 @@ impl IrArena {
         kind: u8,
         radius: f64,
     ) -> Result<NodeId, &'static str> {
+        self.field_edges_pos(solid, cos_angle, dir, kind, radius, None)
+    }
+
+    /// Come `field_edges` con filtro di posizione `(asse, min, max)` (M-44b).
+    pub fn field_edges_pos(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        kind: u8,
+        radius: f64,
+        pos: Option<(u8, f64, f64)>,
+    ) -> Result<NodeId, &'static str> {
         if self.is_field_node(solid) {
             return Err("edges expects a solid");
         }
+        let pos = Self::norm_pos(pos)?;
         if !(cos_angle.is_finite() && (-1.0..=1.0).contains(&cos_angle)) {
             return Err("edge angle cosine must be in [-1, 1]");
         }
@@ -566,6 +597,7 @@ impl IrArena {
             dir,
             kind,
             radius,
+            pos,
         }))
     }
 
@@ -577,9 +609,22 @@ impl IrArena {
         dir: u8,
         c: f64,
     ) -> Result<NodeId, &'static str> {
+        self.field_chamfer_pos(solid, cos_angle, dir, c, None)
+    }
+
+    /// Come `field_chamfer` con filtro di posizione `(asse, min, max)` (M-44b).
+    pub fn field_chamfer_pos(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        c: f64,
+        pos: Option<(u8, f64, f64)>,
+    ) -> Result<NodeId, &'static str> {
         if self.is_field_node(solid) {
             return Err("chamfer expects a solid");
         }
+        let pos = Self::norm_pos(pos)?;
         if !(cos_angle.is_finite() && (-1.0..=1.0).contains(&cos_angle)) {
             return Err("edge angle cosine must be in [-1, 1]");
         }
@@ -595,6 +640,7 @@ impl IrArena {
             cos_angle,
             dir,
             c,
+            pos,
         }))
     }
 
@@ -630,6 +676,111 @@ impl IrArena {
         Ok(self.intern(IrOp::FSmoothBool { a, b, k, op }))
     }
 
+    /// Ripetizione finita lungo `axis` (M-48e): `count` copie a passo `period` mm dall'origine.
+    /// `count` = 1 restituisce il campo invariato.
+    pub fn field_repeat(
+        &mut self,
+        child: NodeId,
+        axis: u8,
+        period: f64,
+        count: u32,
+    ) -> Result<NodeId, &'static str> {
+        if axis > 2 {
+            return Err("repeat axis must be x, y or z");
+        }
+        if !period.is_finite() {
+            return Err("repeat period must be finite");
+        }
+        if count == 0 || count > 10_000 {
+            return Err("repeat count must be between 1 and 10000");
+        }
+        if !self.is_field_node(child) {
+            return Err("f_repeat expects a field");
+        }
+        if count == 1 {
+            return Ok(child);
+        }
+        if period == 0.0 {
+            return Err("repeat period must be non-zero");
+        }
+        Ok(self.intern(IrOp::FRepeat {
+            child,
+            axis,
+            period,
+            count,
+        }))
+    }
+
+    /// Specchio di un campo attorno al piano `axis = offset` (M-48e).
+    pub fn field_mirror(
+        &mut self,
+        child: NodeId,
+        axis: u8,
+        offset: f64,
+    ) -> Result<NodeId, &'static str> {
+        if axis > 2 {
+            return Err("mirror axis must be x, y or z");
+        }
+        if !offset.is_finite() {
+            return Err("mirror offset must be finite");
+        }
+        if !self.is_field_node(child) {
+            return Err("f_mirror expects a field");
+        }
+        let offset = offset + 0.0;
+        Ok(self.intern(IrOp::FMirror {
+            child,
+            axis,
+            offset,
+        }))
+    }
+
+    /// Reticolo TPMS con spessore lineare `thickness = [t0, t1]` mm fra le quote
+    /// `range = [z0, z1]` lungo `axis` (M-48e). Con `t0 == t1` equivale a `field_lattice_kind`.
+    pub fn field_lattice_grad(
+        &mut self,
+        child: NodeId,
+        cell: f64,
+        thickness: [f64; 2],
+        axis: u8,
+        range: [f64; 2],
+        kind: u8,
+    ) -> Result<NodeId, &'static str> {
+        let [t0, t1] = thickness;
+        let [z0, z1] = range;
+        if t0 == t1 {
+            return self.field_lattice_kind(child, cell, t0, kind);
+        }
+        if kind > 2 {
+            return Err("unknown lattice kind");
+        }
+        if axis > 2 {
+            return Err("lattice grade axis must be x, y or z");
+        }
+        if !cell.is_finite() || cell <= 0.0 {
+            return Err("lattice period must be finite and > 0");
+        }
+        if !t0.is_finite() || t0 <= 0.0 || !t1.is_finite() || t1 <= 0.0 {
+            return Err("lattice thickness and thickness_end must be finite and > 0");
+        }
+        if !z0.is_finite() || !z1.is_finite() || z0 == z1 {
+            return Err("lattice grade_from and grade_to must be finite and different");
+        }
+        if !self.is_field_node(child) {
+            return Err("field_lattice expects a field");
+        }
+        let (z0, z1) = (z0 + 0.0, z1 + 0.0);
+        Ok(self.intern(IrOp::FLatticeGrad {
+            child,
+            cell,
+            t0,
+            t1,
+            axis,
+            z0,
+            z1,
+            kind,
+        }))
+    }
     /// Solido da un campo. Rifiuta `cell` non finita o non positiva e figli che non sono campi.
     pub fn field_to_solid(&mut self, field: NodeId, cell: f64) -> Result<NodeId, &'static str> {
         if cell.is_finite() && cell > 0.0 && self.is_derived_field(field) {

@@ -77,6 +77,30 @@ pub enum Sdf {
         segs: Arc<Vec<EdgeSeg>>,
         c: f64,
     },
+    /// Ripetizione finita (M-48e), vedi `IrOp::FRepeat`.
+    Repeat {
+        child: Box<Sdf>,
+        axis: u8,
+        period: f64,
+        count: u32,
+    },
+    /// Specchio (M-48e), vedi `IrOp::FMirror`.
+    Mirror {
+        child: Box<Sdf>,
+        axis: u8,
+        offset: f64,
+    },
+    /// Reticolo graduato (M-48e), vedi `IrOp::FLatticeGrad`.
+    LatticeGrad {
+        child: Box<Sdf>,
+        cell: f64,
+        t0: f64,
+        t1: f64,
+        axis: u8,
+        z0: f64,
+        z1: f64,
+        kind: u8,
+    },
     /// 0 intersezione, 1 sottrazione, 2 unione.
     Bool {
         a: Box<Sdf>,
@@ -174,6 +198,42 @@ impl Sdf {
                     }
                 }
                 best
+            }
+            Sdf::Repeat {
+                child,
+                axis,
+                period,
+                count,
+            } => {
+                let a = *axis as usize;
+                let s = (p[a] / period).round().clamp(0.0, (*count - 1) as f64);
+                let mut q = p;
+                q[a] = p[a] - period * s;
+                child.eval(q)
+            }
+            Sdf::Mirror {
+                child,
+                axis,
+                offset,
+            } => {
+                let a = *axis as usize;
+                let mut q = p;
+                q[a] = offset + (p[a] - offset).abs();
+                child.eval(q)
+            }
+            Sdf::LatticeGrad {
+                child,
+                cell,
+                t0,
+                t1,
+                axis,
+                z0,
+                z1,
+                kind,
+            } => {
+                let u = ((p[*axis as usize] - z0) / (z1 - z0)).clamp(0.0, 1.0);
+                let t = t0 + (t1 - t0) * u;
+                child.eval(p).max(tpms_sheet(*kind, p, *cell, t))
             }
             Sdf::Bool { a, b, op } => {
                 let da = a.eval(p);
@@ -287,6 +347,18 @@ fn seg_dist(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
 /// Spigoli con angolo fra le normali >= angolo (coseno <= `cos_angle`), in ordine deterministico.
 /// `dir`: 0 qualsiasi, 1..3 = quasi paralleli a x, y, z. `kind`: 0 qualsiasi, 1 convessi, 2 concavi.
 pub fn collect_edges(mesh: &Mesh, cos_angle: f64, dir: u8, kind: u8) -> Vec<EdgeSeg> {
+    collect_edges_pos(mesh, cos_angle, dir, kind, None)
+}
+
+/// Come `collect_edges`, con filtro di posizione `(asse, min, max)` (M-44b): tiene solo gli
+/// spigoli i cui due estremi stanno lungo l'asse dentro `[min, max]` (tolleranza 1e-6 mm).
+pub fn collect_edges_pos(
+    mesh: &Mesh,
+    cos_angle: f64,
+    dir: u8,
+    kind: u8,
+    pos: Option<(u8, f64, f64)>,
+) -> Vec<EdgeSeg> {
     use std::collections::BTreeMap;
     let q = |v: Vec3| -> [i64; 3] {
         [
@@ -348,6 +420,12 @@ pub fn collect_edges(mesh: &Mesh, cos_angle: f64, dir: u8, kind: u8) -> Vec<Edge
             let v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
             let len = dot3(v, v).sqrt();
             if len <= 0.0 || v[(dir - 1) as usize].abs() / len < 0.99 {
+                continue;
+            }
+        }
+        if let Some((axis, lo, hi)) = pos {
+            let (u, v) = (a[axis as usize], b[axis as usize]);
+            if u.min(v) < lo - 1.0e-6 || u.max(v) > hi + 1.0e-6 {
                 continue;
             }
         }
@@ -748,6 +826,7 @@ impl Sdf {
                 dir,
                 kind,
                 radius,
+                pos,
             } => {
                 if !(radius.is_finite() && *radius > 0.0) {
                     return Err(KernelError::InvalidDimensions(
@@ -755,7 +834,7 @@ impl Sdf {
                     ));
                 }
                 let mesh = solids(*solid)?;
-                let segs = collect_edges(&mesh, *cos_angle, *dir, *kind);
+                let segs = collect_edges_pos(&mesh, *cos_angle, *dir, *kind, *pos);
                 if segs.len() > MAX_EDGE_SEGS {
                     return Err(KernelError::InvalidDimensions(
                         "too many selected edges: raise `angle` or filter with `dir`/`kind`",
@@ -771,6 +850,7 @@ impl Sdf {
                 cos_angle,
                 dir,
                 c,
+                pos,
             } => {
                 if !(c.is_finite() && *c > 0.0) {
                     return Err(KernelError::InvalidDimensions(
@@ -778,7 +858,7 @@ impl Sdf {
                     ));
                 }
                 let mesh = solids(*solid)?;
-                let segs = collect_edges(&mesh, *cos_angle, *dir, 1);
+                let segs = collect_edges_pos(&mesh, *cos_angle, *dir, 1, *pos);
                 if segs.len() > MAX_EDGE_SEGS {
                     return Err(KernelError::InvalidDimensions(
                         "too many selected edges: raise `angle` or filter with `dir`/`kind`",
@@ -800,6 +880,80 @@ impl Sdf {
                     b: Box::new(Sdf::from_ir(arena, *b, solids)?),
                     k: *k,
                     op: *op,
+                })
+            }
+            IrOp::FRepeat {
+                child,
+                axis,
+                period,
+                count,
+            } => {
+                if !(period.is_finite() && *period != 0.0 && *count >= 1 && *axis <= 2) {
+                    return Err(KernelError::InvalidDimensions(
+                        "repeat needs a finite non-zero period and a valid axis",
+                    ));
+                }
+                Ok(Sdf::Repeat {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    axis: *axis,
+                    period: *period,
+                    count: *count,
+                })
+            }
+            IrOp::FMirror {
+                child,
+                axis,
+                offset,
+            } => {
+                if !(offset.is_finite() && *axis <= 2) {
+                    return Err(KernelError::InvalidDimensions(
+                        "mirror needs a finite offset and a valid axis",
+                    ));
+                }
+                Ok(Sdf::Mirror {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    axis: *axis,
+                    offset: *offset,
+                })
+            }
+            IrOp::FLatticeGrad {
+                child,
+                cell,
+                t0,
+                t1,
+                axis,
+                z0,
+                z1,
+                kind,
+            } => {
+                if *kind > 2 || *axis > 2 {
+                    return Err(KernelError::InvalidDimensions(
+                        "unknown lattice kind or grade axis",
+                    ));
+                }
+                if !(cell.is_finite()
+                    && *cell > 0.0
+                    && t0.is_finite()
+                    && *t0 > 0.0
+                    && t1.is_finite()
+                    && *t1 > 0.0
+                    && z0.is_finite()
+                    && z1.is_finite()
+                    && z0 != z1)
+                {
+                    return Err(KernelError::InvalidDimensions(
+                        "graded lattice needs finite period, thickness > 0 and a non-empty range",
+                    ));
+                }
+                Ok(Sdf::LatticeGrad {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    cell: *cell,
+                    t0: *t0,
+                    t1: *t1,
+                    axis: *axis,
+                    z0: *z0,
+                    z1: *z1,
+                    kind: *kind,
                 })
             }
             IrOp::FBool { a, b, op } => Ok(Sdf::Bool {
@@ -911,7 +1065,40 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
                 std::array::from_fn(|i| hi[i] + g),
             ))
         }
-        IrOp::FShell { child, .. } | IrOp::FLattice { child, .. } => field_extent(arena, *child),
+        IrOp::FShell { child, .. }
+        | IrOp::FLattice { child, .. }
+        | IrOp::FLatticeGrad { child, .. } => field_extent(arena, *child),
+        IrOp::FRepeat {
+            child,
+            axis,
+            period,
+            count,
+        } => {
+            let (mut lo, mut hi) = field_extent(arena, *child)?;
+            let a = *axis as usize;
+            let span = *period * f64::from(*count - 1);
+            if span >= 0.0 {
+                hi[a] += span;
+            } else {
+                lo[a] += span;
+            }
+            Ok((lo, hi))
+        }
+        IrOp::FMirror {
+            child,
+            axis,
+            offset,
+        } => {
+            let (mut lo, hi) = field_extent(arena, *child)?;
+            let a = *axis as usize;
+            if hi[a] < *offset {
+                return Err(KernelError::InvalidDimensions(
+                    "f_mirror: the field lies entirely below `offset`, nothing to mirror",
+                ));
+            }
+            lo[a] = 2.0 * *offset - hi[a];
+            Ok((lo, hi))
+        }
         IrOp::FDisplace { child, amp, .. } => {
             let (lo, hi) = field_extent(arena, *child)?;
             Ok((
@@ -1847,5 +2034,105 @@ mod noise_tests {
         let p = [1.7, -2.3, 0.4];
         assert_eq!(a.eval(p).to_bits(), a.eval(p).to_bits());
         assert_ne!(a.eval(p).to_bits(), b.eval(p).to_bits());
+    }
+}
+
+#[cfg(test)]
+mod m48e_tests {
+    use super::*;
+
+    fn sphere(r: f64) -> Box<Sdf> {
+        Box::new(Sdf::Sphere { r })
+    }
+
+    #[test]
+    fn repeat_starts_at_origin_and_stops_after_count() {
+        let f = Sdf::Repeat {
+            child: sphere(1.0),
+            axis: 0,
+            period: 4.0,
+            count: 3,
+        };
+        for x in [0.0, 4.0, 8.0] {
+            assert!(f.eval([x, 0.0, 0.0]) < 0.0, "copy at {x}");
+        }
+        for x in [12.0, -4.0, 2.0] {
+            assert!(f.eval([x, 0.0, 0.0]) > 0.0, "no copy at {x}");
+        }
+        let g = Sdf::Repeat {
+            child: sphere(1.0),
+            axis: 0,
+            period: -4.0,
+            count: 3,
+        };
+        assert!(g.eval([-8.0, 0.0, 0.0]) < 0.0);
+        assert!(g.eval([4.0, 0.0, 0.0]) > 0.0);
+    }
+
+    #[test]
+    fn mirror_is_symmetric_and_deterministic() {
+        let f = Sdf::Mirror {
+            child: Box::new(Sdf::Translate {
+                child: sphere(1.0),
+                by: [3.0, 0.0, 0.0],
+            }),
+            axis: 0,
+            offset: 0.0,
+        };
+        assert!(f.eval([3.0, 0.0, 0.0]) < 0.0);
+        assert!(f.eval([-3.0, 0.0, 0.0]) < 0.0);
+        assert!(f.eval([0.0, 0.0, 0.0]) > 0.0);
+        assert_eq!(
+            f.eval([-2.5, 0.2, 0.1]).to_bits(),
+            f.eval([2.5, 0.2, 0.1]).to_bits()
+        );
+    }
+
+    #[test]
+    fn extents_cover_repeat_and_mirror() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(1.0).unwrap();
+        let rep = a.field_repeat(s, 0, 4.0, 3).unwrap();
+        let (lo, hi) = field_extent(&a, rep).unwrap();
+        assert_eq!((lo[0], hi[0]), (-1.0, 9.0));
+        assert!(a.field_repeat(s, 0, 4.0, 1).unwrap() == s);
+        let t = a.field_translate(s, [3.0, 0.0, 0.0]).unwrap();
+        let m = a.field_mirror(t, 0, 0.0).unwrap();
+        let (lo, hi) = field_extent(&a, m).unwrap();
+        assert_eq!((lo[0], hi[0]), (-4.0, 4.0));
+        let far = a.field_translate(s, [-5.0, 0.0, 0.0]).unwrap();
+        let bad = a.field_mirror(far, 0, 0.0).unwrap();
+        assert!(field_extent(&a, bad).is_err());
+    }
+
+    #[test]
+    fn graded_lattice_is_thicker_where_asked() {
+        let f = Sdf::LatticeGrad {
+            child: Box::new(Sdf::Sphere { r: 1000.0 }),
+            cell: 5.0,
+            t0: 0.2,
+            t1: 2.0,
+            axis: 2,
+            z0: 0.0,
+            z1: 10.0,
+            kind: 0,
+        };
+        let count = |z: f64| {
+            let mut n = 0;
+            let mut x = -5.0;
+            while x < 5.0 {
+                let mut y = -5.0;
+                while y < 5.0 {
+                    if f.eval([x, y, z]) < 0.0 {
+                        n += 1;
+                    }
+                    y += 0.37;
+                }
+                x += 0.37;
+            }
+            n
+        };
+        assert!(count(10.0) > count(0.0), "thick end has more material");
+        assert!(count(20.0) > count(0.0), "constant beyond the range");
     }
 }

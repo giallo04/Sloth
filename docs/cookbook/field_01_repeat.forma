@@ -1,0 +1,7 @@
+forma 1.2;
+part Bead_row() {
+    field_to_solid(
+        f_repeat(field_sphere(r: 2mm), period: 3mm, count: 4),
+        quality: "draft",
+    )
+}

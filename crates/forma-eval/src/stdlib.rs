@@ -745,6 +745,49 @@ fn edge_select_args(args: &[EvalArg]) -> Result<(f64, u8, u8), String> {
     Ok((libm::cos(angle), dir, kind))
 }
 
+/// Filtro di posizione di `edges` (M-44b): `above`/`below` sono quote lungo `pos_axis`
+/// (default z); uno spigolo e' scelto se sta interamente nell'intervallo.
+fn edge_pos_args(args: &[EvalArg]) -> Result<Option<(u8, f64, f64)>, String> {
+    let above = get_arg(args, usize::MAX, "above");
+    let below = get_arg(args, usize::MAX, "below");
+    let axis_arg = get_arg(args, usize::MAX, "pos_axis");
+    if above.is_none() && below.is_none() {
+        if axis_arg.is_some() {
+            return Err("E5313: `pos_axis` needs `above` or `below`".into());
+        }
+        return Ok(None);
+    }
+    let axis: u8 = match axis_arg.map(Value::as_str) {
+        None => 2,
+        Some(Some("x")) => 0,
+        Some(Some("y")) => 1,
+        Some(Some("z")) => 2,
+        _ => return Err("E4013: `pos_axis` must be \"x\", \"y\" or \"z\"".into()),
+    };
+    let bound = |v: Option<&Value>, name: &str, open: f64| -> Result<f64, String> {
+        match v {
+            None => Ok(open),
+            Some(v) => v
+                .as_f64()
+                .filter(|x| x.is_finite())
+                .ok_or_else(|| format!("E4010: `{name}` expects a length")),
+        }
+    };
+    let lo = bound(above, "above", -1.0e30)?;
+    let hi = bound(below, "below", 1.0e30)?;
+    if lo > hi {
+        return Err("E5332: `above` must not exceed `below`".into());
+    }
+    Ok(Some((axis, lo, hi)))
+}
+
+/// Filtro di posizione memorizzato in un nodo `FEdges`.
+fn edge_pos_of(ctx: &EvalContext<'_>, id: forma_ir::NodeId) -> Option<(u8, f64, f64)> {
+    match &ctx.arena.get(id).op {
+        forma_ir::IrOp::FEdges { pos, .. } => *pos,
+        _ => None,
+    }
+}
 fn edge_params(
     ctx: &EvalContext<'_>,
     id: forma_ir::NodeId,
@@ -768,6 +811,7 @@ fn edges_field(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
         None => return Err("E5313: missing `s`".into()),
     };
     let (cos, dir, kind) = edge_select_args(args)?;
+    let pos = edge_pos_args(args)?;
     let r = match get_arg(args, usize::MAX, "r") {
         Some(v) => v.as_f64().ok_or("E4010: `r` expects a length")?,
         None => 1.0,
@@ -777,7 +821,7 @@ fn edges_field(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
     }
     let id = ctx
         .arena
-        .field_edges(node, cos, dir, kind, r)
+        .field_edges_pos(node, cos, dir, kind, r, pos)
         .map_err(|e| format!("E5332: {e}"))?;
     Ok(Value::Field(id))
 }
@@ -803,9 +847,10 @@ fn fillet_selective(
         }
     };
     let (esolid, cos, dir, ekind) = edge_params(ctx, eid)?;
+    let pos = edge_pos_of(ctx, eid);
     let region = ctx
         .arena
-        .field_edges(esolid, cos, dir, ekind, 2.0 * r)
+        .field_edges_pos(esolid, cos, dir, ekind, 2.0 * r, pos)
         .map_err(|e| format!("E5332: {e}"))?;
     let mut cur = match get_arg(args, 0, "s") {
         Some(v @ Value::Solid(_)) => v.clone(),
@@ -852,13 +897,18 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
         Some(v) => solid_node(v)?,
         None => return Err("E5313: missing `s`".into()),
     };
-    let (esolid, cos, dir) = match get_arg(args, usize::MAX, "edges") {
+    let (esolid, cos, dir, pos) = match get_arg(args, usize::MAX, "edges") {
         Some(Value::Field(eid)) => {
             let (s, cs, d, _) = edge_params(ctx, *eid)?;
-            (s, cs, d)
+            (s, cs, d, edge_pos_of(ctx, *eid))
         }
         Some(_) => return Err("E4010: `edges` expects the result of `edges(...)`".into()),
-        None => (src, libm::cos(30.0_f64 * std::f64::consts::PI / 180.0), 0u8),
+        None => (
+            src,
+            libm::cos(30.0_f64 * std::f64::consts::PI / 180.0),
+            0u8,
+            None,
+        ),
     };
     let fs = ctx
         .arena
@@ -866,7 +916,7 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
         .map_err(|e| format!("E5332: {e}"))?;
     let cut = ctx
         .arena
-        .field_chamfer(esolid, cos, dir, c)
+        .field_chamfer_pos(esolid, cos, dir, c, pos)
         .map_err(|e| format!("E5332: {e}"))?;
     let f = fbool(ctx, fs, cut, 1)?;
     let (quality, explicit) = grid_args(args);
@@ -893,14 +943,47 @@ fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
         },
     };
     let src = source_field(ctx, args)?;
-    let f = ctx
-        .arena
-        .field_lattice_kind(src, period, thickness, kind)
-        .map_err(|e| format!("E5332: {e}"))?;
+    let f = match get_arg(args, usize::MAX, "thickness_end") {
+        None => {
+            for n in ["grade_axis", "grade_from", "grade_to"] {
+                if get_arg(args, usize::MAX, n).is_some() {
+                    return Err(format!("E5313: `{n}` needs `thickness_end`"));
+                }
+            }
+            ctx.arena.field_lattice_kind(src, period, thickness, kind)
+        }
+        Some(v) => {
+            let t1 = v
+                .as_f64()
+                .ok_or("E4010: `thickness_end` expects a length")?;
+            let axis = axis_named(args, "grade_axis", 2)?;
+            let z0 = get_arg(args, usize::MAX, "grade_from")
+                .and_then(Value::as_f64)
+                .ok_or("E5313: `thickness_end` needs `grade_from` and `grade_to`")?;
+            let z1 = get_arg(args, usize::MAX, "grade_to")
+                .and_then(Value::as_f64)
+                .ok_or("E5313: `thickness_end` needs `grade_from` and `grade_to`")?;
+            ctx.arena
+                .field_lattice_grad(src, period, [thickness, t1], axis, [z0, z1], kind)
+        }
+    }
+    .map_err(|e| format!("E5332: {e}"))?;
     let (quality, explicit) = grid_args(args);
     resolve_field_solid(ctx, f, quality, explicit)
 }
 
+/// Asse testuale ("x", "y", "z") di un parametro con nome; `default` se assente.
+fn axis_named(args: &[EvalArg], name: &str, default: u8) -> Result<u8, String> {
+    match get_arg(args, usize::MAX, name) {
+        None => Ok(default),
+        Some(v) => match v.as_str() {
+            Some("x") => Ok(0),
+            Some("y") => Ok(1),
+            Some("z") => Ok(2),
+            _ => Err(format!("E4013: `{name}` must be \"x\", \"y\" or \"z\"")),
+        },
+    }
+}
 fn displace_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let amp = req_f64(args, 1, "amp")?;
     let scale = req_f64(args, 2, "scale")?;
@@ -1571,6 +1654,36 @@ fn call_builtin_inner(
             let id = ctx
                 .arena
                 .field_noise(1, scale, seed, r, 0.0)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "f_repeat" => {
+            let f = req_field(args, 0, "field")?;
+            let period = req_f64(args, 1, "period")?;
+            let count = match get_arg(args, 2, "count") {
+                Some(Value::Int(i)) => *i,
+                Some(_) => return Err("E4010: `count` expects an integer".into()),
+                None => return Err("E5313: missing `count`".into()),
+            };
+            if !(1..=10_000).contains(&count) {
+                return Err("E5332: `count` must be between 1 and 10000".into());
+            }
+            let axis = axis_named(args, "axis", 0)?;
+            let id = ctx
+                .arena
+                .field_repeat(f, axis, period, count as u32)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "f_mirror" => {
+            let f = req_field(args, 0, "field")?;
+            let axis = axis_named(args, "axis", 0)?;
+            let offset = get_arg(args, usize::MAX, "offset")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let id = ctx
+                .arena
+                .field_mirror(f, axis, offset)
                 .map_err(|e| format!("E5332: {e}"))?;
             Ok(Value::Field(id))
         }

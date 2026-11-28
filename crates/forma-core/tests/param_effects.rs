@@ -66,6 +66,56 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_worley(4mm, seed: 1, r: 1.5mm)), quality: "draft")"#,
     ),
     (
+        "f_repeat.axis",
+        r#"field_to_solid(f_repeat(field_sphere(r: 2mm), period: 6mm, count: 3), quality: "draft")"#,
+        r#"field_to_solid(f_repeat(field_sphere(r: 2mm), period: 6mm, count: 3, axis: "y"), quality: "draft")"#,
+    ),
+    (
+        "f_mirror.axis",
+        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm])), quality: "draft")"#,
+        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]), axis: "y"), quality: "draft")"#,
+    ),
+    (
+        "f_mirror.offset",
+        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm])), quality: "draft")"#,
+        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]), offset: 1mm), quality: "draft")"#,
+    ),
+    (
+        "lattice.thickness_end",
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, quality: "draft")"#,
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, thickness_end: 2mm, grade_from: 0mm, grade_to: 10mm, quality: "draft")"#,
+    ),
+    (
+        "lattice.grade_axis",
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, thickness_end: 2mm, grade_from: 0mm, grade_to: 10mm, quality: "draft")"#,
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, thickness_end: 2mm, grade_axis: "x", grade_from: 0mm, grade_to: 10mm, quality: "draft")"#,
+    ),
+    (
+        "lattice.grade_from",
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, thickness_end: 2mm, grade_from: 0mm, grade_to: 10mm, quality: "draft")"#,
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, thickness_end: 2mm, grade_from: 5mm, grade_to: 10mm, quality: "draft")"#,
+    ),
+    (
+        "lattice.grade_to",
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, thickness_end: 2mm, grade_from: 0mm, grade_to: 10mm, quality: "draft")"#,
+        r#"lattice(box(10mm), period: 5mm, thickness: 1mm, thickness_end: 2mm, grade_from: 0mm, grade_to: 20mm, quality: "draft")"#,
+    ),
+    (
+        "edges.above",
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), above: 4mm, r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "edges.below",
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), below: -4mm, r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "edges.pos_axis",
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), above: 4mm, r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), above: 4mm, pos_axis: "x", r: 1mm), quality: "draft")"#,
+    ),
+    (
         "blend.quality",
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm)"#,
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm, quality: "draft")"#,

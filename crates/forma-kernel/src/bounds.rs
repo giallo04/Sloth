@@ -76,6 +76,9 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         IrOp::FSphere { .. }
         | IrOp::FPrim { .. }
         | IrOp::FNoise { .. }
+        | IrOp::FRepeat { .. }
+        | IrOp::FMirror { .. }
+        | IrOp::FLatticeGrad { .. }
         | IrOp::FTranslate { .. }
         | IrOp::FSmoothUnion { .. }
         | IrOp::FFromSolid { .. }

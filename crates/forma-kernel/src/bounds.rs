@@ -74,6 +74,7 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
     match op {
         IrOp::Chamfer { .. } => Some("chamfer"),
         IrOp::FSphere { .. }
+        | IrOp::FPrim { .. }
         | IrOp::FTranslate { .. }
         | IrOp::FSmoothUnion { .. }
         | IrOp::FFromSolid { .. }

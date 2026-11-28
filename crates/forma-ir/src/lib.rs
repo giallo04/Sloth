@@ -277,6 +277,69 @@ impl IrArena {
         Ok(self.intern(IrOp::FSphere { r }))
     }
 
+    /// Primitiva di campo (M-48a). `kind`: 0 box (p = x, y, z, round), 1 cilindro (p = r, h),
+    /// 2 toro (p = maggiore, minore), 3 capsula (p = a, b, r), 4 piano (p = normale, offset).
+    /// `axis` 0..2 per cilindro e toro. Rifiuta valori non finiti o dimensioni non positive;
+    /// la normale del piano viene normalizzata, `-0.0` diventa `0.0` (hash stabile).
+    pub fn field_prim(&mut self, kind: u8, axis: u8, p: [f64; 7]) -> Result<NodeId, &'static str> {
+        if p.iter().any(|v| !v.is_finite()) {
+            return Err("field primitive parameters must be finite");
+        }
+        if axis > 2 {
+            return Err("field primitive axis must be x, y or z");
+        }
+        let p = p.map(|v| v + 0.0);
+        let mut q = [0.0_f64; 7];
+        let mut axis_used = 0;
+        match kind {
+            0 => {
+                if p[0] <= 0.0 || p[1] <= 0.0 || p[2] <= 0.0 {
+                    return Err("field box size must be > 0");
+                }
+                if p[3] < 0.0 || p[3] > 0.5 * p[0].min(p[1]).min(p[2]) {
+                    return Err("field box round must be between 0 and half the smallest side");
+                }
+                q[..4].copy_from_slice(&p[..4]);
+            }
+            1 => {
+                if p[0] <= 0.0 || p[1] <= 0.0 {
+                    return Err("field cylinder radius and height must be > 0");
+                }
+                q[..2].copy_from_slice(&p[..2]);
+                axis_used = axis;
+            }
+            2 => {
+                if p[0] <= 0.0 || p[1] <= 0.0 || p[1] >= p[0] {
+                    return Err("field torus needs 0 < minor < major");
+                }
+                q[..2].copy_from_slice(&p[..2]);
+                axis_used = axis;
+            }
+            3 => {
+                if p[6] <= 0.0 {
+                    return Err("field capsule radius must be > 0");
+                }
+                q = p;
+            }
+            4 => {
+                let len = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt();
+                if len <= 0.0 {
+                    return Err("field plane normal must be non-zero");
+                }
+                q[0] = p[0] / len + 0.0;
+                q[1] = p[1] / len + 0.0;
+                q[2] = p[2] / len + 0.0;
+                q[3] = p[3];
+            }
+            _ => return Err("unknown field primitive"),
+        }
+        Ok(self.intern(IrOp::FPrim {
+            kind,
+            axis: axis_used,
+            p: q,
+        }))
+    }
+
     /// Campo traslato. Rifiuta NaN/infiniti; `-0.0` e' normalizzato a `0.0` (hash stabile).
     pub fn field_translate(
         &mut self,
@@ -311,6 +374,7 @@ impl IrArena {
         if matches!(
             self.get(solid).op,
             IrOp::FSphere { .. }
+                | IrOp::FPrim { .. }
                 | IrOp::FTranslate { .. }
                 | IrOp::FSmoothUnion { .. }
                 | IrOp::FFromSolid { .. }
@@ -345,6 +409,7 @@ impl IrArena {
             || matches!(
                 self.get(id).op,
                 IrOp::FSphere { .. }
+                    | IrOp::FPrim { .. }
                     | IrOp::FTranslate { .. }
                     | IrOp::FSmoothUnion { .. }
                     | IrOp::FFromSolid { .. }
@@ -505,6 +570,7 @@ impl IrArena {
         if !matches!(
             self.get(field).op,
             IrOp::FSphere { .. }
+                | IrOp::FPrim { .. }
                 | IrOp::FTranslate { .. }
                 | IrOp::FSmoothUnion { .. }
                 | IrOp::FFromSolid { .. }

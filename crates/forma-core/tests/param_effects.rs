@@ -21,6 +21,26 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_sphere(r: 4mm))"#,
     ),
     (
+        "field_box.round",
+        r#"field_to_solid(field_box([10mm, 10mm, 10mm]), quality: "draft")"#,
+        r#"field_to_solid(field_box([10mm, 10mm, 10mm], round: 3mm), quality: "draft")"#,
+    ),
+    (
+        "field_cylinder.axis",
+        r#"field_to_solid(field_cylinder(12mm, r: 3mm), quality: "draft")"#,
+        r#"field_to_solid(field_cylinder(12mm, r: 3mm, axis: "x"), quality: "draft")"#,
+    ),
+    (
+        "field_torus.axis",
+        r#"field_to_solid(field_torus(8mm, 2mm), quality: "draft")"#,
+        r#"field_to_solid(field_torus(8mm, 2mm, axis: "x"), quality: "draft")"#,
+    ),
+    (
+        "field_capsule.r",
+        r#"field_to_solid(field_capsule([0mm, 0mm, 0mm], [10mm, 0mm, 0mm], r: 2mm), quality: "draft")"#,
+        r#"field_to_solid(field_capsule([0mm, 0mm, 0mm], [10mm, 0mm, 0mm], d: 6mm), quality: "draft")"#,
+    ),
+    (
         "blend.quality",
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm)"#,
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm, quality: "draft")"#,

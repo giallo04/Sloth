@@ -45,6 +45,12 @@ pub enum Sdf {
         scale: f64,
         seed: u64,
     },
+    /// Primitiva (M-48a), vedi `IrOp::FPrim`.
+    Prim {
+        kind: u8,
+        axis: u8,
+        k: [f64; 7],
+    },
     /// Capsule di raggio `radius` attorno a segmenti di spigolo (M-44).
     Edges {
         segs: Arc<Vec<EdgeSeg>>,
@@ -74,6 +80,7 @@ impl Sdf {
                 let h = (k - (da - db).abs()).max(0.0) / k;
                 da.min(db) - h * h * k * 0.25
             }
+            Sdf::Prim { kind, axis, k } => prim_eval(*kind, *axis, k, p),
             Sdf::Mesh(bvh) => bvh.signed_distance(p),
             Sdf::Offset { child, delta } => child.eval(p) - delta,
             Sdf::Shell { child, thickness } => {
@@ -142,6 +149,69 @@ impl Sdf {
             }
         }
     }
+}
+
+/// SDF delle primitive (M-48a), solo operazioni IEEE esatte. Cilindro e toro hanno
+/// l'asse `axis`; (u, v, w) sono le coordinate con `w` lungo l'asse.
+fn prim_eval(kind: u8, axis: u8, k: &[f64; 7], p: [f64; 3]) -> f64 {
+    let a = axis as usize;
+    let (u, v, w) = (p[(a + 1) % 3], p[(a + 2) % 3], p[a]);
+    match kind {
+        0 => {
+            let r = k[3];
+            let q: [f64; 3] = std::array::from_fn(|i| p[i].abs() - (k[i] * 0.5 - r));
+            let outside =
+                (q[0].max(0.0).powi(2) + q[1].max(0.0).powi(2) + q[2].max(0.0).powi(2)).sqrt();
+            outside + q[0].max(q[1]).max(q[2]).min(0.0) - r
+        }
+        1 => {
+            let dx = (u * u + v * v).sqrt() - k[0];
+            let dy = w.abs() - k[1] * 0.5;
+            dx.max(dy).min(0.0) + (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt()
+        }
+        2 => {
+            let q = (u * u + v * v).sqrt() - k[0];
+            (q * q + w * w).sqrt() - k[1]
+        }
+        3 => seg_dist(p, [k[0], k[1], k[2]], [k[3], k[4], k[5]]) - k[6],
+        _ => k[0] * p[0] + k[1] * p[1] + k[2] * p[2] - k[3],
+    }
+}
+
+/// Estensione di una primitiva; il piano e' illimitato.
+fn prim_extent(kind: u8, axis: u8, k: &[f64; 7]) -> Result<([f64; 3], [f64; 3]), KernelError> {
+    let a = axis as usize;
+    let (iu, iv, iw) = ((a + 1) % 3, (a + 2) % 3, a);
+    let neg = |h: [f64; 3]| h.map(|x| -x);
+    match kind {
+        0 => {
+            let hi: [f64; 3] = std::array::from_fn(|i| k[i] * 0.5);
+            Ok((neg(hi), hi))
+        }
+        1 | 2 => {
+            let (rad, half) = if kind == 1 {
+                (k[0], k[1] * 0.5)
+            } else {
+                (k[0] + k[1], k[1])
+            };
+            let mut hi = [0.0_f64; 3];
+            hi[iu] = rad;
+            hi[iv] = rad;
+            hi[iw] = half;
+            Ok((neg(hi), hi))
+        }
+        3 => Ok((
+            std::array::from_fn(|i| k[i].min(k[i + 3]) - k[6]),
+            std::array::from_fn(|i| k[i].max(k[i + 3]) + k[6]),
+        )),
+        _ => Err(KernelError::InvalidDimensions(
+            "field_plane is unbounded: intersect it with a bounded field before field_to_solid",
+        )),
+    }
+}
+
+fn is_plane(arena: &IrArena, id: NodeId) -> bool {
+    matches!(arena.get(id).op, IrOp::FPrim { kind: 4, .. })
 }
 
 /// Segmento di spigolo vivo con le normali delle due facce adiacenti (M-44).
@@ -603,6 +673,18 @@ impl Sdf {
                 b: Box::new(Sdf::from_ir(arena, *b, solids)?),
                 op: *op,
             }),
+            IrOp::FPrim { kind, axis, p } => {
+                if p.iter().any(|v| !v.is_finite()) || *axis > 2 {
+                    return Err(KernelError::InvalidDimensions(
+                        "field primitive parameters must be finite",
+                    ));
+                }
+                Ok(Sdf::Prim {
+                    kind: *kind,
+                    axis: *axis,
+                    k: *p,
+                })
+            }
             IrOp::FFromSolid { solid } => {
                 let mesh = solids(*solid)?;
                 let verts: Vec<[f64; 3]> = mesh.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
@@ -620,6 +702,7 @@ impl Sdf {
 pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]), KernelError> {
     match &arena.get(id).op {
         IrOp::FSphere { r } => Ok(([-*r; 3], [*r; 3])),
+        IrOp::FPrim { kind, axis, p } => prim_extent(*kind, *axis, p),
         IrOp::FTranslate { child, offset } => {
             let (lo, hi) = field_extent(arena, *child)?;
             Ok((
@@ -655,6 +738,13 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
         IrOp::FEdges { solid, radius, .. } => solid_box_grown(arena, *solid, *radius),
         IrOp::FChamfer { solid, c, .. } => solid_box_grown(arena, *solid, 2.0 * *c),
         IrOp::FBool { a, b, op } => {
+            if *op == 0 {
+                match (is_plane(arena, *a), is_plane(arena, *b)) {
+                    (true, false) => return field_extent(arena, *b),
+                    (false, true) => return field_extent(arena, *a),
+                    _ => {}
+                }
+            }
             let (la, ha) = field_extent(arena, *a)?;
             match *op {
                 1 => Ok((la, ha)),

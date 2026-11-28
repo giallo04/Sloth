@@ -108,6 +108,8 @@ pub static ONE_OF: &[(&str, &[&str])] = &[
     ("cylinder", &["d", "r"]),
     ("sphere", &["d", "r"]),
     ("field_sphere", &["d", "r"]),
+    ("field_cylinder", &["d", "r"]),
+    ("field_capsule", &["d", "r"]),
     ("capsule", &["d", "r"]),
     ("circle", &["d", "r"]),
     ("ngon", &["d", "r"]),
@@ -1297,6 +1299,56 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::opt("d", Length, 0, "(or r)"),
             Param::named("r", Length, "(or d)"),
+        ],
+    ),
+    m(
+        "field_box",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("size", Any, 0),
+            Param::named("round", Length, "0mm"),
+        ],
+    ),
+    m(
+        "field_cylinder",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("h", Length, 0),
+            Param::opt("d", Length, 1, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+            Param::named("axis", Str, "\"z\""),
+        ],
+    ),
+    m(
+        "field_torus",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("major", Length, 0),
+            Param::req("minor", Length, 1),
+            Param::named("axis", Str, "\"z\""),
+        ],
+    ),
+    m(
+        "field_capsule",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("a", Any, 0),
+            Param::req("b", Any, 1),
+            Param::opt("d", Length, 2, "(or r)"),
+            Param::named("r", Length, "(or d)"),
+        ],
+    ),
+    m(
+        "field_plane",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("normal", Any, 0),
+            Param::named("offset", Length, "0mm"),
         ],
     ),
     m(

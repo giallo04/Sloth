@@ -997,7 +997,8 @@ impl<'a> TypeChecker<'a> {
                 }
                 Ty::Solid(SolidRole::Body)
             }
-            "field_sphere" | "smooth_union" | "field_from_solid" | "edges" => Ty::Field,
+            "field_sphere" | "field_box" | "field_cylinder" | "field_torus" | "field_capsule"
+            | "field_plane" | "smooth_union" | "field_from_solid" | "edges" => Ty::Field,
             "rgb" | "hex" | "mix" | "oklch" => Ty::Color,
             "palette" => Ty::List(Box::new(Ty::Color)),
             "paint" | "material" => Ty::Solid(SolidRole::Body),

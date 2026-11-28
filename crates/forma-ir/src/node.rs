@@ -134,6 +134,13 @@ pub enum IrOp {
     FSphere {
         r: f64,
     },
+    /// Primitiva di campo (M-48a). `kind`: 0 box, 1 cilindro, 2 toro, 3 capsula, 4 piano.
+    /// `axis` 0..2 (x, y, z) per cilindro e toro; i parametri non usati sono a 0.
+    FPrim {
+        kind: u8,
+        axis: u8,
+        p: [f64; 7],
+    },
     /// Campo SDF traslato di `offset` mm.
     FTranslate {
         child: NodeId,
@@ -282,7 +289,7 @@ impl IrOp {
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
             | IrOp::Paint { child, .. } => f(*child),
-            IrOp::FSphere { .. } => {}
+            IrOp::FSphere { .. } | IrOp::FPrim { .. } => {}
             IrOp::FTranslate { child, .. } => f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
                 f(*a);
@@ -334,7 +341,7 @@ impl IrOp {
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
             | IrOp::Paint { child, .. } => *child = f(*child),
-            IrOp::FSphere { .. } => {}
+            IrOp::FSphere { .. } | IrOp::FPrim { .. } => {}
             IrOp::FTranslate { child, .. } => *child = f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
                 *a = f(*a);
@@ -496,6 +503,15 @@ impl IrOp {
                 h.finalize()
             }
 
+            IrOp::FPrim { kind, axis, p } => {
+                let mut h = IrHasher::new("FPrim");
+                h.update_u32(u32::from(*kind));
+                h.update_u32(u32::from(*axis));
+                for v in p {
+                    h.update_f64(*v);
+                }
+                h.finalize()
+            }
             IrOp::FSphere { r } => {
                 let mut h = IrHasher::new("FSphere");
                 h.update_f64(*r);

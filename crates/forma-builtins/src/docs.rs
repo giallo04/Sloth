@@ -449,6 +449,31 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,
     ),
     (
+        "field_box",
+        "Implicit box field (SDF) centered at the origin; round rounds the edges (at most half the smallest side). Move it with move(f, by: Vec3).",
+        r#"field_to_solid(field_box([10mm, 6mm, 4mm], round: 1mm), quality: "draft")"#,
+    ),
+    (
+        "field_cylinder",
+        "Implicit cylinder field centered at the origin, height h along axis (x|y|z, default z). Give d or r (never both).",
+        r#"field_to_solid(field_cylinder(10mm, r: 3mm, axis: "x"), quality: "draft")"#,
+    ),
+    (
+        "field_torus",
+        "Implicit torus field around axis (x|y|z, default z); major is the ring radius, minor the tube radius (minor < major).",
+        r#"field_to_solid(field_torus(8mm, 2mm), quality: "draft")"#,
+    ),
+    (
+        "field_capsule",
+        "Implicit capsule field: the segment from a to b thickened by r (or d).",
+        r#"field_to_solid(field_capsule([0mm, 0mm, 0mm], [10mm, 0mm, 0mm], r: 2mm), quality: "draft")"#,
+    ),
+    (
+        "field_plane",
+        "Half-space field: negative on the side opposite to normal, at distance offset from the origin. Unbounded: intersect it with a bounded field (intersection via field_from_solid or a primitive) before field_to_solid.",
+        r#"field_to_solid(field_box([10mm, 10mm, 10mm]), quality: "draft")"#,
+    ),
+    (
         "smooth_union",
         "Smooth union of two fields; k is the blend radius. Move a field with move(f, by: Vec3).",
         r#"field_to_solid(smooth_union(field_sphere(r: 5mm), move(field_sphere(r: 5mm), by: [6mm, 0mm, 0mm]), k: 3mm), quality: "draft")"#,

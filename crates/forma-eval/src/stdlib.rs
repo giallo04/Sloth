@@ -1055,6 +1055,19 @@ fn mix_colors(a: u32, b: u32, t: f64) -> u32 {
     out
 }
 
+/// Asse di cilindro e toro (M-48a): "x", "y" o "z" (default "z").
+fn field_axis(args: &[EvalArg]) -> Result<u8, String> {
+    match get_arg(args, usize::MAX, "axis") {
+        None => Ok(2),
+        Some(v) => match v.as_str() {
+            Some("x") => Ok(0),
+            Some("y") => Ok(1),
+            Some("z") => Ok(2),
+            _ => Err("E4013: `axis` must be \"x\", \"y\" or \"z\"".into()),
+        },
+    }
+}
+
 fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeId, String> {
     match get_arg(args, pos, name) {
         Some(Value::Field(id)) => Ok(*id),
@@ -1447,6 +1460,71 @@ fn call_builtin_inner(
             let id = ctx
                 .arena
                 .field_sphere(r)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "field_box" => {
+            let size_arg = get_arg(args, 0, "size").ok_or("E5313: missing `size`")?;
+            let size = if let Some(v) = size_arg.as_vec3() {
+                v
+            } else if let Some(s) = size_arg.as_f64() {
+                [s, s, s]
+            } else {
+                return Err("E4010: `size` expects `Vec3` or `Length`".into());
+            };
+            let round = get_arg(args, usize::MAX, "round")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let id = ctx
+                .arena
+                .field_prim(0, 0, [size[0], size[1], size[2], round, 0.0, 0.0, 0.0])
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "field_cylinder" => {
+            let h = req_f64(args, 0, "h")?;
+            let r = get_diam_or_radius(args, Some(1), None)?;
+            let axis = field_axis(args)?;
+            let id = ctx
+                .arena
+                .field_prim(1, axis, [r, h, 0.0, 0.0, 0.0, 0.0, 0.0])
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "field_torus" => {
+            let major = req_f64(args, 0, "major")?;
+            let minor = req_f64(args, 1, "minor")?;
+            let axis = field_axis(args)?;
+            let id = ctx
+                .arena
+                .field_prim(2, axis, [major, minor, 0.0, 0.0, 0.0, 0.0, 0.0])
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "field_capsule" => {
+            let a = get_arg(args, 0, "a")
+                .and_then(Value::as_vec3)
+                .ok_or("E4010: `a` expects `Vec3<Length>`")?;
+            let b = get_arg(args, 1, "b")
+                .and_then(Value::as_vec3)
+                .ok_or("E4010: `b` expects `Vec3<Length>`")?;
+            let r = get_diam_or_radius(args, Some(2), None)?;
+            let id = ctx
+                .arena
+                .field_prim(3, 0, [a[0], a[1], a[2], b[0], b[1], b[2], r])
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "field_plane" => {
+            let n = get_arg(args, 0, "normal")
+                .and_then(Value::as_vec3)
+                .ok_or("E4010: `normal` expects `Vec3`")?;
+            let offset = get_arg(args, usize::MAX, "offset")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let id = ctx
+                .arena
+                .field_prim(4, 0, [n[0], n[1], n[2], offset, 0.0, 0.0, 0.0])
                 .map_err(|e| format!("E5332: {e}"))?;
             Ok(Value::Field(id))
         }

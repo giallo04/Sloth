@@ -908,7 +908,7 @@ impl<'a> TypeChecker<'a> {
                 Ty::Solid(SolidRole::Body)
             }
             "torus" | "capsule" | "polyhedron" | "mesh" | "rounded_box" | "chamfer_box"
-            | "hollow" | "standoff" | "rib" => Ty::Solid(SolidRole::Body),
+            | "hollow" | "standoff" | "rib" | "split" => Ty::Solid(SolidRole::Body),
             "offset" => {
                 // overload per tipo: Solid -> Solid, Path2 -> Path2, altrimenti Shape2
                 let operand = arg_tys

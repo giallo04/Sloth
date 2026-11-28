@@ -701,13 +701,23 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "mirror",
-        "Mirror a solid across the plane with the given normal through the origin.",
+        "Mirror a solid across the plane with the given normal; the plane goes through the origin unless offset (a distance along the normal) is given. Anchors are mirrored too.",
         r#"mirror(box(10mm), [1, 0, 0])"#,
     ),
     (
         "symmetric",
-        "Union of a solid with its mirror image across the x, y or z plane.",
+        "Union of a solid with its mirror image across the x, y or z plane (through the origin, or at distance offset along that axis).",
         r#"symmetric(move(box(5mm), by: [10mm, 0mm, 0mm]), axis: "x")"#,
+    ),
+    (
+        "split",
+        "Keeps one half of a solid, cut by the plane axis = offset: the part above it (side: \"above\", default) or below it. A plane beyond the kept side returns the solid unchanged; beyond the other side is an error. Anchors are not recomputed.",
+        r#"split(box(10mm, align: "center"), 2mm)"#,
+    ),
+    (
+        "section",
+        "Cross-section of a solid at the plane axis = offset, as a Shape2. 2D coordinates: z gives (x, y), x gives (y, z), y gives (z, x).",
+        r#"extrude(section(box(10mm, align: "center"), 0mm), 2mm)"#,
     ),
     (
         "to_frame",

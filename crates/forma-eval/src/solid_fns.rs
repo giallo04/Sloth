@@ -30,6 +30,7 @@ pub(crate) fn call_solid_ext(
         "project" => eval_project(args, ctx),
         // `slice(Solid, ..)`: se il primo argomento non è un Solid cade su `core_fns::slice(List)`.
         "slice" => return eval_slice_solid(args, ctx),
+        "section" => eval_section(args, ctx),
         "rounded_box" => eval_rounded_box(args, ctx),
         "chamfer_box" => eval_chamfer_box(args, ctx),
         "center_of_mass" => eval_center_of_mass(args, ctx),
@@ -248,6 +249,34 @@ fn point_in_ring(p: Pt2, ring: &[Pt2]) -> bool {
     inside
 }
 
+/// `section(s, offset, axis:)`: sezione `Shape2` del solido col piano `axis = offset` (M-45a).
+/// Coordinate 2D: z -> (x, y); x -> (y, z); y -> (z, x).
+fn eval_section(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = get_arg(args, 0, "s")
+        .and_then(Value::as_solid)
+        .ok_or("E4010: `section` expects a `Solid`")?;
+    let offset = get_arg(args, 1, "offset")
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite())
+        .ok_or("E5313: `section` needs a finite `offset`")?;
+    let axis = get_arg(args, usize::MAX, "axis")
+        .and_then(Value::as_str)
+        .unwrap_or("z");
+    let (idx, x, z) = match axis {
+        "x" => (0usize, [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]),
+        "y" => (1, [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
+        "z" => (2, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        other => {
+            return Err(format!(
+                "E4013: `axis` must be \"x\", \"y\" or \"z\", got `{other}`"
+            ));
+        }
+    };
+    let mut origin = [0.0_f64; 3];
+    origin[idx] = offset;
+    let frame = FrameVal::from_origin_xz(origin, x, z).map_err(str::to_string)?;
+    slice_with_frame(s, frame, ctx)
+}
 fn slice_solid(s: &SolidVal, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let frame = match get_arg(args, 1, "plane") {
         Some(Value::Frame(f)) => *f,
@@ -258,6 +287,14 @@ fn slice_solid(s: &SolidVal, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Res
             FrameVal::WORLD.shift([0.0, 0.0, z])
         }
     };
+    slice_with_frame(s, frame, ctx)
+}
+
+fn slice_with_frame(
+    s: &SolidVal,
+    frame: FrameVal,
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
     let mesh = mesh_of(ctx, s.node)?;
     let loc = local_vertices(&mesh, &frame);
 

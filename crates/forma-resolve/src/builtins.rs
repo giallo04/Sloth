@@ -106,6 +106,8 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "scale",
     "mirror",
     "symmetric",
+    "split",
+    "section",
     "to_frame",
     "bbox",
     "anchor",

@@ -1006,23 +1006,50 @@ fn displace_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, 
 
 /// `hollow(method: "offset")`: parete uniforme di spessore `wall` per qualsiasi forma.
 pub(crate) fn hollow_offset(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
-    if let Some(open) = get_arg(args, 2, "open").and_then(Value::as_str)
-        && open != "none"
-    {
-        return Err(
-            "E5314: `open` is not supported with method \"offset\"; use method \"bbox\" or drop `open`"
-                .into(),
-        );
+    let open = get_arg(args, 2, "open")
+        .and_then(Value::as_str)
+        .unwrap_or("none")
+        .to_string();
+    if !matches!(open.as_str(), "none" | "top" | "bottom") {
+        return Err(format!(
+            "E4013: `open` must be none, top or bottom, got `{open}`"
+        ));
     }
     let wall = req_f64(args, 1, "wall")?;
     if !(wall.is_finite() && wall > 0.0) {
         return Err("E5332: `wall` must be finite and > 0".into());
     }
     let src = source_field(ctx, args)?;
-    let f = ctx
+    let shell = ctx
         .arena
         .field_shell(src, wall)
         .map_err(|e| format!("E5332: {e}"))?;
+    let f = if open == "none" {
+        shell
+    } else {
+        // Apertura: via la parte della parete oltre il piano `zmax - wall` (top) o
+        // `zmin + wall` (bottom); i lati si accorciano di `wall` rispetto a method "bbox".
+        let s = req_solid(args, 0, "s")?;
+        let bb = eval_bbox(ctx, s.node)?;
+        let (nz, off) = if open == "top" {
+            let zc = bb.max[2] - wall;
+            if zc <= bb.min[2] {
+                return Err("E5314: `wall` is too large to open the shell at the top".into());
+            }
+            (-1.0, -zc)
+        } else {
+            let zc = bb.min[2] + wall;
+            if zc >= bb.max[2] {
+                return Err("E5314: `wall` is too large to open the shell at the bottom".into());
+            }
+            (1.0, zc)
+        };
+        let plane = ctx
+            .arena
+            .field_prim(4, 0, [0.0, 0.0, nz, off, 0.0, 0.0, 0.0])
+            .map_err(|e| format!("E5332: {e}"))?;
+        fbool(ctx, shell, plane, 1)?
+    };
     let (quality, explicit) = grid_args(args);
     resolve_field_solid(ctx, f, quality, explicit)
 }
@@ -1164,6 +1191,22 @@ fn field_axis(args: &[EvalArg]) -> Result<u8, String> {
     }
 }
 
+/// Matrice di specchio attorno al piano `normale . p = offset` (M-45a).
+fn mirror_mat(normal: [f64; 3], offset: f64) -> Result<Mat4, &'static str> {
+    let m = mat4_mirror(normal)?;
+    if offset == 0.0 {
+        return Ok(m);
+    }
+    let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
+    let p = [
+        normal[0] / len * offset + 0.0,
+        normal[1] / len * offset + 0.0,
+        normal[2] / len * offset + 0.0,
+    ];
+    Ok(Mat4::translation(p[0], p[1], p[2])
+        .mul(&m)
+        .mul(&Mat4::translation(-p[0] + 0.0, -p[1] + 0.0, -p[2] + 0.0)))
+}
 fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeId, String> {
     match get_arg(args, pos, name) {
         Some(Value::Field(id)) => Ok(*id),
@@ -1896,6 +1939,12 @@ fn call_builtin_inner(
         }
         "mirror" => {
             if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
+                if get_arg(args, usize::MAX, "offset").is_some() {
+                    return Err(
+                        "E5310: `offset` is not supported by `mirror` on `Shape2`; move the shape instead"
+                            .into(),
+                    );
+                }
                 let normal_arg =
                     get_arg(args, 1, "normal").ok_or("missing `normal` in `mirror`")?;
                 let [nx, ny] = if let Some(v2) = normal_arg.as_vec2() {
@@ -1934,7 +1983,10 @@ fn call_builtin_inner(
             let normal = get_arg(args, 1, "normal")
                 .and_then(Value::as_vec3)
                 .ok_or("missing `normal` in `mirror`")?;
-            let mat = mat4_mirror(normal).map_err(str::to_string)?;
+            let offset = get_arg(args, usize::MAX, "offset")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let mat = mirror_mat(normal, offset).map_err(str::to_string)?;
             let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
@@ -1949,7 +2001,10 @@ fn call_builtin_inner(
                 "z" => [0.0, 0.0, 1.0],
                 other => return Err(format!("invalid symmetry axis `{other}`")),
             };
-            let mat = mat4_mirror(normal).map_err(str::to_string)?;
+            let offset = get_arg(args, usize::MAX, "offset")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let mat = mirror_mat(normal, offset).map_err(str::to_string)?;
             let refl = ctx.arena.transform(s.node, mat);
             let combined = ctx.arena.union(vec![s.node, refl]);
             Ok(Value::Solid(SolidVal {
@@ -1957,6 +2012,74 @@ fn call_builtin_inner(
                 role: s.role,
                 anchors: s.anchors.clone(),
                 print: None,
+            }))
+        }
+        "split" => {
+            let s = req_solid(args, 0, "s")?;
+            let offset = req_f64(args, 1, "offset")?;
+            if !offset.is_finite() {
+                return Err("E5332: `offset` must be finite".into());
+            }
+            let axis = match get_arg(args, usize::MAX, "axis")
+                .and_then(Value::as_str)
+                .unwrap_or("z")
+            {
+                "x" => 0usize,
+                "y" => 1,
+                "z" => 2,
+                other => {
+                    return Err(format!(
+                        "E4013: `axis` must be \"x\", \"y\" or \"z\", got `{other}`"
+                    ));
+                }
+            };
+            let above = match get_arg(args, usize::MAX, "side")
+                .and_then(Value::as_str)
+                .unwrap_or("above")
+            {
+                "above" => true,
+                "below" => false,
+                other => {
+                    return Err(format!(
+                        "E4013: `side` must be \"above\" or \"below\", got `{other}`"
+                    ));
+                }
+            };
+            let bb = eval_bbox(ctx, s.node)?;
+            let (lo, hi) = (bb.min[axis], bb.max[axis]);
+            if (above && offset <= lo) || (!above && offset >= hi) {
+                return Ok(Value::Solid(s.clone()));
+            }
+            if (above && offset >= hi) || (!above && offset <= lo) {
+                return Err(
+                    "E5332: `split` plane lies beyond the solid: nothing remains on that side"
+                        .into(),
+                );
+            }
+            let margin = 1.0_f64.max(0.1 * bb.size[0].max(bb.size[1]).max(bb.size[2]));
+            let mut lo3 = [bb.min[0] - margin, bb.min[1] - margin, bb.min[2] - margin];
+            let mut hi3 = [bb.max[0] + margin, bb.max[1] + margin, bb.max[2] + margin];
+            if above {
+                lo3[axis] = offset;
+            } else {
+                hi3[axis] = offset;
+            }
+            let size = [hi3[0] - lo3[0], hi3[1] - lo3[1], hi3[2] - lo3[2]];
+            let center = [
+                (lo3[0] + hi3[0]) * 0.5,
+                (lo3[1] + hi3[1]) * 0.5,
+                (lo3[2] + hi3[2]) * 0.5,
+            ];
+            let cuboid = ctx.arena.box3(size[0], size[1], size[2], true);
+            let cuboid = ctx
+                .arena
+                .transform(cuboid, Mat4::translation(center[0], center[1], center[2]));
+            let node = ctx.arena.intersection(vec![s.node, cuboid]);
+            Ok(Value::Solid(SolidVal {
+                node,
+                role: s.role,
+                anchors: s.anchors.clone(),
+                print: s.print.clone(),
             }))
         }
         "to_frame" => {

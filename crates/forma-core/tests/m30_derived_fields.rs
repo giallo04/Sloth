@@ -73,14 +73,6 @@ fn hollow_offset_builds_and_differs_from_bbox() {
 }
 
 #[test]
-fn hollow_offset_rejects_open() {
-    let e = errors(&src(
-        r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm, open: "top", method: "offset")"#,
-    ));
-    assert!(e.iter().any(|m| m.contains("E5314")), "{e:?}");
-}
-
-#[test]
 fn hollow_rejects_unknown_method() {
     let e = errors(&src(
         r#"hollow(box([10mm, 10mm, 10mm]), wall: 2mm, method: "shell")"#,

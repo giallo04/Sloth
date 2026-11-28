@@ -116,6 +116,31 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), above: 4mm, pos_axis: "x", r: 1mm), quality: "draft")"#,
     ),
     (
+        "mirror.offset",
+        r#"mirror(move(box(5mm, align: "center"), by: [10mm, 0mm, 0mm]), [1, 0, 0])"#,
+        r#"mirror(move(box(5mm, align: "center"), by: [10mm, 0mm, 0mm]), [1, 0, 0], offset: 5mm)"#,
+    ),
+    (
+        "symmetric.offset",
+        r#"symmetric(move(box(5mm, align: "center"), by: [10mm, 0mm, 0mm]), axis: "x")"#,
+        r#"symmetric(move(box(5mm, align: "center"), by: [10mm, 0mm, 0mm]), axis: "x", offset: 5mm)"#,
+    ),
+    (
+        "split.axis",
+        r#"split(box([10mm, 20mm, 30mm], align: "center"), 2mm)"#,
+        r#"split(box([10mm, 20mm, 30mm], align: "center"), 2mm, axis: "x")"#,
+    ),
+    (
+        "split.side",
+        r#"split(box(10mm, align: "center"), 2mm)"#,
+        r#"split(box(10mm, align: "center"), 2mm, side: "below")"#,
+    ),
+    (
+        "section.axis",
+        r#"extrude(section(box([10mm, 20mm, 30mm], align: "center"), 0mm), 1mm)"#,
+        r#"extrude(section(box([10mm, 20mm, 30mm], align: "center"), 0mm, axis: "x"), 1mm)"#,
+    ),
+    (
         "blend.quality",
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm)"#,
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm, quality: "draft")"#,

@@ -319,6 +319,9 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("f_mirror", "axis", &["x", "y", "z"]),
     ("lattice", "kind", &["gyroid", "schwarz-p", "diamond"]),
     ("lattice", "grade_axis", &["x", "y", "z"]),
+    ("split", "axis", &["x", "y", "z"]),
+    ("split", "side", &["above", "below"]),
+    ("section", "axis", &["x", "y", "z"]),
     ("loft", "interp", &["linear", "smooth"]),
     ("grid_pattern", "align", &["corner", "center"]),
 ];
@@ -955,7 +958,11 @@ pub static REGISTRY: &[Sig] = &[
         "mirror",
         "std::ops",
         Solid,
-        &[Param::req("s", Solid, 0), Param::req("normal", Vec3, 1)],
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("normal", Vec3, 1),
+            Param::named("offset", Length, "0mm"),
+        ],
     ),
     m(
         "symmetric",
@@ -964,6 +971,28 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("s", Solid, 0),
             Param::opt("axis", Str, 1, "\"x\""),
+            Param::named("offset", Length, "0mm"),
+        ],
+    ),
+    m(
+        "split",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("offset", Length, 1),
+            Param::named("axis", Str, "\"z\""),
+            Param::named("side", Str, "\"above\""),
+        ],
+    ),
+    m(
+        "section",
+        "std::core",
+        Shape2,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("offset", Length, 1),
+            Param::named("axis", Str, "\"z\""),
         ],
     ),
     m(

@@ -51,7 +51,7 @@ Regola di processo: ogni commit che modifica codice modifica anche questo file (
 | M-38 | Esportazione permissiva | P1 | DONE: `--dfam CODICE=severita` e `--lenient` (gli errori DFAM diventano warning, gli override espliciti vincono); `forma.toml [dfam]`; `--allow-open-mesh` porta `E9900` a `W9902` (una mesh vuota resta `E9900`); test `m38_lenient`, `m38_open_mesh` | M-13, M-15 |
 | M-39 | Spike colore: attributo per triangolo (id regione) che sopravvive alle booleane in Manifold e nel fallback BSP | P1 | DONE (spike): `Mesh.regions` per triangolo su BSP (M-39a) e Manifold (M-39b, `originalID` + `run_index`/`run_original_id`); test `m39_*` in `forma-kernel` e `forma-kernel-manifold` (colori corretti dopo union/difference/intersection, area per regione uguale fra i backend, `inject_failure`, STL invariato senza colore). Limiti in "Spike M-39" | M-06, M-07 |
 | M-40 | Tipo `Color` (`Ty`/`Value`/`Kind`), stdlib colore (`rgb`, `hex`, `oklch`, `mix`, `palette`), `paint`/`material` su `Solid` | P1 | WIP: M-40a fatto (`IrOp::Paint { child, rgba }`, `arena.paint`, kernel BSP e Manifold, test `m40_*`). M-40b1 fatto (`Value::Color(u32)`, `Ty::Color`, `Kind::Color`, `rgb`, `hex`, `paint`, `material` come alias di `paint`, registro, docs, `E5340`/`E5341`, fixture `tests/diag/E5340` e `E5341`, test `m40b_*` in `forma-eval/src/color_test.rs`). M-40b2 fatto (`mix` per canale in sRGB, arrotondamento half-up a 8 bit con sole operazioni IEEE; `palette`; `E5342`; fixture `tests/diag/E5342`). M-40b3 fatto (`oklch` con riduzione del croma a bisezione fissa di 24 passi, `mix(space: "oklab")`, `libm` in `forma-eval`, modulo `color_space.rs`, `E5343`, fixture `tests/diag/E5343`); docs/cookbook del colore; caso `param_effects` per `material(name:)` (il nome non ha effetto finche' M-41 non definisce l'export) | M-39, M-36 |
-| M-41 | Export a colori: 3MF (colorgroup/basematerials, multi-materiale), OBJ+MTL, PLY; STL con avviso di colore perso | P1 | TODO | M-40, M-11 |
+| M-41 | Export a colori: 3MF (colorgroup/basematerials, multi-materiale), OBJ+MTL, PLY; STL con avviso di colore perso | P1 | WIP: M-41a fatto (`forma-export`: `zip.rs` scrittore ZIP stored deterministico con CRC32 e data DOS fissa, `threemf.rs` `encode_3mf` con `basematerials` ordinata per regione, test unitari). Restano M-41b (collegamento a `forma-core`/CLI con `--export stl,3mf,obj,ply`, avviso STL con colore perso, codice da assegnare in M-21) e M-41c (OBJ+MTL, PLY, fixture) | M-40, M-11 |
 | M-42 | Colore da regioni e campi: `paint_where`, `gradient`, `paint_by_normal`, `paint_field` | P2 | TODO | M-40, M-30 |
 | M-43 | DFAM e report del colore: `max_colors`, area/volume per colore, anteprima PNG a colori | P2 | TODO | M-41, M-13, M-16 |
 | M-44 | Selettori (`edges`, `faces`), `chamfer` (oggi `UnsupportedOp`), `fillet(edges:)` selettivo, `draft` | P1 | TODO | M-33, M-36 |
@@ -236,7 +236,7 @@ Da fare: eseguire il job `manifold` su GitHub; rivedere `rust-version = "1.85"`;
 ## Verso il rilascio
 
 Ordine proposto:
-1. Operazioni: M-31 (spike M-31a, poi `refine`, `simplify`, `smooth`, `remesh`), poi M-32 (deformazioni). Se non servono al rilascio, segnarle FUORI SCOPE.
+1. Operazioni: M-31 (spike M-31a, poi `refine`, `simplify`, `smooth`, `remesh`), poi M-32 (deformazioni).
 2. M-34: diagnostici DFAM per forme organiche e soglia triangoli per il BSP.
 3. M-36/M-37/M-21/M-22: registro, guida e cookbook, catalogo diagnostici, reference e bundle `llms-*.txt`.
 4. M-16..M-19: anteprima PNG, `calibrate`, host JS, server MCP.

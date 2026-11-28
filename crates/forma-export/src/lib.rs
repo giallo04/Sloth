@@ -2,9 +2,12 @@
 
 pub mod report;
 pub mod stl;
+pub mod threemf;
+pub mod zip;
 
 pub use report::{
     BBoxReport, DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport,
     ProjectReport,
 };
 pub use stl::{encode_stl_binary, write_stl_binary};
+pub use threemf::encode_3mf;

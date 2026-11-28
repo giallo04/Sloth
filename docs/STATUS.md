@@ -35,7 +35,7 @@ Ultimo aggiornamento: 28/11/2026 (bone_bracket: indagine lattice+taglio, M-38 ch
 | M-24 | Hardening di release | P3 | TODO | tutti |
 | M-25 | Completamento runtime stdlib | P0 | DONE | M-07, M-08 |
 | M-26 | `mesh`: import STL/OBJ come `Solid` | P2 | DONE | M-08, M-07 |
-| M-27 | Dimensione fisica nei `Vec2/Vec3` | P1 | WIP: resta `Vec + Vec` con dimensioni diverse non controllato a runtime | M-05 |
+| M-27 | Dimensione fisica nei `Vec2/Vec3` | P1 | DONE: `Vec + Vec` e `Vec - Vec` controllati anche a runtime (`E4001`) | M-05 |
 | M-28 | Curve e percorsi (`path`, `spline`, `arc`, `helix`, `offset_path`) | P1 | DONE | M-27, M-25, M-36 |
 | M-29 | `sweep`, `loft`, `pipe` | P1 | WIP: fatti tutti e tre; restano i percorsi chiusi per `sweep` | M-28 |
 | M-30 | Layer Field (SDF): nodi IR `F*`, `field_from_solid`, `field_to_solid`, `blend`, `lattice`, `displace`. Si parte dallo spike M-30a | P1 | DONE: `max_cells`, nodi IR `FSphere`/`FTranslate`/`FSmoothUnion`/`FToSolid`/`FFromSolid`/`FOffset`/`FShell`/`FLattice`/`FDisplace`, `Value::Field`, `Ty::Field` e `field_to_solid` nel kernel (`field.rs`), builtin `field_sphere`, `smooth_union`, `field_to_solid(quality|cell)`, `move` su `Field`, `max_cells` propagato (`E5330`, `E5332`); `forma-spatial` fatto (BVH, distanza con segno, primo colpo, usato dal kernel); `field_from_solid`, `blend`, `lattice` (gyroide), `displace` (rumore, `seed` obbligatorio) | M-06, M-07, M-20, M-21, M-36, `forma-spatial` |

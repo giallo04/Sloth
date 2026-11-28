@@ -1316,3 +1316,29 @@ fn m36_loft_at_dimension_is_checked_by_registry() {
         assert!(codes.iter().any(|c| c.contains(code)), "{at}: {codes:?}");
     }
 }
+
+#[test]
+fn m27_runtime_vec_add_with_different_dimensions_is_e4001() {
+    let mk = |expr: &str| {
+        format!(
+            "forma 1.2;\npart T() {{\n    let l = [[1mm, 2mm], [1deg, 2deg], [3mm, 4mm]];\n    let v = {expr};\n    box([10mm, 10mm, 10mm], align: \"bottom\")\n}}\n"
+        )
+    };
+    for expr in ["l[0] + l[1]", "l[0] - l[1]"] {
+        let out = build_source("m27_rt.forma", &mk(expr), &BuildOptions::default());
+        assert!(
+            out.diagnostic_report
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "FRM-E4001"),
+            "{expr}: {:?}",
+            out.diagnostic_report.diagnostics
+        );
+    }
+    let ok = build_source(
+        "m27_rt_ok.forma",
+        &mk("l[0] + l[2]"),
+        &BuildOptions::default(),
+    );
+    assert_eq!(ok.exit_code, 0, "{:?}", ok.diagnostic_report.diagnostics);
+}

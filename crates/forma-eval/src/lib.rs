@@ -1380,6 +1380,19 @@ impl<'a> Evaluator<'a> {
         res
     }
 
+    /// Dimensione comune di due vettori: un operando adimensionale (p.es. `[0, 0]`) cede
+    /// all'altro; due dimensioni diverse e non nulle sono un errore `E4001`.
+    fn common_dim(&mut self, a: Dim, b: Dim, op: &str, span: Span) -> Result<Dim, ()> {
+        if a == Dim::NUM {
+            Ok(b)
+        } else if b == Dim::NUM || a == b {
+            Ok(a)
+        } else {
+            self.err("E4001", format!("incompatible dimensions for `{op}`"), span);
+            Err(())
+        }
+    }
+
     fn eval_binary(
         &mut self,
         op: BinaryOp,
@@ -1430,11 +1443,13 @@ impl<'a> Evaluator<'a> {
                 }
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_add(*b))),
                 (Value::Str(a), Value::Str(b)) => Ok(Value::Str(format!("{a}{b}"))),
-                (Value::Vec2(a, d), Value::Vec2(b, _)) => {
-                    Ok(Value::Vec2([a[0] + b[0], a[1] + b[1]], *d))
+                (Value::Vec2(a, da), Value::Vec2(b, db)) => {
+                    let d = self.common_dim(*da, *db, "+", span)?;
+                    Ok(Value::Vec2([a[0] + b[0], a[1] + b[1]], d))
                 }
-                (Value::Vec3(a, d), Value::Vec3(b, _)) => {
-                    Ok(Value::Vec3([a[0] + b[0], a[1] + b[1], a[2] + b[2]], *d))
+                (Value::Vec3(a, da), Value::Vec3(b, db)) => {
+                    let d = self.common_dim(*da, *db, "+", span)?;
+                    Ok(Value::Vec3([a[0] + b[0], a[1] + b[1], a[2] + b[2]], d))
                 }
                 (Value::List(a), Value::List(b)) => {
                     let mut out = Vec::with_capacity(a.len() + b.len());
@@ -1447,7 +1462,12 @@ impl<'a> Evaluator<'a> {
                         self.err("E4001", "invalid operands for `+`", span);
                         return Err(());
                     };
-                    Ok(Value::from_dim(a + b, lv.as_dim().unwrap_or(Dim::NUM)))
+                    let d = lv.as_dim().unwrap_or(Dim::NUM);
+                    if rv.as_dim().unwrap_or(Dim::NUM) != d {
+                        self.err("E4001", "incompatible dimensions for `+`", span);
+                        return Err(());
+                    }
+                    Ok(Value::from_dim(a + b, d))
                 }
             },
             BinaryOp::Sub => match (&lv, &rv) {
@@ -1464,18 +1484,25 @@ impl<'a> Evaluator<'a> {
                     Ok(Value::Shape2(self.arena.difference2(*a, vec![*b])))
                 }
                 (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_sub(*b))),
-                (Value::Vec2(a, d), Value::Vec2(b, _)) => {
-                    Ok(Value::Vec2([a[0] - b[0], a[1] - b[1]], *d))
+                (Value::Vec2(a, da), Value::Vec2(b, db)) => {
+                    let d = self.common_dim(*da, *db, "-", span)?;
+                    Ok(Value::Vec2([a[0] - b[0], a[1] - b[1]], d))
                 }
-                (Value::Vec3(a, d), Value::Vec3(b, _)) => {
-                    Ok(Value::Vec3([a[0] - b[0], a[1] - b[1], a[2] - b[2]], *d))
+                (Value::Vec3(a, da), Value::Vec3(b, db)) => {
+                    let d = self.common_dim(*da, *db, "-", span)?;
+                    Ok(Value::Vec3([a[0] - b[0], a[1] - b[1], a[2] - b[2]], d))
                 }
                 _ => {
                     let (Some(a), Some(b)) = (lv.as_f64(), rv.as_f64()) else {
                         self.err("E4001", "invalid operands for `-`", span);
                         return Err(());
                     };
-                    Ok(Value::from_dim(a - b, lv.as_dim().unwrap_or(Dim::NUM)))
+                    let d = lv.as_dim().unwrap_or(Dim::NUM);
+                    if rv.as_dim().unwrap_or(Dim::NUM) != d {
+                        self.err("E4001", "incompatible dimensions for `-`", span);
+                        return Err(());
+                    }
+                    Ok(Value::from_dim(a - b, d))
                 }
             },
             BinaryOp::Mul => match (&lv, &rv) {

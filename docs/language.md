@@ -142,7 +142,7 @@ part Demo {
 - `<`, `<=`, `>`, `>=`: solo grandezze dello stesso tipo. `&&`, `||`: `Bool`, a corto circuito (`FRM-E4010`).
 - Unari: `-` su `Int`, `Num`, quantità, `Vec2`, `Vec3`; `!` solo su `Bool` (altro → `FRM-E4010`).
 - Operandi incompatibili → `FRM-E4001`; esponente di dimensione fuori intervallo → `FRM-E4003`.
-- `Vec + Vec` con dimensioni diverse non è controllato a runtime (vale quella del primo operando); lo intercetta il type checker.
+- `Vec + Vec` e `Vec - Vec` con dimensioni diverse danno `FRM-E4001` anche a runtime (un vettore adimensionale come `[0, 0]` cede all'altro); stesso controllo per `+` e `-` fra grandezze.
 
 ## 6. Ruoli `body` e `void`
 

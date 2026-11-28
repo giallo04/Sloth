@@ -1541,6 +1541,39 @@ fn call_builtin_inner(
                 .map_err(|e| format!("E5332: {e}"))?;
             Ok(Value::Field(id))
         }
+        "field_noise" => {
+            let scale = req_f64(args, 0, "scale")?;
+            let seed = match get_arg(args, 1, "seed") {
+                Some(Value::Int(i)) => *i,
+                Some(_) => return Err("E4010: `seed` expects an integer".into()),
+                None => return Err("E5313: missing `seed`".into()),
+            };
+            let amp = get_arg(args, usize::MAX, "amp")
+                .and_then(Value::as_f64)
+                .unwrap_or(1.0);
+            let bias = get_arg(args, usize::MAX, "bias")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let id = ctx
+                .arena
+                .field_noise(0, scale, seed, amp, bias)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "field_worley" => {
+            let scale = req_f64(args, 0, "scale")?;
+            let seed = match get_arg(args, 1, "seed") {
+                Some(Value::Int(i)) => *i,
+                Some(_) => return Err("E4010: `seed` expects an integer".into()),
+                None => return Err("E5313: missing `seed`".into()),
+            };
+            let r = req_f64(args, 2, "r")?;
+            let id = ctx
+                .arena
+                .field_noise(1, scale, seed, r, 0.0)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
         "field_union" => {
             let a = req_field(args, 0, "a")?;
             let b = req_field(args, 1, "b")?;

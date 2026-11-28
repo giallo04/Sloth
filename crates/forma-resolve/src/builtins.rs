@@ -50,6 +50,8 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "field_torus",
     "field_capsule",
     "field_plane",
+    "field_noise",
+    "field_worley",
     "smooth_union",
     "field_union",
     "field_intersect",

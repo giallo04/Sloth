@@ -340,6 +340,38 @@ impl IrArena {
         }))
     }
 
+    /// Campo di rumore (M-48d). `kind` 0: valore (`a` = ampiezza > 0, `b` = bias),
+    /// 1: Worley (`a` = raggio > 0, `b` ignorato). `scale` > 0, `seed` obbligatorio.
+    pub fn field_noise(
+        &mut self,
+        kind: u8,
+        scale: f64,
+        seed: i64,
+        a: f64,
+        b: f64,
+    ) -> Result<NodeId, &'static str> {
+        if !scale.is_finite() || scale <= 0.0 {
+            return Err("noise scale must be finite and > 0");
+        }
+        if !a.is_finite() || !b.is_finite() {
+            return Err("noise parameters must be finite");
+        }
+        if a <= 0.0 {
+            return Err("noise amplitude or worley radius must be > 0");
+        }
+        if kind > 1 {
+            return Err("unknown noise kind");
+        }
+        let b = if kind == 1 { 0.0 } else { b + 0.0 };
+        Ok(self.intern(IrOp::FNoise {
+            kind,
+            scale,
+            seed,
+            a: a + 0.0,
+            b,
+        }))
+    }
+
     /// Campo traslato. Rifiuta NaN/infiniti; `-0.0` e' normalizzato a `0.0` (hash stabile).
     pub fn field_translate(
         &mut self,
@@ -375,6 +407,7 @@ impl IrArena {
             self.get(solid).op,
             IrOp::FSphere { .. }
                 | IrOp::FPrim { .. }
+                | IrOp::FNoise { .. }
                 | IrOp::FTranslate { .. }
                 | IrOp::FSmoothUnion { .. }
                 | IrOp::FFromSolid { .. }
@@ -411,6 +444,7 @@ impl IrArena {
                 self.get(id).op,
                 IrOp::FSphere { .. }
                     | IrOp::FPrim { .. }
+                    | IrOp::FNoise { .. }
                     | IrOp::FTranslate { .. }
                     | IrOp::FSmoothUnion { .. }
                     | IrOp::FFromSolid { .. }
@@ -608,6 +642,7 @@ impl IrArena {
             self.get(field).op,
             IrOp::FSphere { .. }
                 | IrOp::FPrim { .. }
+                | IrOp::FNoise { .. }
                 | IrOp::FTranslate { .. }
                 | IrOp::FSmoothUnion { .. }
                 | IrOp::FFromSolid { .. }

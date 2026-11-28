@@ -53,6 +53,14 @@ pub enum Sdf {
         k: f64,
         op: u8,
     },
+    /// Rumore (M-48d), vedi `IrOp::FNoise`.
+    Noise {
+        kind: u8,
+        scale: f64,
+        seed: u64,
+        a: f64,
+        b: f64,
+    },
     /// Primitiva (M-48a), vedi `IrOp::FPrim`.
     Prim {
         kind: u8,
@@ -89,6 +97,20 @@ impl Sdf {
                 da.min(db) - h * h * k * 0.25
             }
             Sdf::Prim { kind, axis, k } => prim_eval(*kind, *axis, k, p),
+            Sdf::Noise {
+                kind,
+                scale,
+                seed,
+                a,
+                b,
+            } => {
+                let q = [p[0] / scale, p[1] / scale, p[2] / scale];
+                if *kind == 0 {
+                    a * value_noise(*seed, q) - b
+                } else {
+                    scale * worley_f1(*seed, q) - a
+                }
+            }
             Sdf::SmoothBool { a, b, k, op } => {
                 let da = a.eval(p);
                 let db = if *op == 0 { b.eval(p) } else { -b.eval(p) };
@@ -225,8 +247,11 @@ fn prim_extent(kind: u8, axis: u8, k: &[f64; 7]) -> Result<([f64; 3], [f64; 3]),
     }
 }
 
-fn is_plane(arena: &IrArena, id: NodeId) -> bool {
-    matches!(arena.get(id).op, IrOp::FPrim { kind: 4, .. })
+fn is_unbounded(arena: &IrArena, id: NodeId) -> bool {
+    matches!(
+        arena.get(id).op,
+        IrOp::FPrim { kind: 4, .. } | IrOp::FNoise { .. }
+    )
 }
 
 /// Segmento di spigolo vivo con le normali delle due facce adiacenti (M-44).
@@ -401,6 +426,56 @@ fn gyroid_sheet(p: [f64; 3], cell: f64, thickness: f64) -> f64 {
     let (x, y, z) = (p[0] * w, p[1] * w, p[2] * w);
     let g = libm::sin(x) * libm::cos(y) + libm::sin(y) * libm::cos(z) + libm::sin(z) * libm::cos(x);
     g.abs() * cell / (std::f64::consts::TAU * GYROID_GRAD) - thickness * 0.5
+}
+
+/// Mescolatore a 64 bit (splitmix64): solo operazioni intere, uguale su ogni piattaforma.
+fn worley_mix(mut z: u64) -> u64 {
+    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Offset in [0, 1) del punto caratteristico della cella (i, j, k) lungo l'asse `ch`.
+fn worley_offset(seed: u64, i: i64, j: i64, k: i64, ch: u64) -> f64 {
+    let h = worley_mix(
+        seed ^ worley_mix(
+            i as u64
+                ^ worley_mix(
+                    j as u64 ^ worley_mix(k as u64 ^ ch.wrapping_mul(0x632B_E59B_D9B4_E019)),
+                ),
+        ),
+    );
+    (h >> 11) as f64 / 9_007_199_254_740_992.0
+}
+
+/// Distanza dal punto caratteristico piu' vicino (celle unitarie, 27 celle vicine).
+fn worley_f1(seed: u64, p: [f64; 3]) -> f64 {
+    let c = [
+        p[0].floor() as i64,
+        p[1].floor() as i64,
+        p[2].floor() as i64,
+    ];
+    let mut best = f64::MAX;
+    for dz in -1..=1i64 {
+        for dy in -1..=1i64 {
+            for dx in -1..=1i64 {
+                let (i, j, k) = (
+                    c[0].wrapping_add(dx),
+                    c[1].wrapping_add(dy),
+                    c[2].wrapping_add(dz),
+                );
+                let fx = i as f64 + worley_offset(seed, i, j, k, 0);
+                let fy = j as f64 + worley_offset(seed, i, j, k, 1);
+                let fz = k as f64 + worley_offset(seed, i, j, k, 2);
+                let d2 = (p[0] - fx).powi(2) + (p[1] - fy).powi(2) + (p[2] - fz).powi(2);
+                if d2 < best {
+                    best = d2;
+                }
+            }
+        }
+    }
+    best.sqrt()
 }
 
 /// Gradiente tipico (in coordinate scalate) della funzione TPMS sulla superficie `g = 0`,
@@ -744,6 +819,32 @@ impl Sdf {
                     k: *p,
                 })
             }
+            IrOp::FNoise {
+                kind,
+                scale,
+                seed,
+                a,
+                b,
+            } => {
+                if !(scale.is_finite()
+                    && *scale > 0.0
+                    && a.is_finite()
+                    && *a > 0.0
+                    && b.is_finite())
+                    || *kind > 1
+                {
+                    return Err(KernelError::InvalidDimensions(
+                        "noise scale and amplitude must be finite and > 0",
+                    ));
+                }
+                Ok(Sdf::Noise {
+                    kind: *kind,
+                    scale: *scale,
+                    seed: *seed as u64,
+                    a: *a,
+                    b: *b,
+                })
+            }
             IrOp::FFromSolid { solid } => {
                 let mesh = solids(*solid)?;
                 let verts: Vec<[f64; 3]> = mesh.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
@@ -762,10 +863,13 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
     match &arena.get(id).op {
         IrOp::FSphere { r } => Ok(([-*r; 3], [*r; 3])),
         IrOp::FPrim { kind, axis, p } => prim_extent(*kind, *axis, p),
+        IrOp::FNoise { .. } => Err(KernelError::InvalidDimensions(
+            "field_noise and field_worley are unbounded: intersect or subtract them with a bounded field before field_to_solid",
+        )),
         // Lo smoothing restringe la regione: bastano i bound della booleana esatta.
         IrOp::FSmoothBool { a, b, op, .. } => {
             if *op == 0 {
-                match (is_plane(arena, *a), is_plane(arena, *b)) {
+                match (is_unbounded(arena, *a), is_unbounded(arena, *b)) {
                     (true, false) => return field_extent(arena, *b),
                     (false, true) => return field_extent(arena, *a),
                     _ => {}
@@ -819,7 +923,7 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
         IrOp::FChamfer { solid, c, .. } => solid_box_grown(arena, *solid, 2.0 * *c),
         IrOp::FBool { a, b, op } => {
             if *op == 0 {
-                match (is_plane(arena, *a), is_plane(arena, *b)) {
+                match (is_unbounded(arena, *a), is_unbounded(arena, *b)) {
                     (true, false) => return field_extent(arena, *b),
                     (false, true) => return field_extent(arena, *a),
                     _ => {}
@@ -1674,5 +1778,74 @@ mod tpms_tests {
         assert!((tpms_sheet(1, p, cell, 1.0) + 0.5).abs() < 1.0e-9);
         // Diamond: origine, g = 0.
         assert!((tpms_sheet(2, [0.0; 3], cell, 1.0) + 0.5).abs() < 1.0e-9);
+    }
+}
+
+#[cfg(test)]
+mod noise_tests {
+    use super::*;
+
+    fn range(f: &Sdf) -> (f64, f64) {
+        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+        let mut x = -10.0;
+        while x < 10.0 {
+            let mut y = -10.0;
+            while y < 10.0 {
+                let mut z = -10.0;
+                while z < 10.0 {
+                    let v = f.eval([x, y, z]);
+                    lo = lo.min(v);
+                    hi = hi.max(v);
+                    z += 1.3;
+                }
+                y += 1.3;
+            }
+            x += 1.3;
+        }
+        (lo, hi)
+    }
+
+    #[test]
+    fn noise_and_worley_change_sign() {
+        let n = Sdf::Noise {
+            kind: 0,
+            scale: 3.0,
+            seed: 1,
+            a: 1.0,
+            b: 0.0,
+        };
+        let (lo, hi) = range(&n);
+        assert!(lo < 0.0 && hi > 0.0, "value noise: {lo} .. {hi}");
+        let w = Sdf::Noise {
+            kind: 1,
+            scale: 4.0,
+            seed: 1,
+            a: 1.0,
+            b: 0.0,
+        };
+        let (lo, hi) = range(&w);
+        assert!(lo < 0.0 && hi > 0.0, "worley: {lo} .. {hi}");
+        assert!(lo >= -1.0 - 1.0e-9, "worley min {lo}");
+    }
+
+    #[test]
+    fn noise_depends_on_seed_and_is_deterministic() {
+        let a = Sdf::Noise {
+            kind: 1,
+            scale: 4.0,
+            seed: 1,
+            a: 1.0,
+            b: 0.0,
+        };
+        let b = Sdf::Noise {
+            kind: 1,
+            scale: 4.0,
+            seed: 2,
+            a: 1.0,
+            b: 0.0,
+        };
+        let p = [1.7, -2.3, 0.4];
+        assert_eq!(a.eval(p).to_bits(), a.eval(p).to_bits());
+        assert_ne!(a.eval(p).to_bits(), b.eval(p).to_bits());
     }
 }

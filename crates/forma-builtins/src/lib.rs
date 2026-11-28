@@ -1352,6 +1352,27 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "field_noise",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("scale", Length, 0),
+            Param::req("seed", Int, 1),
+            Param::named("amp", Length, "1mm"),
+            Param::named("bias", Length, "0mm"),
+        ],
+    ),
+    m(
+        "field_worley",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("scale", Length, 0),
+            Param::req("seed", Int, 1),
+            Param::req("r", Length, 2),
+        ],
+    ),
+    m(
         "field_union",
         "std::ops",
         Kind::Field,

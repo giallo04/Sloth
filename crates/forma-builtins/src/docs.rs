@@ -474,6 +474,16 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm])), quality: "draft")"#,
     ),
     (
+        "field_noise",
+        "Unbounded value-noise field: amp * noise(p / scale) - bias, seed is required. The surface sits where noise = bias / amp, so amp only matters with a non-zero bias. Intersect or subtract it with a bounded field before field_to_solid.",
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.2mm)), quality: "draft")"#,
+    ),
+    (
+        "field_worley",
+        "Unbounded cellular field: spheres of radius r around one random point per cell of size scale (seed is required, nearest point searched in the 27 neighbouring cells). Subtract it from a bounded field for a porous body.",
+        r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_worley(4mm, seed: 1, r: 1.2mm)), quality: "draft")"#,
+    ),
+    (
         "field_union",
         "Exact union of two fields (minimum). For a rounded join use smooth_union.",
         r#"field_to_solid(field_union(field_sphere(r: 5mm), move(field_sphere(r: 5mm), by: [6mm, 0mm, 0mm])), quality: "draft")"#,

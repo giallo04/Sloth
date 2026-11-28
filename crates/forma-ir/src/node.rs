@@ -141,6 +141,15 @@ pub enum IrOp {
         k: f64,
         op: u8,
     },
+    /// Campo di rumore (M-48d), illimitato. `kind` 0: valore, `a * noise(p / scale) - b`;
+    /// 1: Worley, `scale * F1(p / scale) - a` (`b` = 0). `seed` obbligatorio.
+    FNoise {
+        kind: u8,
+        scale: f64,
+        seed: i64,
+        a: f64,
+        b: f64,
+    },
     /// Primitiva di campo (M-48a). `kind`: 0 box, 1 cilindro, 2 toro, 3 capsula, 4 piano.
     /// `axis` 0..2 (x, y, z) per cilindro e toro; i parametri non usati sono a 0.
     FPrim {
@@ -298,7 +307,7 @@ impl IrOp {
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
             | IrOp::Paint { child, .. } => f(*child),
-            IrOp::FSphere { .. } | IrOp::FPrim { .. } => {}
+            IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. } => f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
                 f(*a);
@@ -354,7 +363,7 @@ impl IrOp {
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
             | IrOp::Paint { child, .. } => *child = f(*child),
-            IrOp::FSphere { .. } | IrOp::FPrim { .. } => {}
+            IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. } => *child = f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
                 *a = f(*a);
@@ -526,6 +535,22 @@ impl IrOp {
                 h.update_hash(&child_hash(*b));
                 h.update_f64(*k);
                 h.update_u32(u32::from(*op));
+                h.finalize()
+            }
+            IrOp::FNoise {
+                kind,
+                scale,
+                seed,
+                a,
+                b,
+            } => {
+                let mut h = IrHasher::new("FNoise");
+                h.update_u32(u32::from(*kind));
+                h.update_f64(*scale);
+                h.update_u32((*seed as u64 & 0xFFFF_FFFF) as u32);
+                h.update_u32(((*seed as u64) >> 32) as u32);
+                h.update_f64(*a);
+                h.update_f64(*b);
                 h.finalize()
             }
             IrOp::FPrim { kind, axis, p } => {

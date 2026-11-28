@@ -46,6 +46,26 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm], offset: 2mm)), quality: "draft")"#,
     ),
     (
+        "field_noise.amp",
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.3mm)), quality: "draft")"#,
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, amp: 2mm, bias: 0.3mm)), quality: "draft")"#,
+    ),
+    (
+        "field_noise.bias",
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1)), quality: "draft")"#,
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.3mm)), quality: "draft")"#,
+    ),
+    (
+        "field_noise.seed",
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1)), quality: "draft")"#,
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 2)), quality: "draft")"#,
+    ),
+    (
+        "field_worley.r",
+        r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_worley(4mm, seed: 1, r: 1mm)), quality: "draft")"#,
+        r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_worley(4mm, seed: 1, r: 1.5mm)), quality: "draft")"#,
+    ),
+    (
         "blend.quality",
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm)"#,
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm, quality: "draft")"#,

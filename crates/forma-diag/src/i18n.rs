@@ -132,6 +132,13 @@ pub mod catalog {
         pub it_help: &'static str,
     }
 
+    impl Entry {
+        /// Severita' del codice, derivata dalla stessa funzione di `Diagnostic::new`.
+        pub fn severity(&self) -> crate::Severity {
+            crate::Severity::for_code(self.code)
+        }
+    }
+
     const fn e(code: &'static str, en_help: &'static str, it_help: &'static str) -> Entry {
         Entry {
             code,
@@ -581,6 +588,31 @@ mod catalog_tests {
             stale.is_empty(),
             "da togliere da NOT_YET_REGISTERED: {stale:?}"
         );
+    }
+
+    #[test]
+    fn catalog_severity_matches_code_letter() {
+        use crate::{Diagnostic, Severity, SourceFile};
+        let f = SourceFile::new("a.forma", "x");
+        for e in catalog::ENTRIES {
+            let bare = e.code.trim_start_matches("FRM-");
+            let expected = match bare.as_bytes()[0] {
+                b'E' => Severity::Error,
+                b'W' | b'P' => Severity::Warning,
+                b'I' => Severity::Info,
+                other => panic!("{}: lettera `{}` non valida", e.code, other as char),
+            };
+            assert_eq!(e.severity(), expected, "{}", e.code);
+            let d = Diagnostic::new(bare, "m", f.span(0, 1));
+            assert_eq!(
+                d.severity,
+                e.severity(),
+                "{}: Diagnostic::new diverge",
+                e.code
+            );
+        }
+        assert_eq!(Severity::for_code("FRM-P0002"), Severity::Warning);
+        assert_eq!(Severity::for_code("I9901"), Severity::Info);
     }
 
     #[test]

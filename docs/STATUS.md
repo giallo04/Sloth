@@ -29,7 +29,7 @@ Ultimo aggiornamento: 28/11/2026. Gate verde: fmt, clippy, test, check/build deg
 | M-18 | Host JS e distribuzione | P2 | TODO | M-15 |
 | M-19 | Server MCP | P2 | TODO | M-15, M-16 |
 | M-20 | Limiti, isolamento, `--jobs` | P1 | DONE | M-15 |
-| M-21 | Catalogo diagnostici | P2 | WIP: registro codici completo, `help` en/it. Restano severita' nel catalogo, fixture in `tests/diag` (solo E1001-E1008), completezza che scansioni anche `i18n.rs` | M-05, M-08 |
+| M-21 | Catalogo diagnostici | P2 | WIP: registro codici completo, `help` en/it. Severita' nel catalogo fatta (`Severity::for_code`, `Entry::severity`, test `catalog_severity_matches_code_letter`). Restano fixture in `tests/diag` (solo E1001-E1008), completezza che scansioni anche `i18n.rs` | M-05, M-08 |
 | M-22 | Reference dei builtin generata dal registro | P2 | WIP: `forma docs [--topic] [--format md/json]` e `forma builtins --json` fatti. Mancano indice per scopo (tag), bundle, reference in CI | M-21, M-36 |
 | M-23 | Valutazione LLM (compile rate, pass@1, con/senza docs) | P3 | TODO | M-19, M-20, M-22, M-35, M-37 |
 | M-24 | Hardening di release | P3 | TODO | tutti |

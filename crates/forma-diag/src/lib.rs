@@ -22,6 +22,18 @@ pub enum Severity {
 }
 
 impl Severity {
+    /// Severita' dedotta dalla lettera del codice (`E`/`W`/`I`; `P` = warning DFAM).
+    /// Accetta il codice con o senza il prefisso `FRM-`. Fonte unica per `Diagnostic::new`
+    /// e per il catalogo.
+    pub fn for_code(code: &str) -> Severity {
+        let bare = code.strip_prefix("FRM-").unwrap_or(code);
+        match bare.as_bytes().first() {
+            Some(b'E') => Severity::Error,
+            Some(b'I') => Severity::Info,
+            _ => Severity::Warning,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Severity::Error => "error",
@@ -100,11 +112,7 @@ impl Diagnostic {
     /// `code` senza prefisso (`"E1001"`): il prefisso `FRM-` è aggiunto qui.
     /// La severità è dedotta dalla lettera (`E`/`W`/`I`; `P` = warning DFAM).
     pub fn new(code: &str, message: impl Into<String>, span: Span) -> Self {
-        let severity = match code.as_bytes().first() {
-            Some(b'E') => Severity::Error,
-            Some(b'I') => Severity::Info,
-            _ => Severity::Warning,
-        };
+        let severity = Severity::for_code(code);
         Diagnostic {
             code: format!("FRM-{code}"),
             severity,

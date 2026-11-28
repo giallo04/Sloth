@@ -599,7 +599,7 @@ mod tests {
     }
 
     #[test]
-    fn pipe_rejects_closed_path_and_missing_diameter() {
+    fn pipe_accepts_closed_path_and_rejects_missing_diameter() {
         let mut ar = IrArena::new();
         let sq = vec![p2(0.0, 0.0), p2(10.0, 0.0), p2(10.0, 10.0), p2(0.0, 10.0)];
         let closed = call(
@@ -609,7 +609,7 @@ mod tests {
         )
         .unwrap();
         let r = call(&mut ar, "pipe", vec![a(closed), nm("d", mm(1.0))]);
-        assert!(r.unwrap_err().starts_with("E5310"));
+        assert!(matches!(r.unwrap(), Value::Solid(_)));
         let open = call(
             &mut ar,
             "path",

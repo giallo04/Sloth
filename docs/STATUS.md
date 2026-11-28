@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (M-33: `thicken` (outer|inner) e `offset` smistato per tipo (Solid = grow/shrink, Path2 = offset_path); avviso W9903 sugli scarti di `field_to_solid`; scarto delle componenti sotto cell^3 in `field_to_solid`, bone_bracket a corpo unico; bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 28/11/2026 (M-29: sweep e pipe su percorsi chiusi (toro, olonomia distribuita); M-33: `thicken` (outer|inner) e `offset` smistato per tipo (Solid = grow/shrink, Path2 = offset_path); avviso W9903 sugli scarti di `field_to_solid`; scarto delle componenti sotto cell^3 in `field_to_solid`, bone_bracket a corpo unico; bone_bracket: indagine lattice+taglio, M-38 chiuso, profilo dev per il gate; M-30, M-33: lattice, displace, grow/shrink, hollow offset). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 ## Moduli
 
@@ -37,7 +37,7 @@ Ultimo aggiornamento: 28/11/2026 (M-33: `thicken` (outer|inner) e `offset` smist
 | M-26 | `mesh`: import STL/OBJ come `Solid` | P2 | DONE | M-08, M-07 |
 | M-27 | Dimensione fisica nei `Vec2/Vec3` | P1 | DONE: `Vec + Vec` e `Vec - Vec` controllati anche a runtime (`E4001`) | M-05 |
 | M-28 | Curve e percorsi (`path`, `spline`, `arc`, `helix`, `offset_path`) | P1 | DONE | M-27, M-25, M-36 |
-| M-29 | `sweep`, `loft`, `pipe` | P1 | WIP: fatti tutti e tre; restano i percorsi chiusi per `sweep` | M-28 |
+| M-29 | `sweep`, `loft`, `pipe` | P1 | DONE: fatti tutti e tre; `sweep`/`pipe` accettano percorsi chiusi (toro senza tappi; `twist` multiplo di 360deg, `scale` 1, altrimenti `E5310`; olonomia del frame distribuita sulla lunghezza d'arco; test `m29_closed_sweep`) | M-28 |
 | M-30 | Layer Field (SDF): nodi IR `F*`, `field_from_solid`, `field_to_solid`, `blend`, `lattice`, `displace`. Si parte dallo spike M-30a | P1 | DONE: `max_cells`, nodi IR `FSphere`/`FTranslate`/`FSmoothUnion`/`FToSolid`/`FFromSolid`/`FOffset`/`FShell`/`FLattice`/`FDisplace`, `Value::Field`, `Ty::Field` e `field_to_solid` nel kernel (`field.rs`), builtin `field_sphere`, `smooth_union`, `field_to_solid(quality|cell)`, `move` su `Field`, `max_cells` propagato (`E5330`, `E5332`); `forma-spatial` fatto (BVH, distanza con segno, primo colpo, usato dal kernel); `field_from_solid`, `blend`, `lattice` (gyroide), `displace` (rumore, `seed` obbligatorio) | M-06, M-07, M-20, M-21, M-36, `forma-spatial` |
 | M-31 | `refine`/`subdivide`, `smooth`, `simplify`, `remesh` (spike M-31a) | P2 | TODO | M-26, M-07 |
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` | P2 | TODO | M-30, M-31 |
@@ -150,6 +150,7 @@ Criteri di superamento:
 
 Passato: integrazione (nodi `IrOp::F*`, `Value::Field`, `Ty::Field`, `field_to_solid`, `max_cells` in `LimitsConfig`) e poi M-30, M-32, M-33, M-35.
 ## Debito aperto
+- Sweep chiuso: nessun controllo di auto-intersezione globale (solo curvatura locale); la correzione dell'olonomia e' lineare sulla lunghezza d'arco, quindi la sezione puo' ruotare in modo non uniforme su percorsi molto non planari.
 - Overload `offset` con `join` su un solido: `bind_any` riporta l'errore della prima firma (`E5311` su `quality`) invece di `join`; da far scegliere la firma in base al tipo del primo argomento.
 - `offset` su `Path`: l'argomento con nome `shape:` non e' accettato (il ramo `Path2` legge `path`); da unificare in `eval_offset_path`. La firma `Path` dell'overload nel registro usa `Any` (da stringere se esiste un `Kind` per i percorsi).
 - Gate (28/11, debug): 158 s con profilo `dev` ottimizzato (prima 479 s). Restano lenti `m30_derived_fields` (60 s) e `param_effects` (31 s); in release 40 s e 24 s. Se il gate torna a pesare: `lattice`/`displace` e `param_effects` in `#[ignore]` e job `ci-full` in release con `--include-ignored`.

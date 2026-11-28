@@ -262,8 +262,8 @@ part Spiral {
 
 ### Sweep e pipe (M-29)
 
-- `sweep(profile, path, twist:, scale:)`: porta un profilo `Shape2` lungo un percorso aperto (`Path2` o `Path3`). Il profilo sta nel piano normale alla tangente iniziale: la sua x va sulla proiezione dell'asse X (dell'asse Y se il percorso parte quasi lungo X); un percorso rettilineo lungo +Z equivale a `extrude`. Il frame ruota il minimo indispensabile (nessuna torsione spuria). `twist` (angolo) e `scale` (`Num` o `Vec2`, > 0) valgono alla fine del percorso e crescono linearmente con la lunghezza.
-- `pipe(path, d:, segments:)` oppure `pipe(path, r:)`: `sweep` di un cerchio (`d` o `r`, mai insieme).
+- `sweep(profile, path, twist:, scale:)`: porta un profilo `Shape2` lungo un percorso (`Path2` o `Path3`), aperto o chiuso. Il profilo sta nel piano normale alla tangente iniziale: la sua x va sulla proiezione dell'asse X (dell'asse Y se il percorso parte quasi lungo X); un percorso rettilineo lungo +Z equivale a `extrude`. Il frame ruota il minimo indispensabile (nessuna torsione spuria). `twist` (angolo) e `scale` (`Num` o `Vec2`, > 0) valgono alla fine del percorso e crescono linearmente con la lunghezza.
+- `pipe(path, d:, segments:)` oppure `pipe(path, r:)`: `sweep` di un cerchio (`d` o `r`, mai insieme); accetta anche percorsi chiusi.
 - `loft(sections, h:, at:, interp:, samples:, steps:)`: raccorda sezioni `Shape2` (anche spostate nel piano XY) lungo +Z. Le quote si danno con `h` (altezza totale, sezioni equidistanti) **oppure** con `at` (una quota per sezione, strettamente crescenti), mai insieme. Le sezioni possono avere un numero di vertici diverso: il builtin le ricampiona (i vertici originali restano) e allinea i punti di partenza. Con i buchi, ogni sezione deve avere lo stesso numero di buchi (abbinati per area decrescente); piu' contorni esterni non sono ammessi. `interp`: `"linear"` (default) o `"smooth"` (Catmull-Rom fra le sezioni, `steps` strati per tratto, da 1 a 64, default 8); `samples` = punti per contorno (da 3 a 4096, non meno dei vertici delle sezioni; default automatico). Due sezioni uguali equivalgono a `extrude`.
 
 ```forma
@@ -273,7 +273,8 @@ part Vase {
     loft([circle(d: 40mm), circle(d: 24mm), circle(d: 32mm)], h: 60mm, interp: "smooth")
 }
 ```
-- Errori: percorso chiuso o curva troppo stretta per la dimensione del profilo (il risultato si auto-intersecherebbe) -> `FRM-E5310`; un argomento che non e' un percorso -> `FRM-E4010`.
+- Percorso chiuso (`path(..., closed: true)`, `spline(..., closed: true)`): il risultato e' un anello senza tappi (toro); il punto finale non va duplicato. `twist` deve essere un multiplo di 360deg e `scale` deve valere 1, altrimenti `FRM-E5310`. Il frame e' corretto in modo che l'ultima sezione combaci con la prima.
+- Errori: curva troppo stretta per la dimensione del profilo (il risultato si auto-intersecherebbe) -> `FRM-E5310`; un argomento che non e' un percorso -> `FRM-E4010`.
 
 ```forma
 forma 1.2;

@@ -545,12 +545,12 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "sweep",
-        "Sweep a 2D profile along an open path, optionally twisting and scaling.",
+        "Sweep a 2D profile along a path, optionally twisting and scaling. A closed path gives a ring without end caps: twist must then be a multiple of 360deg and scale 1.",
         r#"sweep(circle(d: 6mm), spline([[0mm, 0mm, 0mm], [10mm, 0mm, 10mm], [20mm, 0mm, 10mm], [30mm, 0mm, 0mm]], segments: 16))"#,
     ),
     (
         "pipe",
-        "Sweep a circle along a path (d or r).",
+        "Sweep a circle along an open or closed path (d or r).",
         r#"pipe(helix(8mm, 6mm, 3), d: 2mm)"#,
     ),
     (

@@ -17,7 +17,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf]
+    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
@@ -179,6 +179,8 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut out_dir = PathBuf::from("out");
     let mut export_3mf = false;
+    let mut export_obj = false;
+    let mut export_ply = false;
     let mut set_overrides = HashMap::new();
     let mut limit_overrides: Vec<(String, String)> = Vec::new();
     let mut jobs: Option<usize> = None;
@@ -309,8 +311,12 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                     match item.trim() {
                         "stl" => {}
                         "3mf" => export_3mf = true,
+                        "obj" => export_obj = true,
+                        "ply" => export_ply = true,
                         other => {
-                            eprintln!("unknown export format `{other}` (expected stl or 3mf)");
+                            eprintln!(
+                                "unknown export format `{other}` (expected stl, 3mf, obj or ply)"
+                            );
                             return ExitCode::from(2);
                         }
                     }
@@ -393,6 +399,8 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let file_name = path.display().to_string();
     let opts = BuildOptions {
         export_3mf,
+        export_obj,
+        export_ply,
         set_overrides,
         only,
         deny_warnings,

@@ -18,7 +18,7 @@ use forma_eval::{
 };
 use forma_export::{
     DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport, ProjectReport,
-    encode_3mf, encode_stl_binary,
+    encode_3mf, encode_obj, encode_ply, encode_stl_binary,
 };
 use forma_kernel::{Mesh, Vec3};
 use forma_resolve::resolve;
@@ -44,6 +44,10 @@ pub struct BuildOptions {
     pub allow_open_mesh: bool,
     /// Scrive anche `<parte>.3mf` (con il colore per triangolo, M-41).
     pub export_3mf: bool,
+    /// Scrive anche <parte>.obj e, se c'e' colore, <parte>.mtl (M-41c).
+    pub export_obj: bool,
+    /// Scrive anche <parte>.ply (colore per faccia, M-41c).
+    pub export_ply: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -542,7 +546,28 @@ fn build_single_target(
                     file_name: format!("{}.3mf", art.ir.name),
                     bytes: encode_3mf(&mesh, &art.ir.name),
                 });
-            } else if has_color {
+            }
+            if opts.export_obj {
+                let mtl_name = format!("{}.mtl", art.ir.name);
+                let files = encode_obj(&mesh, &art.ir.name, &mtl_name);
+                extra.push(BuiltFile {
+                    file_name: format!("{}.obj", art.ir.name),
+                    bytes: files.obj,
+                });
+                if let Some(mtl) = files.mtl {
+                    extra.push(BuiltFile {
+                        file_name: mtl_name,
+                        bytes: mtl,
+                    });
+                }
+            }
+            if opts.export_ply {
+                extra.push(BuiltFile {
+                    file_name: format!("{}.ply", art.ir.name),
+                    bytes: encode_ply(&mesh, &art.ir.name),
+                });
+            }
+            if has_color && !(opts.export_3mf || opts.export_obj || opts.export_ply) {
                 local_diags.push(Diagnostic::new(
                     "W5344",
                     format!(

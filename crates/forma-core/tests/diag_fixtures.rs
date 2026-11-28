@@ -1,12 +1,25 @@
 //! Fixture `tests/diag/<code>/bad.forma` per i codici oltre `E1xxx` (quelli `E1` li esegue
-//! il test del lexer). Rigenera gli `expected.json` con `UPDATE_EXPECT=1`.
+//! il test del lexer). `opts.txt` opzionale: righe `chiave=valore` dei limiti (`--limit`).
+//! Rigenera gli `expected.json` con `UPDATE_EXPECT=1`.
 
 use forma_core::{BuildOptions, build_source, check_source};
 use forma_diag::Report;
+use std::path::Path;
+
+fn options(dir: &Path) -> BuildOptions {
+    let mut o = BuildOptions::default();
+    if let Ok(s) = std::fs::read_to_string(dir.join("opts.txt")) {
+        for l in s.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let (k, v) = l.split_once('=').expect("opts.txt: chiave=valore");
+            o.limits.set(k, v).expect("limite valido");
+        }
+    }
+    o
+}
 
 #[test]
 fn diag_fixtures_beyond_lexer() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/diag");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/diag");
     let mut dirs: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -20,7 +33,8 @@ fn diag_fixtures_beyond_lexer() {
         }
         let text = std::fs::read_to_string(dir.join("bad.forma")).unwrap();
         let full = format!("FRM-{code}");
-        let out = build_source("bad.forma", &text, &BuildOptions::default());
+        let opts = options(&dir);
+        let out = build_source("bad.forma", &text, &opts);
         let d = out.diagnostic_report.diagnostics.clone();
         assert!(
             d.iter().any(|x| x.code == full),
@@ -28,7 +42,11 @@ fn diag_fixtures_beyond_lexer() {
         );
         assert!(
             d.iter().all(|x| !x.help.is_empty()),
-            "{code}: help vuoto (NFR-08)"
+            "{code}: help vuoto (NFR-08): {:?}",
+            d.iter()
+                .filter(|x| x.help.is_empty())
+                .map(|x| &x.code)
+                .collect::<Vec<_>>()
         );
         let json = serde_json::to_string_pretty(&Report::new(d.clone())).unwrap() + "\n";
         let exp = dir.join("expected.json");
@@ -44,7 +62,7 @@ fn diag_fixtures_beyond_lexer() {
             let fixed = check_source("bad.forma", &text, true, false)
                 .fixed_source
                 .expect("fixed_source");
-            let after = build_source("bad.forma", &fixed, &BuildOptions::default());
+            let after = build_source("bad.forma", &fixed, &opts);
             assert!(
                 after
                     .diagnostic_report
@@ -56,5 +74,5 @@ fn diag_fixtures_beyond_lexer() {
         }
         n += 1;
     }
-    assert!(n >= 6, "fixture eseguite: {n}");
+    assert!(n >= 13, "fixture eseguite: {n}");
 }

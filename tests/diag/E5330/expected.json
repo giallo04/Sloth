@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5330",
+      "severity": "error",
+      "message": "field grid needs about 8365427 cells, the limit is 1000 (`max_cells`)",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 55,
+          "offset": 76
+        }
+      },
+      "labels": [],
+      "help": "field grid too large: use `quality: \"draft\"` or a larger `cell`, or raise the limit with `--limit max_cells=N` (`[limits]` in forma.toml)",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

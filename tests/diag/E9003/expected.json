@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E9003",
+      "severity": "error",
+      "message": "artifact `A` exceeds triangle limit (5040 > 10)",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "triangle limit exceeded on the plate: place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml)",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

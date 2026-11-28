@@ -1,0 +1,49 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E3001",
+      "severity": "error",
+      "message": "undefined name `foo`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 15,
+          "offset": 36
+        },
+        "end": {
+          "line": 3,
+          "col": 18,
+          "offset": 39
+        }
+      },
+      "labels": [],
+      "help": "did you mean `box`?",
+      "fixes": [
+        {
+          "description": "replace with `box`",
+          "applicability": "machine",
+          "edits": [
+            {
+              "file": "bad.forma",
+              "start": {
+                "offset": 36
+              },
+              "end": {
+                "offset": 39
+              },
+              "replacement": "box"
+            }
+          ]
+        }
+      ],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E3003",
+      "severity": "error",
+      "message": "duplicate symbol `A`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 6,
+          "offset": 44
+        },
+        "end": {
+          "line": 3,
+          "col": 7,
+          "offset": 45
+        }
+      },
+      "labels": [],
+      "help": "duplicate top-level name: rename one of the two items",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

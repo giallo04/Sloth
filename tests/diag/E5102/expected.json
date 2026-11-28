@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5102",
+      "severity": "error",
+      "message": "division by zero",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 13,
+          "offset": 34
+        },
+        "end": {
+          "line": 3,
+          "col": 20,
+          "offset": 41
+        }
+      },
+      "labels": [],
+      "help": "division or remainder by zero",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

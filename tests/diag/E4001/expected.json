@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E4001",
+      "severity": "error",
+      "message": "incompatible operands for `+`: `Length` and `Angle`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 13,
+          "offset": 34
+        },
+        "end": {
+          "line": 3,
+          "col": 23,
+          "offset": 44
+        }
+      },
+      "labels": [],
+      "help": "incompatible operand types or dimensions (e.g. Length + Angle, 5mm == 5): add the unit or convert",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

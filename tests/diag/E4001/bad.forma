@@ -1,0 +1,5 @@
+forma 1.2;
+part A() {
+    let x = 5mm + 3deg;
+    box(size: 5mm)
+}

@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E9001",
+      "severity": "error",
+      "message": "maximum evaluation steps (`max_steps`) exceeded",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 15,
+          "offset": 36
+        },
+        "end": {
+          "line": 3,
+          "col": 18,
+          "offset": 39
+        }
+      },
+      "labels": [],
+      "help": "evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in forma.toml)",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

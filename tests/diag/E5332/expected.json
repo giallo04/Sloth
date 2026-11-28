@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5332",
+      "severity": "error",
+      "message": "field sphere radius must be finite and > 0",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 20,
+          "offset": 41
+        },
+        "end": {
+          "line": 3,
+          "col": 41,
+          "offset": 62
+        }
+      },
+      "labels": [],
+      "help": "invalid field parameter: radii, `k`, `cell`, `by`, `wall`, `period` and `thickness` must be finite and greater than 0 (`amp` may be 0); `move` takes a `Vec3` of lengths",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

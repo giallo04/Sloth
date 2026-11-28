@@ -1,0 +1,4 @@
+forma 1.2;
+part A() {
+    field_to_solid(field_sphere(d: 20mm), cell: 0.1mm)
+}

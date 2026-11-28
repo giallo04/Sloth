@@ -19,7 +19,7 @@ fn errors(o: &BuildOutput) -> Vec<String> {
 fn ok(body: &str) -> BuildOutput {
     let o = build(body);
     assert!(errors(&o).is_empty(), "{:?}", errors(&o));
-    assert_eq!(o.exit_code, 0);
+    assert_eq!(o.exit_code, 0, "{:#?}", o.diagnostic_report.diagnostics);
     o
 }
 
@@ -56,7 +56,7 @@ fn m44_dir_selects_fewer_edges() {
     let all = field_to_solid(edges(plain, r: 1mm), quality: "draft");
     let vert = field_to_solid(edges(plain, dir: "z", r: 1mm), quality: "draft");
     assert volume(vert) < volume(all), "dir: z keeps 4 of 12 edges";
-    vert"#);
+    plain"#);
 }
 
 #[test]

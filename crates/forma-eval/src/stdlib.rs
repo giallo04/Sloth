@@ -873,7 +873,7 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
     resolve_field_solid(ctx, f, quality, explicit)
 }
 
-fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<''_>) -> Result<Value, String> {
+fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let period = req_f64(args, 1, "period")?;
     let thickness = req_f64(args, 2, "thickness")?;
     if !(period.is_finite() && period > 0.0 && thickness.is_finite() && thickness > 0.0) {

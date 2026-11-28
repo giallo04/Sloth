@@ -124,6 +124,12 @@ pub enum IrOp {
         child: NodeId,
         distance: f64,
     },
+    /// Colore RGBA (`0xRRGGBBAA`, alpha > 0) applicato a un solido: geometricamente un'identita'.
+    /// Il valore e' anche l'id di regione dei triangoli (0 = nessun colore). M-40.
+    Paint {
+        child: NodeId,
+        rgba: u32,
+    },
     /// Campo SDF: sfera di raggio `r` in mm centrata nell'origine.
     FSphere {
         r: f64,
@@ -250,7 +256,9 @@ impl IrOp {
                 f(*base);
                 subtract.iter().for_each(|&x| f(x));
             }
-            IrOp::Transform { child, .. } | IrOp::Chamfer { child, .. } => f(*child),
+            IrOp::Transform { child, .. }
+            | IrOp::Chamfer { child, .. }
+            | IrOp::Paint { child, .. } => f(*child),
             IrOp::FSphere { .. } => {}
             IrOp::FTranslate { child, .. } => f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -295,7 +303,9 @@ impl IrOp {
                 *base = f(*base);
                 subtract.iter_mut().for_each(|x| *x = f(*x));
             }
-            IrOp::Transform { child, .. } | IrOp::Chamfer { child, .. } => *child = f(*child),
+            IrOp::Transform { child, .. }
+            | IrOp::Chamfer { child, .. }
+            | IrOp::Paint { child, .. } => *child = f(*child),
             IrOp::FSphere { .. } => {}
             IrOp::FTranslate { child, .. } => *child = f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -436,6 +446,13 @@ impl IrOp {
                 let mut h = IrHasher::new("Transform");
                 h.update_hash(&child_hash(*child));
                 h.update_f64_slice(&matrix.0);
+                h.finalize()
+            }
+
+            IrOp::Paint { child, rgba } => {
+                let mut h = IrHasher::new("Paint");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(*rgba);
                 h.finalize()
             }
 

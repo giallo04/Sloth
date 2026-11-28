@@ -358,6 +358,12 @@ impl FallbackMeshKernel {
                 smooth,
                 steps,
             } => loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?,
+            IrOp::Paint { child, rgba } => {
+                let inner = self.eval_node(arena, *child)?;
+                let mut m = (*inner).clone();
+                m.set_all_regions(*rgba);
+                m
+            }
             IrOp::FToSolid { .. } => {
                 let (m, dropped) = field::realize_field_solid_counted_with(
                     arena,
@@ -807,6 +813,48 @@ mod tests {
         assert!(m.area_of_region(2) > 100.0);
         assert!((m.area_of_region(1) + m.area_of_region(2) - m.area_mm2()).abs() < 1e-6);
         assert!(m.check_manifold().is_closed_manifold);
+    }
+    #[test]
+    fn m40_paint_node_colors_without_changing_geometry() {
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        let red = 0xFF00_00FFu32;
+        let pa = arena.paint(a, red).unwrap();
+        let mut k = FallbackMeshKernel::new();
+        let plain = canonical(&k.evaluate(&arena, a).unwrap());
+        let col = canonical(&k.evaluate(&arena, pa).unwrap());
+        assert_eq!(plain.vertices, col.vertices);
+        assert_eq!(plain.triangles, col.triangles);
+        assert!(plain.regions.is_empty());
+        assert!((col.area_of_region(red) - col.area_mm2()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn m40_two_colors_on_a_shared_child_survive_union() {
+        let (red, blue) = (0xFF00_00FFu32, 0x0000_FFFFu32);
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        let t = arena.transform(a, Mat4::translation(6.0, 0.0, 0.0));
+        let pa = arena.paint(a, red).unwrap();
+        let pb = arena.paint(t, blue).unwrap();
+        let u = arena.union(vec![pa, pb]);
+        let mut k = FallbackMeshKernel::new();
+        let m = canonical(&k.evaluate(&arena, u).unwrap());
+        assert!(m.area_of_region(red) > 100.0);
+        assert!(m.area_of_region(blue) > 100.0);
+        assert!((m.area_of_region(red) + m.area_of_region(blue) - m.area_mm2()).abs() < 1e-6);
+        assert!(m.check_manifold().is_closed_manifold);
+    }
+
+    #[test]
+    fn m40_paint_bounds_equal_child_bounds() {
+        let mut arena = IrArena::new();
+        let a = arena.box3(3.0, 4.0, 5.0, false);
+        let pa = arena.paint(a, 0x1020_30FF).unwrap();
+        assert_eq!(
+            analytic_bounds(&arena, pa).unwrap(),
+            analytic_bounds(&arena, a).unwrap()
+        );
     }
     #[test]
     #[ignore = "stampa le metriche per tarare le soglie: cargo test boolean_work_report -- --ignored --nocapture"]

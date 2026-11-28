@@ -440,6 +440,33 @@ impl IrArena {
         Ok(self.intern(IrOp::FToSolid { field, cell }))
     }
 
+    /// Colore `0xRRGGBBAA` su un solido (M-40). Alpha 0 e' rifiutato (0 = nessun colore);
+    /// `paint(paint(x, c1), c2)` diventa `paint(x, c2)`: l'ultimo colore vince.
+    pub fn paint(&mut self, child: NodeId, rgba: u32) -> Result<NodeId, &'static str> {
+        if rgba & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        let child = match self.get(child).op {
+            IrOp::Paint { child: inner, .. } => inner,
+            _ => child,
+        };
+        if self.is_field_node(child)
+            || matches!(
+                self.get(child).op,
+                IrOp::Shape2(_)
+                    | IrOp::Union2(_)
+                    | IrOp::Intersection2(_)
+                    | IrOp::Difference2 { .. }
+                    | IrOp::Offset2 { .. }
+                    | IrOp::Transform2 { .. }
+                    | IrOp::Path { .. }
+            )
+        {
+            return Err("paint expects a solid");
+        }
+        Ok(self.intern(IrOp::Paint { child, rgba }))
+    }
+
     pub fn union(&mut self, children: Vec<NodeId>) -> NodeId {
         self.intern(IrOp::Union(children))
     }
@@ -637,6 +664,71 @@ mod field_ir_tests {
     }
 }
 
+#[cfg(test)]
+mod paint_ir_tests {
+    use super::*;
+
+    const RED: u32 = 0xFF00_00FF;
+    const BLUE: u32 = 0x0000_FFFF;
+
+    #[test]
+    fn paint_has_its_own_hash_depending_on_color() {
+        let mut a = IrArena::new();
+        let b = a.box3(1.0, 2.0, 3.0, true);
+        let r = a.paint(b, RED).unwrap();
+        let u = a.paint(b, BLUE).unwrap();
+        assert!(a.get(r).hash != a.get(b).hash);
+        assert!(a.get(r).hash != a.get(u).hash);
+        assert!(a.paint(b, RED).unwrap() == r);
+    }
+
+    #[test]
+    fn same_paint_same_hash_across_arenas() {
+        let mut a = IrArena::new();
+        let mut c = IrArena::new();
+        let x = a.box3(1.0, 2.0, 3.0, true);
+        let y = c.box3(1.0, 2.0, 3.0, true);
+        let px = a.paint(x, RED).unwrap();
+        let py = c.paint(y, RED).unwrap();
+        assert!(a.get(px).hash == c.get(py).hash);
+    }
+
+    #[test]
+    fn last_paint_wins_and_children_are_visited() {
+        let mut a = IrArena::new();
+        let b = a.box3(1.0, 1.0, 1.0, true);
+        let r = a.paint(b, RED).unwrap();
+        let rb = a.paint(r, BLUE).unwrap();
+        assert!(rb == a.paint(b, BLUE).unwrap());
+        let mut v = Vec::new();
+        a.get(rb).op.for_each_child(|c| v.push(c));
+        assert!(v == vec![b]);
+    }
+
+    #[test]
+    fn rejects_transparent_and_non_solids() {
+        let mut a = IrArena::new();
+        let b = a.box3(1.0, 1.0, 1.0, true);
+        assert!(a.paint(b, 0xFFFF_FF00).is_err());
+        let f = a.field_sphere(1.0).unwrap();
+        assert!(a.paint(f, RED).is_err());
+        let reg = forma_geom2::Region::polygon(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]], &[]).unwrap();
+        let s = a.shape2(reg);
+        assert!(a.paint(s, RED).is_err());
+    }
+
+    #[test]
+    fn compact_artifact_keeps_paint_hashes() {
+        let mut a = IrArena::new();
+        let b = a.box3(1.0, 1.0, 1.0, true);
+        let r = a.paint(b, RED).unwrap();
+        let lean = IrArtifact::from_arena_compact("p", &a, r);
+        for n in &lean.nodes {
+            let h = n.op.compute_hash(|c| lean.nodes[c.0 as usize].hash);
+            assert_eq!(h, n.hash);
+        }
+    }
+}
 #[cfg(test)]
 mod field_solid_ir_tests {
     use super::*;

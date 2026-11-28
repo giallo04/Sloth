@@ -492,6 +492,11 @@ impl ManifoldKernel {
                     )?
                 }
             }
+            IrOp::Paint { child, rgba } => {
+                // Sempre `as_original`: due colori sullo stesso figlio non devono condividere l'id.
+                let s = self.eval(arena, *child)?;
+                self.paint_slot(s, *rgba, false)?
+            }
             IrOp::FToSolid { .. } => {
                 let (mesh, dropped) = forma_kernel::field::realize_field_solid_counted(
                     arena,
@@ -850,6 +855,76 @@ mod tests {
             .expect("il fallback deve coprire l'errore");
         assert!(k.stats().fallback_ops > 0);
         assert!(m.area_of_region(1) > 1.0 && m.area_of_region(2) > 1.0);
+    }
+    #[test]
+    fn m40_paint_nodes_match_fallback_on_boolean_ops() {
+        let (red, blue) = (0xFF00_00FFu32, 0x0000_FFFFu32);
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        let b0 = arena.box3(8.0, 8.0, 8.0, true);
+        let b = arena.transform(b0, Mat4::translation(5.0, 0.0, 0.0));
+        let pa = arena.paint(a, red).unwrap();
+        let pb = arena.paint(b, blue).unwrap();
+        let roots = [
+            arena.union(vec![pa, pb]),
+            arena.difference(pa, vec![pb]),
+            arena.intersection(vec![pa, pb]),
+        ];
+        for root in roots {
+            let mut k = ManifoldKernel::new().expect("wasm");
+            let m = k.evaluate(&arena, root).expect("manifold");
+            let mut f = FallbackMeshKernel::new();
+            let fm = f.evaluate(&arena, root).expect("fallback");
+            assert_eq!(k.stats().fallback_ops, 0, "deve restare su Manifold");
+            for c in [red, blue] {
+                let (am, af) = (m.area_of_region(c), fm.area_of_region(c));
+                assert!(am > 1.0, "colore {c:08x} assente in Manifold: {am}");
+                assert!(
+                    (am - af).abs() < 1e-3,
+                    "{c:08x}: manifold {am} vs fallback {af}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn m40_two_colors_on_a_shared_child_do_not_mix_in_manifold() {
+        let (red, blue) = (0xFF00_00FFu32, 0x0000_FFFFu32);
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        // shift anche in Y e Z: niente facce complanari (la regione di un overlap complanare e' ambigua)
+        let t = arena.transform(a, Mat4::translation(6.0, 2.0, 2.0));
+        let pa = arena.paint(a, red).unwrap();
+        let pb = arena.paint(t, blue).unwrap();
+        let u = arena.union(vec![pa, pb]);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        let m = k.evaluate(&arena, u).expect("manifold");
+        let mut f = FallbackMeshKernel::new();
+        let fm = f.evaluate(&arena, u).expect("fallback");
+        for c in [red, blue] {
+            assert!(m.area_of_region(c) > 100.0, "{c:08x}");
+            assert!((m.area_of_region(c) - fm.area_of_region(c)).abs() < 1e-3);
+        }
+        assert!((m.area_of_region(red) + m.area_of_region(blue) - m.area_mm2()).abs() < 1e-6);
+    }
+
+    #[test]
+    fn m40_paint_survives_per_operation_fallback() {
+        let (red, blue) = (0xFF00_00FFu32, 0x0000_FFFFu32);
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        let b0 = arena.box3(8.0, 8.0, 8.0, true);
+        let b = arena.transform(b0, Mat4::translation(5.0, 0.0, 0.0));
+        let pa = arena.paint(a, red).unwrap();
+        let pb = arena.paint(b, blue).unwrap();
+        let u = arena.union(vec![pa, pb]);
+        let mut k = ManifoldKernel::new().expect("wasm");
+        k.inject_failure = true;
+        let m = k
+            .evaluate(&arena, u)
+            .expect("il fallback deve coprire l'errore");
+        assert!(k.stats().fallback_ops > 0);
+        assert!(m.area_of_region(red) > 1.0 && m.area_of_region(blue) > 1.0);
     }
     #[test]
     fn polyhedron_tetrahedron_imports_without_fallback() {

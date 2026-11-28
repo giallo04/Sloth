@@ -401,6 +401,7 @@ impl IrArena {
                 | IrOp::FEdges { .. }
                 | IrOp::FChamfer { .. }
                 | IrOp::FBool { .. }
+                | IrOp::FSmoothBool { .. }
         )
     }
 
@@ -557,6 +558,27 @@ impl IrArena {
             return Err("field boolean expects fields");
         }
         Ok(self.intern(IrOp::FBool { a, b, op }))
+    }
+
+    /// Booleana liscia fra campi (M-48b). `op` 0 intersezione, 1 differenza (a \ b).
+    /// Rifiuta `k` non finito o non positivo e operandi che non sono campi.
+    pub fn field_smooth_bool(
+        &mut self,
+        a: NodeId,
+        b: NodeId,
+        k: f64,
+        op: u8,
+    ) -> Result<NodeId, &'static str> {
+        if !k.is_finite() || k <= 0.0 {
+            return Err("smooth boolean radius must be finite and > 0");
+        }
+        if op > 1 {
+            return Err("unknown smooth boolean");
+        }
+        if !self.is_field_node(a) || !self.is_field_node(b) {
+            return Err("smooth boolean expects fields");
+        }
+        Ok(self.intern(IrOp::FSmoothBool { a, b, k, op }))
     }
 
     /// Solido da un campo. Rifiuta `cell` non finita o non positiva e figli che non sono campi.

@@ -1528,6 +1528,41 @@ fn call_builtin_inner(
                 .map_err(|e| format!("E5332: {e}"))?;
             Ok(Value::Field(id))
         }
+        "field_union" => {
+            let a = req_field(args, 0, "a")?;
+            let b = req_field(args, 1, "b")?;
+            Ok(Value::Field(fbool(ctx, a, b, 2)?))
+        }
+        "field_intersect" => {
+            let a = req_field(args, 0, "a")?;
+            let b = req_field(args, 1, "b")?;
+            Ok(Value::Field(fbool(ctx, a, b, 0)?))
+        }
+        "field_subtract" => {
+            let a = req_field(args, 0, "a")?;
+            let b = req_field(args, 1, "b")?;
+            Ok(Value::Field(fbool(ctx, a, b, 1)?))
+        }
+        "smooth_intersection" => {
+            let a = req_field(args, 0, "a")?;
+            let b = req_field(args, 1, "b")?;
+            let k = req_f64(args, 2, "k")?;
+            let id = ctx
+                .arena
+                .field_smooth_bool(a, b, k, 0)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
+        "smooth_difference" => {
+            let a = req_field(args, 0, "a")?;
+            let b = req_field(args, 1, "b")?;
+            let k = req_f64(args, 2, "k")?;
+            let id = ctx
+                .arena
+                .field_smooth_bool(a, b, k, 1)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(id))
+        }
         "smooth_union" => {
             let a = req_field(args, 0, "a")?;
             let b = req_field(args, 1, "b")?;

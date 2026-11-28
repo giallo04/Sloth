@@ -470,8 +470,33 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "field_plane",
-        "Half-space field: negative on the side opposite to normal, at distance offset from the origin. Unbounded: intersect it with a bounded field (intersection via field_from_solid or a primitive) before field_to_solid.",
-        r#"field_to_solid(field_box([10mm, 10mm, 10mm]), quality: "draft")"#,
+        "Half-space field: negative on the side opposite to normal, at distance offset from the origin. Unbounded: combine it with a bounded field through field_intersect (or field_subtract) before field_to_solid. Only the direction of normal matters.",
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm])), quality: "draft")"#,
+    ),
+    (
+        "field_union",
+        "Exact union of two fields (minimum). For a rounded join use smooth_union.",
+        r#"field_to_solid(field_union(field_sphere(r: 5mm), move(field_sphere(r: 5mm), by: [6mm, 0mm, 0mm])), quality: "draft")"#,
+    ),
+    (
+        "field_intersect",
+        "Exact intersection of two fields (maximum). One operand may be an unbounded field_plane.",
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_sphere(r: 6mm)), quality: "draft")"#,
+    ),
+    (
+        "field_subtract",
+        "Exact difference a minus b of two fields.",
+        r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_sphere(r: 4mm)), quality: "draft")"#,
+    ),
+    (
+        "smooth_intersection",
+        "Smooth intersection of two fields; k is the blend radius. The result is never larger than field_intersect.",
+        r#"field_to_solid(smooth_intersection(field_box([10mm, 10mm, 10mm]), field_sphere(r: 6mm), k: 3mm), quality: "draft")"#,
+    ),
+    (
+        "smooth_difference",
+        "Smooth difference a minus b of two fields; k is the blend radius. The result is never larger than field_subtract.",
+        r#"field_to_solid(smooth_difference(field_box([10mm, 10mm, 10mm]), field_sphere(r: 4mm), k: 2mm), quality: "draft")"#,
     ),
     (
         "smooth_union",

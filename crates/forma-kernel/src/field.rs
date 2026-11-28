@@ -45,6 +45,13 @@ pub enum Sdf {
         scale: f64,
         seed: u64,
     },
+    /// Booleana liscia (M-48b): `op` 0 intersezione, 1 differenza.
+    SmoothBool {
+        a: Box<Sdf>,
+        b: Box<Sdf>,
+        k: f64,
+        op: u8,
+    },
     /// Primitiva (M-48a), vedi `IrOp::FPrim`.
     Prim {
         kind: u8,
@@ -81,6 +88,12 @@ impl Sdf {
                 da.min(db) - h * h * k * 0.25
             }
             Sdf::Prim { kind, axis, k } => prim_eval(*kind, *axis, k, p),
+            Sdf::SmoothBool { a, b, k, op } => {
+                let da = a.eval(p);
+                let db = if *op == 0 { b.eval(p) } else { -b.eval(p) };
+                let h = (k - (da - db).abs()).max(0.0) / k;
+                da.max(db) + h * h * k * 0.25
+            }
             Sdf::Mesh(bvh) => bvh.signed_distance(p),
             Sdf::Offset { child, delta } => child.eval(p) - delta,
             Sdf::Shell { child, thickness } => {
@@ -668,6 +681,19 @@ impl Sdf {
                     c: *c,
                 })
             }
+            IrOp::FSmoothBool { a, b, k, op } => {
+                if !(k.is_finite() && *k > 0.0) || *op > 1 {
+                    return Err(KernelError::InvalidDimensions(
+                        "smooth boolean radius must be finite and > 0",
+                    ));
+                }
+                Ok(Sdf::SmoothBool {
+                    a: Box::new(Sdf::from_ir(arena, *a, solids)?),
+                    b: Box::new(Sdf::from_ir(arena, *b, solids)?),
+                    k: *k,
+                    op: *op,
+                })
+            }
             IrOp::FBool { a, b, op } => Ok(Sdf::Bool {
                 a: Box::new(Sdf::from_ir(arena, *a, solids)?),
                 b: Box::new(Sdf::from_ir(arena, *b, solids)?),
@@ -703,6 +729,27 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
     match &arena.get(id).op {
         IrOp::FSphere { r } => Ok(([-*r; 3], [*r; 3])),
         IrOp::FPrim { kind, axis, p } => prim_extent(*kind, *axis, p),
+        // Lo smoothing restringe la regione: bastano i bound della booleana esatta.
+        IrOp::FSmoothBool { a, b, op, .. } => {
+            if *op == 0 {
+                match (is_plane(arena, *a), is_plane(arena, *b)) {
+                    (true, false) => return field_extent(arena, *b),
+                    (false, true) => return field_extent(arena, *a),
+                    _ => {}
+                }
+                let (la, ha) = field_extent(arena, *a)?;
+                let (lb, hb) = field_extent(arena, *b)?;
+                let lo: [f64; 3] = std::array::from_fn(|i| la[i].max(lb[i]));
+                let hi: [f64; 3] = std::array::from_fn(|i| ha[i].min(hb[i]));
+                if (0..3).any(|i| lo[i] > hi[i]) {
+                    Ok((la, ha))
+                } else {
+                    Ok((lo, hi))
+                }
+            } else {
+                field_extent(arena, *a)
+            }
+        }
         IrOp::FTranslate { child, offset } => {
             let (lo, hi) = field_extent(arena, *child)?;
             Ok((

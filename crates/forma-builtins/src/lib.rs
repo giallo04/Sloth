@@ -1352,6 +1352,53 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "field_union",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("a", Kind::Field, 0),
+            Param::req("b", Kind::Field, 1),
+        ],
+    ),
+    m(
+        "field_intersect",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("a", Kind::Field, 0),
+            Param::req("b", Kind::Field, 1),
+        ],
+    ),
+    m(
+        "field_subtract",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("a", Kind::Field, 0),
+            Param::req("b", Kind::Field, 1),
+        ],
+    ),
+    m(
+        "smooth_intersection",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("a", Kind::Field, 0),
+            Param::req("b", Kind::Field, 1),
+            Param::req("k", Length, 2),
+        ],
+    ),
+    m(
+        "smooth_difference",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("a", Kind::Field, 0),
+            Param::req("b", Kind::Field, 1),
+            Param::req("k", Length, 2),
+        ],
+    ),
+    m(
         "smooth_union",
         "std::ops",
         Kind::Field,

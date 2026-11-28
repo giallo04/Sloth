@@ -134,6 +134,13 @@ pub enum IrOp {
     FSphere {
         r: f64,
     },
+    /// Booleana liscia fra campi (M-48b): `op` 0 intersezione, 1 differenza (a \ b); `k` in mm.
+    FSmoothBool {
+        a: NodeId,
+        b: NodeId,
+        k: f64,
+        op: u8,
+    },
     /// Primitiva di campo (M-48a). `kind`: 0 box, 1 cilindro, 2 toro, 3 capsula, 4 piano.
     /// `axis` 0..2 (x, y, z) per cilindro e toro; i parametri non usati sono a 0.
     FPrim {
@@ -302,6 +309,10 @@ impl IrOp {
             IrOp::FLattice { child, .. } => f(*child),
             IrOp::FDisplace { child, .. } => f(*child),
             IrOp::FEdges { solid, .. } | IrOp::FChamfer { solid, .. } => f(*solid),
+            IrOp::FSmoothBool { a, b, .. } => {
+                f(*a);
+                f(*b);
+            }
             IrOp::FBool { a, b, .. } => {
                 f(*a);
                 f(*b);
@@ -354,6 +365,10 @@ impl IrOp {
             IrOp::FLattice { child, .. } => *child = f(*child),
             IrOp::FDisplace { child, .. } => *child = f(*child),
             IrOp::FEdges { solid, .. } | IrOp::FChamfer { solid, .. } => *solid = f(*solid),
+            IrOp::FSmoothBool { a, b, .. } => {
+                *a = f(*a);
+                *b = f(*b);
+            }
             IrOp::FBool { a, b, .. } => {
                 *a = f(*a);
                 *b = f(*b);
@@ -503,6 +518,14 @@ impl IrOp {
                 h.finalize()
             }
 
+            IrOp::FSmoothBool { a, b, k, op } => {
+                let mut h = IrHasher::new("FSmoothBool");
+                h.update_hash(&child_hash(*a));
+                h.update_hash(&child_hash(*b));
+                h.update_f64(*k);
+                h.update_u32(u32::from(*op));
+                h.finalize()
+            }
             IrOp::FPrim { kind, axis, p } => {
                 let mut h = IrHasher::new("FPrim");
                 h.update_u32(u32::from(*kind));

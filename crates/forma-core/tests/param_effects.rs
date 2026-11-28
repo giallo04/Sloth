@@ -41,6 +41,11 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_capsule([0mm, 0mm, 0mm], [10mm, 0mm, 0mm], d: 6mm), quality: "draft")"#,
     ),
     (
+        "field_plane.offset",
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm])), quality: "draft")"#,
+        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm], offset: 2mm)), quality: "draft")"#,
+    ),
+    (
         "blend.quality",
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm)"#,
         r#"blend(box([10mm, 6mm, 4mm], align: "center"), move(box([10mm, 6mm, 4mm], align: "center"), by: [8mm, 0mm, 0mm]), r: 3mm, quality: "draft")"#,

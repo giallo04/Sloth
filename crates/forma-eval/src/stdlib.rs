@@ -626,6 +626,60 @@ fn offset_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>, sign: f64) -> Resul
     resolve_field_solid(ctx, f, quality, explicit)
 }
 
+/// Un passo di offset con ricalcolo della distanza (mesh intermedia).
+fn offset_step(
+    ctx: &mut EvalContext<'_>,
+    solid: &Value,
+    delta: f64,
+    quality: Option<&Value>,
+    explicit: Option<&Value>,
+) -> Result<Value, String> {
+    let Value::Solid(s) = solid else {
+        return Err("E4010: `s` expects a `Solid`".into());
+    };
+    let src = ctx
+        .arena
+        .field_from_solid(s.node)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let f = ctx
+        .arena
+        .field_offset(src, delta)
+        .map_err(|e| format!("E5332: {e}"))?;
+    resolve_field_solid(ctx, f, quality, explicit)
+}
+
+/// `fillet`: apertura (convex) o chiusura (concave) morfologica; ogni passo rimesha.
+fn fillet_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let r = req_f64(args, 1, "r")?;
+    if !(r.is_finite() && r > 0.0) {
+        return Err("E5332: `r` must be finite and > 0".into());
+    }
+    let kind = get_arg(args, usize::MAX, "kind")
+        .and_then(Value::as_str)
+        .unwrap_or("convex")
+        .to_string();
+    let steps: Vec<f64> = match kind.as_str() {
+        "convex" => vec![-r, r],
+        "concave" => vec![r, -r],
+        "both" => vec![r, -r, -r, r],
+        other => {
+            return Err(format!(
+                "E4013: unknown `kind` `{other}` (expected convex, concave or both)"
+            ));
+        }
+    };
+    let (quality, explicit) = grid_args(args);
+    let mut cur = match get_arg(args, 0, "s") {
+        Some(v @ Value::Solid(_)) => v.clone(),
+        Some(_) => return Err("E4010: `s` expects a `Solid`".into()),
+        None => return Err("E5313: missing `s`".into()),
+    };
+    for d in steps {
+        cur = offset_step(ctx, &cur, d, quality, explicit)?;
+    }
+    Ok(cur)
+}
+
 fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let period = req_f64(args, 1, "period")?;
     let thickness = req_f64(args, 2, "thickness")?;
@@ -1022,6 +1076,7 @@ fn call_builtin_inner(
         }
         "grow" => offset_solid(args, ctx, 1.0),
         "shrink" => offset_solid(args, ctx, -1.0),
+        "fillet" => fillet_solid(args, ctx),
         "lattice" => lattice_solid(args, ctx),
         "displace" => displace_solid(args, ctx),
         "blend" => {

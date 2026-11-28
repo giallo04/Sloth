@@ -51,6 +51,21 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"shrink(sphere(d: 10mm), by: 1mm, cell: 0.5mm)"#,
     ),
     (
+        "fillet.kind",
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, quality: "draft")"#,
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "concave", quality: "draft")"#,
+    ),
+    (
+        "fillet.quality",
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm)"#,
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, quality: "draft")"#,
+    ),
+    (
+        "fillet.cell",
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm)"#,
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, cell: 0.5mm)"#,
+    ),
+    (
         "lattice.quality",
         r#"lattice(box(10mm), period: 5mm, thickness: 1mm)"#,
         r#"lattice(box(10mm), period: 5mm, thickness: 1mm, quality: "draft")"#,

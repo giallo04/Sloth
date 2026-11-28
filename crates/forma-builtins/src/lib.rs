@@ -298,6 +298,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("trim", "keep", &["above", "below"]),
     ("hollow", "open", &["none", "top", "bottom"]),
     ("hollow", "method", &["bbox", "offset"]),
+    ("fillet", "kind", &["convex", "concave", "both"]),
     (
         "screw_hole",
         "head",
@@ -1247,6 +1248,18 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("s", Solid, 0),
             Param::req("by", Length, 1),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "fillet",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("r", Length, 1),
+            Param::named("kind", Str, "\"convex\""),
             Param::named("quality", Str, "\"normal\""),
             Param::named("cell", Length, "(from quality)"),
         ],

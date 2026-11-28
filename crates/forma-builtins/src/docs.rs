@@ -433,6 +433,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"shrink(sphere(d: 10mm), by: 1mm, quality: "draft")"#,
     ),
     (
+        "fillet",
+        "Round every edge of a solid with radius r (global, grid-limited, two or four field passes): kind convex (default) rounds outer edges, concave fills inner ones, both does both; details thinner than 2r vanish in convex. quality or cell, never both.",
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "convex", quality: "draft")"#,
+    ),
+    (
         "lattice",
         "Fill a solid with a gyroid lattice: period is the cell size, thickness the approximate wall; quality or cell set the grid (use a grid finer than thickness).",
         r#"lattice(box(20mm), period: 8mm, thickness: 1.5mm, quality: "normal")"#,

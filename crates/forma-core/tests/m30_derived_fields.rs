@@ -87,3 +87,28 @@ fn hollow_rejects_unknown_method() {
     ));
     assert!(!e.is_empty());
 }
+
+#[test]
+fn fillet_rounds_corners_and_is_reproducible() {
+    let src_box = r#"box([10mm, 10mm, 10mm])"#;
+    let convex = r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "convex", quality: "draft")"#;
+    let concave = r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "concave", quality: "draft")"#;
+    let both = r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "both", quality: "draft")"#;
+    let c = stl(convex);
+    assert_ne!(c, stl(src_box));
+    assert_ne!(c, stl(concave));
+    assert_ne!(c, stl(both));
+    assert_eq!(c, stl(convex));
+}
+
+#[test]
+fn fillet_rejects_bad_kind_and_radius() {
+    let bad_kind = errors(&src(
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "round", quality: "draft")"#,
+    ));
+    assert!(bad_kind.iter().any(|e| e.contains("E4013")), "{bad_kind:?}");
+    let bad_r = errors(&src(
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 0mm, quality: "draft")"#,
+    ));
+    assert!(bad_r.iter().any(|e| e.contains("E5332")), "{bad_r:?}");
+}

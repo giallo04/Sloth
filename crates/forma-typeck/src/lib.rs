@@ -988,7 +988,7 @@ impl<'a> TypeChecker<'a> {
                 Ty::Solid(SolidRole::Body)
             }
             "field_sphere" | "smooth_union" | "field_from_solid" => Ty::Field,
-            "field_to_solid" | "blend" | "grow" | "shrink" | "lattice" | "displace" => {
+            "field_to_solid" | "blend" | "grow" | "shrink" | "fillet" | "lattice" | "displace" => {
                 Ty::Solid(SolidRole::Body)
             }
             "arc" | "offset_path" => Ty::Path2,

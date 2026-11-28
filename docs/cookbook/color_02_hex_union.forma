@@ -1,0 +1,6 @@
+forma 1.2;
+part Pair() {
+    let a = paint(box([10mm, 10mm, 10mm]), color: hex("#FF0000"));
+    let b = paint(box([10mm, 10mm, 10mm]).move([12mm, 0mm, 0mm]), color: hex("#0000FF"));
+    a + b
+}

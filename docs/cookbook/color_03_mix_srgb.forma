@@ -1,0 +1,4 @@
+forma 1.2;
+part Purple() {
+    paint(box(size: 10mm), color: mix(rgb(255, 0, 0), rgb(0, 0, 255), 0.5))
+}

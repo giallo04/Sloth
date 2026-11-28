@@ -1235,6 +1235,17 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "oklch",
+        "std::ops",
+        Kind::Color,
+        &[
+            Param::req("l", Num, 0),
+            Param::req("c", Num, 1),
+            Param::req("h", Angle, 2),
+            Param::opt("a", Int, 3, "255"),
+        ],
+    ),
+    m(
         "mix",
         "std::ops",
         Kind::Color,
@@ -1242,6 +1253,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("a", Kind::Color, 0),
             Param::req("b", Kind::Color, 1),
             Param::req("t", Num, 2),
+            Param::named("space", Str, "\"srgb\""),
         ],
     ),
     m(

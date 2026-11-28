@@ -1,0 +1,4 @@
+forma 1.2;
+part A() {
+    paint(box(size: 10mm), color: oklch(2, 0, 0deg))
+}

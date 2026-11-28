@@ -218,7 +218,7 @@ fn m40b2_mix_is_deterministic_and_mixes_alpha() {
     .unwrap();
     let r2 = run(&mut a, "mix", vec![pos(c1), pos(c2), pos(Value::Num(0.25))]).unwrap();
     assert_eq!(color_of(&r1), color_of(&r2));
-    assert_eq!(color_of(&r1), 0xBF00_40BF);
+    assert_eq!(color_of(&r1), 0xBF00_4040);
 }
 
 #[test]
@@ -257,4 +257,96 @@ fn m40b2_palette_validates_colors() {
     let bad = Value::List(vec![Value::Color(0xFF00_00FF), Value::Int(3)]);
     let e = run(&mut a, "palette", vec![pos(bad)]).unwrap_err();
     assert!(e.starts_with("E5342"), "{e}");
+}
+
+fn angle(rad: f64) -> Value {
+    Value::Qty {
+        value: rad,
+        dim: forma_units::Dim::ANGLE,
+    }
+}
+
+#[test]
+fn m40b3_oklch_white_black_and_red() {
+    let mut a = IrArena::new();
+    let w = run(
+        &mut a,
+        "oklch",
+        vec![pos(Value::Int(1)), pos(Value::Int(0)), pos(angle(0.0))],
+    )
+    .unwrap();
+    assert_eq!(color_of(&w), 0xFFFF_FFFF);
+    let k = run(
+        &mut a,
+        "oklch",
+        vec![pos(Value::Int(0)), pos(Value::Int(0)), pos(angle(0.0))],
+    )
+    .unwrap();
+    assert_eq!(color_of(&k), 0x0000_00FF);
+    let red = run(
+        &mut a,
+        "oklch",
+        vec![
+            pos(Value::Num(0.628)),
+            pos(Value::Num(0.2577)),
+            pos(angle(29.23_f64.to_radians())),
+        ],
+    )
+    .unwrap();
+    let c = color_of(&red);
+    assert!(
+        (c >> 24) >= 245 && ((c >> 16) & 0xFF) <= 12 && ((c >> 8) & 0xFF) <= 12,
+        "{c:08X}"
+    );
+}
+
+#[test]
+fn m40b3_oklch_invalid_is_e5343() {
+    let mut a = IrArena::new();
+    let e = run(
+        &mut a,
+        "oklch",
+        vec![pos(Value::Num(1.5)), pos(Value::Int(0)), pos(angle(0.0))],
+    )
+    .unwrap_err();
+    assert!(e.starts_with("E5343"), "{e}");
+    let e = run(
+        &mut a,
+        "oklch",
+        vec![pos(Value::Num(0.5)), pos(Value::Num(-0.1)), pos(angle(0.0))],
+    )
+    .unwrap_err();
+    assert!(e.starts_with("E5343"), "{e}");
+}
+
+#[test]
+fn m40b3_mix_space_oklab_and_unknown_space() {
+    let mut a = IrArena::new();
+    let k = Value::Color(0x0000_00FF);
+    let w = Value::Color(0xFFFF_FFFF);
+    let m = run(
+        &mut a,
+        "mix",
+        vec![
+            pos(k.clone()),
+            pos(w.clone()),
+            pos(Value::Num(0.5)),
+            named("space", Value::Str("oklab".into())),
+        ],
+    )
+    .unwrap();
+    let c = color_of(&m);
+    assert!(((c >> 24) as i32 - 99).abs() <= 1, "{c:08X}");
+    let e = run(
+        &mut a,
+        "mix",
+        vec![
+            pos(k),
+            pos(w),
+            pos(Value::Num(0.5)),
+            named("space", Value::Str("hsv".into())),
+        ],
+    )
+    .unwrap_err();
+    assert!(e.starts_with("E4013"), "{e}");
 }

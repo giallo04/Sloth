@@ -479,6 +479,11 @@ pub mod catalog {
             "argomento di `mix` o `palette` non valido: `t` deve essere in 0..=1 e una palette vuole una lista non vuota di colori",
         ),
         e(
+            "FRM-E5343",
+            "invalid `oklch` argument: `l` must be in 0..=1 and `c` must be finite and >= 0",
+            "argomento di `oklch` non valido: `l` deve essere in 0..=1 e `c` finito e >= 0",
+        ),
+        e(
             "FRM-E6104",
             "self-intersecting polygon: reorder the points so edges do not cross",
             "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",

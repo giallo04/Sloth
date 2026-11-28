@@ -464,6 +464,7 @@ dependencies = [
  "forma-syntax",
  "forma-typeck",
  "forma-units",
+ "libm",
  "serde",
  "serde_json",
 ]

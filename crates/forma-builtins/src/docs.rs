@@ -419,8 +419,13 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r##"material(box(size: 10mm), color: hex("#00FF00"), name: "lid")"##,
     ),
     (
+        "oklch",
+        "Color from OKLCH: lightness l in 0..=1, chroma c >= 0, hue h as an angle (alpha a defaults to 255). Out-of-gamut colors lose chroma until they fit sRGB.",
+        r#"paint(box(size: 10mm), color: oklch(0.7, 0.15, 140deg))"#,
+    ),
+    (
         "mix",
-        "Interpolates two colors channel by channel in sRGB (t in 0..=1, rounded to 8 bits).",
+        "Interpolates two colors (t in 0..=1, rounded to 8 bits). space: srgb (default, per channel) or oklab (perceptual).",
         r#"paint(box(size: 10mm), color: mix(rgb(255, 0, 0), rgb(0, 0, 255), 0.5))"#,
     ),
     (

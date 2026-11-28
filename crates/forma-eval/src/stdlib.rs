@@ -1176,6 +1176,28 @@ fn call_builtin_inner(
             Some(_) => Err("E4010: `s` expects a `Str`".into()),
             None => Err("E5313: missing `s`".into()),
         },
+        "oklch" => {
+            let l = get_arg(args, 0, "l")
+                .and_then(Value::as_f64)
+                .ok_or("E5313: missing `l`")?;
+            let c = get_arg(args, 1, "c")
+                .and_then(Value::as_f64)
+                .ok_or("E5313: missing `c`")?;
+            let h = get_arg(args, 2, "h")
+                .and_then(Value::as_f64)
+                .ok_or("E5313: missing `h`")?;
+            let a = color_channel(args, 3, "a", Some(255))?;
+            if !(0.0..=1.0).contains(&l) {
+                return Err(format!("E5343: `l` must be in 0..=1, got {l}"));
+            }
+            if !c.is_finite() || c < 0.0 {
+                return Err(format!("E5343: `c` must be finite and >= 0, got {c}"));
+            }
+            if !h.is_finite() {
+                return Err("E5343: `h` must be finite".into());
+            }
+            Ok(Value::Color(crate::color_space::oklch_to_rgba(l, c, h, a)))
+        }
         "mix" => {
             let a = req_color(args, 0, "a")?;
             let b = req_color(args, 1, "b")?;
@@ -1185,7 +1207,18 @@ fn call_builtin_inner(
             if !(0.0..=1.0).contains(&t) {
                 return Err(format!("E5342: `mix` `t` must be in 0..=1, got {t}"));
             }
-            Ok(Value::Color(mix_colors(a, b, t)))
+            let space = match get_arg(args, usize::MAX, "space") {
+                None => "srgb",
+                Some(Value::Str(s)) => s.as_str(),
+                Some(_) => return Err("E4010: `space` expects a `Str`".into()),
+            };
+            match space {
+                "srgb" => Ok(Value::Color(mix_colors(a, b, t))),
+                "oklab" => Ok(Value::Color(crate::color_space::mix_oklab(a, b, t))),
+                other => Err(format!(
+                    "E4013: unknown `space` `{other}` (expected srgb or oklab)"
+                )),
+            }
         }
         "palette" => match get_arg(args, 0, "colors") {
             Some(Value::List(items)) => {

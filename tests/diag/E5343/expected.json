@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5343",
+      "severity": "error",
+      "message": "`l` must be in 0..=1, got 2",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 35,
+          "offset": 56
+        },
+        "end": {
+          "line": 3,
+          "col": 52,
+          "offset": 73
+        }
+      },
+      "labels": [],
+      "help": "invalid `oklch` argument: `l` must be in 0..=1 and `c` must be finite and >= 0",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

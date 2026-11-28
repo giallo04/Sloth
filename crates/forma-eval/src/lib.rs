@@ -1,5 +1,6 @@
 //! Evaluator AST -> IR deduplicata con BLAKE3 per Forma v1.2 (M-08 / M-20).
 
+mod color_space;
 #[cfg(test)]
 mod color_test;
 mod core_fns;

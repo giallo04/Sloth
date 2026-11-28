@@ -17,7 +17,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh]
+    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
@@ -178,6 +178,7 @@ fn main() -> ExitCode {
 fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut out_dir = PathBuf::from("out");
+    let mut export_3mf = false;
     let mut set_overrides = HashMap::new();
     let mut limit_overrides: Vec<(String, String)> = Vec::new();
     let mut jobs: Option<usize> = None;
@@ -298,6 +299,23 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                 };
                 dfam_overrides.push((k.trim().to_string(), v.trim().to_string()));
             }
+            "--export" => {
+                i += 1;
+                let Some(list) = args.get(i) else {
+                    eprintln!("missing comma-separated formats after `--export`");
+                    return ExitCode::from(2);
+                };
+                for item in list.split(',') {
+                    match item.trim() {
+                        "stl" => {}
+                        "3mf" => export_3mf = true,
+                        other => {
+                            eprintln!("unknown export format `{other}` (expected stl or 3mf)");
+                            return ExitCode::from(2);
+                        }
+                    }
+                }
+            }
             "--lenient" => lenient = true,
             "--allow-open-mesh" => allow_open_mesh = true,
             "--deny-warnings" => deny_warnings = true,
@@ -374,6 +392,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
 
     let file_name = path.display().to_string();
     let opts = BuildOptions {
+        export_3mf,
         set_overrides,
         only,
         deny_warnings,
@@ -415,6 +434,17 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         }
     }
 
+    for extra in &out.extra_files {
+        let extra_path = out_dir.join(&extra.file_name);
+        if let Err(e) = fs::write(&extra_path, &extra.bytes) {
+            eprintln!(
+                "error[FRM-E7001]: failed to write `{}`: {e}",
+                extra_path.display()
+            );
+            return ExitCode::from(4);
+        }
+    }
+
     let report_path = out_dir.join("report.json");
     if let Ok(rep_json) = out.project_report.to_json_pretty()
         && let Err(e) = fs::write(&report_path, &rep_json)
@@ -442,6 +472,9 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                 p.bbox.size[1],
                 p.bbox.size[2]
             );
+        }
+        for extra in &out.extra_files {
+            println!("{}/{}", out_dir.display(), extra.file_name);
         }
         println!("{}/report.json", out_dir.display());
     }

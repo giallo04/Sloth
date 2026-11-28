@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-W5344",
+      "severity": "warning",
+      "message": "`A` has colors but STL cannot store them; the colors are not exported (use `--export 3mf`)",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "the part has colors but STL cannot store them: export with `--export 3mf` to keep them",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "infos": 0
+  }
+}

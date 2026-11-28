@@ -18,7 +18,7 @@ use forma_eval::{
 };
 use forma_export::{
     DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport, ProjectReport,
-    encode_stl_binary,
+    encode_3mf, encode_stl_binary,
 };
 use forma_kernel::{Mesh, Vec3};
 use forma_resolve::resolve;
@@ -42,6 +42,8 @@ pub struct BuildOptions {
     pub kernel: KernelChoice,
     /// Esporta anche mesh non chiuse (E9900 diventa W9902): uso render, non stampa.
     pub allow_open_mesh: bool,
+    /// Scrive anche `<parte>.3mf` (con il colore per triangolo, M-41).
+    pub export_3mf: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -55,6 +57,8 @@ pub struct BuildOutput {
     pub diagnostic_report: Report,
     pub project_report: ProjectReport,
     pub stl_files: Vec<BuiltFile>,
+    /// File aggiuntivi richiesti con `--export` (3MF, ...).
+    pub extra_files: Vec<BuiltFile>,
     pub exit_code: u8,
 }
 
@@ -215,6 +219,7 @@ fn dfam_params_for_part(
 
 struct ItemBuildResult {
     stl: Option<BuiltFile>,
+    extra: Vec<BuiltFile>,
     report: Option<PartReport>,
     inspections: Vec<forma_eval::InspectionRecord>,
     diagnostics: Vec<Diagnostic>,
@@ -236,6 +241,7 @@ fn build_single_target(
     let Some(art) = single.artifact else {
         return ItemBuildResult {
             stl: None,
+            extra: Vec::new(),
             report: None,
             inspections: single.inspections,
             diagnostics: local_diags,
@@ -285,6 +291,7 @@ fn build_single_target(
                     ));
                     return ItemBuildResult {
                         stl: None,
+                        extra: Vec::new(),
                         report: None,
                         inspections: single.inspections,
                         diagnostics: local_diags,
@@ -363,6 +370,7 @@ fn build_single_target(
             ));
             return ItemBuildResult {
                 stl: None,
+                extra: Vec::new(),
                 report: None,
                 inspections: single.inspections,
                 diagnostics: local_diags,
@@ -381,8 +389,10 @@ fn build_single_target(
         );
         let tri_count = p_rep.triangles;
 
+        let extra: Vec<BuiltFile> = Vec::new();
         return match encode_stl_binary(&combined, COMPILER_VERSION, &art.ir.name) {
             Ok(bytes) => ItemBuildResult {
+                extra,
                 stl: Some(BuiltFile {
                     file_name: p_rep.file.clone(),
                     bytes,
@@ -401,6 +411,7 @@ fn build_single_target(
                 ));
                 ItemBuildResult {
                     stl: None,
+                    extra: Vec::new(),
                     report: None,
                     inspections: single.inspections,
                     diagnostics: local_diags,
@@ -427,6 +438,7 @@ fn build_single_target(
                 ));
                 return ItemBuildResult {
                     stl: None,
+                    extra: Vec::new(),
                     report: None,
                     inspections: single.inspections,
                     diagnostics: local_diags,
@@ -523,8 +535,26 @@ fn build_single_target(
                 local_diags.push(Diagnostic::new(code, message, sf.span(0, 0)));
             }
 
+            let has_color = mesh.regions.iter().any(|&r| r != 0);
+            let mut extra: Vec<BuiltFile> = Vec::new();
+            if opts.export_3mf {
+                extra.push(BuiltFile {
+                    file_name: format!("{}.3mf", art.ir.name),
+                    bytes: encode_3mf(&mesh, &art.ir.name),
+                });
+            } else if has_color {
+                local_diags.push(Diagnostic::new(
+                    "W5344",
+                    format!(
+                        "`{}` has colors but STL cannot store them; the colors are not exported (use `--export 3mf`)",
+                        art.ir.name
+                    ),
+                    sf.span(0, 0),
+                ));
+            }
             match encode_stl_binary(&mesh, COMPILER_VERSION, &art.ir.name) {
                 Ok(bytes) => ItemBuildResult {
+                    extra,
                     stl: Some(BuiltFile {
                         file_name: p_rep.file.clone(),
                         bytes,
@@ -543,6 +573,7 @@ fn build_single_target(
                     ));
                     ItemBuildResult {
                         stl: None,
+                        extra: Vec::new(),
                         report: None,
                         inspections: single.inspections,
                         diagnostics: local_diags,
@@ -560,6 +591,7 @@ fn build_single_target(
             ));
             ItemBuildResult {
                 stl: None,
+                extra: Vec::new(),
                 report: None,
                 inspections: single.inspections,
                 diagnostics: local_diags,
@@ -627,6 +659,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             diagnostic_report: diag_report,
             project_report: proj,
             stl_files: Vec::new(),
+            extra_files: Vec::new(),
             exit_code: 1,
         };
     }
@@ -691,6 +724,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     };
 
     let mut stl_files = Vec::new();
+    let mut extra_files = Vec::new();
     let mut part_reports = Vec::new();
     let mut inspections = global_state.inspections.clone();
     let mut max_steps_used = global_state.steps_used;
@@ -701,6 +735,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         peak_triangles = peak_triangles.max(res.triangles);
         inspections.extend(res.inspections);
         diagnostics.extend(res.diagnostics);
+        extra_files.extend(res.extra);
         if let Some(stl) = res.stl {
             stl_files.push(stl);
         }
@@ -743,6 +778,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         diagnostic_report: diag_report,
         project_report,
         stl_files,
+        extra_files,
         exit_code,
     }
 }

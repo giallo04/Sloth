@@ -484,6 +484,11 @@ pub mod catalog {
             "argomento di `oklch` non valido: `l` deve essere in 0..=1 e `c` finito e >= 0",
         ),
         e(
+            "FRM-W5344",
+            "the part has colors but STL cannot store them: export with `--export 3mf` to keep them",
+            "la parte ha dei colori ma l'STL non puo' contenerli: esporta con `--export 3mf` per mantenerli",
+        ),
+        e(
             "FRM-E6104",
             "self-intersecting polygon: reorder the points so edges do not cross",
             "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",

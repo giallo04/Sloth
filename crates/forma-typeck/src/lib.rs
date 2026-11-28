@@ -908,9 +908,18 @@ impl<'a> TypeChecker<'a> {
             }
             "torus" | "capsule" | "polyhedron" | "mesh" | "rounded_box" | "chamfer_box"
             | "hollow" | "standoff" | "rib" => Ty::Solid(SolidRole::Body),
-            "rect" | "ellipse" | "polygon" | "slot2d" | "offset" | "round2" | "project" => {
-                Ty::Shape2
+            "offset" => {
+                // overload per tipo: Solid -> Solid, Path2 -> Path2, altrimenti Shape2
+                let operand = arg_tys
+                    .iter()
+                    .find(|(n, _, _)| n.is_none() || matches!(n.as_deref(), Some("shape")));
+                match operand {
+                    Some((_, Ty::Solid(_), _)) => Ty::Solid(SolidRole::Body),
+                    Some((_, Ty::Path2, _)) => Ty::Path2,
+                    _ => Ty::Shape2,
+                }
             }
+            "rect" | "ellipse" | "polygon" | "slot2d" | "round2" | "project" => Ty::Shape2,
             "slice" => {
                 // overload: lista (l, from, to) oppure solido (s, z | plane)
                 let operand = arg_tys
@@ -988,9 +997,8 @@ impl<'a> TypeChecker<'a> {
                 Ty::Solid(SolidRole::Body)
             }
             "field_sphere" | "smooth_union" | "field_from_solid" => Ty::Field,
-            "field_to_solid" | "blend" | "grow" | "shrink" | "fillet" | "lattice" | "displace" => {
-                Ty::Solid(SolidRole::Body)
-            }
+            "field_to_solid" | "blend" | "grow" | "shrink" | "thicken" | "fillet" | "lattice"
+            | "displace" => Ty::Solid(SolidRole::Body),
             "arc" | "offset_path" => Ty::Path2,
             "helix" => Ty::Path3,
             "bbox" => Ty::BBox,

@@ -191,7 +191,7 @@ Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, ge
 - `polygon(punti, holes)`: `holes` è `List<List<Vec2<Length>>>`.
 - `slot2d(length, width, align: "center")`: il lato maggiore decide l'orientamento (`length ≥ width` → lungo X); uguali → cerchio.
 - `round2(profilo, r)`: arrotonda gli spigoli (`r > 0`; errore se troppo grande).
-- `offset(profilo, delta, join: "miter"|"bevel"|"round")`: **solo 2D** (`join` posizione 2, default `"miter"`; `miter_limit:` solo col nome, default 0.1; `join` sconosciuto → `E4013`; `delta = 0` restituisce il profilo).
+- `offset(profilo, delta, join: "miter"|"bevel"|"round")`: **2D** (`Shape2`); su un `Solid` equivale a `grow` (delta > 0) o `shrink` (delta < 0), con `quality`/`cell` e senza `join` (`E5314`); su un `Path2` equivale a `offset_path` (`join` posizione 2, default `"miter"`; `miter_limit:` solo col nome, default 0.1; `join` sconosciuto → `E4013`; `delta = 0` restituisce il profilo).
 - `extrude(profilo, h:, twist:, scale:)`: `h > 0`; `twist` (angolo) e `scale` (`Num` o `Vec2` > 0, faccia superiore) solo col nome.
 - `revolve(forma)`: `angle` non numerico vale 360deg senza errore.
 
@@ -227,6 +227,7 @@ Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, ge
 - `standoff(h, d, hole_d, hole_depth, fit:)`: `d` è il diametro esterno; `hole_d` (default 0 = nessun foro) e `hole_depth` (default `h`) se non numerici valgono il default.
 - `rib(length, height, thickness, taper = 0mm)`: nervatura lungo X, base a z = 0, centrata in XY; `0 ≤ taper < length / 2`.
 - `hollow(s, wall:, open: "none"|"top"|"bottom")`: scala rispetto al bbox; la parete è corretta solo per forme prismatiche.
+- `thicken(s, t:, side: "outer"|"inner", quality:|cell:)`: **solo la fascia** di spessore `t` lungo la superficie (default `"outer"`: lo strato aggiunto fuori, cioè `grow` meno il solido; `"inner"`: il guscio interno). `quality` oppure `cell`, mai entrambi; `side` sconosciuto → `E4013`, `t <= 0` → `E5332`.
 - `grid_pattern(s, nx:, ny:, dx:, dy:, align:)`: `align` `"corner"` (default) o `"center"`, altro → `FRM-E4013`. `linear_pattern(s, count, step)` (`count ≥ 1`, `step` `Vec3` obbligatorio); `polar_pattern(s, count, angle)` (`angle` default giro completo).
 - `fastener("M3")` → record con `.d`, `.tap_d`, …
 - `box_with_lid(inner:, wall: 2.4mm, lid_t: =wall, lip_h: 3mm, screw: "M3", insert: false)` → record `.base`, `.lid` (in posa di stampa), `.lid_closed` (capovolto, chiuso sulla base). `inner` e `wall` posizionali; `lid_t`, `lip_h`, `screw`, `insert` solo col nome. Validità: misure > 0; `inner.z > lip_h + 3.5mm`; `inner.x`, `inner.y` > `2 × (diametro foro + 3.2mm)` e abbastanza grandi per il labbro.
@@ -370,7 +371,7 @@ forma schema diagnostic|report · forma version · forma help
 ## 11. Limiti noti (comportamenti da conoscere)
 
 - `hollow` scala rispetto al bbox: parete uniforme solo per forme prismatiche.
-- `offset` è solo 2D; `union`/`intersection`/`hull` perdono ancore e `print`; `a + b` sui solidi perde le ancore.
+- `union`/`intersection`/`hull` perdono ancore e `print`; `a + b` sui solidi perde le ancore.
 - `drill` senza `depth` fora in modo passante senza avviso; `frame` ignora in silenzio i valori non vettoriali.
 - `ellipse([a, b])` usa dimensioni totali, `ellipse(rx, ry)` raggi.
 - Il type checker controlla solo alcuni argomenti dei builtin; il resto lo verifica l'evaluator a runtime.

@@ -433,6 +433,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"shrink(sphere(d: 10mm), by: 1mm, quality: "draft")"#,
     ),
     (
+        "thicken",
+        "Band of thickness `t` along the surface of a solid: side \"outer\" (default) is only the layer added outside it (grow minus the solid), \"inner\" is the inner shell; quality or cell, never both.",
+        r#"thicken(sphere(d: 10mm), t: 1mm, side: "inner", quality: "draft")"#,
+    ),
+    (
         "fillet",
         "Round every edge of a solid with radius r (global, grid-limited, two or four field passes): kind convex (default) rounds outer edges, concave fills inner ones, both does both; details thinner than 2r vanish in convex. quality or cell, never both.",
         r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "convex", quality: "draft")"#,
@@ -625,7 +630,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "offset",
-        "Grow or shrink a 2D profile by delta; join is miter, bevel or round.",
+        "Grow or shrink by delta. A 2D profile takes join (miter, bevel or round); a solid behaves like grow (delta > 0) or shrink (delta < 0) and takes quality or cell, no join; a 2D path behaves like offset_path.",
         r#"offset(rect([10mm, 10mm]), 1mm, join: "round")"#,
     ),
     (

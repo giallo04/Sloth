@@ -299,6 +299,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("hollow", "open", &["none", "top", "bottom"]),
     ("hollow", "method", &["bbox", "offset"]),
     ("fillet", "kind", &["convex", "concave", "both"]),
+    ("thicken", "side", &["outer", "inner"]),
     (
         "screw_hole",
         "head",
@@ -420,6 +421,23 @@ pub fn check_align(func: &str, value: &str) -> Result<(), String> {
 /// Firme alternative per i nomi con overload che una sola firma non copre.
 /// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
 pub static ALT_SIGS: &[Sig] = &[
+    m(
+        "offset",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("shape", Solid, 0),
+            Param::req("delta", Length, 1),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "offset",
+        "std::ops",
+        Any,
+        &[Param::req("shape", Any, 0), Param::req("delta", Length, 1)],
+    ),
     m(
         "move",
         "std::ops",
@@ -1248,6 +1266,18 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("s", Solid, 0),
             Param::req("by", Length, 1),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "thicken",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("t", Length, 1),
+            Param::named("side", Str, "\"outer\""),
             Param::named("quality", Str, "\"normal\""),
             Param::named("cell", Length, "(from quality)"),
         ],

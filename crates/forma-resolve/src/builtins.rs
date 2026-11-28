@@ -51,6 +51,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "blend",
     "grow",
     "shrink",
+    "thicken",
     "fillet",
     "lattice",
     "displace",

@@ -738,6 +738,73 @@ pub(crate) fn hollow_offset(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Resu
     resolve_field_solid(ctx, f, quality, explicit)
 }
 
+/// `thicken(s, t, side: "outer"|"inner")`: fascia di spessore `t` lungo la superficie.
+/// `inner` = guscio interno (come la parete di `hollow(method: "offset")`);
+/// `outer` = solo lo strato aggiunto fuori dalla superficie (`grow` meno il solido).
+pub(crate) fn thicken_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let t = req_f64(args, 1, "t")?;
+    if !(t.is_finite() && t > 0.0) {
+        return Err("E5332: `t` must be finite and > 0".into());
+    }
+    let side = get_arg(args, usize::MAX, "side")
+        .and_then(Value::as_str)
+        .unwrap_or("outer")
+        .to_string();
+    let src = source_field(ctx, args)?;
+    let base = match side.as_str() {
+        "inner" => src,
+        "outer" => ctx
+            .arena
+            .field_offset(src, t)
+            .map_err(|e| format!("E5332: {e}"))?,
+        other => {
+            return Err(format!(
+                "E4013: unknown `side` `{other}` (expected outer or inner)"
+            ));
+        }
+    };
+    let f = ctx
+        .arena
+        .field_shell(base, t)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, f, quality, explicit)
+}
+
+/// `offset(solido, delta)`: `delta > 0` come `grow`, `delta < 0` come `shrink`, `0` = identita'.
+pub(crate) fn offset_solid_signed(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    if get_arg(args, 2, "join").is_some() || get_arg(args, usize::MAX, "miter_limit").is_some() {
+        return Err(
+            "E5314: `join` and `miter_limit` apply to 2D profiles only; drop them when offsetting a solid"
+                .into(),
+        );
+    }
+    let delta = req_f64(args, 1, "delta")?;
+    if !delta.is_finite() {
+        return Err("E5332: `delta` must be finite".into());
+    }
+    let s = match get_arg(args, 0, "shape") {
+        Some(Value::Solid(s)) => s.clone(),
+        _ => return Err("E4010: `shape` expects a `Solid`".into()),
+    };
+    if delta.abs() <= 1e-12 {
+        return Ok(Value::Solid(s));
+    }
+    let src = ctx
+        .arena
+        .field_from_solid(s.node)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let f = ctx
+        .arena
+        .field_offset(src, delta)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, f, quality, explicit)
+}
+
 fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeId, String> {
     match get_arg(args, pos, name) {
         Some(Value::Field(id)) => Ok(*id),
@@ -1076,6 +1143,7 @@ fn call_builtin_inner(
         }
         "grow" => offset_solid(args, ctx, 1.0),
         "shrink" => offset_solid(args, ctx, -1.0),
+        "thicken" => thicken_solid(args, ctx),
         "fillet" => fillet_solid(args, ctx),
         "lattice" => lattice_solid(args, ctx),
         "displace" => displace_solid(args, ctx),

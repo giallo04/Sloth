@@ -51,6 +51,21 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"shrink(sphere(d: 10mm), by: 1mm, cell: 0.5mm)"#,
     ),
     (
+        "thicken.side",
+        r#"thicken(sphere(d: 10mm), t: 1mm, quality: "draft")"#,
+        r#"thicken(sphere(d: 10mm), t: 1mm, side: "inner", quality: "draft")"#,
+    ),
+    (
+        "thicken.quality",
+        r#"thicken(sphere(d: 10mm), t: 1mm)"#,
+        r#"thicken(sphere(d: 10mm), t: 1mm, quality: "draft")"#,
+    ),
+    (
+        "thicken.cell",
+        r#"thicken(sphere(d: 10mm), t: 1mm)"#,
+        r#"thicken(sphere(d: 10mm), t: 1mm, cell: 0.5mm)"#,
+    ),
+    (
         "fillet.kind",
         r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, quality: "draft")"#,
         r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "concave", quality: "draft")"#,

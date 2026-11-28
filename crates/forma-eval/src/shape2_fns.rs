@@ -331,6 +331,14 @@ fn eval_slot2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
 }
 
 fn eval_offset2(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    // Smistamento per tipo: Solid -> grow/shrink via campo; Path2 -> offset_path.
+    match get_arg(args, 0, "shape") {
+        Some(Value::Solid(_)) => return crate::stdlib::offset_solid_signed(args, ctx),
+        Some(v) if !matches!(v, Value::Shape2(_)) => {
+            return crate::path_fns::eval_offset_path(args, ctx);
+        }
+        _ => {}
+    }
     let child = req_shape2(args, 0, "shape")?;
     let delta = req_f64(args, 1, "delta")?;
     if !delta.is_finite() {

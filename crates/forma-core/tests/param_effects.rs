@@ -440,10 +440,18 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"box_with_lid(inner: [40mm, 30mm, 20mm]).base"#,
         r#"box_with_lid(inner: [40mm, 30mm, 20mm], insert: true).base"#,
     ),
+    (
+        "material.name",
+        r##"material(box(10mm), color: hex("#00FF00"))"##,
+        r##"material(box(10mm), color: hex("#00FF00"), name: "lid")"##,
+    ),
 ];
 
 /// Casi noti in cui il parametro non cambia il risultato. Ogni voce va motivata.
-const EXCEPTIONS: &[(&str, &str)] = &[];
+const EXCEPTIONS: &[(&str, &str)] = &[(
+    "material.name",
+    "il nome non entra nell'IR ne' nella geometria; nessun effetto finche' M-41c non lo esporta (OBJ+MTL/3MF); poi rimuovere l'eccezione",
+)];
 
 /// Firma geometrica (volume, bbox, baricentro) calcolata dentro Forma, prima dell'orientamento.
 const SIG: &str = r#"fn sig(s: Solid) -> Str {

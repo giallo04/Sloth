@@ -296,12 +296,14 @@ impl Plane {
                     front.push(Polygon {
                         verts: f,
                         plane: poly.plane.clone(),
+                        region: poly.region,
                     });
                 }
                 if b.len() >= 3 {
                     back.push(Polygon {
                         verts: b,
                         plane: poly.plane.clone(),
+                        region: poly.region,
                     });
                 }
             }
@@ -314,6 +316,8 @@ impl Plane {
 struct Polygon {
     verts: Vec<Vec3>,
     plane: Plane,
+    /// Regione (colore/materiale) del triangolo di origine; ereditata dagli split.
+    region: u32,
 }
 
 impl Polygon {
@@ -528,7 +532,7 @@ fn expand_aabb(b: &Aabb, pad: f64) -> Aabb {
 
 fn mesh_to_polygons(mesh: &Mesh) -> Vec<Polygon> {
     let mut polys = Vec::with_capacity(mesh.triangles.len());
-    for &[i0, i1, i2] in &mesh.triangles {
+    for (ti, &[i0, i1, i2]) in mesh.triangles.iter().enumerate() {
         let a = mesh.vertices[i0 as usize];
         let b = mesh.vertices[i1 as usize];
         let c = mesh.vertices[i2 as usize];
@@ -536,12 +540,12 @@ fn mesh_to_polygons(mesh: &Mesh) -> Vec<Polygon> {
             polys.push(Polygon {
                 verts: vec![a, b, c],
                 plane,
+                region: mesh.region_of(ti),
             });
         }
     }
     polys
 }
-
 fn partition_by_regions(polys: Vec<Polygon>, regions: &[Aabb]) -> (Vec<Polygon>, Vec<Polygon>) {
     let index = RegionIndex::new(regions);
     let mut active = Vec::with_capacity(polys.len());
@@ -558,8 +562,10 @@ fn partition_by_regions(polys: Vec<Polygon>, regions: &[Aabb]) -> (Vec<Polygon>,
 }
 
 fn polygons_to_mesh(polys: Vec<Polygon>) -> Mesh {
+    let colored = polys.iter().any(|p| p.region != 0);
     let mut vertices = Vec::with_capacity(polys.len() * 3);
     let mut triangles = Vec::with_capacity(polys.len());
+    let mut regions = Vec::new();
     for p in polys {
         if p.verts.len() < 3 {
             continue;
@@ -568,13 +574,16 @@ fn polygons_to_mesh(polys: Vec<Polygon>) -> Mesh {
         vertices.extend(p.verts.iter().copied());
         for i in 1..(p.verts.len() as u32 - 1) {
             triangles.push([base, base + i, base + i + 1]);
+            if colored {
+                regions.push(p.region);
+            }
         }
     }
     let mut mesh = Mesh::new(vertices, triangles);
+    mesh.regions = regions;
     mesh.weld_vertices(1e-5);
     mesh
 }
-
 pub fn csg_union(a_mesh: &Mesh, b_mesh: &Mesh) -> Mesh {
     if a_mesh.is_empty() {
         counters::bump(|c| c.boolean_noops += 1);

@@ -260,6 +260,7 @@ impl Wasm {
         Ok(forma_kernel::Mesh {
             vertices,
             triangles,
+            regions: Vec::new(),
         })
     }
 }

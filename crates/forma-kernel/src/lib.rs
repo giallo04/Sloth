@@ -695,6 +695,86 @@ mod tests {
         ));
     }
 
+    // ---- M-39a: regioni per triangolo nel fallback BSP ----
+    use crate::csg::{csg_difference, csg_intersection, csg_union};
+
+    fn colored_box(x: f64, y: f64, z: f64, at: f64, region: u32) -> Mesh {
+        let mut m = tessellate_box(x, y, z, true);
+        m.transform(&Mat4::translation(at, 0.0, 0.0));
+        m.set_all_regions(region);
+        m
+    }
+
+    #[test]
+    fn m39_uncolored_meshes_carry_no_regions() {
+        let a = tessellate_box(10.0, 10.0, 10.0, true);
+        let mut b = tessellate_box(10.0, 10.0, 10.0, true);
+        b.transform(&Mat4::translation(5.0, 0.0, 0.0));
+        let u = csg_union(&a, &b);
+        assert!(u.regions.is_empty());
+        assert!(canonical(&u).regions.is_empty());
+    }
+
+    #[test]
+    fn m39_union_keeps_both_regions_and_total_area() {
+        let a = colored_box(10.0, 10.0, 10.0, 0.0, 1);
+        let b = colored_box(10.0, 10.0, 10.0, 5.0, 2);
+        let u = canonical(&csg_union(&a, &b));
+        assert_eq!(u.regions.len(), u.triangles.len());
+        let (a1, a2) = (u.area_of_region(1), u.area_of_region(2));
+        assert!(a1 > 100.0 && a2 > 100.0, "{a1} {a2}");
+        assert!((a1 + a2 - u.area_mm2()).abs() < 1e-6);
+        assert!(u.check_manifold().is_closed_manifold);
+    }
+
+    #[test]
+    fn m39_difference_cut_faces_take_tool_region() {
+        let body = colored_box(20.0, 20.0, 10.0, 0.0, 1);
+        let mut tool = tessellate_cylinder(4.0, 4.0, 14.0, 24, true);
+        tool.set_all_regions(2);
+        let d = canonical(&csg_difference(&body, &tool));
+        let perimeter = 24.0 * 2.0 * 4.0 * (std::f64::consts::PI / 24.0).sin();
+        let expected = perimeter * 10.0;
+        let cut = d.area_of_region(2);
+        assert!(
+            (cut - expected).abs() / expected < 0.02,
+            "{cut} vs {expected}"
+        );
+        assert_eq!(d.regions.len(), d.triangles.len());
+    }
+
+    #[test]
+    fn m39_intersection_keeps_both_regions() {
+        let a = colored_box(10.0, 10.0, 10.0, 0.0, 1);
+        let b = colored_box(10.0, 10.0, 10.0, 5.0, 2);
+        let i = canonical(&csg_intersection(&a, &b));
+        assert!(i.area_of_region(1) > 10.0 && i.area_of_region(2) > 10.0);
+    }
+
+    #[test]
+    fn m39_canonicalize_pairs_triangles_with_regions() {
+        let a = colored_box(10.0, 10.0, 10.0, 0.0, 1);
+        let b = colored_box(10.0, 10.0, 10.0, 5.0, 2);
+        let raw = csg_union(&a, &b);
+        let (r1, r2) = (raw.area_of_region(1), raw.area_of_region(2));
+        let c = canonical(&raw);
+        assert!((c.area_of_region(1) - r1).abs() < 1e-3);
+        assert!((c.area_of_region(2) - r2).abs() < 1e-3);
+    }
+
+    #[test]
+    fn m39_geometry_is_identical_with_and_without_regions() {
+        let plain_a = tessellate_box(10.0, 10.0, 10.0, true);
+        let mut plain_b = tessellate_box(10.0, 10.0, 10.0, true);
+        plain_b.transform(&Mat4::translation(5.0, 0.0, 0.0));
+        let plain = canonical(&csg_union(&plain_a, &plain_b));
+        let col = canonical(&csg_union(
+            &colored_box(10.0, 10.0, 10.0, 0.0, 1),
+            &colored_box(10.0, 10.0, 10.0, 5.0, 2),
+        ));
+        assert_eq!(plain.vertices, col.vertices);
+        assert_eq!(plain.triangles, col.triangles);
+    }
     #[test]
     #[ignore = "stampa le metriche per tarare le soglie: cargo test boolean_work_report -- --ignored --nocapture"]
     fn boolean_work_report() {

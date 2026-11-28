@@ -130,6 +130,10 @@ pub struct MeshStats {
 pub struct Mesh {
     pub vertices: Vec<Vec3>,
     pub triangles: Vec<[u32; 3]>,
+    /// Id di regione (colore/materiale) per triangolo, parallelo a `triangles`.
+    /// Vuoto = mesh senza regioni (tutte 0). Mai valorizzato con soli zeri.
+    #[serde(default)]
+    pub regions: Vec<u32>,
 }
 
 impl AsRef<Mesh> for Mesh {
@@ -196,7 +200,42 @@ impl Mesh {
         Self {
             vertices,
             triangles,
+            regions: Vec::new(),
         }
+    }
+
+    pub fn region_of(&self, tri: usize) -> u32 {
+        self.regions.get(tri).copied().unwrap_or(0)
+    }
+
+    pub fn has_regions(&self) -> bool {
+        self.regions.iter().any(|&r| r != 0)
+    }
+
+    /// Assegna una sola regione a tutti i triangoli (0 = nessuna regione).
+    pub fn set_all_regions(&mut self, r: u32) {
+        self.regions = if r == 0 {
+            Vec::new()
+        } else {
+            vec![r; self.triangles.len()]
+        };
+    }
+
+    /// Area per regione (per test e report).
+    pub fn area_of_region(&self, r: u32) -> f64 {
+        let mut area = 0.0;
+        for (i, &[a, b, c]) in self.triangles.iter().enumerate() {
+            if self.region_of(i) != r {
+                continue;
+            }
+            let (a, b, c) = (
+                self.vertices[a as usize],
+                self.vertices[b as usize],
+                self.vertices[c as usize],
+            );
+            area += 0.5 * b.sub(a).cross(c.sub(a)).length();
+        }
+        area
     }
 
     pub fn is_empty(&self) -> bool {
@@ -226,11 +265,23 @@ impl Mesh {
     }
 
     pub fn append(&mut self, other: &Mesh) {
+        let colored = self.has_regions() || other.has_regions();
+        let mut regions: Vec<u32> = if colored {
+            (0..self.triangles.len())
+                .map(|i| self.region_of(i))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let base = self.vertices.len() as u32;
         self.vertices.extend_from_slice(&other.vertices);
         for &[i0, i1, i2] in &other.triangles {
             self.triangles.push([base + i0, base + i1, base + i2]);
         }
+        if colored {
+            regions.extend((0..other.triangles.len()).map(|i| other.region_of(i)));
+        }
+        self.regions = regions;
     }
 
     /// Salda vertici coincidenti entro `eps` mm (essenziale dopo operazioni CSG per garantire 2-manifold).
@@ -259,17 +310,23 @@ impl Mesh {
             }
         }
 
+        let colored = self.has_regions();
         let mut new_tris = Vec::with_capacity(self.triangles.len());
-        for &[a, b, c] in &self.triangles {
+        let mut new_regions = Vec::new();
+        for (ti, &[a, b, c]) in self.triangles.iter().enumerate() {
             let ra = remap[a as usize];
             let rb = remap[b as usize];
             let rc = remap[c as usize];
             if ra != rb && rb != rc && rc != ra {
                 new_tris.push([ra, rb, rc]);
+                if colored {
+                    new_regions.push(self.region_of(ti));
+                }
             }
         }
         self.vertices = new_verts;
         self.triangles = new_tris;
+        self.regions = new_regions;
     }
 
     /// Suddivide gli spigoli che contengono vertici collineari interni (T-junction) generati dal BSP.
@@ -278,6 +335,7 @@ impl Mesh {
             return;
         }
         let eps_sq = eps * eps;
+        let colored = self.has_regions();
         // Cella adattiva alla scala della mesh (diagonale/64, minimo 0.05 mm): con celle fisse da
         // 0.05 mm uno spigolo da 50 mm attraversa ~1000 celle per asse.
         let diag = {
@@ -302,8 +360,10 @@ impl Mesh {
         for _pass in 0..4 {
             let mut split_count = 0usize;
             let mut next_tris = Vec::with_capacity(self.triangles.len());
+            let mut next_regions: Vec<u32> = Vec::new();
 
-            for &[a, b, c] in &self.triangles {
+            for (ti, &[a, b, c]) in self.triangles.iter().enumerate() {
+                let reg = self.region_of(ti);
                 let edges = [(a, b, c), (b, c, a), (c, a, b)];
                 let mut did_split = false;
 
@@ -410,6 +470,10 @@ impl Mesh {
                     if let Some((_, p_idx)) = best_p {
                         next_tris.push([u, p_idx, w]);
                         next_tris.push([p_idx, v, w]);
+                        if colored {
+                            next_regions.push(reg);
+                            next_regions.push(reg);
+                        }
                         split_count += 1;
                         did_split = true;
                         break;
@@ -418,10 +482,14 @@ impl Mesh {
 
                 if !did_split {
                     next_tris.push([a, b, c]);
+                    if colored {
+                        next_regions.push(reg);
+                    }
                 }
             }
 
             self.triangles = next_tris;
+            self.regions = next_regions;
             if split_count == 0 {
                 break;
             }
@@ -782,9 +850,10 @@ impl Mesh {
             old_to_sorted[old_idx as usize] = new_pos as u32;
         }
 
-        // 4. Riscrivi triangoli, scarta degeneri, ruota ciclicamente indice minimo in testa
-        let mut raw_tris = Vec::with_capacity(self.triangles.len());
-        for &[i0, i1, i2] in &self.triangles {
+        // 4. Riscrivi triangoli (con regione), scarta degeneri, ruota ciclicamente
+        let colored = self.has_regions();
+        let mut raw: Vec<([u32; 3], u32)> = Vec::with_capacity(self.triangles.len());
+        for (ti, &[i0, i1, i2]) in self.triangles.iter().enumerate() {
             let a = old_to_sorted[remap[i0 as usize] as usize];
             let b = old_to_sorted[remap[i1 as usize] as usize];
             let c = old_to_sorted[remap[i2 as usize] as usize];
@@ -794,8 +863,7 @@ impl Mesh {
             let va = sorted_verts[a as usize];
             let vb = sorted_verts[b as usize];
             let vc = sorted_verts[c as usize];
-            let area2 = vb.sub(va).cross(vc.sub(va)).length();
-            if area2 < 2e-12 {
+            if vb.sub(va).cross(vc.sub(va)).length() < 2e-12 {
                 continue;
             }
             let tri = if a < b && a < c {
@@ -805,24 +873,49 @@ impl Mesh {
             } else {
                 [c, a, b]
             };
-            raw_tris.push(tri);
+            raw.push((tri, if colored { self.region_of(ti) } else { 0 }));
         }
+        // ordine totale (triangolo, regione): a parita' di triangolo vince la regione minore
+        raw.sort_unstable();
+        raw.dedup_by_key(|t| t.0);
 
-        raw_tris.sort_unstable();
-        raw_tris.dedup();
-
-        // 5. Rimuovi coppie di facce opposte coincidenti ([a, b, c] e [a, c, b]) residue dal BSP
-        let face_set: HashSet<[u32; 3]> = raw_tris.iter().copied().collect();
-        let clean_tris: Vec<[u32; 3]> = raw_tris
+        // 5. Rimuovi coppie di facce opposte coincidenti residue dal BSP
+        let face_set: HashSet<[u32; 3]> = raw.iter().map(|t| t.0).collect();
+        let clean: Vec<([u32; 3], u32)> = raw
             .into_iter()
-            .filter(|&[a, b, c]| !face_set.contains(&[a, c, b]))
+            .filter(|(t, _)| !face_set.contains(&[t[0], t[2], t[1]]))
             .collect();
 
         self.vertices = sorted_verts;
-        self.triangles = clean_tris;
+        self.triangles = clean.iter().map(|t| t.0).collect();
+        self.regions = if colored {
+            clean.iter().map(|t| t.1).collect()
+        } else {
+            Vec::new()
+        };
 
-        // 6. Chiusura finale di eventuali micro-fessure residue dopo quantizzazione f32
-        self.repair_after_quantization();
+        // 6. Riparazione finale. Le regioni si ripristinano per triangolo; i triangoli
+        // creati o rimappati dalla riparazione ricevono la regione 0.
+        if colored {
+            let table: HashMap<[u32; 3], u32> = self
+                .triangles
+                .iter()
+                .copied()
+                .zip(self.regions.iter().copied())
+                .collect();
+            self.regions.clear();
+            self.repair_after_quantization();
+            self.regions = self
+                .triangles
+                .iter()
+                .map(|t| table.get(t).copied().unwrap_or(0))
+                .collect();
+            if !self.has_regions() {
+                self.regions.clear();
+            }
+        } else {
+            self.repair_after_quantization();
+        }
     }
     /// Posa di default per una `part` (§13.1): `z_min = 0` e centro XY del bbox in `(0, 0)`.
     pub fn place_on_bed_centered(&mut self) {

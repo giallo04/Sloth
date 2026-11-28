@@ -22,6 +22,8 @@ pub mod counters {
         pub plane_tests: u64,
         /// Poligoni entrati nel BSP dopo il filtro per regioni.
         pub bsp_polygons: u64,
+        /// Poligoni coplanari al piano di split (candidato per i bordi aperti del BSP).
+        pub coplanar_hits: u64,
     }
 
     impl CsgCounters {
@@ -32,6 +34,7 @@ pub mod counters {
                 cutters_skipped: self.cutters_skipped - before.cutters_skipped,
                 plane_tests: self.plane_tests - before.plane_tests,
                 bsp_polygons: self.bsp_polygons - before.bsp_polygons,
+                coplanar_hits: self.coplanar_hits - before.coplanar_hits,
             }
         }
         pub fn accumulate(&mut self, d: CsgCounters) {
@@ -40,12 +43,13 @@ pub mod counters {
             self.cutters_skipped += d.cutters_skipped;
             self.plane_tests += d.plane_tests;
             self.bsp_polygons += d.bsp_polygons;
+            self.coplanar_hits += d.coplanar_hits;
         }
     }
 
     thread_local! {
         static C: Cell<CsgCounters> = const { Cell::new(CsgCounters {
-            booleans: 0, boolean_noops: 0, cutters_skipped: 0, plane_tests: 0, bsp_polygons: 0,
+            booleans: 0, boolean_noops: 0, cutters_skipped: 0, plane_tests: 0, bsp_polygons: 0, coplanar_hits: 0,
         }) };
     }
 
@@ -251,6 +255,7 @@ impl Plane {
 
         match poly_type {
             COPLANAR => {
+                counters::bump(|c| c.coplanar_hits += 1);
                 if self.normal.dot(poly.plane.normal) > 0.0 {
                     coplanar_front.push(poly.clone());
                 } else {

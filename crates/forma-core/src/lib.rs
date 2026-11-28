@@ -489,19 +489,35 @@ fn build_single_target(
                     sf.span(0, 0),
                 ));
             }
+            let ks = single.kernel.stats();
+            let kernel_note = if ks.csg.booleans > 0 {
+                format!(
+                    " [kernel={}, bsp_booleans={}, bsp_polygons={}, coplanar_hits={}]",
+                    single.kernel.backend_name(),
+                    ks.csg.booleans,
+                    ks.csg.bsp_polygons,
+                    ks.csg.coplanar_hits
+                )
+            } else {
+                String::new()
+            };
             if let Some(code) = open_mesh_code(&chk, mesh.triangles.len(), opts.allow_open_mesh) {
                 let message = match code {
                     "W9900" => format!(
-                        "generated mesh for `{}` has minor sub-millimeter boundary gaps (triangles={}, boundary_edges={}); safe for slicing",
-                        art.ir.name, p_rep.triangles, chk.boundary_edges
+                        "generated mesh for `{}` has minor sub-millimeter boundary gaps (triangles={}, boundary_edges={}); safe for slicing{}",
+                        art.ir.name, p_rep.triangles, chk.boundary_edges, kernel_note
                     ),
                     "W9902" => format!(
                         "mesh for `{}` is not a closed 2-manifold but is exported anyway (triangles={}, boundary_edges={}, non_manifold_edges={}); fine for rendering, not for slicing",
                         art.ir.name, p_rep.triangles, chk.boundary_edges, chk.non_manifold_edges
                     ),
                     _ => format!(
-                        "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={})",
-                        art.ir.name, p_rep.triangles, chk.boundary_edges, chk.non_manifold_edges
+                        "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={}){}",
+                        art.ir.name,
+                        p_rep.triangles,
+                        chk.boundary_edges,
+                        chk.non_manifold_edges,
+                        kernel_note
                     ),
                 };
                 local_diags.push(Diagnostic::new(code, message, sf.span(0, 0)));

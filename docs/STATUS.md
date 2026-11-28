@@ -42,7 +42,7 @@ Ultimo aggiornamento: 28/11/2026. Gate verde: fmt, clippy, test, check/build deg
 | M-31 | `refine`/`subdivide`, `smooth`, `simplify`, `remesh` (parte da uno spike M-31a) | P2 | TODO | M-26, M-07 |
 | M-32 | Deformazioni `twist`, `taper`, `bend`, FFD, `warp` | P2 | TODO | M-30, M-31 |
 | M-33 | Offset, shell e fillet 3D via campi | P1 | DONE: `grow`/`shrink`, `hollow(method: "offset")` (`open` non supportato), `fillet` globale (`kind` convex/concave/both, passi di campo con mesh intermedia), `thicken(side: "outer"/"inner"/"both")`, `offset` per tipo (`Shape2` come prima, `Solid` come `grow`/`shrink`, `Path2` come `offset_path`). Rimossi i nodi IR mai costruiti `Offset`/`Shell`/`Fillet`; `Chamfer` resta nodo IR non supportato (`UnsupportedOp`) | M-30 |
-| M-34 | DFAM per forme organiche: soglia triangoli per BSP, diagnostici con `help` | P2 | TODO (`max_cells` gia' fatto in M-30) | M-13, M-21, M-30 |
+| M-34 | DFAM per forme organiche: soglia triangoli per BSP, diagnostici con `help` | P2 | WIP: strumentazione del BSP fatta (`coplanar_hits`, `stats()` esposto dal trait, contatori nel messaggio `E9900`/`W9900`). Soglia sui triangoli scartata: non predice il guasto (misure in Debito aperto). Restano avviso preventivo `W9904` (soglia sui `bsp_polygons`/operandi da campo) e indagine su `Pinion` | M-13, M-21, M-30 |
 | M-35 | Esempi organici + test di determinismo | P2 | WIP: fatti `blob_field`, `bone_bracket` (corpo unico), `vase_handle`, determinismo su piu' run e fallback vs manifold. Resta il controllo su altri OS | M-29, M-30, M-33 |
 | M-36 | Registro unico dei builtin (`forma-builtins`) | P1 | WIP, vedi sotto | M-21 |
 | M-37 | Documentazione per LLM | P1 | WIP, vedi sotto | M-36, M-21, M-22 |
@@ -164,6 +164,8 @@ Esito sui criteri:
 - M-05: `.origin` su `Frame` da' `E4040`; regressione `m27_for_body_vec2_literal_keeps_vec2`.
 - `mesh`: non ripara mesh aperte; i triangoli degeneri scartati non danno avviso.
 - Kernel: il BSP `fallback` lascia boundary edge su mesh dense (M-34); `KERNEL.md` e' datato (precede il volume con segno); `field_from_solid` con `--kernel manifold` valuta il solido sorgente col BSP, non con Manifold.
+- M-34, misure del BSP `fallback` (28/11/2026), triangoli / bordi aperti: `arduino_base` 6435/3 e `Lid` 7869/3 (`W9900`); `Pinion` 7770/128, `Base` 20157/67, `Pull` 51398/826, `OrganicSculpture` 303189/8691, `BoneBracket` 589942/6068 (`E9900`); `knob_loft` e `vase_handle` chiusi. I triangoli totali non separano i casi (`Pinion` < `Lid`): il guasto dipende dalla composizione (`polar_pattern` + `+`/`-` con facce quasi coplanari; booleane su mesh da campo). Ipotesi `Pinion`: tolleranza `EPS` 1e-5 in `split_polygon`; da confermare con `coplanar_hits`.
+- `FallbackMeshKernel` non implementava `GeometryKernel::stats`: via `dyn` i contatori erano a zero (`W9903` col fallback e i contatori del messaggio non potevano scattare). Corretto con test `trait_stats_exposes_fallback_counters`; verificare che `W9903` compaia ora anche col fallback.
 - Pulizia: commenti con caratteri corrotti (mojibake) in `sync_test.rs`, `probe_builtins.rs`, `value.rs`, `KERNEL.md`, `mesh.rs`, `forma-units/src/lib.rs`, `core_fns.rs`, `wasm.rs`, `features.rs` e altri; riferimenti `Ã‚Â§x` alla spec obsoleta in `ast.rs`, `dfam.rs`, `core_fns.rs`, `stdlib.rs`.
 - Sonda `probe_builtins.forma`: chiamate scritte a mano, da rigenerare dal registro; `min`/`max` con lista non esistono (da decidere).
 - `test.forma` in root e' un file personale non tracciato.

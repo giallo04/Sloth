@@ -378,6 +378,10 @@ impl GeometryKernel for FallbackMeshKernel {
         "fallback-bsp-rust"
     }
 
+    fn stats(&self) -> KernelStats {
+        FallbackMeshKernel::stats(self)
+    }
+
     fn evaluate(&mut self, arena: &IrArena, root: NodeId) -> Result<Arc<Mesh>, KernelError> {
         let _p = trace::Phase::new("kernel.evaluate");
         let before = csg::counters::snapshot();
@@ -654,6 +658,29 @@ mod tests {
         assert!(m.check_manifold().is_closed_manifold);
         assert!((m.volume_mm3() - 1360.0).abs() < 1e-3, "{}", m.volume_mm3());
         assert!(k.stats().csg.booleans <= 4);
+    }
+
+    #[test]
+    fn touching_boxes_count_coplanar_hits() {
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, false);
+        let b = arena.transform(a, Mat4::translation(10.0, 0.0, 0.0));
+        let u = arena.union(vec![a, b]);
+        let mut k = FallbackMeshKernel::new();
+        k.evaluate(&arena, u).unwrap();
+        assert!(k.stats().csg.coplanar_hits > 0);
+    }
+
+    #[test]
+    fn trait_stats_exposes_fallback_counters() {
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        let b = arena.transform(a, Mat4::translation(5.0, 0.0, 0.0));
+        let u = arena.union(vec![a, b]);
+        let mut k = FallbackMeshKernel::new();
+        k.evaluate(&arena, u).unwrap();
+        let dynk: &dyn GeometryKernel = &k;
+        assert!(dynk.stats().csg.booleans > 0, "stats via dyn a zero");
     }
 
     #[test]

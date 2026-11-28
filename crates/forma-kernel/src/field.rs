@@ -194,7 +194,10 @@ impl Builder<'_> {
         let va = self.vals[lo];
         let vb = self.vals[hi];
         // t lontano da 0 e 1: evita vertici quasi coincidenti (weld/degeneri a valle).
-        let t = (va / (va - vb)).clamp(0.001, 0.999);
+        // Distanza minima assoluta dai vertici di griglia (>= 1e-3 mm): la soglia di weld
+        // di `canonicalize` e' 2e-4 mm e con celle piccole 0.001 * cell scenderebbe sotto.
+        let tmin = (1.0e-3 / self.cell).clamp(0.001, 0.25);
+        let t = (va / (va - vb)).clamp(tmin, 1.0 - tmin);
         let plo = self.pos(lo);
         let phi = self.pos(hi);
         let p = plo.add(phi.sub(plo).scale(t));
@@ -987,5 +990,33 @@ mod derived_field_tests {
         assert!(arena.field_displace(s, 1.0, 0.0, 0).is_err());
         let o = arena.field_offset(s, 1.0).unwrap();
         assert!(arena.field_from_solid(o).is_err());
+    }
+}
+
+#[cfg(test)]
+mod fine_cell_tests {
+    use super::*;
+
+    /// Regressione: con celle < 0.2 mm i vertici su spigoli vicini cadevano sotto la soglia di weld
+    /// di `canonicalize` e la mesh restava aperta (`lattice` con `quality: "normal"`).
+    #[test]
+    fn canonicalize_keeps_fine_lattice_valid() {
+        let f = Sdf::Lattice {
+            child: Box::new(Sdf::Sphere { r: 4.0 }),
+            cell: 4.0,
+            thickness: 0.8,
+        };
+        let g = GridSpec {
+            min: [-5.013, -5.027, -5.041],
+            max: [5.0, 5.0, 5.0],
+            cell: 0.15,
+            max_cells: 50_000_000,
+        };
+        let mut m = field_to_mesh(&f, &g).expect("mesh");
+        assert!(m.check_manifold().is_valid_solid(), "prima di canonicalize");
+        m.canonicalize();
+        let chk = m.check_manifold();
+        assert!(chk.is_valid_solid(), "dopo canonicalize: {chk:?}");
+        assert!(m.signed_volume_mm3() > 0.0);
     }
 }

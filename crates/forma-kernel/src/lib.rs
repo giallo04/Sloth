@@ -527,9 +527,9 @@ mod tests {
     fn analytic_bounds_report_same_errors_as_mesh_kernel() {
         let mut arena = IrArena::new();
         let bad = arena.box3(0.0, 1.0, 1.0, false);
-        let fillet = arena.intern(IrOp::Fillet {
+        let fillet = arena.intern(IrOp::Chamfer {
             child: arena.nodes()[0].id,
-            radius: 1.0,
+            distance: 1.0,
         });
         let mut k = FallbackMeshKernel::new();
         for id in [bad, fillet] {

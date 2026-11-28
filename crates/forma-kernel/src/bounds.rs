@@ -72,10 +72,7 @@ pub fn validate_primitive(op: &IrOp) -> Result<(), KernelError> {
 
 pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
     match op {
-        IrOp::Fillet { .. } => Some("fillet"),
         IrOp::Chamfer { .. } => Some("chamfer"),
-        IrOp::Shell { .. } => Some("shell"),
-        IrOp::Offset { .. } => Some("offset"),
         IrOp::FSphere { .. }
         | IrOp::FTranslate { .. }
         | IrOp::FSmoothUnion { .. }

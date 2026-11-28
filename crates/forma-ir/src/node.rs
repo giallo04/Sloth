@@ -119,20 +119,10 @@ pub enum IrOp {
         child: NodeId,
         matrix: Mat4,
     },
-    /// Raccordo (fillet) sugli spigoli.
-    Fillet {
-        child: NodeId,
-        radius: f64,
-    },
     /// Smusso (chamfer) sugli spigoli.
     Chamfer {
         child: NodeId,
         distance: f64,
-    },
-    /// Svuotamento (shell) con spessore parete in mm.
-    Shell {
-        child: NodeId,
-        thickness: f64,
     },
     /// Campo SDF: sfera di raggio `r` in mm centrata nell'origine.
     FSphere {
@@ -181,11 +171,6 @@ pub enum IrOp {
         amp: f64,
         scale: f64,
         seed: i64,
-    },
-    /// Offset 3D uniforme.
-    Offset {
-        child: NodeId,
-        delta: f64,
     },
     /// Regione 2D canonica (foglia; griglia intera 1e-6 mm).
     Shape2(Region),
@@ -265,11 +250,7 @@ impl IrOp {
                 f(*base);
                 subtract.iter().for_each(|&x| f(x));
             }
-            IrOp::Transform { child, .. }
-            | IrOp::Fillet { child, .. }
-            | IrOp::Chamfer { child, .. }
-            | IrOp::Shell { child, .. }
-            | IrOp::Offset { child, .. } => f(*child),
+            IrOp::Transform { child, .. } | IrOp::Chamfer { child, .. } => f(*child),
             IrOp::FSphere { .. } => {}
             IrOp::FTranslate { child, .. } => f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -314,11 +295,7 @@ impl IrOp {
                 *base = f(*base);
                 subtract.iter_mut().for_each(|x| *x = f(*x));
             }
-            IrOp::Transform { child, .. }
-            | IrOp::Fillet { child, .. }
-            | IrOp::Chamfer { child, .. }
-            | IrOp::Shell { child, .. }
-            | IrOp::Offset { child, .. } => *child = f(*child),
+            IrOp::Transform { child, .. } | IrOp::Chamfer { child, .. } => *child = f(*child),
             IrOp::FSphere { .. } => {}
             IrOp::FTranslate { child, .. } => *child = f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -461,24 +438,14 @@ impl IrOp {
                 h.update_f64_slice(&matrix.0);
                 h.finalize()
             }
-            IrOp::Fillet { child, radius } => {
-                let mut h = IrHasher::new("Fillet");
-                h.update_hash(&child_hash(*child));
-                h.update_f64(*radius);
-                h.finalize()
-            }
+
             IrOp::Chamfer { child, distance } => {
                 let mut h = IrHasher::new("Chamfer");
                 h.update_hash(&child_hash(*child));
                 h.update_f64(*distance);
                 h.finalize()
             }
-            IrOp::Shell { child, thickness } => {
-                let mut h = IrHasher::new("Shell");
-                h.update_hash(&child_hash(*child));
-                h.update_f64(*thickness);
-                h.finalize()
-            }
+
             IrOp::FSphere { r } => {
                 let mut h = IrHasher::new("FSphere");
                 h.update_f64(*r);
@@ -645,12 +612,6 @@ impl IrOp {
                 let mut h = IrHasher::new("Transform2");
                 h.update_hash(&child_hash(*child));
                 h.update_f64_slice(m);
-                h.finalize()
-            }
-            IrOp::Offset { child, delta } => {
-                let mut h = IrHasher::new("Offset");
-                h.update_hash(&child_hash(*child));
-                h.update_f64(*delta);
                 h.finalize()
             }
         }

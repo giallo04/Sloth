@@ -505,38 +505,58 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "twist",
-        "Twists a solid about an axis through the origin: the cross-section rotates by angle for every `over` of length along axis (default z), starting at coordinate 0. Move the solid first if it is not centred on the axis. Grid-limited: quality (draft|normal|fine) or cell, never both.",
-        r#"twist(box([6mm, 6mm, 20mm]), angle: 90deg, over: 20mm, quality: "draft")"#,
+        "Twists a solid about an axis: the cross-section rotates by angle for every over of length along axis (default z), measured from the centre. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.",
+        r#"twist(box([6mm, 6mm, 20mm]), angle: 90deg, over: 20mm, center: [3mm, 3mm, 0mm], quality: "draft")"#,
     ),
     (
         "taper",
-        "Scales the cross-section linearly along axis (default z) about the axis through the origin: scale 1 at coordinate 0, scale_end (> 0, a plain number) at distance `over`. Grid-limited: quality or cell, never both.",
-        r#"taper(box([10mm, 10mm, 20mm]), scale_end: 0.5, over: 20mm, quality: "draft")"#,
+        "Scales the cross-section linearly along axis (default z): scale 1 at the centre, scale_end (> 0, a plain number) at distance over. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.",
+        r#"taper(box([10mm, 10mm, 20mm]), scale_end: 0.5, over: 20mm, center: [5mm, 5mm, 0mm], quality: "draft")"#,
     ),
     (
         "bend",
-        "Bends a solid along axis (default z) into an arc of `angle` per `over` of length, curving toward the `toward` axis (default x, or y when axis is x). The arc centre is at distance over/angle; the solid must stay inside it (error E5332 otherwise). Grid-limited: quality or cell, never both.",
+        "Bends a solid along axis (default z) into an arc of angle per over of length, curving toward the toward axis (default x, or y when axis is x). The arc centre is at distance over/angle; the solid must stay inside it (E5332 otherwise). center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.",
         r#"bend(box([6mm, 6mm, 20mm]), angle: 45deg, over: 20mm, quality: "draft")"#,
     ),
     (
         "draft",
-        "Draft angle on the walls: offsets the surface by tan(angle) * (t - pivot) along axis (default z), so vertical walls lean by `angle` (wider above pivot for a positive angle, narrower below). pivot defaults to the lowest point of the solid; |angle| < 79deg. Grid-limited: quality or cell, never both.",
+        "Draft angle on the walls: offsets the surface by tan(angle) * (t - pivot) along axis (default z), so vertical walls lean by angle. pivot defaults to the lowest point of the solid; abs(angle) < 79deg. Grid-limited: quality (draft|normal|fine) or cell, never both.",
         r#"draft(box([10mm, 10mm, 10mm]), angle: 5deg, quality: "draft")"#,
     ),
     (
+        "shear",
+        "Shears a solid: points move along the along axis by tan(angle) per unit of the axis coordinate (default axis z, along x), zero at the centre. Volume is preserved. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.",
+        r#"shear(box([10mm, 10mm, 20mm]), angle: 20deg, quality: "draft")"#,
+    ),
+    (
+        "wave",
+        "Ripples a solid: points move along the along axis by amp * sin(2 pi t / period), with t the coordinate along axis (default z, along x) measured from the centre. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.",
+        r#"wave(box([6mm, 6mm, 30mm]), amp: 1mm, period: 10mm, quality: "draft")"#,
+    ),
+    (
         "f_twist",
-        "Field version of twist: rotation of angle per `over` of length about axis. Valid for sign and meshing, not an exact distance.",
+        "Field version of twist. Valid for sign and meshing, not an exact distance.",
         r#"field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm), quality: "draft")"#,
     ),
     (
         "f_taper",
-        "Field version of taper: cross-section scale goes from 1 at coordinate 0 to scale_end at distance `over` along axis.",
+        "Field version of taper.",
         r#"field_to_solid(f_taper(field_box([10mm, 10mm, 20mm]), scale_end: 0.5, over: 20mm), quality: "draft")"#,
     ),
     (
         "f_bend",
-        "Field version of bend: arc of angle per `over` of length along axis, curving toward `toward`.",
+        "Field version of bend.",
         r#"field_to_solid(f_bend(field_box([6mm, 6mm, 20mm]), angle: 45deg, over: 20mm), quality: "draft")"#,
+    ),
+    (
+        "f_shear",
+        "Field version of shear.",
+        r#"field_to_solid(f_shear(field_box([10mm, 10mm, 20mm]), angle: 20deg), quality: "draft")"#,
+    ),
+    (
+        "f_wave",
+        "Field version of wave.",
+        r#"field_to_solid(f_wave(field_box([6mm, 6mm, 30mm]), amp: 1mm, period: 10mm), quality: "draft")"#,
     ),
     (
         "field_union",

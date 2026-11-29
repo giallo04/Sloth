@@ -1154,17 +1154,53 @@ fn warp_over(args: &[EvalArg]) -> Result<f64, String> {
     Ok(over)
 }
 
-/// `twist`, `taper`, `bend`, `draft` su un `Solid` e `f_twist`, `f_taper`, `f_bend` su un
-/// `Field` (M-32, M-44e).
+/// Centro del warp (M-32b): `center: [x, y, z]` oppure `center: "auto"` (centro del bbox).
+fn warp_center(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+    src: forma_ir::NodeId,
+) -> Result<Option<[f64; 3]>, String> {
+    let Some(v) = get_arg(args, usize::MAX, "center") else {
+        return Ok(None);
+    };
+    if let Some(s) = v.as_str() {
+        if s != "auto" {
+            return Err(format!(
+                "E4013: `center` must be \"auto\" or a Vec3, got `{s}`"
+            ));
+        }
+        let (lo, hi) =
+            forma_kernel::field::field_extent(ctx.arena, src).map_err(|e| format!("E5332: {e}"))?;
+        let c: [f64; 3] = std::array::from_fn(|i| 0.5 * (lo[i] + hi[i]));
+        return Ok(Some(c));
+    }
+    match v.as_vec3() {
+        Some(c) => Ok(Some(c)),
+        None => Err("E4010: `center` expects a Vec3 or \"auto\"".into()),
+    }
+}
+
+/// `twist`, `taper`, `bend`, `draft`, `shear`, `wave` su un `Solid` e le versioni `f_*` su un
+/// `Field` (M-32, M-32b, M-44e).
 fn warp_call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let on_field = name.starts_with("f_");
     let base = name.strip_prefix("f_").unwrap_or(name);
-    let src = if on_field {
+    let src0 = if on_field {
         req_field(args, 0, "field")?
     } else {
         source_field(ctx, args)?
     };
+    let center = warp_center(args, ctx, src0)?;
+    let cv = center.unwrap_or([0.0; 3]);
+    let src = if center.is_some() {
+        ctx.arena
+            .field_translate(src0, [-cv[0], -cv[1], -cv[2]])
+            .map_err(|e| format!("E5332: {e}"))?
+    } else {
+        src0
+    };
     let axis = axis_named(args, "axis", 2)?;
+    let other: u8 = if axis == 0 { 1 } else { 0 };
     let (kind, k, c, axis2): (u8, f64, f64, u8) = match base {
         "twist" => {
             let angle = req_f64(args, 1, "angle")?;
@@ -1188,12 +1224,34 @@ fn warp_call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<
             if !angle.is_finite() {
                 return Err("E5332: `angle` must be finite".into());
             }
-            let dflt = if axis == 0 { 1 } else { 0 };
-            let axis2 = axis_named(args, "toward", dflt)?;
+            let axis2 = axis_named(args, "toward", other)?;
             if axis2 == axis {
                 return Err("E5332: `toward` must differ from `axis`".into());
             }
             (2, angle / over, 0.0, axis2)
+        }
+        "shear" => {
+            let angle = req_f64(args, 1, "angle")?;
+            if !(angle.is_finite() && angle.abs() < 1.39) {
+                return Err("E5332: `angle` must be finite and within +-79deg".into());
+            }
+            let along = axis_named(args, "along", other)?;
+            if along == axis {
+                return Err("E5332: `along` must differ from `axis`".into());
+            }
+            (4, libm::tan(angle), 0.0, along)
+        }
+        "wave" => {
+            let amp = req_f64(args, 1, "amp")?;
+            let period = req_f64(args, 2, "period")?;
+            if !(amp.is_finite() && period.is_finite() && period > 0.0) {
+                return Err("E5332: `amp` must be finite and `period` > 0".into());
+            }
+            let along = axis_named(args, "along", other)?;
+            if along == axis {
+                return Err("E5332: `along` must differ from `axis`".into());
+            }
+            (5, amp, period, along)
         }
         "draft" => {
             let angle = req_f64(args, 1, "angle")?;
@@ -1203,19 +1261,25 @@ fn warp_call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<
             let pivot = match get_arg(args, usize::MAX, "pivot").and_then(Value::as_f64) {
                 Some(v) => v,
                 None => {
-                    let (lo, _) = forma_kernel::field::field_extent(ctx.arena, src)
+                    let (lo, _) = forma_kernel::field::field_extent(ctx.arena, src0)
                         .map_err(|e| format!("E5332: {e}"))?;
                     lo[axis as usize]
                 }
             };
-            (3, libm::tan(angle), pivot, 0)
+            (3, libm::tan(angle), pivot - cv[axis as usize], 0)
         }
         other => return Err(format!("E4010: unknown warp `{other}`")),
     };
-    let id = ctx
+    let mut id = ctx
         .arena
         .field_warp(src, kind, axis, axis2, k, c)
         .map_err(|e| format!("E5332: {e}"))?;
+    if center.is_some() {
+        id = ctx
+            .arena
+            .field_translate(id, cv)
+            .map_err(|e| format!("E5332: {e}"))?;
+    }
     if on_field {
         return Ok(Value::Field(id));
     }
@@ -2031,9 +2095,8 @@ fn call_builtin_inner(
             let explicit = get_arg(args, usize::MAX, "cell");
             resolve_field_solid(ctx, f, quality, explicit)
         }
-        "twist" | "taper" | "bend" | "draft" | "f_twist" | "f_taper" | "f_bend" => {
-            warp_call(name, args, ctx)
-        }
+        "twist" | "taper" | "bend" | "draft" | "shear" | "wave" | "f_twist" | "f_taper"
+        | "f_bend" | "f_shear" | "f_wave" => warp_call(name, args, ctx),
         "grow" => offset_solid(args, ctx, 1.0),
         "refine" => refine_solid(args, ctx),
         "shrink" => offset_solid(args, ctx, -1.0),

@@ -6,6 +6,116 @@ use forma_core::{BuildOptions, build_source};
 
 const CASES: &[(&str, &str, &str)] = &[
     (
+        "twist.center",
+        r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, quality: "draft")"#,
+        r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, center: [3mm, 2mm, 0mm], quality: "draft")"#,
+    ),
+    (
+        "taper.center",
+        r#"taper(box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm, quality: "draft")"#,
+        r#"taper(box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm, center: [3mm, 2mm, 0mm], quality: "draft")"#,
+    ),
+    (
+        "bend.center",
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, quality: "draft")"#,
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, center: [0mm, 0mm, 10mm], quality: "draft")"#,
+    ),
+    (
+        "shear.axis",
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg, quality: "draft")"#,
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg, axis: "x", quality: "draft")"#,
+    ),
+    (
+        "shear.along",
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg, quality: "draft")"#,
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg, along: "y", quality: "draft")"#,
+    ),
+    (
+        "shear.center",
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg, quality: "draft")"#,
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg, center: [0mm, 0mm, 10mm], quality: "draft")"#,
+    ),
+    (
+        "shear.quality",
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg)"#,
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg, quality: "draft")"#,
+    ),
+    (
+        "shear.cell",
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg)"#,
+        r#"shear(box([6mm, 4mm, 20mm]), angle: 20deg, cell: 0.5mm)"#,
+    ),
+    (
+        "wave.axis",
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, quality: "draft")"#,
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, axis: "x", quality: "draft")"#,
+    ),
+    (
+        "wave.along",
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, quality: "draft")"#,
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, along: "y", quality: "draft")"#,
+    ),
+    (
+        "wave.center",
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, quality: "draft")"#,
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, center: [0mm, 0mm, 2mm], quality: "draft")"#,
+    ),
+    (
+        "wave.quality",
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm)"#,
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, quality: "draft")"#,
+    ),
+    (
+        "wave.cell",
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm)"#,
+        r#"wave(box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, cell: 0.5mm)"#,
+    ),
+    (
+        "f_twist.center",
+        r#"field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm), quality: "draft")"#,
+        r#"field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, center: [3mm, 2mm, 0mm]), quality: "draft")"#,
+    ),
+    (
+        "f_taper.center",
+        r#"field_to_solid(f_taper(field_box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm), quality: "draft")"#,
+        r#"field_to_solid(f_taper(field_box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm, center: [3mm, 2mm, 0mm]), quality: "draft")"#,
+    ),
+    (
+        "f_bend.center",
+        r#"field_to_solid(f_bend(field_box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm), quality: "draft")"#,
+        r#"field_to_solid(f_bend(field_box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, center: [0mm, 0mm, 10mm]), quality: "draft")"#,
+    ),
+    (
+        "f_shear.axis",
+        r#"field_to_solid(f_shear(field_box([6mm, 4mm, 20mm]), angle: 20deg), quality: "draft")"#,
+        r#"field_to_solid(f_shear(field_box([6mm, 4mm, 20mm]), angle: 20deg, axis: "x"), quality: "draft")"#,
+    ),
+    (
+        "f_shear.along",
+        r#"field_to_solid(f_shear(field_box([6mm, 4mm, 20mm]), angle: 20deg), quality: "draft")"#,
+        r#"field_to_solid(f_shear(field_box([6mm, 4mm, 20mm]), angle: 20deg, along: "y"), quality: "draft")"#,
+    ),
+    (
+        "f_shear.center",
+        r#"field_to_solid(f_shear(field_box([6mm, 4mm, 20mm]), angle: 20deg), quality: "draft")"#,
+        r#"field_to_solid(f_shear(field_box([6mm, 4mm, 20mm]), angle: 20deg, center: [0mm, 0mm, 10mm]), quality: "draft")"#,
+    ),
+    (
+        "f_wave.axis",
+        r#"field_to_solid(f_wave(field_box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm), quality: "draft")"#,
+        r#"field_to_solid(f_wave(field_box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, axis: "x"), quality: "draft")"#,
+    ),
+    (
+        "f_wave.along",
+        r#"field_to_solid(f_wave(field_box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm), quality: "draft")"#,
+        r#"field_to_solid(f_wave(field_box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, along: "y"), quality: "draft")"#,
+    ),
+    (
+        "f_wave.center",
+        r#"field_to_solid(f_wave(field_box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm), quality: "draft")"#,
+        r#"field_to_solid(f_wave(field_box([6mm, 4mm, 20mm]), amp: 1mm, period: 10mm, center: [0mm, 0mm, 2mm]), quality: "draft")"#,
+    ),
+    (
         "twist.axis",
         r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, quality: "draft")"#,
         r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, axis: "x", quality: "draft")"#,

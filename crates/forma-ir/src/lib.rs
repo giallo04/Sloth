@@ -861,7 +861,7 @@ impl IrArena {
         k: f64,
         c: f64,
     ) -> Result<NodeId, &'static str> {
-        if kind > 3 {
+        if kind > 5 {
             return Err("unknown warp kind");
         }
         if axis > 2 || axis2 > 2 {
@@ -873,14 +873,14 @@ impl IrArena {
         if !self.is_field_node(child) {
             return Err("warp expects a field");
         }
-        if kind == 2 && axis == axis2 {
+        if matches!(kind, 2 | 4 | 5) && axis == axis2 {
             return Err("bend: `toward` must differ from `axis`");
         }
         if k == 0.0 {
             return Ok(child);
         }
-        let axis2 = if kind == 2 { axis2 } else { 0 };
-        let c = if kind == 3 { c + 0.0 } else { 0.0 };
+        let axis2 = if matches!(kind, 2 | 4 | 5) { axis2 } else { 0 };
+        let c = if matches!(kind, 3 | 5) { c + 0.0 } else { 0.0 };
         Ok(self.intern(IrOp::FWarp {
             child,
             kind,

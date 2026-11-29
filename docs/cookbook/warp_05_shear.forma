@@ -1,0 +1,4 @@
+forma 1.2;
+part Sheared_block() {
+    shear(box([10mm, 10mm, 20mm]), angle: 20deg, quality: "draft")
+}

@@ -390,6 +390,18 @@ fn warp_eval(child: &Sdf, kind: u8, axis: u8, axis2: u8, k: f64, c: f64, p: [f64
             q[b] = sg * (radius - r);
             child.eval(q)
         }
+        4 => {
+            let b = axis2 as usize;
+            let mut q = p;
+            q[b] = p[b] - k * p[a];
+            child.eval(q)
+        }
+        5 => {
+            let b = axis2 as usize;
+            let mut q = p;
+            q[b] = p[b] - k * libm::sin(std::f64::consts::TAU * p[a] / c);
+            child.eval(q)
+        }
         _ => child.eval(p) - k * (p[a] - c),
     }
 }
@@ -483,6 +495,23 @@ fn warp_extent(
             let g = k.abs() * (lo[a] - c).abs().max((hi[a] - c).abs());
             nlo = std::array::from_fn(|i| lo[i] - g);
             nhi = std::array::from_fn(|i| hi[i] + g);
+        }
+        4 | 5 => {
+            let b = axis2 as usize;
+            if b == a || b > 2 {
+                return Err(KernelError::InvalidDimensions(
+                    "shear/wave: `along` must differ from `axis`",
+                ));
+            }
+            if kind == 4 {
+                let (m0, m1) = (k * lo[a], k * hi[a]);
+                nlo[b] = lo[b] + m0.min(m1);
+                nhi[b] = hi[b] + m0.max(m1);
+            } else {
+                let amp = k.abs();
+                nlo[b] = lo[b] - amp;
+                nhi[b] = hi[b] + amp;
+            }
         }
         _ => {
             return Err(KernelError::InvalidDimensions("unknown warp kind"));
@@ -1253,7 +1282,7 @@ impl Sdf {
                 k,
                 c,
             } => {
-                if !(*kind <= 3 && *axis <= 2 && *axis2 <= 2 && k.is_finite() && c.is_finite()) {
+                if !(*kind <= 5 && *axis <= 2 && *axis2 <= 2 && k.is_finite() && c.is_finite()) {
                     return Err(KernelError::InvalidDimensions(
                         "warp needs finite parameters and valid axes",
                     ));

@@ -1,0 +1,8 @@
+forma 1.2;
+fn f() -> Solid {
+    print { orient: "auto" };
+    box([10mm, 10mm, 10mm])
+}
+part A() {
+    f()
+}

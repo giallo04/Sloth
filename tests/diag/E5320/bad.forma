@@ -1,0 +1,4 @@
+forma 1.2;
+part A() {
+    mesh("../outside.stl")
+}

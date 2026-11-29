@@ -1,0 +1,6 @@
+forma 1.2;
+part A() {
+    print { orient: "auto" };
+    print { supports: "allow" };
+    box([10mm, 10mm, 10mm])
+}

@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5320",
+      "severity": "error",
+      "message": "the mesh path must be relative to the .forma file and must not contain `..`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 27,
+          "offset": 48
+        }
+      },
+      "labels": [],
+      "help": "mesh file not readable or path not allowed: use a path relative to the .forma file, without `..`",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

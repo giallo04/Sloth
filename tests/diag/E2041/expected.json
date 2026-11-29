@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E2041",
+      "severity": "error",
+      "message": "at most one `print` block is allowed per `part`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 4,
+          "col": 5,
+          "offset": 56
+        },
+        "end": {
+          "line": 4,
+          "col": 33,
+          "offset": 84
+        }
+      },
+      "labels": [],
+      "help": "at most one `print { ... }` per `part`: merge the fields",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

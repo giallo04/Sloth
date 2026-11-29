@@ -1244,10 +1244,14 @@ fn warp_center(
 /// `twist`, `taper`, `bend`, `draft`, `shear`, `wave` su un `Solid` e le versioni `f_*` su un
 /// `Field` (M-32, M-32b, M-44e).
 fn warp_call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
-    let on_field = name.starts_with("f_");
-    let base = name.strip_prefix("f_").unwrap_or(name);
-    let src0 = if on_field {
-        req_field(args, 0, "field")?
+    let first_field = match get_arg(args, 0, "s") {
+        Some(Value::Field(id)) => Some(*id),
+        _ => None,
+    };
+    let on_field = first_field.is_some();
+    let base = name;
+    let src0 = if let Some(id) = first_field {
+        id
     } else {
         source_field(ctx, args)?
     };
@@ -2156,8 +2160,7 @@ fn call_builtin_inner(
             let explicit = get_arg(args, usize::MAX, "cell");
             resolve_field_solid(ctx, f, quality, explicit)
         }
-        "twist" | "taper" | "bend" | "draft" | "shear" | "wave" | "f_twist" | "f_taper"
-        | "f_bend" | "f_shear" | "f_wave" => warp_call(name, args, ctx),
+        "twist" | "taper" | "bend" | "draft" | "shear" | "wave" => warp_call(name, args, ctx),
         "grow" => offset_solid(args, ctx, 1.0),
         "refine" => refine_solid(args, ctx),
         "smooth" => smooth_solid(args, ctx),

@@ -1007,11 +1007,6 @@ impl<'a> TypeChecker<'a> {
             | "field_worley"
             | "f_repeat"
             | "f_mirror"
-            | "f_twist"
-            | "f_taper"
-            | "f_bend"
-            | "f_shear"
-            | "f_wave"
             | "smooth_union"
             | "field_union"
             | "field_intersect"
@@ -1024,8 +1019,16 @@ impl<'a> TypeChecker<'a> {
             "palette" => Ty::List(Box::new(Ty::Color)),
             "paint" | "material" => Ty::Solid(SolidRole::Body),
             "field_to_solid" | "blend" | "grow" | "shrink" | "refine" | "smooth" | "simplify"
-            | "remesh" | "thicken" | "fillet" | "lattice" | "displace" | "chamfer" | "twist"
-            | "taper" | "bend" | "draft" | "shear" | "wave" => Ty::Solid(SolidRole::Body),
+            | "remesh" | "thicken" | "fillet" | "lattice" | "displace" | "chamfer" | "draft" => {
+                Ty::Solid(SolidRole::Body)
+            }
+            "twist" | "taper" | "bend" | "shear" | "wave" => {
+                if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {
+                    Ty::Field
+                } else {
+                    Ty::Solid(SolidRole::Body)
+                }
+            }
             "arc" | "offset_path" => Ty::Path2,
             "helix" => Ty::Path3,
             "bbox" => Ty::BBox,

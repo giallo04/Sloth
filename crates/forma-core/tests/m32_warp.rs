@@ -26,7 +26,7 @@ fn m32_twist_keeps_the_volume() {
     ok(r#"
     let f = field_box([6mm, 4mm, 20mm]);
     let plain = field_to_solid(f, quality: "normal");
-    let tw = field_to_solid(f_twist(f, angle: 90deg, over: 20mm), quality: "normal");
+    let tw = field_to_solid(twist(f, angle: 90deg, over: 20mm), quality: "normal");
     assert volume(tw) > volume(plain) * 0.9, "twist keeps the volume";
     assert volume(tw) < volume(plain) * 1.1, "twist adds no volume";
     tw"#);
@@ -37,8 +37,8 @@ fn m32_taper_scales_the_volume() {
     ok(r#"
     let f = move(field_box([10mm, 10mm, 20mm]), by: [0mm, 0mm, 10mm]);
     let plain = field_to_solid(f, quality: "normal");
-    let tp = field_to_solid(f_taper(f, scale_end: 0.5, over: 20mm), quality: "normal");
-    let same = field_to_solid(f_taper(f, scale_end: 1.0, over: 20mm), quality: "normal");
+    let tp = field_to_solid(taper(f, scale_end: 0.5, over: 20mm), quality: "normal");
+    let same = field_to_solid(taper(f, scale_end: 1.0, over: 20mm), quality: "normal");
     assert volume(tp) > volume(plain) * 0.5, "mean squared scale is about 0.58";
     assert volume(tp) < volume(plain) * 0.68, "mean squared scale is about 0.58";
     assert volume(same) == volume(plain), "scale_end 1 is the identity";
@@ -50,7 +50,7 @@ fn m32_bend_keeps_the_volume_of_a_centred_section() {
     ok(r#"
     let f = move(field_box([4mm, 4mm, 20mm]), by: [0mm, 0mm, 10mm]);
     let plain = field_to_solid(f, quality: "normal");
-    let bent = field_to_solid(f_bend(f, angle: 60deg, over: 20mm), quality: "normal");
+    let bent = field_to_solid(bend(f, angle: 60deg, over: 20mm), quality: "normal");
     assert volume(bent) > volume(plain) * 0.9, "Pappus: same volume";
     assert volume(bent) < volume(plain) * 1.1, "Pappus: same volume";
     bent"#);
@@ -59,7 +59,7 @@ fn m32_bend_keeps_the_volume_of_a_centred_section() {
 #[test]
 fn m32_bend_rejects_a_part_beyond_the_centre() {
     let o = build(
-        r#"let s = field_to_solid(f_bend(field_box([40mm, 4mm, 20mm]), angle: 60deg, over: 20mm), quality: "draft"); s"#,
+        r#"let s = field_to_solid(bend(field_box([40mm, 4mm, 20mm]), angle: 60deg, over: 20mm), quality: "draft"); s"#,
     );
     assert!(o.exit_code != 0, "{}", diags(&o));
     assert!(diags(&o).contains("E5332"), "{}", diags(&o));

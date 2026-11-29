@@ -52,8 +52,8 @@ fn m32b_shear_and_wave_keep_the_volume() {
 fn m32b_field_versions_compile() {
     ok(r#"
     let f = field_box([10mm, 10mm, 20mm]);
-    let a = field_to_solid(f_shear(f, angle: 15deg, center: "auto"), quality: "draft");
-    let b = field_to_solid(f_wave(f, amp: 1mm, period: 8mm, along: "y"), quality: "draft");
+    let a = field_to_solid(shear(f, angle: 15deg, center: "auto"), quality: "draft");
+    let b = field_to_solid(wave(f, amp: 1mm, period: 8mm, along: "y"), quality: "draft");
     a"#);
 }
 

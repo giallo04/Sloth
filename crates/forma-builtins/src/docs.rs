@@ -549,31 +549,6 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"wave(box([6mm, 6mm, 30mm]), amp: 1mm, period: 10mm, quality: "draft")"#,
     ),
     (
-        "f_twist",
-        "Field version of twist. Valid for sign and meshing, not an exact distance.",
-        r#"field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm), quality: "draft")"#,
-    ),
-    (
-        "f_taper",
-        "Field version of taper.",
-        r#"field_to_solid(f_taper(field_box([10mm, 10mm, 20mm]), scale_end: 0.5, over: 20mm), quality: "draft")"#,
-    ),
-    (
-        "f_bend",
-        "Field version of bend.",
-        r#"field_to_solid(f_bend(field_box([6mm, 6mm, 20mm]), angle: 45deg, over: 20mm), quality: "draft")"#,
-    ),
-    (
-        "f_shear",
-        "Field version of shear.",
-        r#"field_to_solid(f_shear(field_box([10mm, 10mm, 20mm]), angle: 20deg), quality: "draft")"#,
-    ),
-    (
-        "f_wave",
-        "Field version of wave.",
-        r#"field_to_solid(f_wave(field_box([6mm, 6mm, 30mm]), amp: 1mm, period: 10mm), quality: "draft")"#,
-    ),
-    (
         "field_union",
         "Exact union of two fields (minimum). For a rounded join use smooth_union.",
         r#"field_to_solid(field_union(field_sphere(r: 5mm), move(field_sphere(r: 5mm), by: [6mm, 0mm, 0mm])), quality: "draft")"#,

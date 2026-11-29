@@ -70,8 +70,15 @@ impl<'a> Resolver<'a> {
     }
 
     fn define(&mut self, name: String, kind: SymbolKind, span: Option<Span>) -> Option<SymbolId> {
+        let is_prelude = PRELUDE_BUILTINS.contains(&name.as_str());
         if let Some(sp) = span {
-            if PRELUDE_BUILTINS.contains(&name.as_str()) {
+            // M-51b: solo `fn`/`part`/`assembly`/`plate` non possono avere il nome di un builtin.
+            if is_prelude
+                && matches!(
+                    kind,
+                    SymbolKind::Fn | SymbolKind::Part | SymbolKind::Assembly | SymbolKind::Plate
+                )
+            {
                 self.err(
                     "E3005",
                     format!("cannot redefine prelude symbol `{name}`"),
@@ -79,10 +86,13 @@ impl<'a> Resolver<'a> {
                 );
                 return None;
             }
-            if self.table.scopes[self.cur_scope.0 as usize]
+            let existing = self.table.scopes[self.cur_scope.0 as usize]
                 .bindings
-                .contains_key(&name)
-            {
+                .get(&name)
+                .copied();
+            let shadows_builtin = is_prelude
+                && existing.is_some_and(|e| self.table.get(e).kind == SymbolKind::Builtin);
+            if existing.is_some() && !shadows_builtin {
                 let code = if self.cur_scope == ScopeId(0) {
                     "E3003"
                 } else {
@@ -92,6 +102,9 @@ impl<'a> Resolver<'a> {
                 return None;
             }
         }
+        if is_prelude && span.is_some() {
+            return Some(self.table.define_shadow(self.cur_scope, name, kind, span));
+        }
         self.table.define(self.cur_scope, name, kind, span).ok()
     }
 
@@ -100,14 +113,7 @@ impl<'a> Resolver<'a> {
     }
 
     fn is_callable(&self, name: &str) -> bool {
-        if let Some(id) = self.lookup(name) {
-            matches!(
-                self.table.get(id).kind,
-                SymbolKind::Builtin | SymbolKind::Fn | SymbolKind::Part
-            )
-        } else {
-            is_callable_builtin(name)
-        }
+        self.table.lookup_callable(self.cur_scope, name).is_some() || is_callable_builtin(name)
     }
 
     fn resolve_module(&mut self, module: &Module) {
@@ -353,7 +359,7 @@ impl<'a> Resolver<'a> {
             ExprKind::Call { callee, args } => {
                 match &callee.kind {
                     ExprKind::Ident(fn_name) => {
-                        if let Some(id) = self.lookup(fn_name) {
+                        if let Some(id) = self.table.lookup_callable(self.cur_scope, fn_name) {
                             self.table.resolutions.insert(callee.span.start as u32, id);
                             if let Some(ref caller) = self.current_fn
                                 && self.call_graph.contains_key(fn_name)
@@ -363,14 +369,14 @@ impl<'a> Resolver<'a> {
                                     .or_default()
                                     .insert(fn_name.clone());
                             }
-                        } else {
+                        } else if !is_callable_builtin(fn_name) {
                             self.report_undefined(fn_name, callee.span, true);
                         }
                     }
                     // UFCS: `x.f(a)` -> risolve `x` e verifica che `f` sia una funzione in scope
                     ExprKind::Field { target, field } => {
                         self.resolve_expr(target);
-                        if let Some(id) = self.lookup(&field.name) {
+                        if let Some(id) = self.table.lookup_callable(self.cur_scope, &field.name) {
                             self.table.resolutions.insert(field.span.start as u32, id);
                         }
                         if !self.is_callable(&field.name) {

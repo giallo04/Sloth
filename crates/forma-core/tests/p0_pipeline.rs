@@ -764,7 +764,11 @@ part P() {
 
 #[test]
 fn m37_language_md_complete_forma_blocks_compile() {
-    let md_all = [include_str!("../../../docs/language.md"), include_str!("../../../docs/language-full.md")].join("\n");
+    let md_all = [
+        include_str!("../../../docs/language.md"),
+        include_str!("../../../docs/language-full.md"),
+    ]
+    .join("\n");
     let md = md_all.as_str();
     let mut blocks: Vec<String> = Vec::new();
     let mut cur: Option<String> = None;

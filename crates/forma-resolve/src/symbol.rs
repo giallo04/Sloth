@@ -87,6 +87,44 @@ impl SymbolTable {
         Ok(id)
     }
 
+    /// Definisce `name` sostituendo un eventuale simbolo omonimo nello stesso scope
+    /// (un `let`/`param`/`const` con nome di builtin copre il builtin, M-51b).
+    pub fn define_shadow(
+        &mut self,
+        scope: ScopeId,
+        name: impl Into<String>,
+        kind: SymbolKind,
+        decl_span: Option<Span>,
+    ) -> SymbolId {
+        let name = name.into();
+        let id = SymbolId(self.symbols.len() as u32);
+        self.symbols.push(Symbol {
+            id,
+            name: name.clone(),
+            kind,
+            scope,
+            decl_span,
+        });
+        self.scopes[scope.0 as usize].bindings.insert(name, id);
+        id
+    }
+
+    /// Ricerca in posizione di chiamata: salta le variabili, trova solo builtin, `fn` e `part`.
+    pub fn lookup_callable(&self, mut scope: ScopeId, name: &str) -> Option<SymbolId> {
+        loop {
+            let s = &self.scopes[scope.0 as usize];
+            if let Some(&id) = s.bindings.get(name)
+                && matches!(
+                    self.symbols[id.0 as usize].kind,
+                    SymbolKind::Builtin | SymbolKind::Fn | SymbolKind::Part
+                )
+            {
+                return Some(id);
+            }
+            scope = s.parent?;
+        }
+    }
+
     pub fn lookup(&self, mut scope: ScopeId, name: &str) -> Option<SymbolId> {
         loop {
             let s = &self.scopes[scope.0 as usize];

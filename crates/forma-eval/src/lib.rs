@@ -1153,10 +1153,24 @@ impl<'a> Evaluator<'a> {
         }
     }
 
+    /// Valore chiamabile per `name` (M-51b): una variabile con nome di builtin non copre la funzione.
+    fn lookup_callee(&self, name: &str) -> Option<Value> {
+        match self.lookup(name) {
+            Some(v @ (Value::Builtin(_) | Value::Fn(_))) => Some(v),
+            _ => PRELUDE_BUILTINS
+                .iter()
+                .chain(FASTENERS_EXPORTS.iter())
+                .chain(ENCLOSURE_EXPORTS.iter())
+                .copied()
+                .find(|b| *b == name && !matches!(*b, "PI" | "TAU"))
+                .map(Value::Builtin),
+        }
+    }
+
     fn eval_call(&mut self, callee: &Expr, args: &[CallArg], span: Span) -> Result<Value, ()> {
         let mut eval_args = Vec::with_capacity(args.len() + 1);
         let callee_val = match &callee.kind {
-            ExprKind::Ident(name) => self.lookup(name).ok_or_else(|| {
+            ExprKind::Ident(name) => self.lookup_callee(name).ok_or_else(|| {
                 self.err("E3002", format!("undefined function `{name}`"), callee.span);
             })?,
             // UFCS: `x.f(a, b)` -> `f(x, a, b)`
@@ -1166,7 +1180,7 @@ impl<'a> Evaluator<'a> {
                     name: None,
                     value: recv,
                 });
-                self.lookup(&field.name).ok_or_else(|| {
+                self.lookup_callee(&field.name).ok_or_else(|| {
                     self.err(
                         "E3002",
                         format!("undefined function `{}`", field.name),

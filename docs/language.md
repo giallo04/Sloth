@@ -57,7 +57,7 @@ Regole del parser:
 
 - Commenti `// …` e di documentazione `/// …` (prima di `param`, `part`…). Stringhe `"…"` su una riga (altrimenti `FRM-E1003`).
 - Parole chiave: `forma use as meta process param const fn part assembly plate instance place print let if else for in where assert expect assume inspect true false`. `step` e `copies` sono contestuali e restano identificatori.
-- Riservate (errore se usate come nome): `struct enum match while loop import export pub mut type return break continue yield`. Una parola chiave usata come nome (es. `plate`) dà `FRM-E2001 expected identifier`. Anche i nomi dei builtin sono riservati: usarli come nome di `let`, `param`, `const`, `fn`, `part` o di parametro dà `FRM-E3005 cannot redefine prelude symbol` (es. `helix`, `arc`, `path`, `spline`: scrivere `helix_angle`, `arc_r`, ...).
+- Riservate (errore se usate come nome): `struct enum match while loop import export pub mut type return break continue yield`. Una parola chiave usata come nome (es. `plate`) dà `FRM-E2001 expected identifier`. I nomi dei builtin si possono usare come nomi di variabile, parametro o costante (`let scale = 2;`): in posizione di chiamata `scale(...)` e' sempre la funzione. Una `fn`, `part`, `assembly` o `plate` con il nome di un builtin da' `FRM-E3005`.
 - Numeri: intero (`3`), decimale (`2.5`), **quantità** = numero attaccato all'unità senza spazio (`12.5mm`, `45deg`, `80g`).
 - **Unità** (15): lunghezza `um mm cm m inch`; angolo `deg rad turn`; area `mm2 cm2`; volume `mm3 cm3 ml`; massa `g kg`. Vale solo la forma canonica: `mn`, `MM`, `degs` danno un errore con suggerimento.
 - Operatori: `+ - * / %`, `&& || !`, `== != < <= > >=`, `=`, `:`, `::`, `.`, `..`, `..=`, `->`.

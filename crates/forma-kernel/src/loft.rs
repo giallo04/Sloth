@@ -455,7 +455,11 @@ pub fn loft_from_ir_guided(
     }
     let guide_pts = match &arena.get(guide).op {
         forma_ir::IrOp::Path { points, .. } => points.as_slice(),
-        _ => return Err(KernelError::InvalidDimensions("loft guide expects a path node")),
+        _ => {
+            return Err(KernelError::InvalidDimensions(
+                "loft guide expects a path node",
+            ));
+        }
     };
     loft_regions_impl(
         &regions,

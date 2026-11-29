@@ -1016,7 +1016,9 @@ impl IrArena {
         if axis > 2 {
             return Err("curve_deform axis must be 0 (X), 1 (Y), or 2 (Z)");
         }
-        if !up.iter().all(|v| v.is_finite()) || (up[0] * up[0] + up[1] * up[1] + up[2] * up[2]) < 1e-12 {
+        if !up.iter().all(|v| v.is_finite())
+            || (up[0] * up[0] + up[1] * up[1] + up[2] * up[2]) < 1e-12
+        {
             return Err("curve_deform `up` vector must be finite and non-zero");
         }
         Ok(self.intern(IrOp::FCurveDeform {
@@ -1271,7 +1273,10 @@ impl IrArena {
         if rgba & 0xFF == 0 {
             return Err("paint color must have alpha > 0");
         }
-        if self.is_field_node(child) || self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
+        if self.is_field_node(child)
+            || self.is_2d_node(child)
+            || matches!(self.get(child).op, IrOp::Path { .. })
+        {
             return Err("paint_decal expects a solid");
         }
         if !self.is_2d_node(shape) {
@@ -1301,15 +1306,23 @@ impl IrArena {
         if rgba & 0xFF == 0 {
             return Err("paint color must have alpha > 0");
         }
-        if self.is_field_node(child) || self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
+        if self.is_field_node(child)
+            || self.is_2d_node(child)
+            || matches!(self.get(child).op, IrOp::Path { .. })
+        {
             return Err("paint_where expects a solid or field");
         }
         if !self.is_field_node(region) {
             return Err("paint_where region must be a field");
         }
-        Ok(self.intern(IrOp::PaintWhere { child, region, rgba }))
+        Ok(self.intern(IrOp::PaintWhere {
+            child,
+            region,
+            rgba,
+        }))
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn paint_gradient(
         &mut self,
         child: NodeId,
@@ -1330,11 +1343,27 @@ impl IrArena {
             }
         }
         if self.is_field_node(child) {
-            Ok(self.intern(IrOp::FPaintGradient { child, p0, p1, axis, use_axis, from, to }))
+            Ok(self.intern(IrOp::FPaintGradient {
+                child,
+                p0,
+                p1,
+                axis,
+                use_axis,
+                from,
+                to,
+            }))
         } else if self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
             Err("gradient expects a solid or field")
         } else {
-            Ok(self.intern(IrOp::PaintGradient { child, p0, p1, axis, use_axis, from, to }))
+            Ok(self.intern(IrOp::PaintGradient {
+                child,
+                p0,
+                p1,
+                axis,
+                use_axis,
+                from,
+                to,
+            }))
         }
     }
 
@@ -1357,11 +1386,21 @@ impl IrArena {
             return Err("paint_by_normal angle must be finite");
         }
         if self.is_field_node(child) {
-            Ok(self.intern(IrOp::FPaintByNormal { child, dir, cos_angle, rgba }))
+            Ok(self.intern(IrOp::FPaintByNormal {
+                child,
+                dir,
+                cos_angle,
+                rgba,
+            }))
         } else if self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
             Err("paint_by_normal expects a solid or field")
         } else {
-            Ok(self.intern(IrOp::PaintByNormal { child, dir, cos_angle, rgba }))
+            Ok(self.intern(IrOp::PaintByNormal {
+                child,
+                dir,
+                cos_angle,
+                rgba,
+            }))
         }
     }
 
@@ -1379,11 +1418,21 @@ impl IrArena {
             return Err("curvature threshold must be finite and >= 0");
         }
         if self.is_field_node(child) {
-            Ok(self.intern(IrOp::FPaintCurvature { child, threshold, convex, rgba }))
+            Ok(self.intern(IrOp::FPaintCurvature {
+                child,
+                threshold,
+                convex,
+                rgba,
+            }))
         } else if self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
             Err("paint_curvature expects a solid or field")
         } else {
-            Ok(self.intern(IrOp::PaintCurvature { child, threshold, convex, rgba }))
+            Ok(self.intern(IrOp::PaintCurvature {
+                child,
+                threshold,
+                convex,
+                rgba,
+            }))
         }
     }
 
@@ -1403,11 +1452,25 @@ impl IrArena {
             return Err("paint texture scale must be finite and > 0");
         }
         if self.is_field_node(child) {
-            Ok(self.intern(IrOp::FPaintTexture { child, kind, scale, seed, from, to }))
+            Ok(self.intern(IrOp::FPaintTexture {
+                child,
+                kind,
+                scale,
+                seed,
+                from,
+                to,
+            }))
         } else if self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
             Err("paint texture expects a solid or field")
         } else {
-            Ok(self.intern(IrOp::PaintTexture { child, kind, scale, seed, from, to }))
+            Ok(self.intern(IrOp::PaintTexture {
+                child,
+                kind,
+                scale,
+                seed,
+                from,
+                to,
+            }))
         }
     }
 

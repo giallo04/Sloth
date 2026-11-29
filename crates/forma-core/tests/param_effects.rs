@@ -55,11 +55,11 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 1mm)"#,
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 0.5mm)"#,
     ),
-(
+    (
         "pipe.quality",
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, quality: "draft")"#,
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, quality: "fine")"#,
-),
+    ),
     (
         "pipe.rx",
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 3mm, ry: 2mm)"#,

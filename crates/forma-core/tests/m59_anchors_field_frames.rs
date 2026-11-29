@@ -1,7 +1,7 @@
 //! M-59: Ancore su Field (`anchor`, `with_anchor`, `attach`), `rotate`/`scale` con `pivot:`/`center:`,
 //! `instances(target, frames)` e `path_pattern` controllabile (`step:`, `up:`, `scale_range:`, `jitter:`, `seed:`).
 
-use forma_core::{build_source, BuildOptions};
+use forma_core::{BuildOptions, build_source};
 
 fn build(body: &str) -> forma_core::BuildOutput {
     let s = format!("forma 1.2;\npart P() {{\n    {body}\n}}\n");
@@ -82,7 +82,7 @@ fn m59_instances_on_frames_field_and_solid() {
         assert sb.max.x > 31mm, "solid instances span x";
         let base = move(box([70mm, 12mm, 5.5mm]), by: [0mm, 0mm, 0mm]);
         union([base, studs_solid])
-        "#, 
+        "#,
     );
     assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report);
     assert!(!out.stl_files.is_empty());

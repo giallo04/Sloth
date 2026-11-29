@@ -563,7 +563,6 @@ fn eval_min_distance(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Valu
     })
 }
 
-
 // ---------------------------------------------------------------- M-50: Query spaziali, proiezione geodetica, fisica
 
 enum TargetGeom {
@@ -878,7 +877,7 @@ fn eval_min_wall(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
             m.vertices[ic as usize],
         );
         let cv = b.sub(a).cross(c.sub(a));
-            let n = normalize3([cv.x, cv.y, cv.z]).unwrap_or([0.0, 0.0, 1.0]);
+        let n = normalize3([cv.x, cv.y, cv.z]).unwrap_or([0.0, 0.0, 1.0]);
         let len_n = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
         if len_n < 0.5 {
             continue;
@@ -907,8 +906,7 @@ fn eval_min_wall(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
 
 fn eval_project_path(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let target = eval_target_geom(ctx, get_arg(args, 0, "target"), "target")?;
-    let path_arg = get_arg(args, 1, "path2")
-        .ok_or("E5313: missing `path2` in `project_path`")?;
+    let path_arg = get_arg(args, 1, "path2").ok_or("E5313: missing `path2` in `project_path`")?;
     let Some(Value::Frame(fr)) = get_arg(args, 2, "frame") else {
         return Err("E4010: `frame` in `project_path` expects a `Frame`".into());
     };
@@ -926,7 +924,14 @@ fn eval_project_path(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Valu
                 .rings()
                 .first()
                 .ok_or("E5332: empty `Shape2` in `project_path`")?;
-            (outer.points().iter().map(|p| [(p[0] as f64) * 1e-6, (p[1] as f64) * 1e-6]).collect(), true)
+            (
+                outer
+                    .points()
+                    .iter()
+                    .map(|p| [(p[0] as f64) * 1e-6, (p[1] as f64) * 1e-6])
+                    .collect(),
+                true,
+            )
         }
         _ => return Err("E4010: `path2` in `project_path` expects `Path2` or `Shape2`".into()),
     };
@@ -1031,8 +1036,7 @@ fn eval_inertia_tensor(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Va
         let a = [va.x, va.y, va.z];
         let b = [vb.x, vb.y, vb.z];
         let c = [vc.x, vc.y, vc.z];
-        let det = a[0] * (b[1] * c[2] - b[2] * c[1])
-            - a[1] * (b[0] * c[2] - b[2] * c[0])
+        let det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
             + a[2] * (b[0] * c[1] - b[1] * c[0]);
         for i in 0..3 {
             for j in 0..3 {
@@ -1219,7 +1223,7 @@ mod tests {
                 base_dir: None,
                 max_triangles: 1_000_000,
                 max_cells: 8_000_000,
-            field_anchors: &mut std::collections::BTreeMap::new(),
+                field_anchors: &mut std::collections::BTreeMap::new(),
             };
             call_builtin(name, &args, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"))
         }

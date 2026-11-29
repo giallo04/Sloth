@@ -1022,50 +1022,93 @@ impl IrOp {
                 h.update_u32(*rgba);
                 h.finalize()
             }
-            IrOp::PaintWhere { child, region, rgba } => {
+            IrOp::PaintWhere {
+                child,
+                region,
+                rgba,
+            } => {
                 let mut h = IrHasher::new("PaintWhere");
                 h.update_hash(&child_hash(*child));
                 h.update_hash(&child_hash(*region));
                 h.update_u32(*rgba);
                 h.finalize()
             }
-            IrOp::PaintGradient { child, p0, p1, axis, use_axis, from, to } => {
+            IrOp::PaintGradient {
+                child,
+                p0,
+                p1,
+                axis,
+                use_axis,
+                from,
+                to,
+            } => {
                 let mut h = IrHasher::new("PaintGradient");
                 h.update_hash(&child_hash(*child));
-                for x in p0.iter().chain(p1.iter()) { h.update_f64(*x); }
+                for x in p0.iter().chain(p1.iter()) {
+                    h.update_f64(*x);
+                }
                 h.update_u32(*axis as u32);
                 h.update_u32(u32::from(*use_axis));
                 h.update_u32(*from);
                 h.update_u32(*to);
                 h.finalize()
             }
-            IrOp::FPaintGradient { child, p0, p1, axis, use_axis, from, to } => {
+            IrOp::FPaintGradient {
+                child,
+                p0,
+                p1,
+                axis,
+                use_axis,
+                from,
+                to,
+            } => {
                 let mut h = IrHasher::new("FPaintGradient");
                 h.update_hash(&child_hash(*child));
-                for x in p0.iter().chain(p1.iter()) { h.update_f64(*x); }
+                for x in p0.iter().chain(p1.iter()) {
+                    h.update_f64(*x);
+                }
                 h.update_u32(*axis as u32);
                 h.update_u32(u32::from(*use_axis));
                 h.update_u32(*from);
                 h.update_u32(*to);
                 h.finalize()
             }
-            IrOp::PaintByNormal { child, dir, cos_angle, rgba } => {
+            IrOp::PaintByNormal {
+                child,
+                dir,
+                cos_angle,
+                rgba,
+            } => {
                 let mut h = IrHasher::new("PaintByNormal");
                 h.update_hash(&child_hash(*child));
-                for x in dir { h.update_f64(*x); }
+                for x in dir {
+                    h.update_f64(*x);
+                }
                 h.update_f64(*cos_angle);
                 h.update_u32(*rgba);
                 h.finalize()
             }
-            IrOp::FPaintByNormal { child, dir, cos_angle, rgba } => {
+            IrOp::FPaintByNormal {
+                child,
+                dir,
+                cos_angle,
+                rgba,
+            } => {
                 let mut h = IrHasher::new("FPaintByNormal");
                 h.update_hash(&child_hash(*child));
-                for x in dir { h.update_f64(*x); }
+                for x in dir {
+                    h.update_f64(*x);
+                }
                 h.update_f64(*cos_angle);
                 h.update_u32(*rgba);
                 h.finalize()
             }
-            IrOp::PaintCurvature { child, threshold, convex, rgba } => {
+            IrOp::PaintCurvature {
+                child,
+                threshold,
+                convex,
+                rgba,
+            } => {
                 let mut h = IrHasher::new("PaintCurvature");
                 h.update_hash(&child_hash(*child));
                 h.update_f64(*threshold);
@@ -1073,7 +1116,12 @@ impl IrOp {
                 h.update_u32(*rgba);
                 h.finalize()
             }
-            IrOp::FPaintCurvature { child, threshold, convex, rgba } => {
+            IrOp::FPaintCurvature {
+                child,
+                threshold,
+                convex,
+                rgba,
+            } => {
                 let mut h = IrHasher::new("FPaintCurvature");
                 h.update_hash(&child_hash(*child));
                 h.update_f64(*threshold);
@@ -1081,7 +1129,14 @@ impl IrOp {
                 h.update_u32(*rgba);
                 h.finalize()
             }
-            IrOp::PaintTexture { child, kind, scale, seed, from, to } => {
+            IrOp::PaintTexture {
+                child,
+                kind,
+                scale,
+                seed,
+                from,
+                to,
+            } => {
                 let mut h = IrHasher::new("PaintTexture");
                 h.update_hash(&child_hash(*child));
                 h.update_u32(*kind as u32);
@@ -1091,7 +1146,14 @@ impl IrOp {
                 h.update_u32(*to);
                 h.finalize()
             }
-            IrOp::FPaintTexture { child, kind, scale, seed, from, to } => {
+            IrOp::FPaintTexture {
+                child,
+                kind,
+                scale,
+                seed,
+                from,
+                to,
+            } => {
                 let mut h = IrHasher::new("FPaintTexture");
                 h.update_hash(&child_hash(*child));
                 h.update_u32(*kind as u32);

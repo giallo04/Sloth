@@ -335,8 +335,8 @@ impl Region {
             for i in 0..n {
                 let (xi, yi) = (pts[i][0] as f64 / GRID, pts[i][1] as f64 / GRID);
                 let (xj, yj) = (pts[j][0] as f64 / GRID, pts[j][1] as f64 / GRID);
-                let intersects = ((yi > py) != (yj > py))
-                    && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+                let intersects =
+                    ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
                 if intersects {
                     inside = !inside;
                 }

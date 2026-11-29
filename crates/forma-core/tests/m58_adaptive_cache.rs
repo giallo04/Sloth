@@ -1,6 +1,6 @@
 //! M-58: Risoluzione adattiva (`detail`, `adaptive_curvature`) e cache sottografi SDF.
 
-use forma_core::{build_source, BuildOptions};
+use forma_core::{BuildOptions, build_source};
 
 fn build(body: &str) -> forma_core::BuildOutput {
     let s = format!("forma 1.2;\npart P() {{\n    {body}\n}}\n");
@@ -94,7 +94,10 @@ fn subfield_cache_is_deterministic_on_shared_dag() {
     let o1 = build(src);
     let o2 = build(src);
     assert_eq!(o1.exit_code, 0, "{:?}", o1.diagnostic_report);
-    assert_eq!(o1.project_report.parts[0].ir_hash, o2.project_report.parts[0].ir_hash);
+    assert_eq!(
+        o1.project_report.parts[0].ir_hash,
+        o2.project_report.parts[0].ir_hash
+    );
     assert_eq!(o1.stl_files[0].bytes, o2.stl_files[0].bytes);
 }
 

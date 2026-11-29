@@ -589,7 +589,8 @@ impl ManifoldKernel {
                         Fail::Kernel(k) => k,
                         Fail::Backend(b) => KernelError::Backend(b),
                     })?;
-                    self.mesh_for(arena.get(n).hash, &s).map_err(KernelError::Backend)
+                    self.mesh_for(arena.get(n).hash, &s)
+                        .map_err(KernelError::Backend)
                 })?;
                 let mask_bounds = forma_kernel::field::field_extent(arena, *region).ok();
                 let rgba = *rgba;

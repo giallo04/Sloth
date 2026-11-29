@@ -1164,7 +1164,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     (
         "min_wall",
         "Minimum wall thickness measurement of a Solid or Field.",
-        r#"min_wall(shell(box([20mm, 20mm, 20mm]), thickness: 2mm))"#,
+        r#"min_wall(hollow(box(20mm), 2mm))"#,
     ),
     (
         "project_path",

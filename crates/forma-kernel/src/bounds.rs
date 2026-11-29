@@ -495,12 +495,7 @@ impl BoundsMemo {
                 scale_end,
             } => {
                 let m = crate::sweep::sweep_from_ir_guided(
-                    arena,
-                    *profile,
-                    *path,
-                    *guide,
-                    *twist_rad,
-                    *scale_end,
+                    arena, *profile, *path, *guide, *twist_rad, *scale_end,
                 )?;
                 Some(m.aabb())
             }
@@ -513,13 +508,7 @@ impl BoundsMemo {
                 steps,
             } => {
                 let m = crate::loft::loft_from_ir_guided(
-                    arena,
-                    sections,
-                    zs,
-                    *guide,
-                    *samples,
-                    *smooth,
-                    *steps,
+                    arena, sections, zs, *guide, *samples, *smooth, *steps,
                 )?;
                 Some(m.aabb())
             }

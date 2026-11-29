@@ -35,7 +35,7 @@ fn returns_e9910(name: &str) -> bool {
         base_dir: None,
         max_triangles: 1_000_000,
         max_cells: 8_000_000,
-            field_anchors: &mut std::collections::BTreeMap::new(),
+        field_anchors: &mut std::collections::BTreeMap::new(),
     };
     matches!(call_builtin(name, &[], &mut ctx), Err(msg) if msg.starts_with("E9910:"))
 }

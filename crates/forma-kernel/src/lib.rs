@@ -365,7 +365,9 @@ impl FallbackMeshKernel {
                 guide,
                 twist_rad,
                 scale_end,
-            } => sweep::sweep_from_ir_guided(arena, *profile, *path, *guide, *twist_rad, *scale_end)?,
+            } => {
+                sweep::sweep_from_ir_guided(arena, *profile, *path, *guide, *twist_rad, *scale_end)?
+            }
             IrOp::LoftGuide {
                 sections,
                 zs,

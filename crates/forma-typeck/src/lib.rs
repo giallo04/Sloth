@@ -959,9 +959,15 @@ impl<'a> TypeChecker<'a> {
                 Ty::Solid(SolidRole::Body)
             }
             "move" | "rotate" | "rotate_about" | "scale" | "mirror" | "symmetric" | "to_frame"
-            | "attach" | "trim" | "with_anchor" | "instances" | "linear_pattern" | "grid_pattern"
-            | "polar_pattern" => {
-                let param = if fn_name == "attach" { "child" } else if fn_name == "instances" { "target" } else { "s" };
+            | "attach" | "trim" | "with_anchor" | "instances" | "linear_pattern"
+            | "grid_pattern" | "polar_pattern" => {
+                let param = if fn_name == "attach" {
+                    "child"
+                } else if fn_name == "instances" {
+                    "target"
+                } else {
+                    "s"
+                };
                 bound_arg(&fn_name, &arg_tys, param)
                     .map(|(_, t, _)| t.clone())
                     .unwrap_or(Ty::Error)
@@ -1045,8 +1051,8 @@ impl<'a> TypeChecker<'a> {
                     Ty::Solid(SolidRole::Body)
                 }
             }
-            "field_to_solid" | "blend" | "refine" | "smooth" | "simplify"
-            | "remesh" | "thicken" | "fillet" | "lattice" | "displace" | "chamfer" | "draft" => {
+            "field_to_solid" | "blend" | "refine" | "smooth" | "simplify" | "remesh"
+            | "thicken" | "fillet" | "lattice" | "displace" | "chamfer" | "draft" => {
                 Ty::Solid(SolidRole::Body)
             }
             "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink" => {
@@ -1088,9 +1094,8 @@ impl<'a> TypeChecker<'a> {
             "volume" | "overlap_volume" => Ty::VOLUME,
             "area" => Ty::AREA,
             "mass" => Ty::MASS,
-            "min_distance" | "distance_between" | "min_wall" | "fit_gap" | "hole_comp" | "process_capability" | "target" => {
-                Ty::LENGTH
-            }
+            "min_distance" | "distance_between" | "min_wall" | "fit_gap" | "hole_comp"
+            | "process_capability" | "target" => Ty::LENGTH,
             "section_area" => Ty::AREA,
             "project_path" => Ty::Path3,
             "center_of_mass" => Ty::Vec3(Dim::LENGTH),

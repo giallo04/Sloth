@@ -163,7 +163,7 @@ fn new_base_evaluator<'a>(file: &'a SourceFile, opts: &'a EvalOptions) -> Evalua
         assumptions: Vec::new(),
         inspections: Vec::new(),
         tolerances: Vec::new(),
-            field_anchors: std::collections::BTreeMap::new(),
+        field_anchors: std::collections::BTreeMap::new(),
         diags: Vec::new(),
         steps: 0,
         deadline,
@@ -232,7 +232,7 @@ pub fn evaluate_artifact(
         assumptions: Vec::new(),
         inspections: Vec::new(),
         tolerances: Vec::new(),
-            field_anchors: std::collections::BTreeMap::new(),
+        field_anchors: std::collections::BTreeMap::new(),
         diags: Vec::new(),
         steps: 0,
         deadline,
@@ -273,7 +273,10 @@ pub fn evaluate(file: &SourceFile, module: &Module, opts: &EvalOptions) -> EvalO
 }
 
 struct Evaluator<'a> {
-    field_anchors: std::collections::BTreeMap<forma_ir::NodeId, std::collections::BTreeMap<String, crate::value::FrameVal>>,
+    field_anchors: std::collections::BTreeMap<
+        forma_ir::NodeId,
+        std::collections::BTreeMap<String, crate::value::FrameVal>,
+    >,
     f: &'a SourceFile,
     opts: &'a EvalOptions,
     arena: IrArena,

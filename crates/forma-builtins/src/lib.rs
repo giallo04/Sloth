@@ -133,13 +133,34 @@ pub static OVERLOADS: &[(&str, &str)] = &[
         "paint_decal",
         "Solid -> Solid | Field -> Field (shape: Shape2, frame: Frame, color: Color, depth?: Length)",
     ),
-    ("paint_where", "Solid -> Solid | Field -> Field (region: Field, color: Color)"),
-    ("gradient", "Solid -> Solid | Field -> Field (from: Color, to: Color)"),
-    ("paint_by_normal", "Solid -> Solid | Field -> Field (dir: Vec3, color: Color)"),
-    ("paint_cavity", "Solid -> Solid | Field -> Field (color: Color)"),
-    ("paint_curvature", "Solid -> Solid | Field -> Field (color: Color)"),
-    ("paint_noise", "Solid -> Solid | Field -> Field (scale: Length, seed: Int, from: Color, to: Color)"),
-    ("paint_worley", "Solid -> Solid | Field -> Field (scale: Length, seed: Int, from: Color, to: Color)"),
+    (
+        "paint_where",
+        "Solid -> Solid | Field -> Field (region: Field, color: Color)",
+    ),
+    (
+        "gradient",
+        "Solid -> Solid | Field -> Field (from: Color, to: Color)",
+    ),
+    (
+        "paint_by_normal",
+        "Solid -> Solid | Field -> Field (dir: Vec3, color: Color)",
+    ),
+    (
+        "paint_cavity",
+        "Solid -> Solid | Field -> Field (color: Color)",
+    ),
+    (
+        "paint_curvature",
+        "Solid -> Solid | Field -> Field (color: Color)",
+    ),
+    (
+        "paint_noise",
+        "Solid -> Solid | Field -> Field (scale: Length, seed: Int, from: Color, to: Color)",
+    ),
+    (
+        "paint_worley",
+        "Solid -> Solid | Field -> Field (scale: Length, seed: Int, from: Color, to: Color)",
+    ),
     (
         "material",
         "Solid -> Solid | Field -> Field (color: Color, name: Str)",
@@ -176,7 +197,10 @@ pub static OVERLOADS: &[(&str, &str)] = &[
     ),
     ("grow", "Solid -> Solid | Field -> Field (by: Length)"),
     ("shrink", "Solid -> Solid | Field -> Field (by: Length)"),
-    ("polar_pattern", "Solid -> Solid | Field -> Field (count: Int, angle?: Angle, axis?: Str|Vec3)"),
+    (
+        "polar_pattern",
+        "Solid -> Solid | Field -> Field (count: Int, angle?: Angle, axis?: Str|Vec3)",
+    ),
     (
         "linear_pattern",
         "Solid: step Vec3 | Field: step lungo un solo asse",
@@ -495,7 +519,12 @@ pub fn check_align(func: &str, value: &str) -> Result<(), String> {
 /// Firme alternative per i nomi con overload che una sola firma non copre.
 /// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
 pub static ALT_SIGS: &[Sig] = &[
-    m("bbox", "std::ops", Kind::BBox, &[Param::req("f", Kind::Field, 0)]),
+    m(
+        "bbox",
+        "std::ops",
+        Kind::BBox,
+        &[Param::req("f", Kind::Field, 0)],
+    ),
     m(
         "offset",
         "std::ops",
@@ -1232,7 +1261,11 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("r_end", Length, "(tapered tube: radius at the end)"),
             Param::named("rx_end", Length, "(= rx)"),
             Param::named("ry_end", Length, "(= ry)"),
-            Param::named("quality", Any, "draft | normal | fine (only with r_end/rx_end)"),
+            Param::named(
+                "quality",
+                Any,
+                "draft | normal | fine (only with r_end/rx_end)",
+            ),
             Param::named("cell", Length, "auto (only with r_end/rx_end)"),
         ],
     ),

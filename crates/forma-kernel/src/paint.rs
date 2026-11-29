@@ -65,10 +65,7 @@ pub fn mix_oklab(a: u32, b: u32, t: f64) -> u32 {
     let (xa, xb) = ((a & 0xFF) as f64, (b & 0xFF) as f64);
     let alpha = (xa + (xb - xa) * t + 0.5).floor();
     let alpha = if alpha >= 255.0 { 255 } else { alpha as u32 };
-    (encode_srgb(lin[0]) << 24)
-        | (encode_srgb(lin[1]) << 16)
-        | (encode_srgb(lin[2]) << 8)
-        | alpha
+    (encode_srgb(lin[0]) << 24) | (encode_srgb(lin[1]) << 16) | (encode_srgb(lin[2]) << 8) | alpha
 }
 
 /// Colora i triangoli di `mesh` dove `inside(p)` è true. I triangoli che attraversano il confine
@@ -103,7 +100,7 @@ pub fn paint_mesh_by_mask<F, G>(
     let old_tris = std::mem::take(&mut mesh.triangles);
     let old_regs = std::mem::take(&mut mesh.regions);
 
-    for (t, prev_reg) in old_tris.into_iter().zip(old_regs.into_iter()) {
+    for (t, prev_reg) in old_tris.into_iter().zip(old_regs) {
         split_tri_by_mask(
             &mut mesh.vertices,
             &mut vert_in,
@@ -196,13 +193,7 @@ fn split_tri_by_mask<F, G>(
 }
 
 /// Proietta una `Shape2` lungo `frame` su `mesh` entro `depth` (M-52d).
-pub fn paint_decal_mesh(
-    mesh: &mut Mesh,
-    region: &Region,
-    frame: [f64; 12],
-    depth: f64,
-    rgba: u32,
-) {
+pub fn paint_decal_mesh(mesh: &mut Mesh, region: &Region, frame: [f64; 12], depth: f64, rgba: u32) {
     let Some((lo, hi)) = region.bbox_mm() else {
         return;
     };
@@ -223,7 +214,12 @@ pub fn paint_decal_mesh(
         0.04,
         |p| {
             let [u, v, w] = to_uvw(p);
-            w.abs() <= depth && u >= lo[0] && u <= hi[0] && v >= lo[1] && v <= hi[1] && region.contains_mm([u, v])
+            w.abs() <= depth
+                && u >= lo[0]
+                && u <= hi[0]
+                && v >= lo[1]
+                && v <= hi[1]
+                && region.contains_mm([u, v])
         },
         |a, b, c| {
             let ua = to_uvw(a);
@@ -235,7 +231,12 @@ pub fn paint_decal_mesh(
             let v_max = ua[1].max(ub[1]).max(uc[1]);
             let w_min = ua[2].min(ub[2]).min(uc[2]);
             let w_max = ua[2].max(ub[2]).max(uc[2]);
-            u_max >= lo[0] && u_min <= hi[0] && v_max >= lo[1] && v_min <= hi[1] && w_max >= -depth && w_min <= depth
+            u_max >= lo[0]
+                && u_min <= hi[0]
+                && v_max >= lo[1]
+                && v_min <= hi[1]
+                && w_max >= -depth
+                && w_min <= depth
         },
     );
 }
@@ -337,8 +338,8 @@ pub fn paint_gradient_mesh(
         .iter()
         .map(|&t| {
             let m = tri_centroid(mesh, t);
-            let t_val = ((m[0] - q0[0]) * d[0] + (m[1] - q0[1]) * d[1] + (m[2] - q0[2]) * d[2])
-                / len2;
+            let t_val =
+                ((m[0] - q0[0]) * d[0] + (m[1] - q0[1]) * d[1] + (m[2] - q0[2]) * d[2]) / len2;
             mix_oklab(from, to, t_val)
         })
         .collect();
@@ -405,7 +406,8 @@ pub fn paint_curvature_mesh(mesh: &mut Mesh, threshold: f64, convex: bool, rgba:
                     let is_concave = side > 1e-9;
                     let is_convex = side < -1e-9;
                     if (convex && is_convex) || (!convex && is_concave) {
-                        let angle_score = 1.0 - (ni[0] * nj[0] + ni[1] * nj[1] + ni[2] * nj[2]).clamp(-1.0, 1.0);
+                        let angle_score =
+                            1.0 - (ni[0] * nj[0] + ni[1] * nj[1] + ni[2] * nj[2]).clamp(-1.0, 1.0);
                         if angle_score > best_score {
                             best_score = angle_score;
                         }
@@ -420,14 +422,7 @@ pub fn paint_curvature_mesh(mesh: &mut Mesh, threshold: f64, convex: bool, rgba:
 }
 
 /// Texture procedurale (`kind: 0 = noise, 1 = worley`) per triangolo tra `from` e `to` (M-42).
-pub fn paint_texture_mesh(
-    mesh: &mut Mesh,
-    kind: u8,
-    scale: f64,
-    seed: i64,
-    from: u32,
-    to: u32,
-) {
+pub fn paint_texture_mesh(mesh: &mut Mesh, kind: u8, scale: f64, seed: i64, from: u32, to: u32) {
     if mesh.triangles.is_empty() {
         return;
     }

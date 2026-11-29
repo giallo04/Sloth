@@ -526,7 +526,7 @@ fn sweep_region_impl(
     }
 
     let g_scales = match guide {
-        Some(g) => Some(guide_scales_for_path(&path, &cum, total, g)?),
+        Some(g) => Some(guide_scales_for_path(path, &cum, total, g)?),
         None => None,
     };
 
@@ -790,7 +790,11 @@ pub fn sweep_from_ir_guided(
     let region = crate::region::realize_region(arena, profile)?;
     let guide_pts = match &arena.get(guide).op {
         IrOp::Path { points, .. } => points.as_slice(),
-        _ => return Err(KernelError::InvalidDimensions("sweep guide expects a path node")),
+        _ => {
+            return Err(KernelError::InvalidDimensions(
+                "sweep guide expects a path node",
+            ));
+        }
     };
     match &arena.get(path).op {
         IrOp::Path {

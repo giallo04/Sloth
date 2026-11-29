@@ -134,7 +134,8 @@ pub struct EvalContext<'a> {
     pub max_triangles: usize,
     /// Limite di celle per `field_to_solid` (`LimitsConfig::max_cells`).
     pub max_cells: usize,
-    pub field_anchors: &'a mut std::collections::BTreeMap<NodeId, std::collections::BTreeMap<String, FrameVal>>,
+    pub field_anchors:
+        &'a mut std::collections::BTreeMap<NodeId, std::collections::BTreeMap<String, FrameVal>>,
 }
 
 /// Calcolo automatico del numero di segmenti (§10.6).
@@ -621,14 +622,21 @@ pub(crate) fn resolve_field_solid_opts(
     }
     let mut detail_zones: Vec<(forma_ir::NodeId, f64)> = Vec::new();
     if let Some(dv) = detail_arg {
-        let items = match dv {
-            Value::List(items) => items,
-            _ => return Err("E4010: `detail` expects a list of `{ region: Field, cell: Length }` records".into()),
-        };
+        let items =
+            match dv {
+                Value::List(items) => items,
+                _ => return Err(
+                    "E4010: `detail` expects a list of `{ region: Field, cell: Length }` records"
+                        .into(),
+                ),
+            };
         for item in items {
             let rec = match item {
                 Value::Record(m) => m,
-                _ => return Err("E4010: each `detail` entry must be a record `{ region: Field, cell: Length }`".into()),
+                _ => return Err(
+                    "E4010: each `detail` entry must be a record `{ region: Field, cell: Length }`"
+                        .into(),
+                ),
             };
             let reg_id = match rec.get("region") {
                 Some(Value::Field(id)) => *id,
@@ -1701,7 +1709,12 @@ fn field_anchor_frame(
     }
     let (lo, hi) =
         forma_kernel::field::field_extent(ctx.arena, id).map_err(|e| format!("E5332: {e}"))?;
-    let bb = BBoxVal { min: lo, max: hi, size: std::array::from_fn(|i| hi[i] - lo[i]), center: std::array::from_fn(|i| 0.5 * (lo[i] + hi[i])) };
+    let bb = BBoxVal {
+        min: lo,
+        max: hi,
+        size: std::array::from_fn(|i| hi[i] - lo[i]),
+        center: std::array::from_fn(|i| 0.5 * (lo[i] + hi[i])),
+    };
     bbox_anchor_frame(&bb, aname)
 }
 
@@ -2229,7 +2242,10 @@ fn call_builtin_inner(
             let (p0, p1, axis, use_axis) = match (p0_arg, p1_arg) {
                 (Some(a), Some(b)) => (a, b, 2, false),
                 (Some(_), None) | (None, Some(_)) => {
-                    return Err("E5313: `gradient` requires both `p0` and `p1` when specifying endpoints".into());
+                    return Err(
+                        "E5313: `gradient` requires both `p0` and `p1` when specifying endpoints"
+                            .into(),
+                    );
                 }
                 (None, None) => {
                     let ax = match get_arg(args, usize::MAX, "axis") {
@@ -2399,10 +2415,18 @@ fn call_builtin_inner(
                 .and_then(Value::as_f64)
                 .unwrap_or(2.0);
             let frame_arr = [
-                fr.origin[0], fr.origin[1], fr.origin[2],
-                fr.x[0], fr.x[1], fr.x[2],
-                fr.y[0], fr.y[1], fr.y[2],
-                fr.z[0], fr.z[1], fr.z[2],
+                fr.origin[0],
+                fr.origin[1],
+                fr.origin[2],
+                fr.x[0],
+                fr.x[1],
+                fr.x[2],
+                fr.y[0],
+                fr.y[1],
+                fr.y[2],
+                fr.z[0],
+                fr.z[1],
+                fr.z[2],
             ];
             match target {
                 Value::Field(f) => {
@@ -3092,7 +3116,8 @@ fn call_builtin_inner(
             Ok(Value::Solid(out))
         }
         "instances" => {
-            let frames_arg = get_arg(args, 1, "frames").ok_or("E5313: missing `frames` in `instances`")?;
+            let frames_arg =
+                get_arg(args, 1, "frames").ok_or("E5313: missing `frames` in `instances`")?;
             let Value::List(frame_vals) = frames_arg else {
                 return Err("E4010: `frames` in `instances` expects `List<Frame>`".into());
             };
@@ -3113,10 +3138,22 @@ fn call_builtin_inner(
                 let mut nodes = Vec::with_capacity(frames.len());
                 for fr in &frames {
                     let mat = Mat4([
-                        fr.x[0], fr.y[0], fr.z[0], fr.origin[0],
-                        fr.x[1], fr.y[1], fr.z[1], fr.origin[1],
-                        fr.x[2], fr.y[2], fr.z[2], fr.origin[2],
-                        0.0, 0.0, 0.0, 1.0,
+                        fr.x[0],
+                        fr.y[0],
+                        fr.z[0],
+                        fr.origin[0],
+                        fr.x[1],
+                        fr.y[1],
+                        fr.z[1],
+                        fr.origin[1],
+                        fr.x[2],
+                        fr.y[2],
+                        fr.z[2],
+                        fr.origin[2],
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0,
                     ]);
                     nodes.push(apply_mat4_to_field(ctx, *fid, &mat)?);
                 }
@@ -3133,10 +3170,22 @@ fn call_builtin_inner(
             let mut nodes = Vec::with_capacity(frames.len());
             for fr in &frames {
                 let mat = Mat4([
-                    fr.x[0], fr.y[0], fr.z[0], fr.origin[0],
-                    fr.x[1], fr.y[1], fr.z[1], fr.origin[1],
-                    fr.x[2], fr.y[2], fr.z[2], fr.origin[2],
-                    0.0, 0.0, 0.0, 1.0,
+                    fr.x[0],
+                    fr.y[0],
+                    fr.z[0],
+                    fr.origin[0],
+                    fr.x[1],
+                    fr.y[1],
+                    fr.z[1],
+                    fr.origin[1],
+                    fr.x[2],
+                    fr.y[2],
+                    fr.z[2],
+                    fr.origin[2],
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
                 ]);
                 nodes.push(ctx.arena.transform(s.node, mat));
             }

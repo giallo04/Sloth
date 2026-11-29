@@ -6,7 +6,7 @@
 //! `helix` (come le primitive) si usano solo + - * / e sqrt.
 
 use crate::stdlib::{EvalArg, EvalContext, auto_segments, get_arg, req_f64};
-use crate::value::{cross3, normalize3, SolidVal, Value};
+use crate::value::{SolidVal, Value, cross3, normalize3};
 use forma_geom2::Region;
 use forma_ir::{IrOp, NodeId};
 use std::f64::consts::{PI, TAU};
@@ -413,14 +413,18 @@ pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
         return build_sweep(ctx, profile, path, 0.0, [1.0, 1.0]);
     }
     if rx.is_some() || ry.is_some() {
-        return Err("E5313: `pipe` needs both `rx` and `ry` for an elliptical cross-section".into());
+        return Err(
+            "E5313: `pipe` needs both `rx` and `ry` for an elliptical cross-section".into(),
+        );
     }
 
     let radius = match (d, r) {
         (Some(_), Some(_)) => return Err("E5313: specify either `d` or `r`, not both".into()),
         (Some(dv), None) => dv * 0.5,
         (None, Some(rv)) => rv,
-        (None, None) => return Err("E5313: missing diameter `d`, radius `r`, or `rx`/`ry` in `pipe`".into()),
+        (None, None) => {
+            return Err("E5313: missing diameter `d`, radius `r`, or `rx`/`ry` in `pipe`".into());
+        }
     };
     if !radius.is_finite() || radius <= 0.0 {
         return Err("E5310: `pipe` radius must be > 0".into());
@@ -514,11 +518,7 @@ fn pipe_tapered_val(
     aspect: f64,
 ) -> Result<Value, String> {
     let (closed, raw) = match &ctx.arena.get(path).op {
-        forma_ir::IrOp::Path {
-            closed,
-            points,
-            ..
-        } => (*closed, points.clone()),
+        forma_ir::IrOp::Path { closed, points, .. } => (*closed, points.clone()),
         _ => return Err("E4010: `pipe` expects a `Path2` or `Path3`".into()),
     };
     let pts = closed_work_pts(&raw, closed);
@@ -548,7 +548,14 @@ fn pipe_tapered_val(
     let rad = |i: usize| r0 + (r1 - r0) * cum[i] / total;
     let mut nodes: Vec<NodeId> = Vec::with_capacity(pts.len() - 1);
     for i in 1..pts.len() {
-        nodes.push(tube_cone_elliptical(ctx, pts[i - 1], pts[i], rad(i - 1), rad(i), aspect)?);
+        nodes.push(tube_cone_elliptical(
+            ctx,
+            pts[i - 1],
+            pts[i],
+            rad(i - 1),
+            rad(i),
+            aspect,
+        )?);
     }
     let k = 0.05 * r0.min(r1);
     while nodes.len() > 1 {
@@ -741,8 +748,14 @@ pub(crate) fn eval_field_tube(
         let ry1 = arg(args, usize::MAX, "ry_end")
             .and_then(Value::as_f64)
             .unwrap_or(ry0);
-        if !(rx0.is_finite() && rx0 > 0.0 && ry0.is_finite() && ry0 > 0.0
-            && rx1.is_finite() && rx1 > 0.0 && ry1.is_finite() && ry1 > 0.0)
+        if !(rx0.is_finite()
+            && rx0 > 0.0
+            && ry0.is_finite()
+            && ry0 > 0.0
+            && rx1.is_finite()
+            && rx1 > 0.0
+            && ry1.is_finite()
+            && ry1 > 0.0)
         {
             return Err("E5310: `rx`, `ry`, `rx_end`, `ry_end` must be > 0".into());
         }
@@ -849,7 +862,9 @@ pub(crate) fn eval_path_pattern(
     let cum = cumulative(&pts);
     let total = cum[pts.len() - 1];
     let step_opt = arg(args, usize::MAX, "step").and_then(Value::as_f64);
-    let count = if step_opt.is_none() && let Some(c) = arg(args, 2, "count").and_then(Value::as_i64) {
+    let count = if step_opt.is_none()
+        && let Some(c) = arg(args, 2, "count").and_then(Value::as_i64)
+    {
         if !(1..=2000).contains(&c) {
             return Err("E5310: `path_pattern` count must be in 1..=2000".into());
         }
@@ -943,7 +958,11 @@ pub(crate) fn eval_path_pattern(
                 let z = normalize3(t).unwrap_or([0.0, 0.0, 1.0]);
                 let x_raw = cross3(up_raw, z);
                 let x = normalize3(x_raw).unwrap_or_else(|| {
-                    let alt = if z[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
+                    let alt = if z[2].abs() < 0.9 {
+                        [0.0, 0.0, 1.0]
+                    } else {
+                        [1.0, 0.0, 0.0]
+                    };
                     normalize3(cross3(alt, z)).unwrap_or([1.0, 0.0, 0.0])
                 });
                 let y = cross3(z, x);
@@ -991,7 +1010,11 @@ pub(crate) fn eval_scatter(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Resul
     let hi = arg(args, 3, "max")
         .and_then(Value::as_vec3)
         .ok_or("E4010: `max` expects `Vec3<Length>`")?;
-    if (0..3).any(|c| !(lo[c] <= hi[c])) {
+    if (0..3).any(|c| {
+        lo[c]
+            .partial_cmp(&hi[c])
+            .is_none_or(|o| o == std::cmp::Ordering::Greater)
+    }) {
         return Err("E5332: `scatter` needs min <= max on every axis".into());
     }
     let seed = arg(args, 4, "seed")
@@ -1147,11 +1170,7 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     Ok(Value::Solid(SolidVal::body(node)))
 }
 
-fn path_info(
-    ctx: &EvalContext<'_>,
-    v: &Value,
-    who: &str,
-) -> Result<(u8, bool, Vec<Pt>), String> {
+fn path_info(ctx: &EvalContext<'_>, v: &Value, who: &str) -> Result<(u8, bool, Vec<Pt>), String> {
     let id = read_path(v, who)?;
     match &ctx.arena.get(id).op {
         forma_ir::IrOp::Path {
@@ -1304,10 +1323,7 @@ fn slice_polyline(pts: &[Pt], cum: &[f64], s0: f64, s1: f64) -> Vec<Pt> {
 }
 
 /// `trim_path(path, start, end)`: estrae il sotto-percorso tra `start` e `end` in `[0, 1]`.
-pub(crate) fn eval_trim_path(
-    args: &[EvalArg],
-    ctx: &mut EvalContext<'_>,
-) -> Result<Value, String> {
+pub(crate) fn eval_trim_path(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `trim_path`")?;
     let t0 = arg(args, 1, "start")
         .and_then(Value::as_f64)
@@ -1354,16 +1370,25 @@ pub(crate) fn eval_split_path(
     let cum = cumulative(&pts);
     let total = *cum.last().unwrap();
     let smid = t * total;
-    let p1 = make_path(ctx, "split_path", dim, false, slice_polyline(&pts, &cum, 0.0, smid))?;
-    let p2 = make_path(ctx, "split_path", dim, false, slice_polyline(&pts, &cum, smid, total))?;
+    let p1 = make_path(
+        ctx,
+        "split_path",
+        dim,
+        false,
+        slice_polyline(&pts, &cum, 0.0, smid),
+    )?;
+    let p2 = make_path(
+        ctx,
+        "split_path",
+        dim,
+        false,
+        slice_polyline(&pts, &cum, smid, total),
+    )?;
     Ok(Value::List(vec![p1, p2]))
 }
 
 /// `metaball(points, radii:, r:, k:)`: unione morbida di sfere ai punti dati.
-pub(crate) fn eval_metaball(
-    args: &[EvalArg],
-    ctx: &mut EvalContext<'_>,
-) -> Result<Value, String> {
+pub(crate) fn eval_metaball(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let pv = arg(args, 0, "points").ok_or("E5313: missing `points` in `metaball`")?;
     let (dim, pts) = read_points(pv, "metaball")?;
     if dim != 3 {
@@ -1419,10 +1444,7 @@ pub(crate) fn eval_metaball(
 }
 
 /// `skin_path(paths, r:, k:)`: scheletro organico fuso da lista di percorsi (o singolo percorso).
-pub(crate) fn eval_skin_path(
-    args: &[EvalArg],
-    ctx: &mut EvalContext<'_>,
-) -> Result<Value, String> {
+pub(crate) fn eval_skin_path(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let pv = arg(args, 0, "paths").ok_or("E5313: missing `paths` in `skin_path`")?;
     let r = arg(args, usize::MAX, "r")
         .and_then(Value::as_f64)
@@ -1559,7 +1581,11 @@ pub(crate) fn eval_curve_deform(
             Some("x") => 0,
             Some("y") => 1,
             Some("z") => 2,
-            _ => return Err("E4013: `axis` in `curve_deform` must be \"x\", \"y\", or \"z\"".into()),
+            _ => {
+                return Err(
+                    "E4013: `axis` in `curve_deform` must be \"x\", \"y\", or \"z\"".into(),
+                );
+            }
         },
     };
     let up = match arg(args, usize::MAX, "up") {

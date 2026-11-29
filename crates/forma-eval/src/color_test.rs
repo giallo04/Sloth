@@ -17,7 +17,7 @@ fn run(arena: &mut IrArena, name: &str, args: Vec<EvalArg>) -> Result<Value, Str
         base_dir: None,
         max_triangles: 1_000_000,
         max_cells: 8_000_000,
-            field_anchors: &mut std::collections::BTreeMap::new(),
+        field_anchors: &mut std::collections::BTreeMap::new(),
     };
     call_builtin(name, &args, &mut ctx)
 }

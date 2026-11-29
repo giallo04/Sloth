@@ -2,7 +2,7 @@
 //! `intersects`, `ray_cast`, `section_area`, `min_wall`), proiezione geodetica (`project_path`)
 //! e analisi fisica (`inertia_tensor`, `balance_check`).
 
-use forma_core::{build_source, BuildOptions};
+use forma_core::{BuildOptions, build_source};
 
 fn build(body: &str) -> forma_core::BuildOutput {
     let s = format!("forma 1.2;\npart P() {{\n    {body}\n}}\n");

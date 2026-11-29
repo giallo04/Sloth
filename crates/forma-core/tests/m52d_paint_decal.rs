@@ -35,7 +35,12 @@ fn opts_3mf() -> BuildOptions {
 fn m52d_field_decal_exports_all_colors_and_is_deterministic() {
     let a = build_source("a.forma", FIELD_DECAL, &opts_3mf());
     let b = build_source("a.forma", FIELD_DECAL, &opts_3mf());
-    assert_eq!(a.extra_files.len(), 1, "{:?}", a.diagnostic_report.diagnostics);
+    assert_eq!(
+        a.extra_files.len(),
+        1,
+        "{:?}",
+        a.diagnostic_report.diagnostics
+    );
     assert!(has(&a.extra_files[0].bytes, "#FFDCBEFF"));
     assert!(has(&a.extra_files[0].bytes, "#1E5AC8FF"));
     assert!(has(&a.extra_files[0].bytes, "#0A0A0AFF"));
@@ -45,7 +50,11 @@ fn m52d_field_decal_exports_all_colors_and_is_deterministic() {
 #[test]
 fn m52d_solid_decal_exports_both_colors_and_stays_manifold() {
     let out = build_source("b.forma", SOLID_DECAL, &opts_3mf());
-    assert!(out.diagnostic_report.diagnostics.is_empty(), "{:?}", out.diagnostic_report.diagnostics);
+    assert!(
+        out.diagnostic_report.diagnostics.is_empty(),
+        "{:?}",
+        out.diagnostic_report.diagnostics
+    );
     assert_eq!(out.extra_files.len(), 1);
     assert!(has(&out.extra_files[0].bytes, "#DCDCDCFF"));
     assert!(has(&out.extra_files[0].bytes, "#C81E1EFF"));

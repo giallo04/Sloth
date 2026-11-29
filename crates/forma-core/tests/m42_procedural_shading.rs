@@ -55,7 +55,11 @@ fn opts_3mf() -> BuildOptions {
 #[test]
 fn m42_paint_where_on_solid_works() {
     let out = build_source("a.forma", SOLID_WHERE, &opts_3mf());
-    assert!(out.diagnostic_report.diagnostics.is_empty(), "{:?}", out.diagnostic_report.diagnostics);
+    assert!(
+        out.diagnostic_report.diagnostics.is_empty(),
+        "{:?}",
+        out.diagnostic_report.diagnostics
+    );
     assert_eq!(out.extra_files.len(), 1);
     assert!(has(&out.extra_files[0].bytes, "#C8C8C8FF"));
     assert!(has(&out.extra_files[0].bytes, "#1428DCFF"));
@@ -80,7 +84,11 @@ fn m42_field_gradient_cavity_and_normal_work() {
 #[test]
 fn m42_solid_gradient_and_curvature_work() {
     let out = build_source("c.forma", SOLID_GRAD_AND_CURV, &opts_3mf());
-    assert!(out.diagnostic_report.diagnostics.is_empty(), "{:?}", out.diagnostic_report.diagnostics);
+    assert!(
+        out.diagnostic_report.diagnostics.is_empty(),
+        "{:?}",
+        out.diagnostic_report.diagnostics
+    );
     assert_eq!(out.extra_files.len(), 1);
     assert!(has(&out.extra_files[0].bytes, "#F0F0F0FF"));
 }
@@ -89,7 +97,11 @@ fn m42_solid_gradient_and_curvature_work() {
 fn m42_noise_and_worley_are_deterministic() {
     let a = build_source("n.forma", NOISE_AND_WORLEY, &opts_3mf());
     let b = build_source("n.forma", NOISE_AND_WORLEY, &opts_3mf());
-    assert!(a.diagnostic_report.diagnostics.is_empty(), "{:?}", a.diagnostic_report.diagnostics);
+    assert!(
+        a.diagnostic_report.diagnostics.is_empty(),
+        "{:?}",
+        a.diagnostic_report.diagnostics
+    );
     assert_eq!(a.extra_files.len(), 2);
     assert_eq!(a.extra_files[0].bytes, b.extra_files[0].bytes);
     assert_eq!(a.extra_files[1].bytes, b.extra_files[1].bytes);

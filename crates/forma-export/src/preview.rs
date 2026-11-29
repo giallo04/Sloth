@@ -523,7 +523,7 @@ mod tests {
         let (w, h, img) = render_views_opts(&v, &t, &regions, 64, &o);
         assert!(h > w);
         // il centro del primo quadrato e' rosso
-        let strip = (64 / 8).max(16);
+        let strip = 16;
         let sq = strip * 7 / 10;
         let gap = (strip - sq).max(2);
         let o2 = ((128 + (strip - sq) / 2 + sq / 2) * 128 + gap + sq / 2) * 3;

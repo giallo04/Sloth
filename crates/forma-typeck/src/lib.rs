@@ -1011,7 +1011,8 @@ impl<'a> TypeChecker<'a> {
             | "smooth_intersection"
             | "smooth_difference"
             | "field_from_solid"
-            | "edges" => Ty::Field,
+            | "edges"
+            | "paint_where" => Ty::Field,
             "rgb" | "hex" | "mix" | "oklch" => Ty::Color,
             "palette" => Ty::List(Box::new(Ty::Color)),
             "paint" | "material" => {

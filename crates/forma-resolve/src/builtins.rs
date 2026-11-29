@@ -79,6 +79,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "rgb",
     "hex",
     "paint",
+    "paint_where",
     "material",
     "oklch",
     "mix",

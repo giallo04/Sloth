@@ -414,6 +414,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"paint(box(size: 10mm), color: rgb(0, 128, 255))"#,
     ),
     (
+        "paint_where",
+        "Colors a field only where the `region` field is <= 0; the geometry does not change (a decal: eyes, mouth, cheeks). Evaluated at the triangle centroid of field_to_solid, so the color edge follows the tessellation. The outermost paint_where wins.",
+        r#"field_to_solid(paint_where(paint(field_sphere(r: 8mm), color: rgb(255, 220, 190)), move(field_sphere(r: 2mm), by: [0mm, -8mm, 0mm]), color: rgb(0, 0, 255)), cell: 1mm)"#,
+    ),
+    (
         "material",
         "Like paint (solid or field); `name` labels the material (not used by the exporters yet).",
         r##"material(box(size: 10mm), color: hex("#00FF00"), name: "lid")"##,

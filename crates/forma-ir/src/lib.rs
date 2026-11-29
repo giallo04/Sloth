@@ -466,6 +466,7 @@ impl IrArena {
                 | IrOp::FLatticeGrad { .. }
                 | IrOp::FWarp { .. }
                 | IrOp::FPaint { .. }
+                | IrOp::FPaintWhere { .. }
                 | IrOp::FRotate { .. }
                 | IrOp::FScale { .. }
         )
@@ -986,6 +987,30 @@ impl IrArena {
         Ok(self.intern(IrOp::FToSolid { field, cell }))
     }
 
+    /// Colore `0xRRGGBBAA` dove `region` (un campo) e' <= 0 (M-42a). Alpha 0 rifiutato;
+    /// `child` e `region` devono essere campi.
+    pub fn field_paint_where(
+        &mut self,
+        child: NodeId,
+        region: NodeId,
+        rgba: u32,
+    ) -> Result<NodeId, &'static str> {
+        if rgba & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        if !self.is_field_node(child) {
+            return Err("paint_where expects a field");
+        }
+        if !self.is_field_node(region) {
+            return Err("paint_where region must be a field");
+        }
+        Ok(self.intern(IrOp::FPaintWhere {
+            child,
+            region,
+            rgba,
+        }))
+    }
+
     /// Colore `0xRRGGBBAA` su un campo (M-52). Alpha 0 e' rifiutato; `paint(paint(f, c1), c2)`
     /// diventa `paint(f, c2)`. Il figlio deve essere un campo.
     pub fn field_paint(&mut self, child: NodeId, rgba: u32) -> Result<NodeId, &'static str> {
@@ -1451,5 +1476,43 @@ mod field_paint_ir_tests {
         assert!(a.field_to_solid(r, 0.5).is_ok());
         assert!(a.field_to_solid(m, 0.5).is_ok());
         assert!(a.field_smooth_union(r, s, 1.0).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod field_paint_where_ir_tests {
+    use super::*;
+
+    const RED: u32 = 0xFF00_00FF;
+    const BLUE: u32 = 0x0000_FFFF;
+
+    #[test]
+    fn paint_where_hash_depends_on_region_and_color() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(5.0).unwrap();
+        let r1 = a.field_sphere(1.0).unwrap();
+        let r2 = a.field_sphere(2.0).unwrap();
+        let x = a.field_paint_where(s, r1, RED).unwrap();
+        let y = a.field_paint_where(s, r2, RED).unwrap();
+        let z = a.field_paint_where(s, r1, BLUE).unwrap();
+        assert!(a.get(x).hash != a.get(y).hash);
+        assert!(a.get(x).hash != a.get(z).hash);
+        assert!(a.field_paint_where(s, r1, RED).unwrap() == x);
+    }
+
+    #[test]
+    fn paint_where_rejects_bad_arguments_and_children_are_visited() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(5.0).unwrap();
+        let r = a.field_sphere(1.0).unwrap();
+        let b = a.box3(1.0, 1.0, 1.0, true);
+        assert!(a.field_paint_where(s, r, 0xFFFF_FF00).is_err());
+        assert!(a.field_paint_where(b, r, RED).is_err());
+        assert!(a.field_paint_where(s, b, RED).is_err());
+        let p = a.field_paint_where(s, r, RED).unwrap();
+        let mut seen = Vec::new();
+        a.get(p).op.for_each_child(|c| seen.push(c));
+        assert_eq!(seen.len(), 2);
+        assert!(a.field_to_solid(p, 0.5).is_ok());
     }
 }

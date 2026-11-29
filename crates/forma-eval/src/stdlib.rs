@@ -1987,6 +1987,28 @@ fn call_builtin_inner(
                 print: s.print.clone(),
             }))
         }
+        "paint_where" => {
+            let c = match get_arg(args, 2, "color") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `color` expects a `Color`".into()),
+                None => return Err("E5313: missing `color`".into()),
+            };
+            let f = match get_arg(args, 0, "s") {
+                Some(Value::Field(id)) => *id,
+                Some(_) => return Err("E4010: `s` expects a `Field`".into()),
+                None => return Err("E5313: missing `s`".into()),
+            };
+            let r = match get_arg(args, 1, "region") {
+                Some(Value::Field(id)) => *id,
+                Some(_) => return Err("E4010: `region` expects a `Field`".into()),
+                None => return Err("E5313: missing `region`".into()),
+            };
+            let out = ctx
+                .arena
+                .field_paint_where(f, r, c)
+                .map_err(|e| format!("E5340: {e}"))?;
+            Ok(Value::Field(out))
+        }
         "field_sphere" => {
             let r = get_diam_or_radius(args, Some(0), None)?;
             let id = ctx

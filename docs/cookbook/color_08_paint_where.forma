@@ -1,0 +1,7 @@
+forma 1.2;
+// Decalcomania: la regione (un campo) colora la superficie senza cambiare la geometria.
+part Face() {
+    let head = paint(field_sphere(r: 8mm), color: rgb(255, 220, 190));
+    let eye = move(field_sphere(r: 2mm), by: [0mm, -8mm, 0mm]);
+    field_to_solid(paint_where(head, eye, color: rgb(0, 0, 255)), cell: 0.5mm)
+}

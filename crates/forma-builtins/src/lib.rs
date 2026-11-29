@@ -1682,6 +1682,16 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "paint_where",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::req("region", Kind::Field, 1),
+            Param::req("color", Kind::Color, 2),
+        ],
+    ),
+    m(
         "field_from_solid",
         "std::ops",
         Kind::Field,

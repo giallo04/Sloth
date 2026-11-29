@@ -182,6 +182,13 @@ pub enum IrOp {
         child: NodeId,
         rgba: u32,
     },
+    /// Colore `0xRRGGBBAA` solo dove il campo `region` e' <= 0 (M-42a): stessa distanza del
+    /// figlio, la geometria non cambia. L'ultimo `paint_where` (il piu' esterno) vince.
+    FPaintWhere {
+        child: NodeId,
+        region: NodeId,
+        rgba: u32,
+    },
     /// Campo SDF traslato di `offset` mm.
     FTranslate {
         child: NodeId,
@@ -412,6 +419,10 @@ impl IrOp {
             | IrOp::FPaint { child, .. }
             | IrOp::FRotate { child, .. }
             | IrOp::FScale { child, .. } => f(*child),
+            IrOp::FPaintWhere { child, region, .. } => {
+                f(*child);
+                f(*region);
+            }
             IrOp::FSmoothUnion { a, b, .. } => {
                 f(*a);
                 f(*b);
@@ -484,6 +495,10 @@ impl IrOp {
             | IrOp::FPaint { child, .. }
             | IrOp::FRotate { child, .. }
             | IrOp::FScale { child, .. } => *child = f(*child),
+            IrOp::FPaintWhere { child, region, .. } => {
+                *child = f(*child);
+                *region = f(*region);
+            }
             IrOp::FSmoothUnion { a, b, .. } => {
                 *a = f(*a);
                 *b = f(*b);
@@ -720,6 +735,17 @@ impl IrOp {
             IrOp::FSphere { r } => {
                 let mut h = IrHasher::new("FSphere");
                 h.update_f64(*r);
+                h.finalize()
+            }
+            IrOp::FPaintWhere {
+                child,
+                region,
+                rgba,
+            } => {
+                let mut h = IrHasher::new("FPaintWhere");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*region));
+                h.update_u32(*rgba);
                 h.finalize()
             }
             IrOp::FPaint { child, rgba } => {

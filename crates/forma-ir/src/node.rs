@@ -136,6 +136,19 @@ pub enum IrOp {
         child: NodeId,
         max_edge: f64,
     },
+    /// Smoothing dei vertici (M-31b): `iterations` passate con peso `lambda`; `taubin` 1 =
+    /// passo di compensazione con `mu < 0` (non rimpicciolisce), 0 = Laplaciano puro.
+    Smooth {
+        child: NodeId,
+        iterations: u32,
+        lambda: f64,
+        taubin: u8,
+    },
+    /// Semplificazione per clustering dei vertici su griglia di passo `tolerance` mm (M-31b).
+    Simplify {
+        child: NodeId,
+        tolerance: f64,
+    },
     /// Campo SDF: sfera di raggio `r` in mm centrata nell'origine.
     FSphere {
         r: f64,
@@ -375,7 +388,9 @@ impl IrOp {
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
             | IrOp::Paint { child, .. }
-            | IrOp::Refine { child, .. } => f(*child),
+            | IrOp::Refine { child, .. }
+            | IrOp::Smooth { child, .. }
+            | IrOp::Simplify { child, .. } => f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. } => f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -442,7 +457,9 @@ impl IrOp {
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
             | IrOp::Paint { child, .. }
-            | IrOp::Refine { child, .. } => *child = f(*child),
+            | IrOp::Refine { child, .. }
+            | IrOp::Smooth { child, .. }
+            | IrOp::Simplify { child, .. } => *child = f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. } => *child = f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -605,6 +622,25 @@ impl IrOp {
                 h.finalize()
             }
 
+            IrOp::Smooth {
+                child,
+                iterations,
+                lambda,
+                taubin,
+            } => {
+                let mut h = IrHasher::new("Smooth");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(*iterations);
+                h.update_f64(*lambda);
+                h.update_u32(u32::from(*taubin));
+                h.finalize()
+            }
+            IrOp::Simplify { child, tolerance } => {
+                let mut h = IrHasher::new("Simplify");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*tolerance);
+                h.finalize()
+            }
             IrOp::Refine { child, max_edge } => {
                 let mut h = IrHasher::new("Refine");
                 h.update_hash(&child_hash(*child));

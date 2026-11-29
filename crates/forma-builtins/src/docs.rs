@@ -444,6 +444,21 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), dir: "z", r: 1mm), quality: "draft")"#,
     ),
     (
+        "smooth",
+        "Moves the vertices of the mesh toward the average of their neighbours: iterations passes (default 10) with weight lambda in (0, 1] (default 0.5). method taubin (default) alternates a compensating step so the solid does not shrink; laplace shrinks it. Topology and colours are kept; sharp edges round off. Refine first for a smooth result on coarse meshes.",
+        r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 2mm), iterations: 8)"#,
+    ),
+    (
+        "simplify",
+        "Reduces the triangle count by merging the vertices that fall in the same cell of a grid of side tolerance (each cluster becomes its average). Fails with E5332 when the result would no longer be a valid solid: use a smaller tolerance.",
+        r#"simplify(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 1mm), tolerance: 2.5mm)"#,
+    ),
+    (
+        "remesh",
+        "Rebuilds the surface on a regular grid (signed-distance field and back): uniform triangles, small details lost. quality (draft|normal|fine) or cell, never both.",
+        r#"remesh(sphere(d: 10mm), quality: "draft")"#,
+    ),
+    (
         "refine",
         "Subdivides the mesh edges longer than max_edge (exact midpoints, conforming, deterministic). The shape does not change: it prepares a solid for coordinate deformations. Triangle count grows roughly with (size / max_edge)^2.",
         r#"refine(box(10mm), max_edge: 2mm)"#,

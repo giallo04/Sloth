@@ -6,6 +6,31 @@ use forma_core::{BuildOptions, build_source};
 
 const CASES: &[(&str, &str, &str)] = &[
     (
+        "smooth.iterations",
+        r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm))"#,
+        r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm), iterations: 40)"#,
+    ),
+    (
+        "smooth.lambda",
+        r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm))"#,
+        r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm), lambda: 0.2)"#,
+    ),
+    (
+        "smooth.method",
+        r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm))"#,
+        r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm), method: "laplace")"#,
+    ),
+    (
+        "remesh.quality",
+        r#"remesh(sphere(d: 10mm))"#,
+        r#"remesh(sphere(d: 10mm), quality: "draft")"#,
+    ),
+    (
+        "remesh.cell",
+        r#"remesh(sphere(d: 10mm))"#,
+        r#"remesh(sphere(d: 10mm), cell: 0.5mm)"#,
+    ),
+    (
         "twist.center",
         r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, quality: "draft")"#,
         r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, center: [3mm, 2mm, 0mm], quality: "draft")"#,

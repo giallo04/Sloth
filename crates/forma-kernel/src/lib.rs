@@ -375,6 +375,29 @@ impl FallbackMeshKernel {
                 })?;
                 m
             }
+            IrOp::Smooth {
+                child,
+                iterations,
+                lambda,
+                taubin,
+            } => {
+                let inner = self.eval_node(arena, *child)?;
+                let mut m = (*inner).clone();
+                m.smooth(*iterations, *lambda, *taubin != 0).map_err(|_| {
+                    KernelError::InvalidDimensions("smooth: `lambda` must be in (0, 1]")
+                })?;
+                m
+            }
+            IrOp::Simplify { child, tolerance } => {
+                let inner = self.eval_node(arena, *child)?;
+                let mut m = (*inner).clone();
+                m.simplify(*tolerance).map_err(|_| {
+                    KernelError::InvalidDimensions(
+                        "simplify: `tolerance` is too large, the clustered mesh is no longer a valid solid",
+                    )
+                })?;
+                m
+            }
             IrOp::FToSolid { .. } => {
                 let (m, dropped) = field::realize_field_solid_counted_with(
                     arena,

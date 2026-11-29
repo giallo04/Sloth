@@ -1023,9 +1023,9 @@ impl<'a> TypeChecker<'a> {
             "rgb" | "hex" | "mix" | "oklch" => Ty::Color,
             "palette" => Ty::List(Box::new(Ty::Color)),
             "paint" | "material" => Ty::Solid(SolidRole::Body),
-            "field_to_solid" | "blend" | "grow" | "shrink" | "refine" | "thicken" | "fillet"
-            | "lattice" | "displace" | "chamfer" | "twist" | "taper" | "bend" | "draft"
-            | "shear" | "wave" => Ty::Solid(SolidRole::Body),
+            "field_to_solid" | "blend" | "grow" | "shrink" | "refine" | "smooth" | "simplify"
+            | "remesh" | "thicken" | "fillet" | "lattice" | "displace" | "chamfer" | "twist"
+            | "taper" | "bend" | "draft" | "shear" | "wave" => Ty::Solid(SolidRole::Body),
             "arc" | "offset_path" => Ty::Path2,
             "helix" => Ty::Path3,
             "bbox" => Ty::BBox,

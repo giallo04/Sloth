@@ -1085,6 +1085,67 @@ fn refine_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
     }))
 }
 
+fn smooth_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let iterations = match get_arg(args, usize::MAX, "iterations") {
+        None => 10,
+        Some(Value::Int(i)) => *i,
+        Some(_) => return Err("E4010: `iterations` expects an integer".into()),
+    };
+    if !(1..=1000).contains(&iterations) {
+        return Err("E5332: `iterations` must be between 1 and 1000".into());
+    }
+    let lambda = get_arg(args, usize::MAX, "lambda")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.5);
+    if !(lambda.is_finite() && lambda > 0.0 && lambda <= 1.0) {
+        return Err("E5332: `lambda` must be in (0, 1]".into());
+    }
+    let taubin: u8 = match get_arg(args, usize::MAX, "method").and_then(Value::as_str) {
+        None | Some("taubin") => 1,
+        Some("laplace") => 0,
+        Some(other) => {
+            return Err(format!(
+                "E4013: unknown `method` `{other}` (expected taubin or laplace)"
+            ));
+        }
+    };
+    let node = ctx
+        .arena
+        .smooth(s.node, iterations as u32, lambda, taubin)
+        .map_err(|m| format!("E5332: {m}"))?;
+    Ok(Value::Solid(SolidVal {
+        node,
+        role: s.role,
+        anchors: s.anchors.clone(),
+        print: s.print.clone(),
+    }))
+}
+
+fn simplify_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let tol = req_f64(args, 1, "tolerance")?;
+    if !(tol.is_finite() && tol > 0.0) {
+        return Err("E5332: `tolerance` must be finite and > 0".into());
+    }
+    let node = ctx
+        .arena
+        .simplify(s.node, tol)
+        .map_err(|m| format!("E5332: {m}"))?;
+    Ok(Value::Solid(SolidVal {
+        node,
+        role: s.role,
+        anchors: s.anchors.clone(),
+        print: s.print.clone(),
+    }))
+}
+
+/// `remesh`: ricampiona il solido su una griglia regolare (campo di distanza e ritorno).
+fn remesh_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let src = source_field(ctx, args)?;
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, src, quality, explicit)
+}
 fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let period = req_f64(args, 1, "period")?;
     let thickness = req_f64(args, 2, "thickness")?;
@@ -2099,6 +2160,9 @@ fn call_builtin_inner(
         | "f_bend" | "f_shear" | "f_wave" => warp_call(name, args, ctx),
         "grow" => offset_solid(args, ctx, 1.0),
         "refine" => refine_solid(args, ctx),
+        "smooth" => smooth_solid(args, ctx),
+        "simplify" => simplify_solid(args, ctx),
+        "remesh" => remesh_solid(args, ctx),
         "shrink" => offset_solid(args, ctx, -1.0),
         "thicken" => thicken_solid(args, ctx),
         "fillet" => fillet_solid(args, ctx),

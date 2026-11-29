@@ -1051,6 +1051,138 @@ impl Mesh {
     }
 }
 
+impl Mesh {
+    /// Smoothing deterministico (M-31b): `iterations` passate, vertici coincidenti mossi
+    /// insieme, vicini ordinati. Con `taubin` ogni passata Laplaciana (`lambda`) e' seguita da
+    /// una di compensazione con `mu = 1 / (0.1 - 1 / lambda)`. Topologia e regioni invariate.
+    pub fn smooth(&mut self, iterations: u32, lambda: f64, taubin: bool) -> Result<(), String> {
+        if !(lambda.is_finite() && lambda > 0.0 && lambda <= 1.0) {
+            return Err("`lambda` must be in (0, 1]".to_string());
+        }
+        let n = self.vertices.len();
+        let mut canon: Vec<u32> = Vec::with_capacity(n);
+        let mut seen: HashMap<[u64; 3], u32> = HashMap::new();
+        for (i, v) in self.vertices.iter().enumerate() {
+            let key = [
+                (v.x + 0.0).to_bits(),
+                (v.y + 0.0).to_bits(),
+                (v.z + 0.0).to_bits(),
+            ];
+            canon.push(*seen.entry(key).or_insert(i as u32));
+        }
+        let mut nbrs: Vec<Vec<u32>> = vec![Vec::new(); n];
+        for t in &self.triangles {
+            for k in 0..3 {
+                let a = canon[t[k] as usize];
+                let b = canon[t[(k + 1) % 3] as usize];
+                if a != b {
+                    nbrs[a as usize].push(b);
+                    nbrs[b as usize].push(a);
+                }
+            }
+        }
+        for l in &mut nbrs {
+            l.sort_unstable();
+            l.dedup();
+        }
+        let weights = [lambda, 1.0 / (0.1 - 1.0 / lambda)];
+        let steps: &[f64] = if taubin { &weights[..] } else { &weights[..1] };
+        let mut pos = self.vertices.clone();
+        let mut next = pos.clone();
+        for _ in 0..iterations {
+            for &w in steps {
+                for i in 0..n {
+                    if canon[i] as usize != i {
+                        continue;
+                    }
+                    let list = &nbrs[i];
+                    if list.is_empty() {
+                        next[i] = pos[i];
+                        continue;
+                    }
+                    let mut sum = Vec3::new(0.0, 0.0, 0.0);
+                    for &j in list {
+                        sum = sum.add(pos[j as usize]);
+                    }
+                    let avg = sum.scale(1.0 / list.len() as f64);
+                    next[i] = pos[i].add(avg.sub(pos[i]).scale(w));
+                }
+                for i in 0..n {
+                    let c = canon[i] as usize;
+                    if c != i {
+                        next[i] = next[c];
+                    }
+                }
+                std::mem::swap(&mut pos, &mut next);
+            }
+        }
+        self.vertices = pos;
+        Ok(())
+    }
+
+    /// Semplificazione per clustering (M-31b): i vertici nella stessa cella di lato
+    /// `tolerance` diventano la loro media (in ordine di indice), i triangoli degeneri
+    /// spariscono. Errore se il risultato non e' un solido valido con volume positivo.
+    pub fn simplify(&mut self, tolerance: f64) -> Result<(), String> {
+        if !(tolerance.is_finite() && tolerance > 0.0) {
+            return Err("`tolerance` must be finite and > 0".to_string());
+        }
+        let mut cells: HashMap<[i64; 3], u32> = HashMap::new();
+        let mut sums: Vec<(Vec3, u32)> = Vec::new();
+        let mut map: Vec<u32> = Vec::with_capacity(self.vertices.len());
+        for v in &self.vertices {
+            let key = [
+                (v.x / tolerance).floor() as i64,
+                (v.y / tolerance).floor() as i64,
+                (v.z / tolerance).floor() as i64,
+            ];
+            let id = *cells.entry(key).or_insert_with(|| {
+                sums.push((Vec3::new(0.0, 0.0, 0.0), 0));
+                (sums.len() - 1) as u32
+            });
+            let e = &mut sums[id as usize];
+            e.0 = e.0.add(*v);
+            e.1 += 1;
+            map.push(id);
+        }
+        let colored = self.has_regions();
+        let mut tris: Vec<[u32; 3]> = Vec::new();
+        let mut regs: Vec<u32> = Vec::new();
+        for (ti, t) in self.triangles.iter().enumerate() {
+            let (a, b, c) = (map[t[0] as usize], map[t[1] as usize], map[t[2] as usize]);
+            if a == b || b == c || a == c {
+                continue;
+            }
+            tris.push([a, b, c]);
+            if colored {
+                regs.push(self.region_of(ti));
+            }
+        }
+        if tris.is_empty() {
+            return Err("everything collapsed".to_string());
+        }
+        let mut used = vec![u32::MAX; sums.len()];
+        let mut verts: Vec<Vec3> = Vec::new();
+        for t in &mut tris {
+            for idx in t.iter_mut() {
+                let old = *idx as usize;
+                if used[old] == u32::MAX {
+                    let (s, c) = sums[old];
+                    used[old] = verts.len() as u32;
+                    verts.push(s.scale(1.0 / f64::from(c)));
+                }
+                *idx = used[old];
+            }
+        }
+        let mut out = Mesh::new(verts, tris);
+        out.regions = regs;
+        if !out.check_manifold().is_valid_solid() || out.signed_volume_mm3() <= 0.0 {
+            return Err("clustered mesh is not a valid solid".to_string());
+        }
+        *self = out;
+        Ok(())
+    }
+}
 #[cfg(test)]
 mod refine_tests {
     use super::*;

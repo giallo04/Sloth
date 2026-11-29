@@ -335,6 +335,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("f_shear", "along", &["x", "y", "z"]),
     ("f_wave", "axis", &["x", "y", "z"]),
     ("f_wave", "along", &["x", "y", "z"]),
+    ("smooth", "method", &["taubin", "laplace"]),
     ("lattice", "kind", &["gyroid", "schwarz-p", "diamond"]),
     ("lattice", "grade_axis", &["x", "y", "z"]),
     ("split", "axis", &["x", "y", "z"]),
@@ -1710,6 +1711,36 @@ pub static REGISTRY: &[Sig] = &[
         "std::ops",
         Solid,
         &[Param::req("s", Solid, 0), Param::req("max_edge", Length, 1)],
+    ),
+    m(
+        "smooth",
+        "std::ops",
+        Kind::Solid,
+        &[
+            Param::req("s", Kind::Solid, 0),
+            Param::named("iterations", Kind::Int, "10"),
+            Param::named("lambda", Kind::Any, "0.5"),
+            Param::named("method", Kind::Str, "\"taubin\""),
+        ],
+    ),
+    m(
+        "simplify",
+        "std::ops",
+        Kind::Solid,
+        &[
+            Param::req("s", Kind::Solid, 0),
+            Param::req("tolerance", Kind::Length, 1),
+        ],
+    ),
+    m(
+        "remesh",
+        "std::ops",
+        Kind::Solid,
+        &[
+            Param::req("s", Kind::Solid, 0),
+            Param::named("quality", Kind::Str, "\"normal\""),
+            Param::named("cell", Kind::Length, "(from quality)"),
+        ],
     ),
     m(
         "shrink",

@@ -1008,6 +1008,60 @@ impl IrArena {
         Ok(self.intern(IrOp::Refine { child, max_edge }))
     }
 
+    fn is_non_solid_node(&self, id: NodeId) -> bool {
+        self.is_field_node(id)
+            || matches!(
+                self.get(id).op,
+                IrOp::Shape2(_)
+                    | IrOp::Union2(_)
+                    | IrOp::Intersection2(_)
+                    | IrOp::Difference2 { .. }
+                    | IrOp::Offset2 { .. }
+                    | IrOp::Transform2 { .. }
+                    | IrOp::Path { .. }
+            )
+    }
+
+    /// Smoothing dei vertici di un solido (M-31b).
+    pub fn smooth(
+        &mut self,
+        child: NodeId,
+        iterations: u32,
+        lambda: f64,
+        taubin: u8,
+    ) -> Result<NodeId, &'static str> {
+        if iterations == 0 || iterations > 1000 {
+            return Err("smooth `iterations` must be between 1 and 1000");
+        }
+        if !(lambda.is_finite() && lambda > 0.0 && lambda <= 1.0) {
+            return Err("smooth `lambda` must be in (0, 1]");
+        }
+        if taubin > 1 {
+            return Err("unknown smooth method");
+        }
+        if self.is_non_solid_node(child) {
+            return Err("smooth expects a solid");
+        }
+        let lambda = lambda + 0.0;
+        Ok(self.intern(IrOp::Smooth {
+            child,
+            iterations,
+            lambda,
+            taubin,
+        }))
+    }
+
+    /// Semplificazione per clustering dei vertici (M-31b).
+    pub fn simplify(&mut self, child: NodeId, tolerance: f64) -> Result<NodeId, &'static str> {
+        if !tolerance.is_finite() || tolerance <= 0.0 {
+            return Err("simplify `tolerance` must be finite and > 0");
+        }
+        if self.is_non_solid_node(child) {
+            return Err("simplify expects a solid");
+        }
+        let tolerance = tolerance + 0.0;
+        Ok(self.intern(IrOp::Simplify { child, tolerance }))
+    }
     pub fn union(&mut self, children: Vec<NodeId>) -> NodeId {
         self.intern(IrOp::Union(children))
     }

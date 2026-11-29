@@ -163,6 +163,7 @@ fn new_base_evaluator<'a>(file: &'a SourceFile, opts: &'a EvalOptions) -> Evalua
         assumptions: Vec::new(),
         inspections: Vec::new(),
         tolerances: Vec::new(),
+            field_anchors: std::collections::BTreeMap::new(),
         diags: Vec::new(),
         steps: 0,
         deadline,
@@ -231,6 +232,7 @@ pub fn evaluate_artifact(
         assumptions: Vec::new(),
         inspections: Vec::new(),
         tolerances: Vec::new(),
+            field_anchors: std::collections::BTreeMap::new(),
         diags: Vec::new(),
         steps: 0,
         deadline,
@@ -271,6 +273,7 @@ pub fn evaluate(file: &SourceFile, module: &Module, opts: &EvalOptions) -> EvalO
 }
 
 struct Evaluator<'a> {
+    field_anchors: std::collections::BTreeMap<forma_ir::NodeId, std::collections::BTreeMap<String, crate::value::FrameVal>>,
     f: &'a SourceFile,
     opts: &'a EvalOptions,
     arena: IrArena,
@@ -1208,6 +1211,7 @@ impl<'a> Evaluator<'a> {
                     base_dir: self.opts.base_dir.as_deref(),
                     max_triangles: self.opts.max_triangles,
                     max_cells: self.opts.max_cells,
+                    field_anchors: &mut self.field_anchors,
                 };
                 call_builtin(name, &eval_args, &mut ctx).map_err(|msg| {
                     let (code, text) = split_error_code(&msg);

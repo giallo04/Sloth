@@ -1131,6 +1131,56 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         "Enclosure with lid; returns a record with .base, .lid and .lid_closed.",
         r#"box_with_lid(inner: [60mm, 40mm, 20mm])"#,
     ),
+    (
+        "instances",
+        "Places copies of a Field or Solid onto each Frame in a list (optional smooth-union radius k).",
+        r#"instances(sphere(r: 2mm), [frame(origin: [0mm, 0mm, 0mm]), frame(origin: [10mm, 0mm, 0mm])])"#,
+    ),
+    (
+        "closest_point",
+        "Closest point and signed distance from a 3D point to a Solid or Field.",
+        r#"closest_point(sphere(r: 10mm), [15mm, 0mm, 0mm])"#,
+    ),
+    (
+        "distance_between",
+        "Minimum Euclidean distance between two Solids or Fields.",
+        r#"distance_between(sphere(r: 5mm), move(sphere(r: 5mm), by: [20mm, 0mm, 0mm]))"#,
+    ),
+    (
+        "intersects",
+        "Returns true if two Solids or Fields overlap in space.",
+        r#"intersects(sphere(r: 6mm), move(sphere(r: 6mm), by: [10mm, 0mm, 0mm]))"#,
+    ),
+    (
+        "ray_cast",
+        "Casts a ray against a Solid or Field and returns hit point, normal, and distance.",
+        r#"ray_cast(sphere(r: 10mm), origin: [-20mm, 0mm, 0mm], dir: [1, 0, 0])"#,
+    ),
+    (
+        "section_area",
+        "Cross-sectional area of a Solid or Field sliced by a plane at z or an axis.",
+        r#"section_area(cylinder(d: 10mm, h: 20mm), z: 5mm)"#,
+    ),
+    (
+        "min_wall",
+        "Minimum wall thickness measurement of a Solid or Field.",
+        r#"min_wall(shell(box([20mm, 20mm, 20mm]), thickness: 2mm))"#,
+    ),
+    (
+        "project_path",
+        "Projects a 2D/3D path onto the surface of a Solid or Field.",
+        r#"project_path(path([[0mm, 0mm, 20mm], [5mm, 0mm, 20mm]]), sphere(r: 15mm))"#,
+    ),
+    (
+        "inertia_tensor",
+        "Computes mass, center of mass, and inertia tensor of a Solid.",
+        r#"inertia_tensor(box([10mm, 10mm, 10mm]))"#,
+    ),
+    (
+        "balance_check",
+        "Checks whether a Solid's center of mass projects inside its support footprint.",
+        r#"balance_check(box([20mm, 20mm, 10mm]))"#,
+    ),
 ];
 
 #[cfg(test)]

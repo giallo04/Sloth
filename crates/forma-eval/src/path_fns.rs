@@ -6,7 +6,7 @@
 //! `helix` (come le primitive) si usano solo + - * / e sqrt.
 
 use crate::stdlib::{EvalArg, EvalContext, auto_segments, get_arg, req_f64};
-use crate::value::{SolidVal, Value};
+use crate::value::{cross3, normalize3, SolidVal, Value};
 use forma_geom2::Region;
 use forma_ir::{IrOp, NodeId};
 use std::f64::consts::{PI, TAU};
@@ -838,19 +838,6 @@ pub(crate) fn eval_path_pattern(
     let f = field_arg(args, 0, "f", "path_pattern")?;
     let pv = arg(args, 1, "path").ok_or("E5313: missing `path` in `path_pattern`")?;
     let (raw, closed) = path_polyline(ctx, pv, "path_pattern")?;
-    let count = arg(args, 2, "count")
-        .and_then(Value::as_i64)
-        .ok_or("E5313: missing `count` in `path_pattern`")?;
-    if !(1..=2000).contains(&count) {
-        return Err("E5310: `path_pattern` count must be in 1..=2000".into());
-    }
-    let count = count as usize;
-    let align = arg(args, usize::MAX, "align")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    let k = arg(args, usize::MAX, "k")
-        .and_then(Value::as_f64)
-        .unwrap_or(0.01);
     let mut pts = dedupe_points(&raw);
     if closed && pts.len() >= 2 {
         let first = pts[0];
@@ -861,17 +848,130 @@ pub(crate) fn eval_path_pattern(
     }
     let cum = cumulative(&pts);
     let total = cum[pts.len() - 1];
+    let step_opt = arg(args, usize::MAX, "step").and_then(Value::as_f64);
+    let count = if step_opt.is_none() && let Some(c) = arg(args, 2, "count").and_then(Value::as_i64) {
+        if !(1..=2000).contains(&c) {
+            return Err("E5310: `path_pattern` count must be in 1..=2000".into());
+        }
+        c as usize
+    } else if let Some(step) = step_opt {
+        if !(step.is_finite() && step > 0.0) {
+            return Err("E5310: `path_pattern` step must be > 0".into());
+        }
+        let n = if closed {
+            (total / step).round().max(1.0) as usize
+        } else {
+            ((total / step).floor() as usize) + 1
+        };
+        n.clamp(1, 2000)
+    } else {
+        return Err("E5313: missing `count` or `step` in `path_pattern`".into());
+    };
+    let align = arg(args, usize::MAX, "align")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let up_vec = arg(args, usize::MAX, "up").and_then(Value::as_vec3);
+    let scale_range = match arg(args, usize::MAX, "scale_range") {
+        Some(v) => {
+            if let Some(v2) = v.as_vec2() {
+                Some(v2)
+            } else if let Value::List(items) = v {
+                if items.len() == 2 {
+                    match (items[0].as_f64(), items[1].as_f64()) {
+                        (Some(s0), Some(s1)) => Some([s0, s1]),
+                        _ => return Err("E4010: `scale_range` expects `[s0, s1]` numbers".into()),
+                    }
+                } else {
+                    return Err("E5310: `scale_range` expects 2 elements".into());
+                }
+            } else {
+                return Err("E4010: `scale_range` expects `[s0, s1]`".into());
+            }
+        }
+        None => None,
+    };
+    let jitter = match arg(args, usize::MAX, "jitter") {
+        Some(v) => {
+            if let Some(v3) = v.as_vec3() {
+                v3
+            } else if let Some(d) = v.as_f64() {
+                [d, d, d]
+            } else {
+                return Err("E4010: `jitter` expects `Length` or `Vec3<Length>`".into());
+            }
+        }
+        None => [0.0, 0.0, 0.0],
+    };
+    let seed = arg(args, usize::MAX, "seed")
+        .and_then(Value::as_i64)
+        .unwrap_or(0) as u64;
+    let k = arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.01);
+
+    let mut st = seed ^ 0x9E37_79B9_7F4A_7C15;
     let mut nodes: Vec<NodeId> = Vec::with_capacity(count);
     for i in 0..count {
-        let s = if count == 1 {
+        let u = if count == 1 {
             0.0
         } else if closed {
-            total * (i as f64) / (count as f64)
+            (i as f64) / (count as f64)
         } else {
-            total * (i as f64) / ((count - 1) as f64)
+            (i as f64) / ((count - 1) as f64)
         };
-        let (p, t) = sample_polyline(&pts, &cum, s);
-        nodes.push(place_field(ctx, f, if align { Some(t) } else { None }, p)?);
+        let s = total * u;
+        let (mut p, t) = sample_polyline(&pts, &cum, s);
+        if jitter[0] != 0.0 || jitter[1] != 0.0 || jitter[2] != 0.0 {
+            for c in 0..3 {
+                let r = 2.0 * unit_f64(&mut st) - 1.0;
+                p[c] += jitter[c] * r;
+            }
+        }
+        let mut inst = f;
+        if let Some([s0, s1]) = scale_range {
+            let sc = s0 + (s1 - s0) * u;
+            if !(sc.is_finite() && sc > 0.0) {
+                return Err("E5310: `scale_range` values must be > 0".into());
+            }
+            inst = ctx
+                .arena
+                .field_scale(inst, [sc, sc, sc])
+                .map_err(|e| format!("E5332: {e}"))?;
+        }
+        if align {
+            if let Some(up_raw) = up_vec {
+                let z = normalize3(t).unwrap_or([0.0, 0.0, 1.0]);
+                let x_raw = cross3(up_raw, z);
+                let x = normalize3(x_raw).unwrap_or_else(|| {
+                    let alt = if z[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
+                    normalize3(cross3(alt, z)).unwrap_or([1.0, 0.0, 0.0])
+                });
+                let y = cross3(z, x);
+                let sy = (-x[2]).clamp(-1.0, 1.0);
+                let ry = sy.asin();
+                let cy = ry.cos();
+                let (rx, rz) = if cy.abs() > 1e-6 {
+                    (y[2].atan2(z[2]), x[1].atan2(x[0]))
+                } else {
+                    ((-z[1]).atan2(y[1]), 0.0)
+                };
+                if rx.abs() > 1e-12 || ry.abs() > 1e-12 || rz.abs() > 1e-12 {
+                    inst = ctx
+                        .arena
+                        .field_rotate(inst, [rx, ry, rz])
+                        .map_err(|e| format!("E5332: {e}"))?;
+                }
+                inst = ctx
+                    .arena
+                    .field_translate(inst, p)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                nodes.push(inst);
+            } else {
+                nodes.push(place_field(ctx, inst, Some(t), p)?);
+            }
+        } else {
+            nodes.push(place_field(ctx, inst, None, p)?);
+        }
     }
     Ok(Value::Field(union_balanced(ctx, nodes, k)?))
 }
@@ -1520,6 +1620,7 @@ mod tests {
             base_dir: None,
             max_triangles: 1_000_000,
             max_cells: 8_000_000,
+            field_anchors: &mut std::collections::BTreeMap::new(),
         };
         call_builtin(name, &args, &mut ctx)
     }

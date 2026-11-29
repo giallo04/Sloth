@@ -302,6 +302,10 @@ pub enum IrOp {
     FToSolid {
         field: NodeId,
         cell: f64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        detail: Vec<(NodeId, f64)>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        adaptive_curvature: bool,
     },
     /// Campo di distanza con segno di un solido (mesh chiusa con normali uscenti).
     FFromSolid {
@@ -599,7 +603,12 @@ impl IrOp {
                 f(*a);
                 f(*b);
             }
-            IrOp::FToSolid { field, .. } => f(*field),
+            IrOp::FToSolid { field, detail, .. } => {
+                f(*field);
+                for (reg, _) in detail {
+                    f(*reg);
+                }
+            }
             IrOp::FFromSolid { solid } => f(*solid),
             IrOp::FOffset { child, .. } => f(*child),
             IrOp::FShell { child, .. } => f(*child),
@@ -713,7 +722,12 @@ impl IrOp {
                 *a = f(*a);
                 *b = f(*b);
             }
-            IrOp::FToSolid { field, .. } => *field = f(*field),
+            IrOp::FToSolid { field, detail, .. } => {
+                *field = f(*field);
+                for (reg, _) in detail {
+                    *reg = f(*reg);
+                }
+            }
             IrOp::FFromSolid { solid } => *solid = f(*solid),
             IrOp::FOffset { child, .. } => *child = f(*child),
             IrOp::FShell { child, .. } => *child = f(*child),
@@ -1118,10 +1132,25 @@ impl IrOp {
                 h.update_f64(*k);
                 h.finalize()
             }
-            IrOp::FToSolid { field, cell } => {
+            IrOp::FToSolid {
+                field,
+                cell,
+                detail,
+                adaptive_curvature,
+            } => {
                 let mut h = IrHasher::new("FToSolid");
                 h.update_hash(&child_hash(*field));
                 h.update_f64(*cell);
+                if !detail.is_empty() {
+                    h.update_u32(detail.len() as u32);
+                    for (reg, dcell) in detail {
+                        h.update_hash(&child_hash(*reg));
+                        h.update_f64(*dcell);
+                    }
+                }
+                if *adaptive_curvature {
+                    h.update_u32(1);
+                }
                 h.finalize()
             }
             IrOp::FEdges {

@@ -495,6 +495,7 @@ pub fn check_align(func: &str, value: &str) -> Result<(), String> {
 /// Firme alternative per i nomi con overload che una sola firma non copre.
 /// Tenute fuori da `REGISTRY` per mantenere unici i nomi (resolver, `sync_test`).
 pub static ALT_SIGS: &[Sig] = &[
+    m("bbox", "std::ops", Kind::BBox, &[Param::req("f", Kind::Field, 0)]),
     m(
         "offset",
         "std::ops",
@@ -522,7 +523,12 @@ pub static ALT_SIGS: &[Sig] = &[
         "rotate",
         "std::ops",
         Any,
-        &[Param::req("s", Kind::Field, 0), Param::req("by", Vec3, 1)],
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::req("by", Vec3, 1),
+            Param::named("pivot", Vec3, "[0, 0, 0]"),
+            Param::named("center", Vec3, "[0, 0, 0]"),
+        ],
     ),
     m(
         "scale",
@@ -531,6 +537,8 @@ pub static ALT_SIGS: &[Sig] = &[
         &[
             Param::req("s", Kind::Field, 0),
             Param::req("by", Kind::Any, 1),
+            Param::named("pivot", Vec3, "[0, 0, 0]"),
+            Param::named("center", Vec3, "[0, 0, 0]"),
         ],
     ),
     m(
@@ -778,6 +786,44 @@ pub static ALT_SIGS: &[Sig] = &[
             Param::named_req("seed", Int),
             Param::named_req("from", Kind::Color),
             Param::named_req("to", Kind::Color),
+        ],
+    ),
+    m(
+        "anchor",
+        "std::ops",
+        Frame,
+        &[Param::req("s", Kind::Field, 0), Param::req("name", Str, 1)],
+    ),
+    m(
+        "with_anchor",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::req("name", Str, 1),
+            Param::req("at", Frame, 2),
+        ],
+    ),
+    m(
+        "attach",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("child", Kind::Field, 0),
+            Param::req("to", Frame, 1),
+            Param::opt("from", Any, 2, "\"bottom\""),
+            Param::opt("offset", Any, 3, "none"),
+            Param::opt("spin", Angle, 4, "0deg"),
+        ],
+    ),
+    m(
+        "instances",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("target", Kind::Field, 0),
+            Param::req("frames", List, 1),
+            Param::named("k", Length, "0.01mm"),
         ],
     ),
 ];
@@ -1214,7 +1260,12 @@ pub static REGISTRY: &[Sig] = &[
         "rotate",
         "std::ops",
         Any,
-        &[Param::req("s", Solid, 0), Param::req("by", Vec3, 1)],
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("by", Vec3, 1),
+            Param::named("pivot", Vec3, "[0, 0, 0]"),
+            Param::named("center", Vec3, "[0, 0, 0]"),
+        ],
     ),
     m(
         "rotate_about",
@@ -1231,7 +1282,12 @@ pub static REGISTRY: &[Sig] = &[
         "scale",
         "std::ops",
         Solid,
-        &[Param::req("s", Solid, 0), Param::req("by", Kind::Any, 1)],
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("by", Kind::Any, 1),
+            Param::named("pivot", Vec3, "[0, 0, 0]"),
+            Param::named("center", Vec3, "[0, 0, 0]"),
+        ],
     ),
     m(
         "mirror",
@@ -1851,8 +1907,23 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("f", Any, 0),
             Param::req("path", Any, 1),
-            Param::req("count", Int, 2),
+            Param::opt("count", Int, 2, "auto (from step)"),
+            Param::named("step", Length, "none (arc-length step)"),
             Param::named("align", Any, "false (true = +z follows the tangent)"),
+            Param::named("up", Vec3, "auto"),
+            Param::named("scale_range", Any, "[1, 1]"),
+            Param::named("jitter", Any, "0mm"),
+            Param::named("seed", Int, "0"),
+            Param::named("k", Length, "0.01mm"),
+        ],
+    ),
+    m(
+        "instances",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("target", Solid, 0),
+            Param::req("frames", List, 1),
             Param::named("k", Length, "0.01mm"),
         ],
     ),
@@ -2119,6 +2190,8 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("f", Kind::Field, 0),
             Param::named("quality", Str, "\"normal\""),
             Param::named("cell", Length, "(from quality)"),
+            Param::named("detail", List, "[]"),
+            Param::named("adaptive_curvature", Bool, "false"),
         ],
     ),
     m(
@@ -2421,6 +2494,75 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("lip_h", Length, "3mm"),
             Param::named("screw", Str, "\"M3\""),
             Param::named("insert", Kind::Bool, "false"),
+        ],
+    ),
+    // std::spatial (M-50)
+    m(
+        "closest_point",
+        "std::spatial",
+        Kind::Record,
+        &[Param::req("target", Any, 0), Param::req("p", Vec3, 1)],
+    ),
+    m(
+        "distance_between",
+        "std::spatial",
+        Length,
+        &[Param::req("a", Any, 0), Param::req("b", Any, 1)],
+    ),
+    m(
+        "intersects",
+        "std::spatial",
+        Bool,
+        &[Param::req("a", Any, 0), Param::req("b", Any, 1)],
+    ),
+    m(
+        "ray_cast",
+        "std::spatial",
+        Kind::Record,
+        &[
+            Param::req("target", Any, 0),
+            Param::req("origin", Vec3, 1),
+            Param::req("dir", Vec3, 2),
+        ],
+    ),
+    m(
+        "section_area",
+        "std::spatial",
+        Kind::Area,
+        &[Param::req("s", Solid, 0), Param::req("z", Length, 1)],
+    ),
+    m(
+        "min_wall",
+        "std::spatial",
+        Length,
+        &[Param::req("s", Solid, 0)],
+    ),
+    m(
+        "project_path",
+        "std::spatial",
+        Any,
+        &[
+            Param::req("target", Any, 0),
+            Param::req("path2", Any, 1),
+            Param::req("frame", Frame, 2),
+        ],
+    ),
+    m(
+        "inertia_tensor",
+        "std::spatial",
+        Kind::Record,
+        &[
+            Param::req("s", Solid, 0),
+            Param::named("density", Num, "1.0"),
+        ],
+    ),
+    m(
+        "balance_check",
+        "std::spatial",
+        Kind::Record,
+        &[
+            Param::req("s", Solid, 0),
+            Param::named("support_plane", Length, "bbox(s).min.z"),
         ],
     ),
 ];

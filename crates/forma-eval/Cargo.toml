@@ -17,6 +17,7 @@ forma-units.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 forma-geom2 = { path = "../forma-geom2" }
+forma-spatial = { path = "../forma-spatial" }
 libm = "0.2"
 
 [lints]

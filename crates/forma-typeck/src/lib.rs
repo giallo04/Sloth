@@ -959,9 +959,9 @@ impl<'a> TypeChecker<'a> {
                 Ty::Solid(SolidRole::Body)
             }
             "move" | "rotate" | "rotate_about" | "scale" | "mirror" | "symmetric" | "to_frame"
-            | "attach" | "trim" | "with_anchor" | "linear_pattern" | "grid_pattern"
+            | "attach" | "trim" | "with_anchor" | "instances" | "linear_pattern" | "grid_pattern"
             | "polar_pattern" => {
-                let param = if fn_name == "attach" { "child" } else { "s" };
+                let param = if fn_name == "attach" { "child" } else if fn_name == "instances" { "target" } else { "s" };
                 bound_arg(&fn_name, &arg_tys, param)
                     .map(|(_, t, _)| t.clone())
                     .unwrap_or(Ty::Error)
@@ -1088,12 +1088,44 @@ impl<'a> TypeChecker<'a> {
             "volume" | "overlap_volume" => Ty::VOLUME,
             "area" => Ty::AREA,
             "mass" => Ty::MASS,
-            "min_distance" | "fit_gap" | "hole_comp" | "process_capability" | "target" => {
+            "min_distance" | "distance_between" | "min_wall" | "fit_gap" | "hole_comp" | "process_capability" | "target" => {
                 Ty::LENGTH
             }
+            "section_area" => Ty::AREA,
+            "project_path" => Ty::Path3,
             "center_of_mass" => Ty::Vec3(Dim::LENGTH),
-            "no_overlap" | "contains" | "in_tol" => Ty::Bool,
+            "no_overlap" | "contains" | "intersects" | "in_tol" => Ty::Bool,
             "component_count" | "floor" | "ceil" | "round" | "sign" | "len" => Ty::Int,
+            "closest_point" => Ty::Record(std::collections::BTreeMap::from([
+                ("point".into(), Ty::Vec3(Dim::LENGTH)),
+                ("distance".into(), Ty::LENGTH),
+                ("signed_distance".into(), Ty::LENGTH),
+                ("normal".into(), Ty::Vec3(Dim::NUM)),
+            ])),
+            "ray_cast" => Ty::Record(std::collections::BTreeMap::from([
+                ("hit".into(), Ty::Bool),
+                ("distance".into(), Ty::LENGTH),
+                ("point".into(), Ty::Vec3(Dim::LENGTH)),
+                ("normal".into(), Ty::Vec3(Dim::NUM)),
+            ])),
+            "inertia_tensor" => Ty::Record(std::collections::BTreeMap::from([
+                ("mass".into(), Ty::Num),
+                ("volume".into(), Ty::VOLUME),
+                ("center_of_mass".into(), Ty::Vec3(Dim::LENGTH)),
+                ("Ixx".into(), Ty::Num),
+                ("Iyy".into(), Ty::Num),
+                ("Izz".into(), Ty::Num),
+                ("Ixy".into(), Ty::Num),
+                ("Ixz".into(), Ty::Num),
+                ("Iyz".into(), Ty::Num),
+            ])),
+            "balance_check" => Ty::Record(std::collections::BTreeMap::from([
+                ("balanced".into(), Ty::Bool),
+                ("center_of_mass".into(), Ty::Vec3(Dim::LENGTH)),
+                ("projected_com".into(), Ty::Vec2(Dim::LENGTH)),
+                ("margin".into(), Ty::LENGTH),
+                ("support_area".into(), Ty::AREA),
+            ])),
             "tol" => {
                 let has_pm = arg_tys.iter().any(|(n, _, _)| n.as_deref() == Some("pm"));
                 let has_plus_minus = arg_tys

@@ -189,6 +189,17 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "process_capability",
     "in_tol",
     "target",
+    // std::spatial (M-50)
+    "closest_point",
+    "distance_between",
+    "intersects",
+    "ray_cast",
+    "section_area",
+    "min_wall",
+    "project_path",
+    "inertia_tensor",
+    "balance_check",
+    "instances",
 ];
 
 pub const FASTENERS_EXPORTS: &[&str] = &["fastener", "screw_hole", "nut_trap", "heat_insert_hole"];

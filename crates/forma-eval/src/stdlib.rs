@@ -134,6 +134,7 @@ pub struct EvalContext<'a> {
     pub max_triangles: usize,
     /// Limite di celle per `field_to_solid` (`LimitsConfig::max_cells`).
     pub max_cells: usize,
+    pub field_anchors: &'a mut std::collections::BTreeMap<NodeId, std::collections::BTreeMap<String, FrameVal>>,
 }
 
 /// Calcolo automatico del numero di segmenti (§10.6).
@@ -582,6 +583,17 @@ pub(crate) fn resolve_field_solid(
     quality: Option<&Value>,
     explicit: Option<&Value>,
 ) -> Result<Value, String> {
+    resolve_field_solid_opts(ctx, f, quality, explicit, None, None)
+}
+
+pub(crate) fn resolve_field_solid_opts(
+    ctx: &mut EvalContext<'_>,
+    f: forma_ir::NodeId,
+    quality: Option<&Value>,
+    explicit: Option<&Value>,
+    detail_arg: Option<&Value>,
+    adaptive_arg: Option<&Value>,
+) -> Result<Value, String> {
     if quality.is_some() && explicit.is_some() {
         return Err("E5313: give `quality` or `cell`, not both".into());
     }
@@ -607,6 +619,37 @@ pub(crate) fn resolve_field_solid(
     if !(cell.is_finite() && cell > 0.0) {
         return Err("E5332: field cell must be finite and > 0".into());
     }
+    let mut detail_zones: Vec<(forma_ir::NodeId, f64)> = Vec::new();
+    if let Some(dv) = detail_arg {
+        let items = match dv {
+            Value::List(items) => items,
+            _ => return Err("E4010: `detail` expects a list of `{ region: Field, cell: Length }` records".into()),
+        };
+        for item in items {
+            let rec = match item {
+                Value::Record(m) => m,
+                _ => return Err("E4010: each `detail` entry must be a record `{ region: Field, cell: Length }`".into()),
+            };
+            let reg_id = match rec.get("region") {
+                Some(Value::Field(id)) => *id,
+                Some(_) => return Err("E4010: `detail.region` expects a `Field`".into()),
+                None => return Err("E5313: `detail` record is missing `region`".into()),
+            };
+            let dcell = match rec.get("cell") {
+                Some(v) => v.as_f64().ok_or("E4010: `detail.cell` expects a length")?,
+                None => return Err("E5313: `detail` record is missing `cell`".into()),
+            };
+            if !(dcell.is_finite() && dcell > 0.0) {
+                return Err("E5332: `detail.cell` must be finite and > 0".into());
+            }
+            detail_zones.push((reg_id, dcell));
+        }
+    }
+    let adaptive_curvature = match adaptive_arg {
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err("E4010: `adaptive_curvature` expects a `Bool`".into()),
+        None => false,
+    };
     let mut cells: usize = 1;
     for i in 0..3 {
         let n = ((hi[i] - lo[i]) / cell).ceil().min(1.0e9) as usize + 3;
@@ -620,7 +663,7 @@ pub(crate) fn resolve_field_solid(
     }
     let node = ctx
         .arena
-        .field_to_solid(f, cell)
+        .field_to_solid_adaptive(f, cell, detail_zones, adaptive_curvature)
         .map_err(|e| format!("E5332: {e}"))?;
     Ok(Value::Solid(SolidVal::body(node)))
 }
@@ -1585,6 +1628,83 @@ fn req_field(args: &[EvalArg], pos: usize, name: &str) -> Result<forma_ir::NodeI
     }
 }
 
+fn mat4_to_euler_xyz_and_translation(m: &Mat4) -> ([f64; 3], [f64; 3]) {
+    let d = &m.0;
+    let t = [d[3], d[7], d[11]];
+    let sy = (-d[8]).clamp(-1.0, 1.0);
+    let ry = sy.asin();
+    let cy = ry.cos();
+    let (rx, rz) = if cy.abs() > 1e-6 {
+        (d[9].atan2(d[10]), d[4].atan2(d[0]))
+    } else {
+        ((-d[6]).atan2(d[5]), 0.0)
+    };
+    ([rx, ry, rz], t)
+}
+
+fn apply_mat4_to_field(
+    ctx: &mut EvalContext<'_>,
+    id: NodeId,
+    mat: &Mat4,
+) -> Result<NodeId, String> {
+    let (angles, trans) = mat4_to_euler_xyz_and_translation(mat);
+    let mut cur = id;
+    if angles[0].abs() > 1e-12 || angles[1].abs() > 1e-12 || angles[2].abs() > 1e-12 {
+        cur = ctx
+            .arena
+            .field_rotate(cur, angles)
+            .map_err(|e| format!("E5332: {e}"))?;
+    }
+    if trans[0].abs() > 1e-12 || trans[1].abs() > 1e-12 || trans[2].abs() > 1e-12 {
+        cur = ctx
+            .arena
+            .field_translate(cur, trans)
+            .map_err(|e| format!("E5332: {e}"))?;
+    }
+    if cur == id {
+        cur = ctx
+            .arena
+            .field_translate(cur, [0.0, 0.0, 0.0])
+            .map_err(|e| format!("E5332: {e}"))?;
+    }
+    propagate_field_anchors(ctx, id, cur, Some(mat));
+    Ok(cur)
+}
+
+fn propagate_field_anchors(
+    ctx: &mut EvalContext<'_>,
+    src: NodeId,
+    dst: NodeId,
+    mat: Option<&Mat4>,
+) {
+    if let Some(existing) = ctx.field_anchors.get(&src).cloned() {
+        let transformed = match mat {
+            Some(m) => existing
+                .into_iter()
+                .map(|(k, fr)| (k, fr.transform(m)))
+                .collect(),
+            None => existing,
+        };
+        ctx.field_anchors.insert(dst, transformed);
+    }
+}
+
+fn field_anchor_frame(
+    ctx: &EvalContext<'_>,
+    id: NodeId,
+    aname: &str,
+) -> Result<(FrameVal, bool), String> {
+    if let Some(map) = ctx.field_anchors.get(&id) {
+        if let Some(custom) = map.get(aname) {
+            return Ok((*custom, true));
+        }
+    }
+    let (lo, hi) =
+        forma_kernel::field::field_extent(ctx.arena, id).map_err(|e| format!("E5332: {e}"))?;
+    let bb = BBoxVal { min: lo, max: hi, size: std::array::from_fn(|i| hi[i] - lo[i]), center: std::array::from_fn(|i| 0.5 * (lo[i] + hi[i])) };
+    bbox_anchor_frame(&bb, aname)
+}
+
 pub fn call_builtin(
     name: &str,
     args: &[EvalArg],
@@ -2459,7 +2579,9 @@ fn call_builtin_inner(
             let f = req_field(args, 0, "f")?;
             let quality = get_arg(args, usize::MAX, "quality");
             let explicit = get_arg(args, usize::MAX, "cell");
-            resolve_field_solid(ctx, f, quality, explicit)
+            let detail_arg = get_arg(args, usize::MAX, "detail");
+            let adaptive_arg = get_arg(args, usize::MAX, "adaptive_curvature");
+            resolve_field_solid_opts(ctx, f, quality, explicit, detail_arg, adaptive_arg)
         }
         "twist" | "taper" | "bend" | "draft" | "shear" | "wave" => warp_call(name, args, ctx),
         "grow" => {
@@ -2535,6 +2657,8 @@ fn call_builtin_inner(
                     .arena
                     .field_translate(*id, by)
                     .map_err(|e| format!("E5332: {e}"))?;
+                let mat = Mat4::translation(by[0], by[1], by[2]);
+                propagate_field_anchors(ctx, *id, out, Some(&mat));
                 return Ok(Value::Field(out));
             }
             if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
@@ -2561,15 +2685,41 @@ fn call_builtin_inner(
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "rotate" => {
+            let pivot = get_arg(args, usize::MAX, "pivot")
+                .or_else(|| get_arg(args, usize::MAX, "center"))
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let has_pivot = pivot[0] != 0.0 || pivot[1] != 0.0 || pivot[2] != 0.0;
             if let Some(Value::Field(id)) = get_arg(args, 0, "s") {
                 let by = get_arg(args, 1, "by")
                     .and_then(Value::as_vec3)
                     .ok_or("missing `by: Vec3<Angle>` in `rotate`")?;
-                let out = ctx
+                let mut cur = *id;
+                if has_pivot {
+                    cur = ctx
+                        .arena
+                        .field_translate(cur, [-pivot[0], -pivot[1], -pivot[2]])
+                        .map_err(|e| format!("E5332: {e}"))?;
+                }
+                cur = ctx
                     .arena
-                    .field_rotate(*id, by)
+                    .field_rotate(cur, by)
                     .map_err(|e| format!("E5332: {e}"))?;
-                return Ok(Value::Field(out));
+                if has_pivot {
+                    cur = ctx
+                        .arena
+                        .field_translate(cur, pivot)
+                        .map_err(|e| format!("E5332: {e}"))?;
+                }
+                let mat = if has_pivot {
+                    Mat4::translation(pivot[0], pivot[1], pivot[2])
+                        .mul(&mat4_rotation_xyz(by[0], by[1], by[2]))
+                        .mul(&Mat4::translation(-pivot[0], -pivot[1], -pivot[2]))
+                } else {
+                    mat4_rotation_xyz(by[0], by[1], by[2])
+                };
+                propagate_field_anchors(ctx, *id, cur, Some(&mat));
+                return Ok(Value::Field(cur));
             }
             if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
                 let by_val = get_arg(args, 1, "by").ok_or("missing `by` in `rotate`")?;
@@ -2591,7 +2741,13 @@ fn call_builtin_inner(
             let by = get_arg(args, 1, "by")
                 .and_then(Value::as_vec3)
                 .ok_or("missing `by: Vec3<Angle>` in `rotate`")?;
-            let mat = mat4_rotation_xyz(by[0], by[1], by[2]);
+            let mat = if has_pivot {
+                Mat4::translation(pivot[0], pivot[1], pivot[2])
+                    .mul(&mat4_rotation_xyz(by[0], by[1], by[2]))
+                    .mul(&Mat4::translation(-pivot[0], -pivot[1], -pivot[2]))
+            } else {
+                mat4_rotation_xyz(by[0], by[1], by[2])
+            };
             let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
@@ -2609,6 +2765,11 @@ fn call_builtin_inner(
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "scale" => {
+            let pivot = get_arg(args, usize::MAX, "pivot")
+                .or_else(|| get_arg(args, usize::MAX, "center"))
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let has_pivot = pivot[0] != 0.0 || pivot[1] != 0.0 || pivot[2] != 0.0;
             if let Some(Value::Field(id)) = get_arg(args, 0, "s") {
                 let by_arg = get_arg(args, 1, "by").ok_or("missing `by` in `scale`")?;
                 let factors = if let Some(v) = by_arg.as_vec3() {
@@ -2618,11 +2779,32 @@ fn call_builtin_inner(
                 } else {
                     return Err("E4010: `scale` on `Field` expects `Num` or `Vec3<Num>`".into());
                 };
-                let out = ctx
+                let mut cur = *id;
+                if has_pivot {
+                    cur = ctx
+                        .arena
+                        .field_translate(cur, [-pivot[0], -pivot[1], -pivot[2]])
+                        .map_err(|e| format!("E5332: {e}"))?;
+                }
+                cur = ctx
                     .arena
-                    .field_scale(*id, factors)
+                    .field_scale(cur, factors)
                     .map_err(|e| format!("E5332: {e}"))?;
-                return Ok(Value::Field(out));
+                if has_pivot {
+                    cur = ctx
+                        .arena
+                        .field_translate(cur, pivot)
+                        .map_err(|e| format!("E5332: {e}"))?;
+                }
+                let mat = if has_pivot {
+                    Mat4::translation(pivot[0], pivot[1], pivot[2])
+                        .mul(&Mat4::scale(factors[0], factors[1], factors[2]))
+                        .mul(&Mat4::translation(-pivot[0], -pivot[1], -pivot[2]))
+                } else {
+                    Mat4::scale(factors[0], factors[1], factors[2])
+                };
+                propagate_field_anchors(ctx, *id, cur, Some(&mat));
+                return Ok(Value::Field(cur));
             }
             if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
                 let by_arg = get_arg(args, 1, "by").ok_or("missing `by` in `scale`")?;
@@ -2658,7 +2840,13 @@ fn call_builtin_inner(
             if factors[0] <= 0.0 || factors[1] <= 0.0 || factors[2] <= 0.0 {
                 return Err("`scale` factors must be > 0 (use `mirror` to reflect)".into());
             }
-            let mat = Mat4::scale(factors[0], factors[1], factors[2]);
+            let mat = if has_pivot {
+                Mat4::translation(pivot[0], pivot[1], pivot[2])
+                    .mul(&Mat4::scale(factors[0], factors[1], factors[2]))
+                    .mul(&Mat4::translation(-pivot[0], -pivot[1], -pivot[2]))
+            } else {
+                Mat4::scale(factors[0], factors[1], factors[2])
+            };
             let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
@@ -2840,15 +3028,34 @@ fn call_builtin_inner(
             let node = ctx.arena.transform(s.node, mat);
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
-        "bbox" => {
-            let s = req_solid(args, 0, "s")?;
-            Ok(Value::BBox(eval_bbox(ctx, s.node)?))
-        }
+        "bbox" => match get_arg(args, 0, "s").or_else(|| get_arg(args, 0, "f")) {
+            Some(Value::Solid(s)) => Ok(Value::BBox(eval_bbox(ctx, s.node)?)),
+            Some(Value::Field(f)) => {
+                let (lo, hi) = forma_kernel::field::field_extent(ctx.arena, *f)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                Ok(Value::BBox(crate::value::BBoxVal {
+                    min: lo,
+                    max: hi,
+                    size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]],
+                    center: [
+                        (lo[0] + hi[0]) * 0.5,
+                        (lo[1] + hi[1]) * 0.5,
+                        (lo[2] + hi[2]) * 0.5,
+                    ],
+                }))
+            }
+            Some(_) => Err("E4010: `bbox` expects a `Solid` or `Field`".into()),
+            None => Err("E5313: missing `s` in `bbox`".into()),
+        },
         "anchor" => {
-            let s = req_solid(args, 0, "s")?;
             let aname = get_arg(args, 1, "name")
                 .and_then(Value::as_str)
                 .ok_or("missing anchor `name`")?;
+            if let Some(Value::Field(fid)) = get_arg(args, 0, "s") {
+                let (fr, _) = field_anchor_frame(ctx, *fid, aname)?;
+                return Ok(Value::Frame(fr));
+            }
+            let s = req_solid(args, 0, "s")?;
             if let Some(custom) = s.anchors.get(aname) {
                 return Ok(Value::Frame(*custom));
             }
@@ -2857,19 +3064,88 @@ fn call_builtin_inner(
             Ok(Value::Frame(fr))
         }
         "with_anchor" => {
-            let s = req_solid(args, 0, "s")?;
             let aname = get_arg(args, 1, "name")
                 .and_then(Value::as_str)
                 .ok_or("missing anchor `name`")?;
             let Some(Value::Frame(fr)) = get_arg(args, 2, "at") else {
                 return Err("missing `at: Frame` in `with_anchor`".into());
             };
+            if let Some(Value::Field(fid)) = get_arg(args, 0, "s") {
+                let mut map = ctx.field_anchors.get(fid).cloned().unwrap_or_default();
+                if map.contains_key(aname) {
+                    return Err(format!("anchor `{aname}` is already defined"));
+                }
+                map.insert(aname.to_string(), *fr);
+                let out = ctx
+                    .arena
+                    .field_translate(*fid, [0.0, 0.0, 0.0])
+                    .map_err(|e| format!("E5332: {e}"))?;
+                ctx.field_anchors.insert(out, map);
+                return Ok(Value::Field(out));
+            }
+            let s = req_solid(args, 0, "s")?;
             if s.anchors.contains_key(aname) {
                 return Err(format!("anchor `{aname}` is already defined"));
             }
             let mut out = s.clone();
             out.anchors.insert(aname.to_string(), *fr);
             Ok(Value::Solid(out))
+        }
+        "instances" => {
+            let frames_arg = get_arg(args, 1, "frames").ok_or("E5313: missing `frames` in `instances`")?;
+            let Value::List(frame_vals) = frames_arg else {
+                return Err("E4010: `frames` in `instances` expects `List<Frame>`".into());
+            };
+            if frame_vals.is_empty() {
+                return Err("E5310: `instances` requires at least 1 frame".into());
+            }
+            let mut frames = Vec::with_capacity(frame_vals.len());
+            for fv in frame_vals {
+                match fv {
+                    Value::Frame(fr) => frames.push(*fr),
+                    _ => return Err("E4010: `frames` elements must be `Frame`".into()),
+                }
+            }
+            if let Some(Value::Field(fid)) = get_arg(args, 0, "target") {
+                let k = get_arg(args, usize::MAX, "k")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.01);
+                let mut nodes = Vec::with_capacity(frames.len());
+                for fr in &frames {
+                    let mat = Mat4([
+                        fr.x[0], fr.y[0], fr.z[0], fr.origin[0],
+                        fr.x[1], fr.y[1], fr.z[1], fr.origin[1],
+                        fr.x[2], fr.y[2], fr.z[2], fr.origin[2],
+                        0.0, 0.0, 0.0, 1.0,
+                    ]);
+                    nodes.push(apply_mat4_to_field(ctx, *fid, &mat)?);
+                }
+                let mut acc = nodes[0];
+                for n in &nodes[1..] {
+                    acc = ctx
+                        .arena
+                        .field_smooth_union(acc, *n, k)
+                        .map_err(|e| format!("E5332: {e}"))?;
+                }
+                return Ok(Value::Field(acc));
+            }
+            let s = req_solid(args, 0, "target")?;
+            let mut nodes = Vec::with_capacity(frames.len());
+            for fr in &frames {
+                let mat = Mat4([
+                    fr.x[0], fr.y[0], fr.z[0], fr.origin[0],
+                    fr.x[1], fr.y[1], fr.z[1], fr.origin[1],
+                    fr.x[2], fr.y[2], fr.z[2], fr.origin[2],
+                    0.0, 0.0, 0.0, 1.0,
+                ]);
+                nodes.push(ctx.arena.transform(s.node, mat));
+            }
+            let out = if nodes.len() == 1 {
+                nodes[0]
+            } else {
+                ctx.arena.intern(forma_ir::IrOp::Union(nodes))
+            };
+            Ok(Value::Solid(SolidVal::body(out)))
         }
         "frame" => {
             let origin = get_arg(args, 0, "origin")
@@ -2895,10 +3171,27 @@ fn call_builtin_inner(
             Ok(Value::Frame(fr.shift(by)))
         }
         "attach" => {
-            let child = req_solid(args, 0, "child")?;
             let Some(Value::Frame(to)) = get_arg(args, 1, "to") else {
                 return Err("missing `to: Frame` in `attach`".into());
             };
+            let offset = get_arg(args, 3, "offset")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let spin = get_arg(args, 4, "spin")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            if let Some(Value::Field(fid)) = get_arg(args, 0, "child") {
+                let (fc, is_face) = match get_arg(args, 2, "from") {
+                    Some(Value::Frame(fr)) => (*fr, true),
+                    Some(Value::Str(aname)) => field_anchor_frame(ctx, *fid, aname)?,
+                    None => field_anchor_frame(ctx, *fid, "bottom")?,
+                    _ => return Err("invalid `from` in `attach`".into()),
+                };
+                let mat = compute_attach_mat4(&fc, to, is_face, offset, spin);
+                let out = apply_mat4_to_field(ctx, *fid, &mat)?;
+                return Ok(Value::Field(out));
+            }
+            let child = req_solid(args, 0, "child")?;
             let (fc, is_face) = match get_arg(args, 2, "from") {
                 Some(Value::Frame(fr)) => (*fr, true),
                 Some(Value::Str(aname)) => {
@@ -3627,6 +3920,7 @@ mod field_builtin_tests {
             base_dir: None,
             max_triangles: 1_000_000,
             max_cells,
+            field_anchors: &mut std::collections::BTreeMap::new(),
         };
         call_builtin(name, &args, &mut ctx)
     }

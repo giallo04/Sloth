@@ -39,6 +39,15 @@ pub(crate) fn call_solid_ext(
         "overlap_volume" => eval_overlap_volume(args, ctx),
         "no_overlap" => eval_no_overlap(args, ctx),
         "min_distance" => eval_min_distance(args, ctx),
+        "closest_point" => eval_closest_point(args, ctx),
+        "distance_between" => eval_distance_between(args, ctx),
+        "intersects" => eval_intersects(args, ctx),
+        "ray_cast" => eval_ray_cast(args, ctx),
+        "section_area" => eval_section_area(args, ctx),
+        "min_wall" => eval_min_wall(args, ctx),
+        "project_path" => eval_project_path(args, ctx),
+        "inertia_tensor" => eval_inertia_tensor(args, ctx),
+        "balance_check" => eval_balance_check(args, ctx),
         _ => return None,
     };
     Some(r)
@@ -554,6 +563,617 @@ fn eval_min_distance(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Valu
     })
 }
 
+
+// ---------------------------------------------------------------- M-50: Query spaziali, proiezione geodetica, fisica
+
+enum TargetGeom {
+    Solid(Arc<Mesh>, forma_spatial::Bvh),
+    Field(forma_kernel::field::Sdf, [f64; 3], [f64; 3]),
+}
+
+fn eval_target_geom(
+    ctx: &mut EvalContext<'_>,
+    val: Option<&Value>,
+    who: &str,
+) -> Result<TargetGeom, String> {
+    match val {
+        Some(Value::Solid(s)) => {
+            let m = mesh_of(ctx, s.node)?;
+            let verts: Vec<[f64; 3]> = m.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
+            let bvh = forma_spatial::Bvh::new(&verts, &m.triangles)
+                .map_err(|e| format!("E5332: `{who}`: {e}"))?;
+            Ok(TargetGeom::Solid(m, bvh))
+        }
+        Some(Value::Field(fid)) => {
+            let (lo, hi) = forma_kernel::field::field_extent(ctx.arena, *fid)
+                .map_err(|e| format!("E5332: {e}"))?;
+            let k = &mut *ctx.kernel;
+            let sdf = forma_kernel::field::Sdf::from_ir(ctx.arena, *fid, &mut |n| {
+                k.evaluate(ctx.arena, n)
+            })
+            .map_err(|e| format!("E5332: {e}"))?;
+            Ok(TargetGeom::Field(sdf, lo, hi))
+        }
+        Some(_) => Err(format!("E4010: `{who}` expects a `Solid` or `Field`")),
+        None => Err(format!("E5313: missing `{who}`")),
+    }
+}
+
+fn sdf_grad_norm(sdf: &forma_kernel::field::Sdf, p: [f64; 3], h: f64) -> [f64; 3] {
+    let gx = sdf.eval([p[0] + h, p[1], p[2]]) - sdf.eval([p[0] - h, p[1], p[2]]);
+    let gy = sdf.eval([p[0], p[1] + h, p[2]]) - sdf.eval([p[0], p[1] - h, p[2]]);
+    let gz = sdf.eval([p[0], p[1], p[2] + h]) - sdf.eval([p[0], p[1], p[2] - h]);
+    let l = (gx * gx + gy * gy + gz * gz).sqrt();
+    if l > 1e-12 {
+        [gx / l, gy / l, gz / l]
+    } else {
+        [0.0, 0.0, 1.0]
+    }
+}
+
+fn project_point_sdf(sdf: &forma_kernel::field::Sdf, p: [f64; 3], step_scale: f64) -> [f64; 3] {
+    let h = (step_scale * 0.01).clamp(1e-4, 0.05);
+    let mut cur = p;
+    for _ in 0..8 {
+        let d = sdf.eval(cur);
+        if d.abs() <= 1e-6 {
+            break;
+        }
+        let n = sdf_grad_norm(sdf, cur, h);
+        cur = [cur[0] - d * n[0], cur[1] - d * n[1], cur[2] - d * n[2]];
+    }
+    cur
+}
+
+fn eval_closest_point(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let target = eval_target_geom(ctx, get_arg(args, 0, "target"), "target")?;
+    let p = get_arg(args, 1, "p")
+        .and_then(Value::as_vec3)
+        .ok_or("E4010: `p` in `closest_point` expects `Vec3<Length>`")?;
+    let (cp, dist, sdist, norm) = match target {
+        TargetGeom::Solid(m, bvh) => {
+            let near = bvh.nearest(p);
+            let sd = bvh.signed_distance(p);
+            let t = m.triangles[near.tri as usize];
+            let (a, b, c) = (
+                m.vertices[t[0] as usize],
+                m.vertices[t[1] as usize],
+                m.vertices[t[2] as usize],
+            );
+            let cv = b.sub(a).cross(c.sub(a));
+            let n = normalize3([cv.x, cv.y, cv.z]).unwrap_or([0.0, 0.0, 1.0]);
+            (near.point, near.dist2.sqrt(), sd, n)
+        }
+        TargetGeom::Field(sdf, lo, hi) => {
+            let span = (0..3).map(|i| hi[i] - lo[i]).fold(1.0_f64, f64::max);
+            let sd = sdf.eval(p);
+            let cp = project_point_sdf(&sdf, p, span);
+            let dx = cp[0] - p[0];
+            let dy = cp[1] - p[1];
+            let dz = cp[2] - p[2];
+            let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+            let n = sdf_grad_norm(&sdf, cp, (span * 0.005).clamp(1e-4, 0.05));
+            (cp, dist, sd, n)
+        }
+    };
+    let mut rec = BTreeMap::new();
+    rec.insert("point".into(), Value::Vec3(cp, Dim::LENGTH));
+    rec.insert(
+        "distance".into(),
+        Value::Qty {
+            value: dist,
+            dim: Dim::LENGTH,
+        },
+    );
+    rec.insert(
+        "signed_distance".into(),
+        Value::Qty {
+            value: sdist,
+            dim: Dim::LENGTH,
+        },
+    );
+    rec.insert("normal".into(), Value::Vec3(norm, Dim::NUM));
+    Ok(Value::Record(rec))
+}
+
+fn realize_target_mesh(
+    ctx: &mut EvalContext<'_>,
+    val: Option<&Value>,
+    who: &str,
+) -> Result<Arc<Mesh>, String> {
+    match val {
+        Some(Value::Solid(s)) => mesh_of(ctx, s.node),
+        Some(Value::Field(fid)) => {
+            let (lo, hi) = forma_kernel::field::field_extent(ctx.arena, *fid)
+                .map_err(|e| format!("E5332: {e}"))?;
+            let span = (0..3).map(|i| hi[i] - lo[i]).fold(1.0_f64, f64::max);
+            let cell = (span / 32.0).max(1e-3);
+            let node = ctx
+                .arena
+                .field_to_solid(*fid, cell)
+                .map_err(|e| format!("E5332: {e}"))?;
+            mesh_of(ctx, node)
+        }
+        Some(_) => Err(format!("E4010: `{who}` expects a `Solid` or `Field`")),
+        None => Err(format!("E5313: missing `{who}`")),
+    }
+}
+
+fn eval_distance_between(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let ma = realize_target_mesh(ctx, get_arg(args, 0, "a"), "a")?;
+    let mb = realize_target_mesh(ctx, get_arg(args, 1, "b"), "b")?;
+    let aabb_a = ma.aabb();
+    let aabb_b = mb.aabb();
+    let boxes_overlap = aabb_a.min.x <= aabb_b.max.x
+        && aabb_a.max.x >= aabb_b.min.x
+        && aabb_a.min.y <= aabb_b.max.y
+        && aabb_a.max.y >= aabb_b.min.y
+        && aabb_a.min.z <= aabb_b.max.z
+        && aabb_a.max.z >= aabb_b.min.z;
+    let d = if boxes_overlap
+        && (ma
+            .vertices
+            .iter()
+            .any(|v| measure::contains_point(&mb, [v.x, v.y, v.z]))
+            || mb
+                .vertices
+                .iter()
+                .any(|v| measure::contains_point(&ma, [v.x, v.y, v.z])))
+    {
+        0.0
+    } else {
+        measure::min_distance(&ma, &mb)
+    };
+    Ok(Value::Qty {
+        value: d,
+        dim: Dim::LENGTH,
+    })
+}
+
+fn eval_intersects(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let ma = realize_target_mesh(ctx, get_arg(args, 0, "a"), "a")?;
+    let mb = realize_target_mesh(ctx, get_arg(args, 1, "b"), "b")?;
+    let aabb_a = ma.aabb();
+    let aabb_b = mb.aabb();
+    let boxes_overlap = aabb_a.min.x <= aabb_b.max.x
+        && aabb_a.max.x >= aabb_b.min.x
+        && aabb_a.min.y <= aabb_b.max.y
+        && aabb_a.max.y >= aabb_b.min.y
+        && aabb_a.min.z <= aabb_b.max.z
+        && aabb_a.max.z >= aabb_b.min.z;
+    if !boxes_overlap {
+        return Ok(Value::Bool(false));
+    }
+    let hit = ma
+        .vertices
+        .iter()
+        .any(|v| measure::contains_point(&mb, [v.x, v.y, v.z]))
+        || mb
+            .vertices
+            .iter()
+            .any(|v| measure::contains_point(&ma, [v.x, v.y, v.z]))
+        || measure::min_distance(&ma, &mb) <= 1e-5;
+    Ok(Value::Bool(hit))
+}
+
+fn eval_ray_cast(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let target = eval_target_geom(ctx, get_arg(args, 0, "target"), "target")?;
+    let origin = get_arg(args, 1, "origin")
+        .and_then(Value::as_vec3)
+        .ok_or("E4010: `origin` in `ray_cast` expects `Vec3<Length>`")?;
+    let raw_dir = get_arg(args, 2, "dir")
+        .and_then(Value::as_vec3)
+        .ok_or("E4010: `dir` in `ray_cast` expects `Vec3`")?;
+    let dlen = (raw_dir[0] * raw_dir[0] + raw_dir[1] * raw_dir[1] + raw_dir[2] * raw_dir[2]).sqrt();
+    if !(dlen.is_finite() && dlen > 1e-12) {
+        return Err("E5314: `dir` in `ray_cast` must be non-zero".into());
+    }
+    let dir = [raw_dir[0] / dlen, raw_dir[1] / dlen, raw_dir[2] / dlen];
+
+    let hit_res: Option<(f64, [f64; 3], [f64; 3])> = match target {
+        TargetGeom::Solid(m, bvh) => bvh.first_hit(origin, dir).map(|(t, tri)| {
+            let idx = m.triangles[tri as usize];
+            let (a, b, c) = (
+                m.vertices[idx[0] as usize],
+                m.vertices[idx[1] as usize],
+                m.vertices[idx[2] as usize],
+            );
+            let cv = b.sub(a).cross(c.sub(a));
+            let n = normalize3([cv.x, cv.y, cv.z]).unwrap_or([0.0, 0.0, 1.0]);
+            let pt = [
+                origin[0] + dir[0] * t,
+                origin[1] + dir[1] * t,
+                origin[2] + dir[2] * t,
+            ];
+            (t, pt, n)
+        }),
+        TargetGeom::Field(sdf, lo, hi) => {
+            let span = (0..3).map(|i| hi[i] - lo[i]).fold(1.0_f64, f64::max);
+            let max_t = span * 4.0 + 100.0;
+            let mut t = 0.0;
+            let mut found = None;
+            let initial_sign = if sdf.eval(origin) < 0.0 { -1.0 } else { 1.0 };
+            for _ in 0..256 {
+                let p = [
+                    origin[0] + dir[0] * t,
+                    origin[1] + dir[1] * t,
+                    origin[2] + dir[2] * t,
+                ];
+                let d = sdf.eval(p) * initial_sign;
+                if d <= 1e-5 {
+                    let n = sdf_grad_norm(&sdf, p, (span * 0.005).clamp(1e-4, 0.05));
+                    found = Some((t, p, n));
+                    break;
+                }
+                t += d.max(span * 0.002);
+                if t > max_t {
+                    break;
+                }
+            }
+            found
+        }
+    };
+
+    let mut rec = BTreeMap::new();
+    match hit_res {
+        Some((dist, pt, norm)) => {
+            rec.insert("hit".into(), Value::Bool(true));
+            rec.insert(
+                "distance".into(),
+                Value::Qty {
+                    value: dist,
+                    dim: Dim::LENGTH,
+                },
+            );
+            rec.insert("point".into(), Value::Vec3(pt, Dim::LENGTH));
+            rec.insert("normal".into(), Value::Vec3(norm, Dim::NUM));
+        }
+        None => {
+            rec.insert("hit".into(), Value::Bool(false));
+            rec.insert(
+                "distance".into(),
+                Value::Qty {
+                    value: f64::INFINITY,
+                    dim: Dim::LENGTH,
+                },
+            );
+            rec.insert("point".into(), Value::Vec3([0.0, 0.0, 0.0], Dim::LENGTH));
+            rec.insert("normal".into(), Value::Vec3([0.0, 0.0, 0.0], Dim::NUM));
+        }
+    }
+    Ok(Value::Record(rec))
+}
+
+fn eval_section_area(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let z = req_f64(args, 1, "z")?;
+    let _ = (s, z);
+    let Value::Shape2(sid) = eval_section(args, ctx)? else {
+        return Err("E5332: `section_area` failed to compute section".into());
+    };
+    let reg = realize_region(ctx.arena, sid).map_err(|e| format!("E5332: {e}"))?;
+    let area = (reg.area2() as f64) * 0.5e-12;
+    Ok(Value::Qty {
+        value: area,
+        dim: Dim::AREA,
+    })
+}
+
+fn eval_min_wall(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let m = mesh_of(ctx, s.node)?;
+    if m.triangles.is_empty() {
+        return Err("E5332: `min_wall` on empty mesh".into());
+    }
+    let verts: Vec<[f64; 3]> = m.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
+    let bvh = forma_spatial::Bvh::new(&verts, &m.triangles)
+        .map_err(|e| format!("E5332: `min_wall`: {e}"))?;
+    let mut min_t = f64::INFINITY;
+    let step = (m.triangles.len() / 256).max(1);
+    for ti in (0..m.triangles.len()).step_by(step) {
+        let [ia, ib, ic] = m.triangles[ti];
+        let (a, b, c) = (
+            m.vertices[ia as usize],
+            m.vertices[ib as usize],
+            m.vertices[ic as usize],
+        );
+        let cv = b.sub(a).cross(c.sub(a));
+            let n = normalize3([cv.x, cv.y, cv.z]).unwrap_or([0.0, 0.0, 1.0]);
+        let len_n = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        if len_n < 0.5 {
+            continue;
+        }
+        let cent = [
+            (a.x + b.x + c.x) / 3.0 - n[0] * 1e-4,
+            (a.y + b.y + c.y) / 3.0 - n[1] * 1e-4,
+            (a.z + b.z + c.z) / 3.0 - n[2] * 1e-4,
+        ];
+        let in_dir = [-n[0], -n[1], -n[2]];
+        if let Some((t, hit_tri)) = bvh.first_hit(cent, in_dir) {
+            if hit_tri as usize != ti && t > 1e-4 {
+                min_t = min_t.min(t);
+            }
+        }
+    }
+    if !min_t.is_finite() {
+        let bb = m.aabb().size();
+        min_t = bb.x.min(bb.y).min(bb.z);
+    }
+    Ok(Value::Qty {
+        value: min_t,
+        dim: Dim::LENGTH,
+    })
+}
+
+fn eval_project_path(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let target = eval_target_geom(ctx, get_arg(args, 0, "target"), "target")?;
+    let path_arg = get_arg(args, 1, "path2")
+        .ok_or("E5313: missing `path2` in `project_path`")?;
+    let Some(Value::Frame(fr)) = get_arg(args, 2, "frame") else {
+        return Err("E4010: `frame` in `project_path` expects a `Frame`".into());
+    };
+
+    let (pts2d, closed): (Vec<[f64; 2]>, bool) = match path_arg {
+        Value::Path(pid) => match &ctx.arena.get(*pid).op {
+            IrOp::Path { points, closed, .. } => {
+                (points.iter().map(|p| [p[0], p[1]]).collect(), *closed)
+            }
+            _ => return Err("E4010: invalid `Path` node in `project_path`".into()),
+        },
+        Value::Shape2(sid) => {
+            let reg = realize_region(ctx.arena, *sid).map_err(|e| format!("E5332: {e}"))?;
+            let outer = reg
+                .rings()
+                .first()
+                .ok_or("E5332: empty `Shape2` in `project_path`")?;
+            (outer.points().iter().map(|p| [(p[0] as f64) * 1e-6, (p[1] as f64) * 1e-6]).collect(), true)
+        }
+        _ => return Err("E4010: `path2` in `project_path` expects `Path2` or `Shape2`".into()),
+    };
+
+    if pts2d.len() < 2 {
+        return Err("E5314: `project_path` requires at least 2 points".into());
+    }
+
+    // Proietta lungo -frame.z partire da un offset sopra il frame, con fallback su closest_point.
+    let proj_dir = [-fr.z[0], -fr.z[1], -fr.z[2]];
+    let stand_off = match &target {
+        TargetGeom::Solid(m, _) => m.aabb().size().length() + 10.0,
+        TargetGeom::Field(_, lo, hi) => {
+            let dx = hi[0] - lo[0];
+            let dy = hi[1] - lo[1];
+            let dz = hi[2] - lo[2];
+            (dx * dx + dy * dy + dz * dz).sqrt() + 10.0
+        }
+    };
+
+    let mut out_pts: Vec<[f64; 3]> = Vec::with_capacity(pts2d.len());
+    for [u, v] in pts2d {
+        let on_plane = [
+            fr.origin[0] + fr.x[0] * u + fr.y[0] * v,
+            fr.origin[1] + fr.x[1] * u + fr.y[1] * v,
+            fr.origin[2] + fr.x[2] * u + fr.y[2] * v,
+        ];
+        let ray_origin = [
+            on_plane[0] + fr.z[0] * stand_off,
+            on_plane[1] + fr.z[1] * stand_off,
+            on_plane[2] + fr.z[2] * stand_off,
+        ];
+        let projected = match &target {
+            TargetGeom::Solid(_, bvh) => {
+                if let Some((t, _)) = bvh.first_hit(ray_origin, proj_dir) {
+                    [
+                        ray_origin[0] + proj_dir[0] * t,
+                        ray_origin[1] + proj_dir[1] * t,
+                        ray_origin[2] + proj_dir[2] * t,
+                    ]
+                } else {
+                    bvh.nearest(on_plane).point
+                }
+            }
+            TargetGeom::Field(sdf, lo, hi) => {
+                let span = (0..3).map(|i| hi[i] - lo[i]).fold(1.0_f64, f64::max);
+                let mut t = 0.0;
+                let max_t = stand_off * 2.0 + span;
+                let mut hit = None;
+                for _ in 0..256 {
+                    let p = [
+                        ray_origin[0] + proj_dir[0] * t,
+                        ray_origin[1] + proj_dir[1] * t,
+                        ray_origin[2] + proj_dir[2] * t,
+                    ];
+                    let d = sdf.eval(p);
+                    if d <= 1e-5 {
+                        hit = Some(project_point_sdf(sdf, p, span));
+                        break;
+                    }
+                    t += d.max(span * 0.002);
+                    if t > max_t {
+                        break;
+                    }
+                }
+                hit.unwrap_or_else(|| project_point_sdf(sdf, on_plane, span))
+            }
+        };
+        out_pts.push(projected);
+    }
+
+    let node = ctx.arena.intern(IrOp::Path {
+        dim: 3,
+        closed,
+        points: out_pts,
+    });
+    Ok(Value::Path(node))
+}
+
+fn eval_inertia_tensor(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let density = match get_arg(args, 1, "density") {
+        Some(v) => v
+            .as_f64()
+            .ok_or("E4010: `density` in `inertia_tensor` expects a number")?,
+        None => 1.0,
+    };
+    if !(density.is_finite() && density > 0.0) {
+        return Err("E5314: `density` must be finite and > 0".into());
+    }
+    let m = mesh_of(ctx, s.node)?;
+    let vol = m.volume_mm3().max(0.0);
+    let com = measure::center_of_mass(&m);
+    let mass = vol * density;
+
+    // Integrazione esatta della matrice di covarianza su tetraedri firmati centrati nel CoM.
+    let mut cov = [[0.0_f64; 3]; 3];
+    for &[ia, ib, ic] in &m.triangles {
+        let va = m.vertices[ia as usize].sub(com);
+        let vb = m.vertices[ib as usize].sub(com);
+        let vc = m.vertices[ic as usize].sub(com);
+        let a = [va.x, va.y, va.z];
+        let b = [vb.x, vb.y, vb.z];
+        let c = [vc.x, vc.y, vc.z];
+        let det = a[0] * (b[1] * c[2] - b[2] * c[1])
+            - a[1] * (b[0] * c[2] - b[2] * c[0])
+            + a[2] * (b[0] * c[1] - b[1] * c[0]);
+        for i in 0..3 {
+            for j in 0..3 {
+                let s_ij = 2.0 * (a[i] * a[j] + b[i] * b[j] + c[i] * c[j])
+                    + (a[i] * b[j] + b[i] * a[j])
+                    + (b[i] * c[j] + c[i] * b[j])
+                    + (c[i] * a[j] + a[i] * c[j]);
+                cov[i][j] += det * s_ij / 120.0;
+            }
+        }
+    }
+    let tr = cov[0][0] + cov[1][1] + cov[2][2];
+    let ixx = density * (tr - cov[0][0]);
+    let iyy = density * (tr - cov[1][1]);
+    let izz = density * (tr - cov[2][2]);
+    let ixy = -density * cov[0][1];
+    let ixz = -density * cov[0][2];
+    let iyz = -density * cov[1][2];
+
+    let mut rec = BTreeMap::new();
+    rec.insert("mass".into(), Value::Num(mass));
+    rec.insert(
+        "volume".into(),
+        Value::Qty {
+            value: vol,
+            dim: Dim::VOLUME,
+        },
+    );
+    rec.insert(
+        "center_of_mass".into(),
+        Value::Vec3([com.x, com.y, com.z], Dim::LENGTH),
+    );
+    rec.insert("Ixx".into(), Value::Num(ixx));
+    rec.insert("Iyy".into(), Value::Num(iyy));
+    rec.insert("Izz".into(), Value::Num(izz));
+    rec.insert("Ixy".into(), Value::Num(ixy));
+    rec.insert("Ixz".into(), Value::Num(ixz));
+    rec.insert("Iyz".into(), Value::Num(iyz));
+    Ok(Value::Record(rec))
+}
+
+fn convex_hull_2d(mut pts: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
+    pts.sort_by(|a, b| a[0].total_cmp(&b[0]).then_with(|| a[1].total_cmp(&b[1])));
+    pts.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6);
+    if pts.len() <= 2 {
+        return pts;
+    }
+    let cross2 = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
+    let mut lower = Vec::new();
+    for &p in &pts {
+        while lower.len() >= 2 && cross2(lower[lower.len() - 2], lower[lower.len() - 1], p) <= 0.0 {
+            lower.pop();
+        }
+        lower.push(p);
+    }
+    let mut upper = Vec::new();
+    for &p in pts.iter().rev() {
+        while upper.len() >= 2 && cross2(upper[upper.len() - 2], upper[upper.len() - 1], p) <= 0.0 {
+            upper.pop();
+        }
+        upper.push(p);
+    }
+    lower.pop();
+    upper.pop();
+    lower.extend(upper);
+    lower
+}
+
+fn eval_balance_check(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let m = mesh_of(ctx, s.node)?;
+    let aabb = m.aabb();
+    let z_plane = match get_arg(args, 1, "support_plane") {
+        Some(v) => v
+            .as_f64()
+            .ok_or("E4010: `support_plane` expects a length")?,
+        None => aabb.min.z,
+    };
+    let tol = 0.05;
+    let support_pts: Vec<[f64; 2]> = m
+        .vertices
+        .iter()
+        .filter(|v| (v.z - z_plane).abs() <= tol)
+        .map(|v| [v.x, v.y])
+        .collect();
+    let hull = convex_hull_2d(support_pts);
+    let com = measure::center_of_mass(&m);
+    let proj = [com.x, com.y];
+
+    let (balanced, margin, support_area) = if hull.len() < 3 {
+        let mut min_d = f64::INFINITY;
+        for &hp in &hull {
+            let d = ((proj[0] - hp[0]).powi(2) + (proj[1] - hp[1]).powi(2)).sqrt();
+            min_d = min_d.min(d);
+        }
+        (false, if min_d.is_finite() { -min_d } else { -1.0 }, 0.0)
+    } else {
+        let mut area2 = 0.0;
+        let mut inside = true;
+        let mut min_edge_dist = f64::INFINITY;
+        for i in 0..hull.len() {
+            let a = hull[i];
+            let b = hull[(i + 1) % hull.len()];
+            area2 += a[0] * b[1] - b[0] * a[1];
+            let ex = b[0] - a[0];
+            let ey = b[1] - a[1];
+            let elen = (ex * ex + ey * ey).sqrt().max(1e-12);
+            let signed = (ex * (proj[1] - a[1]) - ey * (proj[0] - a[0])) / elen;
+            if signed < -1e-6 {
+                inside = false;
+            }
+            min_edge_dist = min_edge_dist.min(signed);
+        }
+        (inside, min_edge_dist, area2.abs() * 0.5)
+    };
+
+    let mut rec = BTreeMap::new();
+    rec.insert("balanced".into(), Value::Bool(balanced));
+    rec.insert(
+        "center_of_mass".into(),
+        Value::Vec3([com.x, com.y, com.z], Dim::LENGTH),
+    );
+    rec.insert("projected_com".into(), Value::Vec2(proj, Dim::LENGTH));
+    rec.insert(
+        "margin".into(),
+        Value::Qty {
+            value: margin,
+            dim: Dim::LENGTH,
+        },
+    );
+    rec.insert(
+        "support_area".into(),
+        Value::Qty {
+            value: support_area,
+            dim: Dim::AREA,
+        },
+    );
+    Ok(Value::Record(rec))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -599,6 +1219,7 @@ mod tests {
                 base_dir: None,
                 max_triangles: 1_000_000,
                 max_cells: 8_000_000,
+            field_anchors: &mut std::collections::BTreeMap::new(),
             };
             call_builtin(name, &args, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"))
         }

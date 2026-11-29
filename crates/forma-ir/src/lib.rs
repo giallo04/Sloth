@@ -1143,25 +1143,50 @@ impl IrArena {
         }))
     }
     /// Solido da un campo. Rifiuta `cell` non finita o non positiva e figli che non sono campi.
+    fn is_any_field(&self, id: NodeId) -> bool {
+        self.is_derived_field(id)
+            || matches!(
+                self.get(id).op,
+                IrOp::FSphere { .. }
+                    | IrOp::FPrim { .. }
+                    | IrOp::FNoise { .. }
+                    | IrOp::FTranslate { .. }
+                    | IrOp::FSmoothUnion { .. }
+                    | IrOp::FFromSolid { .. }
+            )
+    }
+
     pub fn field_to_solid(&mut self, field: NodeId, cell: f64) -> Result<NodeId, &'static str> {
-        if cell.is_finite() && cell > 0.0 && self.is_derived_field(field) {
-            return Ok(self.intern(IrOp::FToSolid { field, cell }));
-        }
+        self.field_to_solid_adaptive(field, cell, Vec::new(), false)
+    }
+
+    pub fn field_to_solid_adaptive(
+        &mut self,
+        field: NodeId,
+        cell: f64,
+        detail: Vec<(NodeId, f64)>,
+        adaptive_curvature: bool,
+    ) -> Result<NodeId, &'static str> {
         if !cell.is_finite() || cell <= 0.0 {
             return Err("field cell must be finite and > 0");
         }
-        if !matches!(
-            self.get(field).op,
-            IrOp::FSphere { .. }
-                | IrOp::FPrim { .. }
-                | IrOp::FNoise { .. }
-                | IrOp::FTranslate { .. }
-                | IrOp::FSmoothUnion { .. }
-                | IrOp::FFromSolid { .. }
-        ) {
+        if !self.is_any_field(field) {
             return Err("field_to_solid expects a field");
         }
-        Ok(self.intern(IrOp::FToSolid { field, cell }))
+        for (reg, dcell) in &detail {
+            if !self.is_any_field(*reg) {
+                return Err("detail region expects a field");
+            }
+            if !dcell.is_finite() || *dcell <= 0.0 {
+                return Err("detail cell must be finite and > 0");
+            }
+        }
+        Ok(self.intern(IrOp::FToSolid {
+            field,
+            cell,
+            detail,
+            adaptive_curvature,
+        }))
     }
 
     /// Colore `0xRRGGBBAA` dove `region` (un campo) e' <= 0 (M-42a). Alpha 0 rifiutato;

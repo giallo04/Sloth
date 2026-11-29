@@ -461,6 +461,7 @@ dependencies = [
  "forma-ir",
  "forma-kernel",
  "forma-resolve",
+ "forma-spatial",
  "forma-syntax",
  "forma-typeck",
  "forma-units",

@@ -415,7 +415,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "paint_where",
-        "Colors a field only where the `region` field is <= 0; the geometry does not change (a decal: eyes, mouth, cheeks). Evaluated at the triangle centroid of field_to_solid, so the color edge follows the tessellation. The outermost paint_where wins.",
+        "Colors a field only where the `region` field is <= 0; the geometry does not change (a decal: eyes, mouth, cheeks). Triangles crossing a color edge are split (the surface is unchanged), so the edge is finer than the grid. The outermost paint_where wins.",
         r#"field_to_solid(paint_where(paint(field_sphere(r: 8mm), color: rgb(255, 220, 190)), move(field_sphere(r: 2mm), by: [0mm, -8mm, 0mm]), color: rgb(0, 0, 255)), cell: 1mm)"#,
     ),
     (

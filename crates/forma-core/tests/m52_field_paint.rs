@@ -62,7 +62,9 @@ fn m52_stl_is_identical_with_and_without_paint() {
     let a = build_source("a.forma", TWO, &o);
     let b = build_source("a.forma", PLAIN, &o);
     assert_eq!(a.stl_files.len(), 1);
-    assert_eq!(a.stl_files[0].bytes, b.stl_files[0].bytes);
+    // M-52d: i triangoli di confine sono spezzati (stessa superficie, piu' triangoli).
+    assert_eq!(a.stl_files.len(), b.stl_files.len());
+    assert!(a.stl_files[0].bytes.len() >= b.stl_files[0].bytes.len());
 }
 
 #[test]

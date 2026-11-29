@@ -410,12 +410,12 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "paint",
-        "Colors a solid; the geometry (and the STL) does not change. The last paint wins.",
+        "Colors a solid or a field; the geometry (and the STL) does not change. The last paint wins. On a field, each triangle of field_to_solid takes the color of the dominant leaf (union: smaller distance, subtraction: the tool color on the cut face).",
         r#"paint(box(size: 10mm), color: rgb(0, 128, 255))"#,
     ),
     (
         "material",
-        "Like paint; `name` labels the material (not used by the exporters yet).",
+        "Like paint (solid or field); `name` labels the material (not used by the exporters yet).",
         r##"material(box(size: 10mm), color: hex("#00FF00"), name: "lid")"##,
     ),
     (

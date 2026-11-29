@@ -176,6 +176,12 @@ pub enum IrOp {
         axis: u8,
         p: [f64; 7],
     },
+    /// Colore `0xRRGGBBAA` (alpha > 0) su un campo: stessa distanza del figlio, il valore e'
+    /// l'id di regione dei triangoli generati dal meshing (M-52).
+    FPaint {
+        child: NodeId,
+        rgba: u32,
+    },
     /// Campo SDF traslato di `offset` mm.
     FTranslate {
         child: NodeId,
@@ -403,6 +409,7 @@ impl IrOp {
             | IrOp::Simplify { child, .. } => f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. }
+            | IrOp::FPaint { child, .. }
             | IrOp::FRotate { child, .. }
             | IrOp::FScale { child, .. } => f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -474,6 +481,7 @@ impl IrOp {
             | IrOp::Simplify { child, .. } => *child = f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. }
+            | IrOp::FPaint { child, .. }
             | IrOp::FRotate { child, .. }
             | IrOp::FScale { child, .. } => *child = f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -712,6 +720,12 @@ impl IrOp {
             IrOp::FSphere { r } => {
                 let mut h = IrHasher::new("FSphere");
                 h.update_f64(*r);
+                h.finalize()
+            }
+            IrOp::FPaint { child, rgba } => {
+                let mut h = IrHasher::new("FPaint");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(*rgba);
                 h.finalize()
             }
             IrOp::FTranslate { child, offset } => {

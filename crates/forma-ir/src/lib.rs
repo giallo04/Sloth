@@ -465,6 +465,7 @@ impl IrArena {
                 | IrOp::FMirror { .. }
                 | IrOp::FLatticeGrad { .. }
                 | IrOp::FWarp { .. }
+                | IrOp::FPaint { .. }
                 | IrOp::FRotate { .. }
                 | IrOp::FScale { .. }
         )
@@ -985,6 +986,22 @@ impl IrArena {
         Ok(self.intern(IrOp::FToSolid { field, cell }))
     }
 
+    /// Colore `0xRRGGBBAA` su un campo (M-52). Alpha 0 e' rifiutato; `paint(paint(f, c1), c2)`
+    /// diventa `paint(f, c2)`. Il figlio deve essere un campo.
+    pub fn field_paint(&mut self, child: NodeId, rgba: u32) -> Result<NodeId, &'static str> {
+        if rgba & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        let child = match self.get(child).op {
+            IrOp::FPaint { child: inner, .. } => inner,
+            _ => child,
+        };
+        if !self.is_field_node(child) {
+            return Err("paint expects a field");
+        }
+        Ok(self.intern(IrOp::FPaint { child, rgba }))
+    }
+
     /// Colore `0xRRGGBBAA` su un solido (M-40). Alpha 0 e' rifiutato (0 = nessun colore);
     /// `paint(paint(x, c1), c2)` diventa `paint(x, c2)`: l'ultimo colore vince.
     pub fn paint(&mut self, child: NodeId, rgba: u32) -> Result<NodeId, &'static str> {
@@ -1384,5 +1401,55 @@ mod field_solid_ir_tests {
         let mut v = Vec::new();
         a.get(n).op.for_each_child(|c| v.push(c));
         assert!(v == vec![s]);
+    }
+}
+
+#[cfg(test)]
+mod field_paint_ir_tests {
+    use super::*;
+
+    const RED: u32 = 0xFF00_00FF;
+    const BLUE: u32 = 0x0000_FFFF;
+
+    #[test]
+    fn field_paint_hash_depends_on_color_and_child() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(2.0).unwrap();
+        let r = a.field_paint(s, RED).unwrap();
+        let u = a.field_paint(s, BLUE).unwrap();
+        assert!(a.get(r).hash != a.get(s).hash);
+        assert!(a.get(r).hash != a.get(u).hash);
+        assert!(a.field_paint(s, RED).unwrap() == r);
+    }
+
+    #[test]
+    fn field_paint_last_color_wins() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(2.0).unwrap();
+        let r = a.field_paint(s, RED).unwrap();
+        let rb = a.field_paint(r, BLUE).unwrap();
+        assert!(rb == a.field_paint(s, BLUE).unwrap());
+    }
+
+    #[test]
+    fn field_paint_rejects_transparent_and_non_fields() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(2.0).unwrap();
+        assert!(a.field_paint(s, 0xFFFF_FF00).is_err());
+        let b = a.box3(1.0, 1.0, 1.0, true);
+        assert!(a.field_paint(b, RED).is_err());
+        // `paint` su solido continua a rifiutare i campi
+        assert!(a.paint(s, RED).is_err());
+    }
+
+    #[test]
+    fn painted_field_is_a_field_and_converts_to_solid() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(2.0).unwrap();
+        let r = a.field_paint(s, RED).unwrap();
+        let m = a.field_translate(r, [1.0, 0.0, 0.0]).unwrap();
+        assert!(a.field_to_solid(r, 0.5).is_ok());
+        assert!(a.field_to_solid(m, 0.5).is_ok());
+        assert!(a.field_smooth_union(r, s, 1.0).is_ok());
     }
 }

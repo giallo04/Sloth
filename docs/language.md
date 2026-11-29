@@ -253,7 +253,7 @@ forma 1.2;
 
 part Spiral {
     let guide = spline([[0mm, 0mm], [10mm, 5mm], [20mm, 0mm]], segments: 12);
-    let bend = arc(10mm, 90deg);
+    let corner_arc = arc(10mm, 90deg);
     let coil = helix(5mm, 3mm, 2);
     let inner = offset_path(path([[0mm, 0mm], [10mm, 0mm]]), 2mm);
     box([10mm, 10mm, 5mm])
@@ -329,7 +329,7 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E5311` · `E5312` · `E5313` · `E5314` · `E5315` | nome sconosciuto · duplicato · mancante o «uno fra» violato · valore non valido · posizionali in eccesso |
 | `E5320`–`E5323` | `mesh`: percorso, formato, mesh non valida, troppo grande |
 | `E9001`–`E9004` | limiti di valutazione superati (`--limit k=v`) |
-| `E5330` Â· `E5332` | campi (SDF): griglia oltre `max_cells` Â· parametro non valido (raggio, `k`, `cell`, `by`, `wall`, `period`, `thickness`, `amp`, `scale`) |
+| `E5330` · `E5332` | campi (SDF): griglia oltre `max_cells` · parametro non valido (raggio, `k`, `cell`, `by`, `wall`, `period`, `thickness`, `amp`, `scale`) |
 | `E9900` | mesh non chiusa: prova `--kernel manifold` |
 | `W9900` | pochi spigoli di bordo aperti (al massimo 32, nessuno non-manifold): sicura per lo slicing |
 | `W9902` | mesh non chiusa esportata per `--allow-open-mesh`: va bene per il render, non per lo slicing |
@@ -379,3 +379,9 @@ forma schema diagnostic|report · forma version · forma help
 - Il tipo di `.x`/`.y`/`.z` nel type checker dopo M-27 non è stato riletto in dettaglio.
 - Le firme matematiche/liste e gli errori delle funzioni utente (`call_user_fn`) non sono stati riletti sul codice.
 - La sonda `probe_builtins.forma` usa nomi di parametro sbagliati (per `slot`: `length`/`width` invece di `w`/`l`): controlla solo l'assenza di `E9910` e non prova nulla sui nomi.
+
+## 12. Funzioni non descritte nelle sezioni precedenti
+
+Il registro ha 166 builtin; le sezioni sopra non li coprono tutti. Per firma, esempio e documentazione di ciascuno usare `forma docs [--topic ...]` oppure `forma builtins --json`. Non sono descritti qui: `blend`, `chamfer`, `displace`, `draft`, `edges`, `faces`, `fillet`, `lattice`, `refine`, `remesh`, `section`, `shear`, `simplify`, `split`, `wave`, i campi (`field_box`, `field_capsule`, `field_cylinder`, `field_from_solid`, `field_intersect`, `field_noise`, `field_plane`, `field_sphere`, `field_subtract`, `field_to_solid`, `field_torus`, `field_union`, `field_worley`, `f_bend`, `f_mirror`, `f_repeat`, `f_shear`, `f_taper`, `f_twist`, `f_wave`, `smooth_difference`, `smooth_intersection`, `smooth_union`) e il colore (`hex`, `mix`, `oklch`, `paint`, `palette`, `rgb`).
+
+I nomi dei builtin sono riservati anche per i nomi nuovi: `bend`, `wave`, `shear`, `split`, `section`, `mix`, `hex`, `edges`, `faces`, `draft`, `blend`, `palette` usati come nome di `let`, `param`, `const` o parametro danno `FRM-E3005`.

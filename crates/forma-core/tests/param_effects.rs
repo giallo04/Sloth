@@ -878,10 +878,16 @@ const CASES: &[(&str, &str, &str)] = &[
 ];
 
 /// Casi noti in cui il parametro non cambia il risultato. Ogni voce va motivata.
-const EXCEPTIONS: &[(&str, &str)] = &[(
-    "material.name",
-    "il nome non entra nell'IR ne' nella geometria; nessun effetto finche' M-41c non lo esporta (OBJ+MTL/3MF); poi rimuovere l'eccezione",
-)];
+const EXCEPTIONS: &[(&str, &str)] = &[
+    (
+        "refine.max_edge",
+        "refine e' un'identita' geometrica: cambia la tassellazione ma non volume, bbox ne' baricentro, che sono quelli confrontati dalla firma",
+    ),
+    (
+        "material.name",
+        "il nome non entra nell'IR ne' nella geometria; nessun effetto finche' M-41c non lo esporta (OBJ+MTL/3MF); poi rimuovere l'eccezione",
+    ),
+];
 
 /// Firma geometrica (volume, bbox, baricentro) calcolata dentro Forma, prima dell'orientamento.
 const SIG: &str = r#"fn sig(s: Solid) -> Str {

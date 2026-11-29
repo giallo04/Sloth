@@ -21,15 +21,27 @@ fn ok(body: &str) {
     assert!(o.exit_code == 0, "{}", diags(&o));
 }
 
+/// Come `ok`, ma con i rilievi DFAM come avvisi: per i test che misurano la geometria di pezzi
+/// non pensati per la stampa (uno smoothing forte arrotonda anche la faccia sul piano).
+fn ok_lenient(body: &str) {
+    let src = format!("forma 1.2;\npart P() {{\n{body}\n}}\n");
+    let mut opts = BuildOptions::default();
+    opts.dfam.set_lenient(true);
+    let o = build_source("m31b.forma", &src, &opts);
+    assert!(o.exit_code == 0, "{}", diags(&o));
+}
+
 #[test]
 fn m31b_laplace_shrinks_and_taubin_keeps_more_volume() {
-    ok(r#"
+    ok_lenient(
+        r#"
     let b = refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 1mm);
     let lap = smooth(b, iterations: 60, lambda: 0.5, method: "laplace");
     let tau = smooth(b, iterations: 60, lambda: 0.5);
     assert volume(lap) < volume(b) * 0.99, "laplace shrinks";
     assert volume(tau) > volume(lap), "taubin shrinks less";
-    tau"#);
+    tau"#,
+    );
 }
 
 #[test]
@@ -63,6 +75,8 @@ fn m31b_bad_arguments_have_codes() {
     assert!(diags(&o).contains("E4013"), "{}", diags(&o));
     let o = build(&format!("simplify({b}, tolerance: 0mm)"));
     assert!(diags(&o).contains("E5332"), "{}", diags(&o));
-    let o = build(&format!("simplify({b}, tolerance: 100mm)"));
+    let o = build(&format!(
+        "simplify(move({b}, by: [20mm, 20mm, 20mm]), tolerance: 100mm)"
+    ));
     assert!(o.exit_code != 0, "{}", diags(&o));
 }

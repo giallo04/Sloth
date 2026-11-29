@@ -73,6 +73,9 @@ pub fn validate_primitive(op: &IrOp) -> Result<(), KernelError> {
 pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
     match op {
         IrOp::Chamfer { .. } => Some("chamfer"),
+        IrOp::Refine { .. } => Some("refine"),
+        IrOp::Smooth { .. } => Some("smooth"),
+        IrOp::Simplify { .. } => Some("simplify"),
         IrOp::FSphere { .. }
         | IrOp::FPrim { .. }
         | IrOp::FNoise { .. }

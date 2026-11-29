@@ -166,6 +166,20 @@ impl ManifoldKernel {
         }
     }
 
+    /// Operazione unaria solo-BSP (refine, smooth, simplify): mesh del figlio, operazione, reimport.
+    fn bsp_unary<F>(&mut self, arena: &IrArena, child: NodeId, op: F) -> Result<Slot, Fail>
+    where
+        F: FnOnce(&mut Mesh) -> Result<(), KernelError>,
+    {
+        let child_hash = arena.get(child).hash;
+        let slot = self.eval(arena, child)?;
+        let m = self.mesh_for(child_hash, &slot).map_err(Fail::Backend)?;
+        let mut m = (*m).clone();
+        op(&mut m)?;
+        self.fallback_ops += 1;
+        Ok(self.reimport(m))
+    }
+
     /// Mesh di un nodo (in cache per `IrHash`).
     fn mesh_for(&mut self, hash: IrHash, slot: &Slot) -> Result<Arc<Mesh>, String> {
         if let Some(m) = self.meshes.get(&hash) {
@@ -496,6 +510,50 @@ impl ManifoldKernel {
                 // Sempre `as_original`: due colori sullo stesso figlio non devono condividere l'id.
                 let s = self.eval(arena, *child)?;
                 self.paint_slot(s, *rgba, false)?
+            }
+            IrOp::Refine { child, max_edge } => {
+                if !self.allow_fallback {
+                    return Err(Fail::Kernel(unsupported_error(&node.op)));
+                }
+                let max_edge = *max_edge;
+                self.bsp_unary(arena, *child, |m| {
+                    m.refine(max_edge, 2_000_000).map(|_| ()).map_err(|_| {
+                        KernelError::InvalidDimensions(
+                            "refine: `max_edge` is too small (triangle cap or no convergence)",
+                        )
+                    })
+                })?
+            }
+            IrOp::Smooth {
+                child,
+                iterations,
+                lambda,
+                taubin,
+            } => {
+                if !self.allow_fallback {
+                    return Err(Fail::Kernel(unsupported_error(&node.op)));
+                }
+                let (iterations, lambda, taubin) = (*iterations, *lambda, *taubin != 0);
+                self.bsp_unary(arena, *child, |m| {
+                    m.smooth(iterations, lambda, taubin)
+                        .map(|_| ())
+                        .map_err(|_| {
+                            KernelError::InvalidDimensions("smooth: `lambda` must be in (0, 1]")
+                        })
+                })?
+            }
+            IrOp::Simplify { child, tolerance } => {
+                if !self.allow_fallback {
+                    return Err(Fail::Kernel(unsupported_error(&node.op)));
+                }
+                let tolerance = *tolerance;
+                self.bsp_unary(arena, *child, |m| {
+                    m.simplify(tolerance).map(|_| ()).map_err(|_| {
+                        KernelError::InvalidDimensions(
+                            "simplify: `tolerance` is too large, the clustered mesh is no longer a valid solid",
+                        )
+                    })
+                })?
             }
             IrOp::FToSolid { .. } => {
                 let (mesh, dropped) = forma_kernel::field::realize_field_solid_counted(

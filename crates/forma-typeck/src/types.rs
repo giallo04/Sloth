@@ -106,8 +106,31 @@ impl fmt::Display for Ty {
             Ty::Vec2(d) => write!(f, "Vec2<{}>", Ty::Qty(*d)),
             Ty::Vec3(d) => write!(f, "Vec3<{}>", Ty::Qty(*d)),
             Ty::List(inner) => write!(f, "List<{inner}>"),
-            Ty::Record(_) => write!(f, "Record"),
+            Ty::Record(fields) => {
+                write!(f, "{{ ")?;
+                for (i, (k, v)) in fields.iter().enumerate() {
+                    if i > 0 {
+                        write!(f, ", ")?;
+                    }
+                    write!(f, "{k}: {v}")?;
+                }
+                write!(f, " }}")
+            }
             Ty::Error => write!(f, "<error>"),
         }
+    }
+}
+
+#[cfg(test)]
+mod record_display_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn record_display_lists_fields() {
+        let mut m = BTreeMap::new();
+        m.insert("a".to_string(), Ty::LENGTH);
+        m.insert("b".to_string(), Ty::Bool);
+        assert_eq!(Ty::Record(m).to_string(), "{ a: Length, b: Bool }");
     }
 }

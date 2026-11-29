@@ -222,6 +222,13 @@ mod tests {
     }
 
     #[test]
+    fn every_known_printer_has_a_build_volume() {
+        for p in forma_eval::KNOWN_PRINTERS {
+            assert!(build_volume(p).is_some(), "{p}: manca in build_volume");
+        }
+    }
+
+    #[test]
     fn config_validates_codes_and_values() {
         let mut c = DfamConfig::new();
         assert!(c.set("P0004", "error").is_ok());

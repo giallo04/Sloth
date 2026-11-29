@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E2001",
+      "severity": "error",
+      "message": "incompatible pragma version `2.0`; compiler supports `1.2`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 1,
+          "col": 7,
+          "offset": 6
+        },
+        "end": {
+          "line": 1,
+          "col": 10,
+          "offset": 9
+        }
+      },
+      "labels": [],
+      "help": "accepted versions are `1.0`, `1.1` and `1.2` (same semantics); write `forma 1.2;` as the first statement",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

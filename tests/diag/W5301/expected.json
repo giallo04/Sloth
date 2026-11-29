@@ -3,18 +3,18 @@
     {
       "code": "FRM-W5301",
       "severity": "warning",
-      "message": "unknown `process` field `colour` ignored",
+      "message": "unknown printer `ender-3`, falling back to a 256 mm cube build volume",
       "span": {
         "file": "bad.forma",
         "start": {
           "line": 2,
-          "col": 32,
-          "offset": 42
+          "col": 20,
+          "offset": 30
         },
         "end": {
           "line": 2,
-          "col": 38,
-          "offset": 48
+          "col": 29,
+          "offset": 39
         }
       },
       "labels": [],

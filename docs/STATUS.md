@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 28/11/2026 (M-48e, M-44b, M-45a). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 29/11/2026 (M-36e). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 
@@ -31,7 +31,7 @@ Regola di processo: ogni commit che modifica codice modifica anche questo file (
 | M-18 | Host JS e distribuzione | P2 | TODO | M-15 |
 | M-19 | Server MCP | P2 | TODO | M-15, M-16 |
 | M-20 | Limiti, isolamento, `--jobs` | P1 | DONE | M-15 |
-| M-21 | Catalogo diagnostici | P2 | WIP: registro codici completo, `help` en/it. Severita' nel catalogo fatta (`Severity::for_code`, `Entry::severity`, test `catalog_severity_matches_code_letter`). Restano fixture in `tests/diag`: E1001-E1008 (test del lexer) piu' `E4010`, `E4012`, `E4013`, `E5311`, `E5312`, `E5313`, `E5315` (runner `crates/forma-core/tests/diag_fixtures.rs`, usa `build_source`, rigenera con `UPDATE_EXPECT=1`); piu' `E3001`, `E3003`, `E4001`, `E5102`, `E5201`, `E5330`, `E5332`, `E9001`, `E9003` (`opts.txt` opzionale per i limiti). Senza fixture: `E5320` (il messaggio contiene l'errore dell'OS, dipende dalla lingua), `E4030`, `E5110`, `E5111`, `E5120`, `W9903` (gia' in `w9903_dropped.rs`). Codici morti `W3001` e `W5401` rimossi (erano solo nelle traduzioni it; `meta` non e' mai letto); test inverso `every_registered_code_is_emitted_somewhere`. Debito: l'`help` di `E9003` parla di "piatto" ma scatta anche per un singolo artefatto, completezza: `NOT_YET_REGISTERED` svuotata (lo scanner ignora i moduli `#[cfg(test)]`; `E9999` e `P0011` erano solo in test, `P0011` non e' un codice reale perche' `DfamConfig::set` lo rifiuta). Resta il controllo inverso (voci di catalogo mai emesse: candidati `E4030`, `E5320`, `E5330`, `E9910`, `W3001`, `W5401`) | M-05, M-08 |
+| M-21 | Catalogo diagnostici | P2 | WIP: registro codici completo, `help` en/it. Severita' nel catalogo fatta (`Severity::for_code`, `Entry::severity`, test `catalog_severity_matches_code_letter`). Fixture `W5301` (stampante sconosciuta) ed `E2001` (versione, con `help`) aggiunte il 29/11. Restano fixture in `tests/diag`: E1001-E1008 (test del lexer) piu' `E4010`, `E4012`, `E4013`, `E5311`, `E5312`, `E5313`, `E5315` (runner `crates/forma-core/tests/diag_fixtures.rs`, usa `build_source`, rigenera con `UPDATE_EXPECT=1`); piu' `E3001`, `E3003`, `E4001`, `E5102`, `E5201`, `E5330`, `E5332`, `E9001`, `E9003` (`opts.txt` opzionale per i limiti). Senza fixture: `E5320` (il messaggio contiene l'errore dell'OS, dipende dalla lingua), `E4030`, `E5110`, `E5111`, `E5120`, `W9903` (gia' in `w9903_dropped.rs`). Codici morti `W3001` e `W5401` rimossi (erano solo nelle traduzioni it; `meta` non e' mai letto); test inverso `every_registered_code_is_emitted_somewhere`. Debito: l'`help` di `E9003` parla di "piatto" ma scatta anche per un singolo artefatto, completezza: `NOT_YET_REGISTERED` svuotata (lo scanner ignora i moduli `#[cfg(test)]`; `E9999` e `P0011` erano solo in test, `P0011` non e' un codice reale perche' `DfamConfig::set` lo rifiuta). Resta il controllo inverso (voci di catalogo mai emesse: candidati `E4030`, `E5320`, `E5330`, `E9910`, `W3001`, `W5401`) | M-05, M-08 |
 | M-22 | Reference dei builtin generata dal registro | P2 | WIP: `forma docs [--topic] [--format md/json]` e `forma builtins --json` fatti. Mancano indice per scopo (tag), bundle, reference in CI | M-21, M-36 |
 | M-23 | Valutazione LLM (compile rate, pass@1, con/senza docs) | P3 | TODO | M-19, M-20, M-22, M-35, M-37 |
 | M-24 | Hardening di release | P3 | TODO | tutti |
@@ -112,9 +112,8 @@ Incoerenze di firma note (da risolvere o documentare):
 - `frame` sostituisce in silenzio i valori non vettoriali; `standoff`/`tol` trattano come 0 `hole_d`, `plus`, `minus` non numerici.
 - `==` fra tipi diversi e' falso senza errore; `5mm == 5` e' vero a runtime ma `E4001` nel typeck; `drill` senza `depth` fora passante senza avviso; `a + b` sui solidi perde le ancore.
 - `fit` e' l'unico che da' errore (`resolve_fit_gap`).
-- `E4010` su `Record` stampa solo "expected Record, found Record" (`Display` deve elencare i campi).
-- `E2001` "incompatible pragma version" senza `help`; le versioni 1.0, 1.1, 1.2 hanno la stessa semantica.
-- Stampante sconosciuta in `process`: ricade su 256^3 senza avviso (valutare `W5301`). `meta` (`title`, `intent`, `author`) non e' mai letto.
+- `E2001` "incompatible pragma version" ora ha un `help` (fatto, M-36e); le versioni 1.0, 1.1, 1.2 hanno la stessa semantica.
+- Stampante sconosciuta in `process`: ricade su 256^3 con avviso `W5301` (fatto, M-36e; elenco `KNOWN_PRINTERS` in `forma-eval`, da tenere allineato a `build_volume` in `dfam.rs`, test `every_known_printer_has_a_build_volume`). `meta` (`title`, `intent`, `author`) non e' mai letto.
 - `bind_user_args` duplica `bind_positions`; i default delle `fn` sono valutati nell'ambito del chiamante.
 - `offset` su un solido con `join`: `bind_any` riporta l'errore della prima firma (`E5311` su `quality`) invece di `join`; da far scegliere la firma in base al tipo del primo argomento.
 - `offset` su `Path`: l'argomento con nome `shape:` non e' accettato (il ramo `Path2` legge `path`); la firma `Path` dell'overload usa `Any`.
@@ -228,7 +227,7 @@ Facce complanari sovrapposte con colori diversi: BSP e Manifold possono assegnar
 - M-48a/b: `size`, `normal`, `a`, `b` sono `Kind::Any` nel registro (nessun kind vettoriale). Il test del toro confronta con Pappo scritto a mano (631.65 mm3, +-5%). Un `field_plane` dentro un `move` non ha bound: errore esplicito (il piano e' ignorato nei bound solo come operando diretto di `field_intersect`/`smooth_intersection`).
 - M-48e: `f_repeat` ripete su un asse per volta, con passo dall'origine; il campo ripetuto e il campo specchiato non sono distanze esatte (valgono per segno e meshing); un `field_plane` dentro `f_repeat`/`f_mirror` non ha bound (errore). `lattice` graduato: lo spessore e' lineare fra `grade_from` e `grade_to`, quindi vale la stessa normalizzazione approssimata di `TPMS_GRAD`. Ricette cookbook `field_01_repeat`, `field_02_mirror`, `field_03_graded_lattice`.
 - M-44b: il filtro di posizione guarda gli estremi del segmento, quindi uno spigolo che attraversa l'intervallo non e' scelto; `edges(...)` in un `fillet(edges:)` con `kind: "both"` usa lo stesso filtro in entrambi i passi.
-- M-45a: `hollow(method: "offset", open:)` accorcia i lati di `wall` rispetto a method "bbox"; il `help` di `E5314` descrive ancora il vecchio divieto (ora scatta solo se `wall` e' troppo grande). `split` non aggiorna le ancore. `mirror`/`symmetric` con `offset` e `section` su x/y non verificano a mano le ancore specchiate (`FrameVal::transform` con determinante negativo).
+- M-45a: `hollow(method: "offset", open:)` accorcia i lati di `wall` rispetto a method "bbox". `split` non aggiorna le ancore. `mirror`/`symmetric` con `offset` e `section` su x/y non verificano a mano le ancore specchiate (`FrameVal::transform` con determinante negativo).
 - Pulizia: commenti con caratteri corrotti (mojibake) in `sync_test.rs`, `probe_builtins.rs`, `value.rs`, `KERNEL.md`, `mesh.rs`, `forma-units/src/lib.rs`, `core_fns.rs`, `wasm.rs`, `features.rs` e altri; riferimenti `Ãƒâ€šÃ‚Â§x` alla spec obsoleta in `ast.rs`, `dfam.rs`, `core_fns.rs`, `stdlib.rs`.
 - Sonda `probe_builtins.forma`: chiamate scritte a mano, da rigenerare dal registro; `min`/`max` con lista non esistono (da decidere).
 - `test.forma` in root e' un file personale non tracciato.

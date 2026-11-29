@@ -1,6 +1,6 @@
 # Forma: guida rapida (v1.7)
 
-> **Fonte:** solo codice e test attuali (parser, evaluator, type checker, `forma-units`, `forma-builtins`, diagnostici, CLI, esempi). Il README e la spec precedente non sono usati. Aggiornata al 27/11/2026 (sprint 8, M-36 fase 13b).
+> **Fonte:** solo codice e test attuali (parser, evaluator, type checker, `forma-units`, `forma-builtins`, diagnostici, CLI, esempi). Il README e la spec precedente non sono usati. Aggiornata al 29/11/2026 (sprint 8, M-36 fase 13b).
 > I comportamenti non confermati o ancora imperfetti sono segnalati dove servono e raccolti nella sezione 11.
 
 ## 0. Dieci regole per chi genera codice Forma
@@ -51,7 +51,7 @@ Regole del parser:
 - `assert cond, "msg";`, `expect cond, "msg";`, `inspect "etichetta", valore;`.
 - `let nome = espr;` oppure `let nome: Tipo = espr;`.
 
-**Versione.** La riga è obbligatoria (senza: `FRM-E2001`, con fix automatico che inserisce `forma 1.2;`). Si accetta `MAJOR = 1` con `MINOR` da 0 a 2; `1.3` o `2.0` danno `FRM-E2001` «incompatible pragma version» (senza `help`). Le versioni `1.0`, `1.1`, `1.2` hanno la stessa semantica.
+**Versione.** La riga è obbligatoria (senza: `FRM-E2001`, con fix automatico che inserisce `forma 1.2;`). Si accetta `MAJOR = 1` con `MINOR` da 0 a 2; `1.3` o `2.0` danno `FRM-E2001` «incompatible pragma version» (con `help`). Le versioni `1.0`, `1.1`, `1.2` hanno la stessa semantica.
 
 ## 2. Lessico e unità
 
@@ -104,7 +104,7 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 
 **`process { … }`** (blocco di file). Campi letti: `material`, `printer`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume` (`Vec3`), `overhang` (angolo), `max_bridge`, `min_wall`, `supports` (`"forbid"` o altro), `bodies` (`"multiple"` o altro). Un campo sconosciuto → `FRM-W5301`, ignorato.
 - `material` (senza maiuscole): `pla`, `petg`, `abs`, `asa`, `tpu`, `generic`; uno sconosciuto → `FRM-W5301` e ripiego su `pla`.
-- Stampanti con volume noto: `bambu-a1-mini` 180³; `bambu-a1`, `bambu-p1p`, `bambu-p1s`, `bambu-p2s`, `bambu-x1c`, `bambu-x1e`, `generic-256` 256³; `bambu-h2d`, `bambu-h2c` 300×320×325; `generic-220` 220×220×250 mm. **Una stampante sconosciuta ricade su 256³ senza alcun avviso.**
+- Stampanti con volume noto: `bambu-a1-mini` 180³; `bambu-a1`, `bambu-p1p`, `bambu-p1s`, `bambu-p2s`, `bambu-x1c`, `bambu-x1e`, `generic-256` 256³; `bambu-h2d`, `bambu-h2c` 300×320×325; `generic-220` 220×220×250 mm. **Una stampante sconosciuta ricade su 256³ con avviso `W5301`.**
 
 **`meta { … }`:** `title`, `intent`, `author` sono campi liberi, mai letti dal codice.
 

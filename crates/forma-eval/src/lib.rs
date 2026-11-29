@@ -674,6 +674,15 @@ impl<'a> Evaluator<'a> {
                     "material" => {}
                     "printer" => {
                         if let Some(s) = self.process_text(e) {
+                            if !KNOWN_PRINTERS.contains(&s.as_str()) {
+                                self.warn(
+                                    "W5301",
+                                    format!(
+                                        "unknown printer `{s}`, falling back to a 256 mm cube build volume"
+                                    ),
+                                    e.span,
+                                );
+                            }
                             self.process_info.printer = s;
                         }
                     }
@@ -1667,6 +1676,22 @@ fn classify_unprefixed(msg: &str) -> &'static str {
         "E5310"
     }
 }
+
+/// Stampanti con volume di stampa noto (deve restare allineata a `build_volume` in
+/// `forma-core/src/dfam.rs`; lo verifica il test `every_known_printer_has_a_build_volume`).
+pub const KNOWN_PRINTERS: &[&str] = &[
+    "bambu-a1-mini",
+    "bambu-a1",
+    "bambu-p1p",
+    "bambu-p1s",
+    "bambu-p2s",
+    "bambu-x1c",
+    "bambu-x1e",
+    "bambu-h2d",
+    "bambu-h2c",
+    "generic-256",
+    "generic-220",
+];
 
 #[cfg(test)]
 mod error_code_tests {

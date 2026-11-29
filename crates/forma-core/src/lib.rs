@@ -88,7 +88,8 @@ fn check_pragma_version(
                 SPEC_VERSION.0, SPEC_VERSION.1
             ),
             sf.span(sp.start as u32, sp.end as u32),
-        ));
+        )
+        .with_help("accepted versions are `1.0`, `1.1` and `1.2` (same semantics); write `forma 1.2;` as the first statement"));
     }
 }
 

@@ -1,5 +1,5 @@
 forma 1.2;
-process { printer: "bambu-a1", colour: "red" };
+process { printer: "ender-3" };
 part A() {
-    box(size: 5mm)
+    box([10mm, 10mm, 10mm])
 }

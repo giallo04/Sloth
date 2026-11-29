@@ -430,8 +430,8 @@ pub mod catalog {
         ),
         e(
             "FRM-E5314",
-            "argument of the wrong type: pass a number with unit, a string in quotes, etc.",
-            "argomento del tipo sbagliato: passa un numero con unit\u{e0}, una stringa tra virgolette, ecc.",
+            "invalid argument value or combination: read the message (for example `wall` too large for `hollow(open:)`, or `join` on a solid)",
+            "valore o combinazione di argomenti non valida: leggi il messaggio (per esempio `wall` troppo grande per `hollow(open:)`, o `join` su un solido)",
         ),
         e(
             "FRM-E5320",

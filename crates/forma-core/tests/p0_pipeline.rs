@@ -764,7 +764,8 @@ part P() {
 
 #[test]
 fn m37_language_md_complete_forma_blocks_compile() {
-    let md = include_str!("../../../docs/language.md");
+    let md_all = [include_str!("../../../docs/language.md"), include_str!("../../../docs/language-full.md")].join("\n");
+    let md = md_all.as_str();
     let mut blocks: Vec<String> = Vec::new();
     let mut cur: Option<String> = None;
     for line in md.lines() {
@@ -786,7 +787,7 @@ fn m37_language_md_complete_forma_blocks_compile() {
         .collect();
     assert!(
         !complete.is_empty(),
-        "nessun blocco completo in docs/language.md"
+        "nessun blocco completo in docs/language.md e language-full.md"
     );
     let mut failures = Vec::new();
     for (i, b) in complete.iter().enumerate() {

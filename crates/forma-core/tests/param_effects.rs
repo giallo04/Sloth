@@ -597,8 +597,8 @@ const CASES: &[(&str, &str, &str)] = &[
     ),
     (
         "edges.angle",
-        r#"field_to_solid(edges(chamfer_box([10mm, 10mm, 10mm], c: 2mm), r: 1mm), quality: "draft")"#,
-        r#"field_to_solid(edges(chamfer_box([10mm, 10mm, 10mm], c: 2mm), angle: 60deg, r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(chamfer_box([10mm, 10mm, 10mm], c: 2mm), angle: 10deg, r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(chamfer_box([10mm, 10mm, 10mm], c: 2mm), angle: 40deg, r: 1mm), quality: "draft")"#,
     ),
     (
         "chamfer.edges",

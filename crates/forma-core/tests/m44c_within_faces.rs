@@ -69,3 +69,22 @@ fn m44c_bad_parameters_have_codes() {
     let o = build(r#"let f = faces(box([10mm, 10mm, 10mm]), angle: 200deg); box([1mm, 1mm, 1mm])"#);
     assert!(diags(&o).contains("E5332"), "{}", diags(&o));
 }
+
+#[test]
+fn m44c_empty_selection_is_reported() {
+    let has_error = |o: &BuildOutput| {
+        o.diagnostic_report
+            .diagnostics
+            .iter()
+            .any(|d| d.code.starts_with("FRM-E"))
+    };
+    let o = build(
+        r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), dir: "z", angle: 1deg, r: 1mm), quality: "draft")"#,
+    );
+    assert!(!has_error(&o), "{}", diags(&o));
+    let o = build(
+        r#"let f = edges(box([10mm, 10mm, 10mm]), within_min: [100mm, 100mm, 100mm]);
+field_to_solid(f, quality: "draft")"#,
+    );
+    assert!(diags(&o).contains("no edges selected"), "{}", diags(&o));
+}

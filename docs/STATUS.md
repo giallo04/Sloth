@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 29/11/2026 (M-36e, M-36f, M-44c). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 29/11/2026 (M-36e, M-36f, M-44c; selezione vuota di edges/chamfer/faces = errore chiaro). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 

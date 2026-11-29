@@ -958,6 +958,11 @@ impl Sdf {
                 }
                 let mesh = solids(*solid)?;
                 let segs = collect_edges_within(&mesh, *cos_angle, *dir, *kind, *pos, *within);
+                if segs.is_empty() {
+                    return Err(KernelError::InvalidDimensions(
+                        "no edges selected: lower `angle` or relax `dir`, `kind`, `above`, `below`, `within_min`, `within_max`",
+                    ));
+                }
                 if segs.len() > MAX_EDGE_SEGS {
                     return Err(KernelError::InvalidDimensions(
                         "too many selected edges: raise `angle` or filter with `dir`/`kind`",
@@ -1006,6 +1011,11 @@ impl Sdf {
                 }
                 let mesh = solids(*solid)?;
                 let tris = collect_face_tris(&mesh, *cos_angle, *dir);
+                if tris.is_empty() {
+                    return Err(KernelError::InvalidDimensions(
+                        "no faces selected: raise `angle` or change `dir`",
+                    ));
+                }
                 if tris.len() > MAX_FACE_TRIS {
                     return Err(KernelError::InvalidDimensions(
                         "too many selected faces: tighten `angle` or `dir`",

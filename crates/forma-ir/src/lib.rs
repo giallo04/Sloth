@@ -439,6 +439,7 @@ impl IrArena {
                 | IrOp::FRepeat { .. }
                 | IrOp::FMirror { .. }
                 | IrOp::FLatticeGrad { .. }
+                | IrOp::FWarp { .. }
         )
     }
 
@@ -849,6 +850,46 @@ impl IrArena {
         }))
     }
 
+    /// Deformazione di coordinate di un campo (M-32): `kind` 0 twist, 1 taper, 2 bend, 3 draft.
+    /// Con `k == 0` e' l'identita' (ritorna `child`).
+    pub fn field_warp(
+        &mut self,
+        child: NodeId,
+        kind: u8,
+        axis: u8,
+        axis2: u8,
+        k: f64,
+        c: f64,
+    ) -> Result<NodeId, &'static str> {
+        if kind > 3 {
+            return Err("unknown warp kind");
+        }
+        if axis > 2 || axis2 > 2 {
+            return Err("warp axis must be x, y or z");
+        }
+        if !(k.is_finite() && c.is_finite()) {
+            return Err("warp parameters must be finite");
+        }
+        if !self.is_field_node(child) {
+            return Err("warp expects a field");
+        }
+        if kind == 2 && axis == axis2 {
+            return Err("bend: `toward` must differ from `axis`");
+        }
+        if k == 0.0 {
+            return Ok(child);
+        }
+        let axis2 = if kind == 2 { axis2 } else { 0 };
+        let c = if kind == 3 { c + 0.0 } else { 0.0 };
+        Ok(self.intern(IrOp::FWarp {
+            child,
+            kind,
+            axis,
+            axis2,
+            k: k + 0.0,
+            c,
+        }))
+    }
     /// Reticolo TPMS con spessore lineare `thickness = [t0, t1]` mm fra le quote
     /// `range = [z0, z1]` lungo `axis` (M-48e). Con `t0 == t1` equivale a `field_lattice_kind`.
     pub fn field_lattice_grad(

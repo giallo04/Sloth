@@ -263,6 +263,18 @@ pub enum IrOp {
         period: f64,
         count: u32,
     },
+    /// Deformazione di coordinate di un campo (M-32): `kind` 0 twist (`k` rad/mm attorno a
+    /// `axis`), 1 taper (`k` = variazione di scala per mm), 2 bend (`k` rad/mm, curva verso
+    /// `axis2`), 3 draft (`k` = tan(angolo), `c` = quota neutra). Vale per segno e meshing,
+    /// non e' una distanza esatta.
+    FWarp {
+        child: NodeId,
+        kind: u8,
+        axis: u8,
+        axis2: u8,
+        k: f64,
+        c: f64,
+    },
     /// Specchio di un campo: tiene il semispazio `p[axis] >= offset` e lo riflette. M-48e.
     FMirror {
         child: NodeId,
@@ -377,7 +389,8 @@ impl IrOp {
             IrOp::FLattice { child, .. } => f(*child),
             IrOp::FRepeat { child, .. }
             | IrOp::FMirror { child, .. }
-            | IrOp::FLatticeGrad { child, .. } => f(*child),
+            | IrOp::FLatticeGrad { child, .. }
+            | IrOp::FWarp { child, .. } => f(*child),
             IrOp::FDisplace { child, .. } => f(*child),
             IrOp::FEdges { solid, on, .. } | IrOp::FChamfer { solid, on, .. } => {
                 f(*solid);
@@ -443,7 +456,8 @@ impl IrOp {
             IrOp::FLattice { child, .. } => *child = f(*child),
             IrOp::FRepeat { child, .. }
             | IrOp::FMirror { child, .. }
-            | IrOp::FLatticeGrad { child, .. } => *child = f(*child),
+            | IrOp::FLatticeGrad { child, .. }
+            | IrOp::FWarp { child, .. } => *child = f(*child),
             IrOp::FDisplace { child, .. } => *child = f(*child),
             IrOp::FEdges { solid, on, .. } | IrOp::FChamfer { solid, on, .. } => {
                 *solid = f(*solid);
@@ -843,6 +857,23 @@ impl IrOp {
                 h.update_f64(*z0);
                 h.update_f64(*z1);
                 h.update_u32(u32::from(*kind));
+                h.finalize()
+            }
+            IrOp::FWarp {
+                child,
+                kind,
+                axis,
+                axis2,
+                k,
+                c,
+            } => {
+                let mut h = IrHasher::new("FWarp");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(u32::from(*kind));
+                h.update_u32(u32::from(*axis));
+                h.update_u32(u32::from(*axis2));
+                h.update_f64(*k);
+                h.update_f64(*c);
                 h.finalize()
             }
             IrOp::Shape2(region) => {

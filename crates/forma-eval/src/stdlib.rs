@@ -1146,6 +1146,82 @@ fn axis_named(args: &[EvalArg], name: &str, default: u8) -> Result<u8, String> {
         },
     }
 }
+fn warp_over(args: &[EvalArg]) -> Result<f64, String> {
+    let over = req_f64(args, 2, "over")?;
+    if !(over.is_finite() && over > 0.0) {
+        return Err("E5332: `over` must be finite and > 0".into());
+    }
+    Ok(over)
+}
+
+/// `twist`, `taper`, `bend`, `draft` su un `Solid` e `f_twist`, `f_taper`, `f_bend` su un
+/// `Field` (M-32, M-44e).
+fn warp_call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let on_field = name.starts_with("f_");
+    let base = name.strip_prefix("f_").unwrap_or(name);
+    let src = if on_field {
+        req_field(args, 0, "field")?
+    } else {
+        source_field(ctx, args)?
+    };
+    let axis = axis_named(args, "axis", 2)?;
+    let (kind, k, c, axis2): (u8, f64, f64, u8) = match base {
+        "twist" => {
+            let angle = req_f64(args, 1, "angle")?;
+            let over = warp_over(args)?;
+            if !angle.is_finite() {
+                return Err("E5332: `angle` must be finite".into());
+            }
+            (0, angle / over, 0.0, 0)
+        }
+        "taper" => {
+            let scale_end = req_f64(args, 1, "scale_end")?;
+            let over = warp_over(args)?;
+            if !(scale_end.is_finite() && scale_end > 0.0) {
+                return Err("E5332: `scale_end` must be finite and > 0".into());
+            }
+            (1, (scale_end - 1.0) / over, 0.0, 0)
+        }
+        "bend" => {
+            let angle = req_f64(args, 1, "angle")?;
+            let over = warp_over(args)?;
+            if !angle.is_finite() {
+                return Err("E5332: `angle` must be finite".into());
+            }
+            let dflt = if axis == 0 { 1 } else { 0 };
+            let axis2 = axis_named(args, "toward", dflt)?;
+            if axis2 == axis {
+                return Err("E5332: `toward` must differ from `axis`".into());
+            }
+            (2, angle / over, 0.0, axis2)
+        }
+        "draft" => {
+            let angle = req_f64(args, 1, "angle")?;
+            if !(angle.is_finite() && angle.abs() < 1.39) {
+                return Err("E5332: `angle` must be finite and within +-79deg".into());
+            }
+            let pivot = match get_arg(args, usize::MAX, "pivot").and_then(Value::as_f64) {
+                Some(v) => v,
+                None => {
+                    let (lo, _) = forma_kernel::field::field_extent(ctx.arena, src)
+                        .map_err(|e| format!("E5332: {e}"))?;
+                    lo[axis as usize]
+                }
+            };
+            (3, libm::tan(angle), pivot, 0)
+        }
+        other => return Err(format!("E4010: unknown warp `{other}`")),
+    };
+    let id = ctx
+        .arena
+        .field_warp(src, kind, axis, axis2, k, c)
+        .map_err(|e| format!("E5332: {e}"))?;
+    if on_field {
+        return Ok(Value::Field(id));
+    }
+    let (quality, explicit) = grid_args(args);
+    resolve_field_solid(ctx, id, quality, explicit)
+}
 fn displace_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let amp = req_f64(args, 1, "amp")?;
     let scale = req_f64(args, 2, "scale")?;
@@ -1954,6 +2030,9 @@ fn call_builtin_inner(
             let quality = get_arg(args, usize::MAX, "quality");
             let explicit = get_arg(args, usize::MAX, "cell");
             resolve_field_solid(ctx, f, quality, explicit)
+        }
+        "twist" | "taper" | "bend" | "draft" | "f_twist" | "f_taper" | "f_bend" => {
+            warp_call(name, args, ctx)
         }
         "grow" => offset_solid(args, ctx, 1.0),
         "refine" => refine_solid(args, ctx),

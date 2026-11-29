@@ -504,6 +504,41 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]), axis: "x"), quality: "draft")"#,
     ),
     (
+        "twist",
+        "Twists a solid about an axis through the origin: the cross-section rotates by angle for every `over` of length along axis (default z), starting at coordinate 0. Move the solid first if it is not centred on the axis. Grid-limited: quality (draft|normal|fine) or cell, never both.",
+        r#"twist(box([6mm, 6mm, 20mm]), angle: 90deg, over: 20mm, quality: "draft")"#,
+    ),
+    (
+        "taper",
+        "Scales the cross-section linearly along axis (default z) about the axis through the origin: scale 1 at coordinate 0, scale_end (> 0, a plain number) at distance `over`. Grid-limited: quality or cell, never both.",
+        r#"taper(box([10mm, 10mm, 20mm]), scale_end: 0.5, over: 20mm, quality: "draft")"#,
+    ),
+    (
+        "bend",
+        "Bends a solid along axis (default z) into an arc of `angle` per `over` of length, curving toward the `toward` axis (default x, or y when axis is x). The arc centre is at distance over/angle; the solid must stay inside it (error E5332 otherwise). Grid-limited: quality or cell, never both.",
+        r#"bend(box([6mm, 6mm, 20mm]), angle: 45deg, over: 20mm, quality: "draft")"#,
+    ),
+    (
+        "draft",
+        "Draft angle on the walls: offsets the surface by tan(angle) * (t - pivot) along axis (default z), so vertical walls lean by `angle` (wider above pivot for a positive angle, narrower below). pivot defaults to the lowest point of the solid; |angle| < 79deg. Grid-limited: quality or cell, never both.",
+        r#"draft(box([10mm, 10mm, 10mm]), angle: 5deg, quality: "draft")"#,
+    ),
+    (
+        "f_twist",
+        "Field version of twist: rotation of angle per `over` of length about axis. Valid for sign and meshing, not an exact distance.",
+        r#"field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm), quality: "draft")"#,
+    ),
+    (
+        "f_taper",
+        "Field version of taper: cross-section scale goes from 1 at coordinate 0 to scale_end at distance `over` along axis.",
+        r#"field_to_solid(f_taper(field_box([10mm, 10mm, 20mm]), scale_end: 0.5, over: 20mm), quality: "draft")"#,
+    ),
+    (
+        "f_bend",
+        "Field version of bend: arc of angle per `over` of length along axis, curving toward `toward`.",
+        r#"field_to_solid(f_bend(field_box([6mm, 6mm, 20mm]), angle: 45deg, over: 20mm), quality: "draft")"#,
+    ),
+    (
         "field_union",
         "Exact union of two fields (minimum). For a rounded join use smooth_union.",
         r#"field_to_solid(field_union(field_sphere(r: 5mm), move(field_sphere(r: 5mm), by: [6mm, 0mm, 0mm])), quality: "draft")"#,

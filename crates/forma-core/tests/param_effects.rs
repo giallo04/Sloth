@@ -6,6 +6,96 @@ use forma_core::{BuildOptions, build_source};
 
 const CASES: &[(&str, &str, &str)] = &[
     (
+        "twist.axis",
+        r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, quality: "draft")"#,
+        r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, axis: "x", quality: "draft")"#,
+    ),
+    (
+        "twist.quality",
+        r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm)"#,
+        r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, quality: "draft")"#,
+    ),
+    (
+        "twist.cell",
+        r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm)"#,
+        r#"twist(box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, cell: 0.5mm)"#,
+    ),
+    (
+        "taper.axis",
+        r#"taper(box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm, quality: "draft")"#,
+        r#"taper(box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm, axis: "x", quality: "draft")"#,
+    ),
+    (
+        "taper.quality",
+        r#"taper(box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm)"#,
+        r#"taper(box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm, quality: "draft")"#,
+    ),
+    (
+        "taper.cell",
+        r#"taper(box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm)"#,
+        r#"taper(box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm, cell: 0.5mm)"#,
+    ),
+    (
+        "bend.axis",
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, quality: "draft")"#,
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, axis: "x", quality: "draft")"#,
+    ),
+    (
+        "bend.toward",
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, quality: "draft")"#,
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, toward: "y", quality: "draft")"#,
+    ),
+    (
+        "bend.quality",
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm)"#,
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, quality: "draft")"#,
+    ),
+    (
+        "bend.cell",
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm)"#,
+        r#"bend(box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, cell: 0.5mm)"#,
+    ),
+    (
+        "draft.axis",
+        r#"draft(box([6mm, 4mm, 20mm]), angle: 5deg, quality: "draft")"#,
+        r#"draft(box([6mm, 4mm, 20mm]), angle: 5deg, axis: "x", quality: "draft")"#,
+    ),
+    (
+        "draft.pivot",
+        r#"draft(box([6mm, 4mm, 20mm]), angle: 5deg, quality: "draft")"#,
+        r#"draft(box([6mm, 4mm, 20mm]), angle: 5deg, pivot: 5mm, quality: "draft")"#,
+    ),
+    (
+        "draft.quality",
+        r#"draft(box([6mm, 4mm, 20mm]), angle: 5deg)"#,
+        r#"draft(box([6mm, 4mm, 20mm]), angle: 5deg, quality: "draft")"#,
+    ),
+    (
+        "draft.cell",
+        r#"draft(box([6mm, 4mm, 20mm]), angle: 5deg)"#,
+        r#"draft(box([6mm, 4mm, 20mm]), angle: 5deg, cell: 0.5mm)"#,
+    ),
+    (
+        "f_twist.axis",
+        r#"field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm), quality: "draft")"#,
+        r#"field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 90deg, over: 20mm, axis: "x"), quality: "draft")"#,
+    ),
+    (
+        "f_taper.axis",
+        r#"field_to_solid(f_taper(field_box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm), quality: "draft")"#,
+        r#"field_to_solid(f_taper(field_box([6mm, 4mm, 20mm]), scale_end: 0.5, over: 20mm, axis: "x"), quality: "draft")"#,
+    ),
+    (
+        "f_bend.axis",
+        r#"field_to_solid(f_bend(field_box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm), quality: "draft")"#,
+        r#"field_to_solid(f_bend(field_box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, axis: "x"), quality: "draft")"#,
+    ),
+    (
+        "f_bend.toward",
+        r#"field_to_solid(f_bend(field_box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm), quality: "draft")"#,
+        r#"field_to_solid(f_bend(field_box([6mm, 4mm, 20mm]), angle: 60deg, over: 20mm, toward: "y"), quality: "draft")"#,
+    ),
+    (
         "field_to_solid.quality",
         r#"field_to_solid(field_sphere(r: 5mm))"#,
         r#"field_to_solid(field_sphere(r: 5mm), quality: "draft")"#,

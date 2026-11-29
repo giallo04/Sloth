@@ -1007,6 +1007,9 @@ impl<'a> TypeChecker<'a> {
             | "field_worley"
             | "f_repeat"
             | "f_mirror"
+            | "f_twist"
+            | "f_taper"
+            | "f_bend"
             | "smooth_union"
             | "field_union"
             | "field_intersect"
@@ -1018,8 +1021,10 @@ impl<'a> TypeChecker<'a> {
             "rgb" | "hex" | "mix" | "oklch" => Ty::Color,
             "palette" => Ty::List(Box::new(Ty::Color)),
             "paint" | "material" => Ty::Solid(SolidRole::Body),
-            "field_to_solid" | "blend" | "grow" | "shrink" | "thicken" | "fillet" | "lattice"
-            | "displace" | "chamfer" => Ty::Solid(SolidRole::Body),
+            "field_to_solid" | "blend" | "grow" | "shrink" | "refine" | "thicken" | "fillet"
+            | "lattice" | "displace" | "chamfer" | "twist" | "taper" | "bend" | "draft" => {
+                Ty::Solid(SolidRole::Body)
+            }
             "arc" | "offset_path" => Ty::Path2,
             "helix" => Ty::Path3,
             "bbox" => Ty::BBox,

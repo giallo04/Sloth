@@ -89,6 +89,15 @@ pub enum Sdf {
         period: f64,
         count: u32,
     },
+    /// Deformazione di coordinate (M-32), vedi `IrOp::FWarp`.
+    Warp {
+        child: Box<Sdf>,
+        kind: u8,
+        axis: u8,
+        axis2: u8,
+        k: f64,
+        c: f64,
+    },
     /// Specchio (M-48e), vedi `IrOp::FMirror`.
     Mirror {
         child: Box<Sdf>,
@@ -240,6 +249,14 @@ impl Sdf {
                 q[a] = offset + (p[a] - offset).abs();
                 child.eval(q)
             }
+            Sdf::Warp {
+                child,
+                kind,
+                axis,
+                axis2,
+                k,
+                c,
+            } => warp_eval(child, *kind, *axis, *axis2, *k, *c, p),
             Sdf::LatticeGrad {
                 child,
                 cell,
@@ -333,6 +350,146 @@ fn is_unbounded(arena: &IrArena, id: NodeId) -> bool {
     )
 }
 
+/// Valuta un campo deformato (M-32). twist: rotazione attorno a `axis` di `k * t` rad; taper:
+/// scala trasversale `1 + k * t`; bend: arco di curvatura `|k|` nel piano (`axis`, `axis2`);
+/// draft: offset lineare `k * (t - c)`. Solo operazioni IEEE esatte e `libm`.
+fn warp_eval(child: &Sdf, kind: u8, axis: u8, axis2: u8, k: f64, c: f64, p: [f64; 3]) -> f64 {
+    let a = axis as usize;
+    let t1 = (a + 1) % 3;
+    let t2 = (a + 2) % 3;
+    match kind {
+        0 => {
+            let th = k * p[a];
+            let (s, co) = (libm::sin(th), libm::cos(th));
+            let mut q = p;
+            q[t1] = p[t1] * co + p[t2] * s;
+            q[t2] = -p[t1] * s + p[t2] * co;
+            child.eval(q)
+        }
+        1 => {
+            let f = 1.0 + k * p[a];
+            if f <= 1.0e-6 {
+                return 1.0e6;
+            }
+            let mut q = p;
+            q[t1] = p[t1] / f;
+            q[t2] = p[t2] / f;
+            child.eval(q) * f
+        }
+        2 => {
+            let b = axis2 as usize;
+            let kk = k.abs();
+            let sg = if k < 0.0 { -1.0 } else { 1.0 };
+            let radius = 1.0 / kk;
+            let dx = p[a];
+            let dy = radius - sg * p[b];
+            let r = (dx * dx + dy * dy).sqrt();
+            let th = libm::atan2(dx, dy);
+            let mut q = p;
+            q[a] = th / kk;
+            q[b] = sg * (radius - r);
+            child.eval(q)
+        }
+        _ => child.eval(p) - k * (p[a] - c),
+    }
+}
+
+/// Bound conservativo di un campo deformato (M-32).
+fn warp_extent(
+    kind: u8,
+    axis: u8,
+    axis2: u8,
+    k: f64,
+    c: f64,
+    lo: [f64; 3],
+    hi: [f64; 3],
+) -> Result<([f64; 3], [f64; 3]), KernelError> {
+    let a = axis as usize;
+    let t1 = (a + 1) % 3;
+    let t2 = (a + 2) % 3;
+    let (mut nlo, mut nhi) = (lo, hi);
+    match kind {
+        0 => {
+            let m1 = lo[t1].abs().max(hi[t1].abs());
+            let m2 = lo[t2].abs().max(hi[t2].abs());
+            let rho = (m1 * m1 + m2 * m2).sqrt();
+            for i in [t1, t2] {
+                nlo[i] = -rho;
+                nhi[i] = rho;
+            }
+        }
+        1 => {
+            let f0 = (1.0 + k * lo[a]).max(0.0);
+            let f1 = (1.0 + k * hi[a]).max(0.0);
+            if f0 == 0.0 && f1 == 0.0 {
+                return Err(KernelError::InvalidDimensions(
+                    "taper collapses the whole field: scale reaches zero before the part",
+                ));
+            }
+            for i in [t1, t2] {
+                let cs = [lo[i] * f0, lo[i] * f1, hi[i] * f0, hi[i] * f1];
+                nlo[i] = cs.iter().copied().fold(f64::INFINITY, f64::min);
+                nhi[i] = cs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            }
+        }
+        2 => {
+            let b = axis2 as usize;
+            if b == a || b > 2 {
+                return Err(KernelError::InvalidDimensions(
+                    "bend: `toward` must differ from `axis`",
+                ));
+            }
+            let kk = k.abs();
+            let sg = if k < 0.0 { -1.0 } else { 1.0 };
+            let radius = 1.0 / kk;
+            let (v0, v1) = (sg * lo[b], sg * hi[b]);
+            let (vmin, vmax) = (v0.min(v1), v0.max(v1));
+            if vmax >= radius {
+                return Err(KernelError::InvalidDimensions(
+                    "bend: the part reaches the centre of curvature, increase `over` or reduce `angle`",
+                ));
+            }
+            let (rmin, rmax) = (radius - vmax, radius - vmin);
+            let (th0, th1) = (kk * lo[a], kk * hi[a]);
+            let half = std::f64::consts::FRAC_PI_2;
+            let n0 = (th0 / half).ceil() as i64;
+            let n1 = ((th1 / half).floor() as i64).min(n0 + 3);
+            let mut angles = vec![th0, th1];
+            for n in n0..=n1 {
+                angles.push(n as f64 * half);
+            }
+            let (mut tl, mut th_, mut ul, mut uh) = (
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            );
+            for &ang in &angles {
+                for &r in &[rmin, rmax] {
+                    let t = r * libm::sin(ang);
+                    let u = sg * (radius - r * libm::cos(ang));
+                    tl = tl.min(t);
+                    th_ = th_.max(t);
+                    ul = ul.min(u);
+                    uh = uh.max(u);
+                }
+            }
+            nlo[a] = tl;
+            nhi[a] = th_;
+            nlo[b] = ul;
+            nhi[b] = uh;
+        }
+        3 => {
+            let g = k.abs() * (lo[a] - c).abs().max((hi[a] - c).abs());
+            nlo = std::array::from_fn(|i| lo[i] - g);
+            nhi = std::array::from_fn(|i| hi[i] + g);
+        }
+        _ => {
+            return Err(KernelError::InvalidDimensions("unknown warp kind"));
+        }
+    }
+    Ok((nlo, nhi))
+}
 /// Segmento di spigolo vivo con le normali delle due facce adiacenti (M-44).
 #[derive(Debug, Clone)]
 pub struct EdgeSeg {
@@ -1088,6 +1245,28 @@ impl Sdf {
                     offset: *offset,
                 })
             }
+            IrOp::FWarp {
+                child,
+                kind,
+                axis,
+                axis2,
+                k,
+                c,
+            } => {
+                if !(*kind <= 3 && *axis <= 2 && *axis2 <= 2 && k.is_finite() && c.is_finite()) {
+                    return Err(KernelError::InvalidDimensions(
+                        "warp needs finite parameters and valid axes",
+                    ));
+                }
+                Ok(Sdf::Warp {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    kind: *kind,
+                    axis: *axis,
+                    axis2: *axis2,
+                    k: *k,
+                    c: *c,
+                })
+            }
             IrOp::FLatticeGrad {
                 child,
                 cell,
@@ -1270,6 +1449,17 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
             }
             lo[a] = 2.0 * *offset - hi[a];
             Ok((lo, hi))
+        }
+        IrOp::FWarp {
+            child,
+            kind,
+            axis,
+            axis2,
+            k,
+            c,
+        } => {
+            let (lo, hi) = field_extent(arena, *child)?;
+            warp_extent(*kind, *axis, *axis2, *k, *c, lo, hi)
         }
         IrOp::FDisplace { child, amp, .. } => {
             let (lo, hi) = field_extent(arena, *child)?;

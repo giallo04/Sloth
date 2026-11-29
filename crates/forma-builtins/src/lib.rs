@@ -1682,6 +1682,12 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "field_ellipsoid",
+        "std::ops",
+        Kind::Field,
+        &[Param::req("radii", Kind::Any, 0)],
+    ),
+    m(
         "paint_where",
         "std::ops",
         Kind::Field,

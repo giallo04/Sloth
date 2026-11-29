@@ -1987,6 +1987,23 @@ fn call_builtin_inner(
                 print: s.print.clone(),
             }))
         }
+        "field_ellipsoid" => {
+            let radii = get_arg(args, 0, "radii")
+                .and_then(Value::as_vec3)
+                .ok_or("E5313: missing `radii: Vec3`")?;
+            if radii.iter().any(|r| !(r.is_finite() && *r > 0.0)) {
+                return Err("E5332: ellipsoid radii must be finite and > 0".into());
+            }
+            let unit = ctx
+                .arena
+                .field_sphere(1.0)
+                .map_err(|e| format!("E5332: {e}"))?;
+            let out = ctx
+                .arena
+                .field_scale(unit, radii)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(out))
+        }
         "paint_where" => {
             let c = match get_arg(args, 2, "color") {
                 Some(Value::Color(c)) => *c,

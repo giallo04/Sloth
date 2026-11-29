@@ -414,6 +414,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"paint(box(size: 10mm), color: rgb(0, 128, 255))"#,
     ),
     (
+        "field_ellipsoid",
+        "Ellipsoid field centered at the origin; `radii` is a Vec3 of semi-axes (> 0). A unit sphere scaled non-uniformly: exact for sign and meshing, not an exact distance.",
+        r#"field_to_solid(field_ellipsoid(radii: [6mm, 4mm, 3mm]), cell: 0.5mm)"#,
+    ),
+    (
         "paint_where",
         "Colors a field only where the `region` field is <= 0; the geometry does not change (a decal: eyes, mouth, cheeks). Triangles crossing a color edge are split (the surface is unchanged), so the edge is finer than the grid. The outermost paint_where wins.",
         r#"field_to_solid(paint_where(paint(field_sphere(r: 8mm), color: rgb(255, 220, 190)), move(field_sphere(r: 2mm), by: [0mm, -8mm, 0mm]), color: rgb(0, 0, 255)), cell: 1mm)"#,

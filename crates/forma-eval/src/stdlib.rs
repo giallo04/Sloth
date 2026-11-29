@@ -699,11 +699,17 @@ fn fillet_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
         }
     };
     let (quality, explicit) = grid_args(args);
-    if let Some(e) = get_arg(args, usize::MAX, "edges") {
-        let Value::Field(eid) = e else {
-            return Err("E4010: `edges` expects the result of `edges(...)`".into());
-        };
-        return fillet_selective(args, ctx, r, &kind, *eid, quality, explicit);
+    let sel = faces_selector(args)?;
+    let edges_id = match get_arg(args, usize::MAX, "edges") {
+        None => None,
+        Some(Value::Field(eid)) => Some(*eid),
+        Some(_) => return Err("E4010: `edges` expects the result of `edges(...)`".into()),
+    };
+    if edges_id.is_some() && sel.is_some() {
+        return Err("E5313: pass either `edges` or `faces`, not both".into());
+    }
+    if edges_id.is_some() || sel.is_some() {
+        return fillet_selective(args, ctx, r, &kind, edges_id, sel, quality, explicit);
     }
     let mut cur = match get_arg(args, 0, "s") {
         Some(v @ Value::Solid(_)) => v.clone(),
@@ -885,6 +891,15 @@ fn faces_field(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
     Ok(Value::Field(id))
 }
 
+/// `faces:` di `fillet`/`chamfer`: un campo (di solito `faces(...)`).
+fn faces_selector(args: &[EvalArg]) -> Result<Option<forma_ir::NodeId>, String> {
+    match get_arg(args, usize::MAX, "faces") {
+        None => Ok(None),
+        Some(Value::Field(id)) => Ok(Some(*id)),
+        Some(_) => Err("E4010: `faces` expects a field, e.g. the result of `faces(...)`".into()),
+    }
+}
+
 /// Filtro di posizione memorizzato in un nodo `FEdges`.
 fn edge_pos_of(ctx: &EvalContext<'_>, id: forma_ir::NodeId) -> Option<(u8, f64, f64)> {
     match &ctx.arena.get(id).op {
@@ -932,12 +947,14 @@ fn edges_field(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
 }
 
 /// `fillet(..., edges:)`: il fillet globale vale solo dentro la regione degli spigoli scelti.
+#[allow(clippy::too_many_arguments)]
 fn fillet_selective(
     args: &[EvalArg],
     ctx: &mut EvalContext<'_>,
     r: f64,
     kind: &str,
-    eid: forma_ir::NodeId,
+    eid: Option<forma_ir::NodeId>,
+    on: Option<forma_ir::NodeId>,
     quality: Option<&Value>,
     explicit: Option<&Value>,
 ) -> Result<Value, String> {
@@ -951,12 +968,27 @@ fn fillet_selective(
             ));
         }
     };
-    let (esolid, cos, dir, ekind) = edge_params(ctx, eid)?;
-    let pos = edge_pos_of(ctx, eid);
-    let within = edge_within_of(ctx, eid);
+    let src = match get_arg(args, 0, "s") {
+        Some(v) => solid_node(v)?,
+        None => return Err("E5313: missing `s`".into()),
+    };
+    let (esolid, cos, dir, ekind, pos, within) = match eid {
+        Some(e) => {
+            let (s, c, d, k) = edge_params(ctx, e)?;
+            (s, c, d, k, edge_pos_of(ctx, e), edge_within_of(ctx, e))
+        }
+        None => (
+            src,
+            libm::cos(30.0_f64 * std::f64::consts::PI / 180.0),
+            0u8,
+            0u8,
+            None,
+            None,
+        ),
+    };
     let region = ctx
         .arena
-        .field_edges_within(esolid, cos, dir, ekind, 2.0 * r, pos, within)
+        .field_edges_on(esolid, cos, dir, ekind, 2.0 * r, pos, within, on)
         .map_err(|e| format!("E5332: {e}"))?;
     let mut cur = match get_arg(args, 0, "s") {
         Some(v @ Value::Solid(_)) => v.clone(),
@@ -1003,6 +1035,10 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
         Some(v) => solid_node(v)?,
         None => return Err("E5313: missing `s`".into()),
     };
+    let sel = faces_selector(args)?;
+    if sel.is_some() && get_arg(args, usize::MAX, "edges").is_some() {
+        return Err("E5313: pass either `edges` or `faces`, not both".into());
+    }
     let (esolid, cos, dir, pos, within) = match get_arg(args, usize::MAX, "edges") {
         Some(Value::Field(eid)) => {
             let (s, cs, d, _) = edge_params(ctx, *eid)?;
@@ -1023,7 +1059,7 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
         .map_err(|e| format!("E5332: {e}"))?;
     let cut = ctx
         .arena
-        .field_chamfer_within(esolid, cos, dir, c, pos, within)
+        .field_chamfer_on(esolid, cos, dir, c, pos, within, sel)
         .map_err(|e| format!("E5332: {e}"))?;
     let f = fbool(ctx, fs, cut, 1)?;
     let (quality, explicit) = grid_args(args);

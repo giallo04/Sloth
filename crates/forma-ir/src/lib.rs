@@ -583,7 +583,7 @@ impl IrArena {
 
     /// Come `field_edges_pos` con box di selezione `within` (M-44c).
     #[allow(clippy::too_many_arguments)]
-    pub fn field_edges_within(
+    pub fn field_edges_on(
         &mut self,
         solid: NodeId,
         cos_angle: f64,
@@ -592,9 +592,13 @@ impl IrArena {
         radius: f64,
         pos: Option<(u8, f64, f64)>,
         within: Option<[f64; 6]>,
+        on: Option<NodeId>,
     ) -> Result<NodeId, &'static str> {
         if self.is_field_node(solid) {
             return Err("edges expects a solid");
+        }
+        if on.is_some_and(|o| !self.is_field_node(o)) {
+            return Err("`faces` selector must be a field");
         }
         let pos = Self::norm_pos(pos)?;
         if !(cos_angle.is_finite() && (-1.0..=1.0).contains(&cos_angle)) {
@@ -616,7 +620,23 @@ impl IrArena {
             radius,
             pos,
             within,
+            on,
         }))
+    }
+
+    /// Come `field_edges_on` senza regione `faces` (M-44c).
+    #[allow(clippy::too_many_arguments)]
+    pub fn field_edges_within(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        kind: u8,
+        radius: f64,
+        pos: Option<(u8, f64, f64)>,
+        within: Option<[f64; 6]>,
+    ) -> Result<NodeId, &'static str> {
+        self.field_edges_on(solid, cos_angle, dir, kind, radius, pos, within, None)
     }
 
     /// Cuneo di smusso `c` mm sugli spigoli convessi vivi di `solid` (M-44).
@@ -642,8 +662,10 @@ impl IrArena {
         self.field_chamfer_within(solid, cos_angle, dir, c, pos, None)
     }
 
-    /// Come `field_chamfer_pos` con box di selezione `within` (M-44c).
-    pub fn field_chamfer_within(
+    /// Come `field_chamfer_pos` con box di selezione `within` e regione `faces` `on`
+    /// (M-44c, M-44d).
+    #[allow(clippy::too_many_arguments)]
+    pub fn field_chamfer_on(
         &mut self,
         solid: NodeId,
         cos_angle: f64,
@@ -651,9 +673,13 @@ impl IrArena {
         c: f64,
         pos: Option<(u8, f64, f64)>,
         within: Option<[f64; 6]>,
+        on: Option<NodeId>,
     ) -> Result<NodeId, &'static str> {
         if self.is_field_node(solid) {
             return Err("chamfer expects a solid");
+        }
+        if on.is_some_and(|o| !self.is_field_node(o)) {
+            return Err("`faces` selector must be a field");
         }
         let pos = Self::norm_pos(pos)?;
         if !(cos_angle.is_finite() && (-1.0..=1.0).contains(&cos_angle)) {
@@ -674,7 +700,21 @@ impl IrArena {
             c,
             pos,
             within,
+            on,
         }))
+    }
+
+    /// Come `field_chamfer_on` senza regione `faces` (M-44c).
+    pub fn field_chamfer_within(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        c: f64,
+        pos: Option<(u8, f64, f64)>,
+        within: Option<[f64; 6]>,
+    ) -> Result<NodeId, &'static str> {
+        self.field_chamfer_on(solid, cos_angle, dir, c, pos, within, None)
     }
 
     fn norm_within(w: Option<[f64; 6]>) -> Result<Option<[f64; 6]>, &'static str> {

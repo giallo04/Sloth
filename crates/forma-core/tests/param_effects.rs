@@ -635,6 +635,16 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), r: 1mm), quality: "draft")"#,
         r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), r: 2mm), quality: "draft")"#,
     ),
+    (
+        "fillet.faces",
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 2mm, quality: "draft")"#,
+        r#"fillet(box([10mm, 10mm, 10mm]), r: 2mm, faces: faces(box([10mm, 10mm, 10mm]), dir: "z"), quality: "draft")"#,
+    ),
+    (
+        "chamfer.faces",
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, quality: "draft")"#,
+        r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, faces: faces(box([10mm, 10mm, 10mm]), dir: "z"), quality: "draft")"#,
+    ),
 ];
 
 /// Casi noti in cui il parametro non cambia il risultato. Ogni voce va motivata.

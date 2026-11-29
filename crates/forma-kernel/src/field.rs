@@ -950,6 +950,7 @@ impl Sdf {
                 radius,
                 pos,
                 within,
+                on,
             } => {
                 if !(radius.is_finite() && *radius > 0.0) {
                     return Err(KernelError::InvalidDimensions(
@@ -957,10 +958,14 @@ impl Sdf {
                     ));
                 }
                 let mesh = solids(*solid)?;
-                let segs = collect_edges_within(&mesh, *cos_angle, *dir, *kind, *pos, *within);
+                let mut segs = collect_edges_within(&mesh, *cos_angle, *dir, *kind, *pos, *within);
+                if let Some(o) = on {
+                    let sel = Sdf::from_ir(arena, *o, solids)?;
+                    segs.retain(|s| sel.eval(s.a) <= 0.0 && sel.eval(s.b) <= 0.0);
+                }
                 if segs.is_empty() {
                     return Err(KernelError::InvalidDimensions(
-                        "no edges selected: lower `angle` or relax `dir`, `kind`, `above`, `below`, `within_min`, `within_max`",
+                        "no edges selected: lower `angle` or relax `dir`, `kind`, `above`, `below`, `within_min`, `within_max`, `faces`",
                     ));
                 }
                 if segs.len() > MAX_EDGE_SEGS {
@@ -980,6 +985,7 @@ impl Sdf {
                 c,
                 pos,
                 within,
+                on,
             } => {
                 if !(c.is_finite() && *c > 0.0) {
                     return Err(KernelError::InvalidDimensions(
@@ -987,7 +993,16 @@ impl Sdf {
                     ));
                 }
                 let mesh = solids(*solid)?;
-                let segs = collect_edges_within(&mesh, *cos_angle, *dir, 1, *pos, *within);
+                let mut segs = collect_edges_within(&mesh, *cos_angle, *dir, 1, *pos, *within);
+                if let Some(o) = on {
+                    let sel = Sdf::from_ir(arena, *o, solids)?;
+                    segs.retain(|s| sel.eval(s.a) <= 0.0 && sel.eval(s.b) <= 0.0);
+                    if segs.is_empty() {
+                        return Err(KernelError::InvalidDimensions(
+                            "no edges selected: the `faces` region touches no sharp edge",
+                        ));
+                    }
+                }
                 if segs.len() > MAX_EDGE_SEGS {
                     return Err(KernelError::InvalidDimensions(
                         "too many selected edges: raise `angle` or filter with `dir`/`kind`",

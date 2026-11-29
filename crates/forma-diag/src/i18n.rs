@@ -546,6 +546,50 @@ mod catalog_tests {
     /// Codici usati nel sorgente e non ancora registrati (M-21): la lista deve solo accorciarsi.
     const NOT_YET_REGISTERED: &[&str] = &[];
 
+    /// Sorgente di produzione: toglie ogni elemento marcato `#[cfg(test)]` (modulo con corpo,
+    /// `mod x;` o `use ...;`) senza scartare il codice che lo segue.
+    fn production_source(full: &[u8]) -> Vec<u8> {
+        let marker: &[u8] = b"#[cfg(test)]";
+        let mut out = Vec::with_capacity(full.len());
+        let mut i = 0;
+        while i < full.len() {
+            if full[i..].starts_with(marker) {
+                let mut j = i + marker.len();
+                let mut depth = 0usize;
+                while j < full.len() {
+                    match full[j] {
+                        b'{' => depth += 1,
+                        b'}' => {
+                            depth = depth.saturating_sub(1);
+                            if depth == 0 {
+                                j += 1;
+                                let mut k = j;
+                                while k < full.len() && full[k].is_ascii_whitespace() {
+                                    k += 1;
+                                }
+                                if k < full.len() && full[k] == b';' {
+                                    j = k + 1;
+                                }
+                                break;
+                            }
+                        }
+                        b';' if depth == 0 => {
+                            j += 1;
+                            break;
+                        }
+                        _ => {}
+                    }
+                    j += 1;
+                }
+                i = j;
+            } else {
+                out.push(full[i]);
+                i += 1;
+            }
+        }
+        out
+    }
+
     fn walk(dir: &Path, out: &mut BTreeSet<String>, skip_i18n: bool) {
         let Ok(rd) = std::fs::read_dir(dir) else {
             return;
@@ -562,12 +606,7 @@ mod catalog_tests {
                 };
                 // Solo codice di produzione: i moduli di test usano codici finti
                 // (es. `E9999`, `P0011`) per provare il rifiuto dei codici sconosciuti.
-                let marker: &[u8] = b"#[cfg(test)]";
-                let end = full
-                    .windows(marker.len())
-                    .position(|w| w == marker)
-                    .unwrap_or(full.len());
-                let src = &full[..end];
+                let src = production_source(&full);
                 for w in src.windows(7) {
                     if w[0] == b'"'
                         && matches!(w[1], b'E' | b'W' | b'I' | b'P')

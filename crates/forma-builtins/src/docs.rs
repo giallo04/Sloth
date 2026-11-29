@@ -445,7 +445,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "chamfer",
-        "Cuts a flat bevel of size c on the convex sharp edges (all edges of at least 30deg, or those given with `edges:`). Computed in the field domain, so corners are approximate.",
+        "Cuts a flat bevel of size c on the convex sharp edges (all edges of at least 30deg, or those given with `edges:`, or lying on the faces given with `faces:`). Computed in the field domain, so corners are approximate.",
         r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, quality: "draft")"#,
     ),
     (
@@ -560,7 +560,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "fillet",
-        "Round every edge of a solid with radius r (global, grid-limited, two or four field passes): kind convex (default) rounds outer edges, concave fills inner ones, both does both; details thinner than 2r vanish in convex. quality or cell, never both.",
+        "Round every edge of a solid with radius r (global, grid-limited, two or four field passes): kind convex (default) rounds outer edges, concave fills inner ones, both does both; details thinner than 2r vanish in convex. With `faces:` (a `faces(...)` field) only the sharp edges lying on those faces are rounded; not together with `edges:`. quality or cell, never both.",
         r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "convex", quality: "draft")"#,
     ),
     (

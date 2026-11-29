@@ -1,0 +1,59 @@
+forma 1.2;
+
+// Esploratrice chibi v3 (personaggio originale, M-53d): ellissoidi, coni rastremati,
+// frangia a ciocche, codini, sciarpa con coda, zaino arrotondato.
+// Si costruisce la meta' x >= 0 e si specchia. Fronte = -y, alto = +z, altezza circa 63 mm.
+part Explorer() {
+    let skin = rgb(255, 220, 190);
+    let hair = rgb(150, 70, 40);
+    let eye = rgb(25, 40, 30);
+    let white = rgb(255, 255, 255);
+    let mouth = rgb(190, 60, 70);
+    let blush = rgb(255, 150, 160);
+    let jacket = rgb(60, 130, 90);
+    let pants = rgb(110, 90, 60);
+    let boots = rgb(70, 45, 30);
+    let scarf = rgb(240, 190, 50);
+    let pack = rgb(150, 100, 50);
+
+    // --- testa e capelli
+    let head = paint(move(field_ellipsoid(radii: [15mm, 14mm, 13mm]), by: [0mm, 0mm, 48mm]), color: skin);
+    let hair_cap = paint(move(field_ellipsoid(radii: [16.2mm, 15.5mm, 14.5mm]), by: [0mm, 3mm, 50mm]), color: hair);
+
+    let fringe_1 = paint(field_cone(a: [1mm, -7mm, 61mm], b: [1.5mm, -13.2mm, 54.5mm], r1: 3mm, r2: 1.2mm), color: hair);
+    let fringe_2 = paint(field_cone(a: [6mm, -6mm, 61mm], b: [7mm, -12.2mm, 54mm], r1: 3mm, r2: 1.2mm), color: hair);
+    let fringe_3 = paint(field_cone(a: [11mm, -4mm, 60mm], b: [13mm, -9.5mm, 53mm], r1: 2.8mm, r2: 1.2mm), color: hair);
+    let side_lock = paint(field_cone(a: [13mm, -2mm, 56mm], b: [14.5mm, -4mm, 43mm], r1: 2.8mm, r2: 1.3mm), color: hair);
+    let back_lock = paint(field_cone(a: [0mm, 10mm, 56mm], b: [0mm, 13mm, 40mm], r1: 5mm, r2: 2.5mm), color: hair);
+    let tuft_a = paint(field_cone(a: [2mm, 2mm, 60mm], b: [5mm, 1mm, 70mm], r1: 3mm, r2: 0.8mm), color: hair);
+    let tuft_b = paint(field_cone(a: [9mm, 3mm, 58mm], b: [15mm, 3mm, 66mm], r1: 2.6mm, r2: 0.8mm), color: hair);
+    let tail_a = paint(field_cone(a: [12mm, 6mm, 50mm], b: [16mm, 8mm, 40mm], r1: 3.2mm, r2: 2.4mm), color: hair);
+    let tail_b = paint(field_cone(a: [16mm, 8mm, 40mm], b: [15mm, 9mm, 31mm], r1: 2.4mm, r2: 1mm), color: hair);
+
+    let hair_locks = union([fringe_1, fringe_2, fringe_3, side_lock, back_lock, tuft_a, tuft_b, tail_a, tail_b]);
+    let hair_all = smooth_union(hair_cap, hair_locks, k: 1.5mm);
+
+    // --- corpo
+    let torso = paint(move(field_ellipsoid(radii: [8.5mm, 7mm, 9mm]), by: [0mm, 0mm, 24mm]), color: jacket);
+    let arm = paint(field_cone(a: [9mm, 0mm, 29mm], b: [13.5mm, -2mm, 19mm], r1: 3.2mm, r2: 2.4mm), color: jacket);
+    let hand = paint(move(field_sphere(r: 2.8mm), by: [14mm, -2.5mm, 16.5mm]), color: skin);
+    let leg = paint(field_cone(a: [4mm, 0mm, 16mm], b: [4mm, 0mm, 6mm], r1: 3.8mm, r2: 3.2mm), color: pants);
+    let boot = paint(move(field_ellipsoid(radii: [4.6mm, 6.5mm, 3.6mm]), by: [4mm, -2mm, 3.6mm]), color: boots);
+
+    let head_torso = smooth_union(head, torso, k: 3mm);
+    let limbs = smooth_union(smooth_union(arm, hand, k: 1.2mm), smooth_union(leg, boot, k: 1.5mm), k: 1.5mm);
+    let body = smooth_union(smooth_union(head_torso, hair_all, k: 1.5mm), limbs, k: 2mm);
+
+    // --- dettagli a filo, in unione netta
+    let eyes = paint(move(field_ellipsoid(radii: [2.4mm, 1.2mm, 3.2mm]), by: [5.2mm, -13mm, 47.5mm]), color: eye);
+    let glint = paint(move(field_sphere(r: 0.8mm), by: [5.9mm, -14mm, 49mm]), color: white);
+    let brows = paint(field_capsule(a: [3mm, -12.2mm, 52.5mm], b: [7.5mm, -11.2mm, 53mm], r: 0.7mm), color: hair);
+    let lips = paint(field_capsule(a: [0mm, -11.8mm, 41mm], b: [2.5mm, -11.6mm, 41.3mm], r: 0.9mm), color: mouth);
+    let cheek = paint(move(field_sphere(r: 1.8mm), by: [8.5mm, -10.3mm, 43.5mm]), color: blush);
+    let ring = paint(move(field_torus(major: 6.5mm, minor: 2.3mm, axis: "z"), by: [0mm, 0mm, 33mm]), color: scarf);
+    let scarf_tail = paint(field_cone(a: [4mm, -6.5mm, 32mm], b: [5mm, -8mm, 23mm], r1: 2mm, r2: 1.3mm), color: scarf);
+    let backpack = paint(move(field_box(size: [13mm, 5mm, 15mm], round: 1.8mm), by: [0mm, 9.5mm, 24mm]), color: pack);
+
+    let details = eyes + glint + brows + lips + cheek + ring + scarf_tail + backpack;
+    field_to_solid(symmetric(body + details, axis: "x", offset: 0mm), quality: "normal")
+}

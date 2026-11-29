@@ -517,6 +517,320 @@ fn pipe_tapered(
     crate::stdlib::resolve_field_solid(ctx, nodes[0], quality, explicit)
 }
 
+fn field_arg(args: &[EvalArg], pos: usize, name: &str, who: &str) -> Result<NodeId, String> {
+    match arg(args, pos, name) {
+        Some(Value::Field(id)) => Ok(*id),
+        Some(_) => Err(format!("E4010: `{name}` in `{who}` expects a `Field`")),
+        None => Err(format!("E5313: missing `{name}` in `{who}`")),
+    }
+}
+
+fn path_polyline(
+    ctx: &mut EvalContext<'_>,
+    v: &Value,
+    who: &str,
+) -> Result<(Vec<Pt>, bool), String> {
+    let id = read_path(v, who)?;
+    match &ctx.arena.get(id).op {
+        forma_ir::IrOp::Path { closed, points, .. } => Ok((points.clone(), *closed)),
+        _ => Err(format!("E4010: `{who}` expects a `Path2` or `Path3`")),
+    }
+}
+
+fn dist3(a: Pt, b: Pt) -> f64 {
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+}
+
+fn dedupe_points(raw: &[Pt]) -> Vec<Pt> {
+    let mut out: Vec<Pt> = Vec::with_capacity(raw.len());
+    for p in raw {
+        if out.last().is_none_or(|q| dist3(*q, *p) > 1e-9) {
+            out.push(*p);
+        }
+    }
+    out
+}
+
+fn cumulative(pts: &[Pt]) -> Vec<f64> {
+    let mut cum = vec![0.0f64; pts.len()];
+    for i in 1..pts.len() {
+        cum[i] = cum[i - 1] + dist3(pts[i - 1], pts[i]);
+    }
+    cum
+}
+
+/// Punto e tangente unitaria alla lunghezza d'arco `s`.
+fn sample_polyline(pts: &[Pt], cum: &[f64], s: f64) -> (Pt, Pt) {
+    let n = pts.len();
+    let mut j = 0;
+    while j + 2 < n && cum[j + 1] < s {
+        j += 1;
+    }
+    let (a, b) = (pts[j], pts[j + 1]);
+    let seg = cum[j + 1] - cum[j];
+    let u = if seg > 0.0 {
+        ((s - cum[j]) / seg).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let p: Pt = std::array::from_fn(|c| a[c] + (b[c] - a[c]) * u);
+    let t: Pt = if seg > 0.0 {
+        std::array::from_fn(|c| (b[c] - a[c]) / seg)
+    } else {
+        [0.0, 0.0, 1.0]
+    };
+    (p, t)
+}
+
+/// Orienta +z lungo `dir` (se dato) e porta l'origine in `at`.
+fn place_field(
+    ctx: &mut EvalContext<'_>,
+    node: NodeId,
+    dir: Option<Pt>,
+    at: Pt,
+) -> Result<NodeId, String> {
+    let mut n = node;
+    if let Some(d) = dir {
+        let hxy = (d[0] * d[0] + d[1] * d[1]).sqrt();
+        let theta = libm::atan2(hxy, d[2]);
+        let phi = libm::atan2(d[1], d[0]);
+        if theta != 0.0 || phi != 0.0 {
+            n = ctx
+                .arena
+                .field_rotate(n, [0.0, theta, phi])
+                .map_err(|e| format!("E5332: {e}"))?;
+        }
+    }
+    ctx.arena
+        .field_translate(n, at)
+        .map_err(|e| format!("E5332: {e}"))
+}
+
+/// Unione liscia ad albero bilanciato (profondita' logaritmica).
+fn union_balanced(
+    ctx: &mut EvalContext<'_>,
+    mut nodes: Vec<NodeId>,
+    k: f64,
+) -> Result<NodeId, String> {
+    if !(k.is_finite() && k > 0.0) {
+        return Err("E5310: `k` must be > 0".into());
+    }
+    while nodes.len() > 1 {
+        let mut next: Vec<NodeId> = Vec::with_capacity(nodes.len().div_ceil(2));
+        for ch in nodes.chunks(2) {
+            if ch.len() == 2 {
+                next.push(
+                    ctx.arena
+                        .field_smooth_union(ch[0], ch[1], k)
+                        .map_err(|e| format!("E5332: {e}"))?,
+                );
+            } else {
+                next.push(ch[0]);
+            }
+        }
+        nodes = next;
+    }
+    Ok(nodes[0])
+}
+
+fn splitmix64(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+fn unit_f64(state: &mut u64) -> f64 {
+    (splitmix64(state) >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// `field_tube(path, radii:)` o `field_tube(path, r:, r_end:)`: catena di coni arrotondati.
+pub(crate) fn eval_field_tube(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `field_tube`")?;
+    let (raw, closed) = path_polyline(ctx, pv, "field_tube")?;
+    if closed {
+        return Err("E5310: `field_tube` needs an open path".into());
+    }
+    let mut idx: Vec<usize> = Vec::with_capacity(raw.len());
+    let mut pts: Vec<Pt> = Vec::with_capacity(raw.len());
+    for (i, p) in raw.iter().enumerate() {
+        if pts.last().is_none_or(|q| dist3(*q, *p) > 1e-9) {
+            idx.push(i);
+            pts.push(*p);
+        }
+    }
+    if pts.len() < 2 {
+        return Err("E5310: `field_tube` needs at least 2 distinct points".into());
+    }
+    if pts.len() > 4096 {
+        return Err("E5310: `field_tube` supports at most 4096 points".into());
+    }
+    let rad: Vec<f64> = if let Some(rv) = arg(args, usize::MAX, "radii") {
+        if arg(args, usize::MAX, "r").is_some() || arg(args, usize::MAX, "r_end").is_some() {
+            return Err("E5313: use either `radii` or `r`/`r_end`, not both".into());
+        }
+        let vals: Vec<f64> = match rv {
+            Value::List(items) => {
+                let mut v = Vec::with_capacity(items.len());
+                for it in items {
+                    v.push(
+                        it.as_f64()
+                            .ok_or("E4010: `radii` expects a list of lengths")?,
+                    );
+                }
+                v
+            }
+            other => {
+                if let Some(v) = other.as_vec3() {
+                    v.to_vec()
+                } else if let Some(v) = other.as_vec2() {
+                    v.to_vec()
+                } else {
+                    return Err("E4010: `radii` expects a list of lengths".into());
+                }
+            }
+        };
+        if vals.len() != raw.len() {
+            return Err(format!(
+                "E5310: `radii` has {} values but the path has {} points: give one radius per point",
+                vals.len(),
+                raw.len()
+            ));
+        }
+        let mut all: Vec<f64> = Vec::with_capacity(vals.len());
+        for v in vals {
+            if !(v.is_finite() && v > 0.0) {
+                return Err("E5310: every radius must be > 0".into());
+            }
+            all.push(v);
+        }
+        idx.iter().map(|&i| all[i]).collect()
+    } else {
+        let r0 = arg(args, usize::MAX, "r")
+            .and_then(Value::as_f64)
+            .ok_or("E5313: `field_tube` needs `radii` or `r`")?;
+        let r1 = arg(args, usize::MAX, "r_end")
+            .and_then(Value::as_f64)
+            .unwrap_or(r0);
+        if !(r0.is_finite() && r0 > 0.0 && r1.is_finite() && r1 > 0.0) {
+            return Err("E5310: `r` and `r_end` must be > 0".into());
+        }
+        let cum = cumulative(&pts);
+        let total = cum[pts.len() - 1];
+        (0..pts.len())
+            .map(|i| r0 + (r1 - r0) * cum[i] / total)
+            .collect()
+    };
+    let rmin = rad.iter().copied().fold(f64::INFINITY, f64::min);
+    let k = arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.05 * rmin);
+    let mut nodes: Vec<NodeId> = Vec::with_capacity(pts.len() - 1);
+    for i in 1..pts.len() {
+        nodes.push(tube_cone(ctx, pts[i - 1], pts[i], rad[i - 1], rad[i])?);
+    }
+    Ok(Value::Field(union_balanced(ctx, nodes, k)?))
+}
+
+/// `path_pattern(f, path, count, align:, k:)`: copie equidistanti lungo un percorso.
+pub(crate) fn eval_path_pattern(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let f = field_arg(args, 0, "f", "path_pattern")?;
+    let pv = arg(args, 1, "path").ok_or("E5313: missing `path` in `path_pattern`")?;
+    let (raw, closed) = path_polyline(ctx, pv, "path_pattern")?;
+    let count = arg(args, 2, "count")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: missing `count` in `path_pattern`")?;
+    if !(1..=2000).contains(&count) {
+        return Err("E5310: `path_pattern` count must be in 1..=2000".into());
+    }
+    let count = count as usize;
+    let align = arg(args, usize::MAX, "align")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let k = arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.01);
+    let mut pts = dedupe_points(&raw);
+    if closed && pts.len() >= 2 {
+        let first = pts[0];
+        pts.push(first);
+    }
+    if pts.len() < 2 {
+        return Err("E5310: `path_pattern` needs at least 2 distinct points".into());
+    }
+    let cum = cumulative(&pts);
+    let total = cum[pts.len() - 1];
+    let mut nodes: Vec<NodeId> = Vec::with_capacity(count);
+    for i in 0..count {
+        let s = if count == 1 {
+            0.0
+        } else if closed {
+            total * (i as f64) / (count as f64)
+        } else {
+            total * (i as f64) / ((count - 1) as f64)
+        };
+        let (p, t) = sample_polyline(&pts, &cum, s);
+        nodes.push(place_field(ctx, f, if align { Some(t) } else { None }, p)?);
+    }
+    Ok(Value::Field(union_balanced(ctx, nodes, k)?))
+}
+
+/// `scatter(f, count, min:, max:, seed:, yaw:, k:)`: copie sparse in un box, deterministiche.
+pub(crate) fn eval_scatter(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let f = field_arg(args, 0, "f", "scatter")?;
+    let count = arg(args, 1, "count")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: missing `count` in `scatter`")?;
+    if !(1..=2000).contains(&count) {
+        return Err("E5310: `scatter` count must be in 1..=2000".into());
+    }
+    let lo = arg(args, 2, "min")
+        .and_then(Value::as_vec3)
+        .ok_or("E4010: `min` expects `Vec3<Length>`")?;
+    let hi = arg(args, 3, "max")
+        .and_then(Value::as_vec3)
+        .ok_or("E4010: `max` expects `Vec3<Length>`")?;
+    if (0..3).any(|c| !(lo[c] <= hi[c])) {
+        return Err("E5332: `scatter` needs min <= max on every axis".into());
+    }
+    let seed = arg(args, 4, "seed")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: `scatter` needs an explicit `seed`")?;
+    let yaw = arg(args, usize::MAX, "yaw")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let k = arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.01);
+    let mut st = seed as u64;
+    let mut nodes: Vec<NodeId> = Vec::with_capacity(count as usize);
+    for _ in 0..count {
+        let p: Pt = std::array::from_fn(|c| lo[c] + (hi[c] - lo[c]) * unit_f64(&mut st));
+        let mut n = f;
+        if yaw {
+            let a = TAU * unit_f64(&mut st);
+            n = ctx
+                .arena
+                .field_rotate(n, [0.0, 0.0, a])
+                .map_err(|e| format!("E5332: {e}"))?;
+        }
+        nodes.push(
+            ctx.arena
+                .field_translate(n, p)
+                .map_err(|e| format!("E5332: {e}"))?,
+        );
+    }
+    Ok(Value::Field(union_balanced(ctx, nodes, k)?))
+}
+
 pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let sv = arg(args, 0, "sections").ok_or("E5313: missing `sections` in `loft`")?;
     let Value::List(items) = sv else {

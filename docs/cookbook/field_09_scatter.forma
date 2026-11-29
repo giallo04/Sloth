@@ -1,0 +1,19 @@
+forma 1.2;
+// Spine sparse con seed: coni a caso sulla calotta di una sfera.
+part Urchin() {
+    field_to_solid(
+        smooth_union(
+            field_sphere(r: 8mm),
+            scatter(
+                field_cone(a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 5mm], r1: 2mm, r2: 0.6mm),
+                8,
+                min: [-4mm, -4mm, 6mm],
+                max: [4mm, 4mm, 6mm],
+                seed: 3,
+                yaw: true
+            ),
+            k: 1mm
+        ),
+        cell: 0.5mm
+    )
+}

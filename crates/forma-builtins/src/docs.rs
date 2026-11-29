@@ -419,6 +419,21 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_cone(a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 10mm], r1: 4mm, r2: 2mm), cell: 0.5mm)"#,
     ),
     (
+        "field_tube",
+        "Tube of rounded cones along an open path, one radius per path point (radii) or linear from r to r_end. Returns a Field, so it composes with smooth_union and paint. Each radius step must be smaller than the segment length, otherwise E5332.",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [6mm, 0mm, 10mm], [6mm, 6mm, 20mm]]), radii: [3mm, 2mm, 0.8mm]), cell: 0.5mm)"#,
+    ),
+    (
+        "path_pattern",
+        "Copies of a Field at equal arc-length steps along a path (open or closed). With align: true the +z axis of the field follows the path tangent.",
+        r#"field_to_solid(path_pattern(field_sphere(r: 3mm), path([[0mm, 0mm, 0mm], [20mm, 0mm, 0mm]]), count: 5), cell: 0.5mm)"#,
+    ),
+    (
+        "scatter",
+        "Copies of a Field at pseudo-random positions inside the box min..max. seed is required (deterministic: same seed, same result); yaw: true rotates each copy randomly around z.",
+        r#"field_to_solid(scatter(field_sphere(r: 3mm), 4, min: [0mm, 0mm, 0mm], max: [4mm, 4mm, 0mm], seed: 7), cell: 0.5mm)"#,
+    ),
+    (
         "field_ellipsoid",
         "Ellipsoid field centered at the origin; `radii` is a Vec3 of semi-axes (> 0). A unit sphere scaled non-uniformly: exact for sign and meshing, not an exact distance.",
         r#"field_to_solid(field_ellipsoid(radii: [6mm, 4mm, 3mm]), cell: 0.5mm)"#,

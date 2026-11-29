@@ -1987,6 +1987,9 @@ fn call_builtin_inner(
                 print: s.print.clone(),
             }))
         }
+        "field_tube" => crate::path_fns::eval_field_tube(args, ctx),
+        "path_pattern" => crate::path_fns::eval_path_pattern(args, ctx),
+        "scatter" => crate::path_fns::eval_scatter(args, ctx),
         "field_cone" => {
             let a = get_arg(args, 0, "a")
                 .and_then(Value::as_vec3)

@@ -6,6 +6,46 @@ use forma_core::{BuildOptions, build_source};
 
 const CASES: &[(&str, &str, &str)] = &[
     (
+        "field_tube.radii",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [8mm, 0mm, 6mm], [8mm, 8mm, 12mm]]), r: 3mm), cell: 0.5mm)"#,
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [8mm, 0mm, 6mm], [8mm, 8mm, 12mm]]), radii: [3mm, 2mm, 1mm]), cell: 0.5mm)"#,
+    ),
+    (
+        "field_tube.r",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [8mm, 0mm, 6mm], [8mm, 8mm, 12mm]]), radii: [3mm, 3mm, 3mm]), cell: 0.5mm)"#,
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [8mm, 0mm, 6mm], [8mm, 8mm, 12mm]]), r: 2mm), cell: 0.5mm)"#,
+    ),
+    (
+        "field_tube.r_end",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [8mm, 0mm, 6mm], [8mm, 8mm, 12mm]]), r: 3mm), cell: 0.5mm)"#,
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [8mm, 0mm, 6mm], [8mm, 8mm, 12mm]]), r: 3mm, r_end: 1.5mm), cell: 0.5mm)"#,
+    ),
+    (
+        "field_tube.k",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [8mm, 0mm, 6mm], [8mm, 8mm, 12mm]]), r: 3mm), cell: 0.5mm)"#,
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [8mm, 0mm, 6mm], [8mm, 8mm, 12mm]]), r: 3mm, k: 3mm), cell: 0.5mm)"#,
+    ),
+    (
+        "path_pattern.align",
+        r#"field_to_solid(path_pattern(field_cone(a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 6mm], r1: 3mm, r2: 1mm), path([[0mm, 0mm, 0mm], [20mm, 0mm, 0mm]]), count: 6), cell: 0.5mm)"#,
+        r#"field_to_solid(path_pattern(field_cone(a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 6mm], r1: 3mm, r2: 1mm), path([[0mm, 0mm, 0mm], [20mm, 0mm, 0mm]]), count: 6, align: true), cell: 0.5mm)"#,
+    ),
+    (
+        "path_pattern.k",
+        r#"field_to_solid(path_pattern(field_cone(a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 6mm], r1: 3mm, r2: 1mm), path([[0mm, 0mm, 0mm], [20mm, 0mm, 0mm]]), count: 6), cell: 0.5mm)"#,
+        r#"field_to_solid(path_pattern(field_cone(a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 6mm], r1: 3mm, r2: 1mm), path([[0mm, 0mm, 0mm], [20mm, 0mm, 0mm]]), count: 6, k: 2mm), cell: 0.5mm)"#,
+    ),
+    (
+        "scatter.yaw",
+        r#"field_to_solid(scatter(field_ellipsoid(radii: [4mm, 2mm, 2mm]), 4, min: [0mm, 0mm, 0mm], max: [4mm, 4mm, 0mm], seed: 5), cell: 0.5mm)"#,
+        r#"field_to_solid(scatter(field_ellipsoid(radii: [4mm, 2mm, 2mm]), 4, min: [0mm, 0mm, 0mm], max: [4mm, 4mm, 0mm], seed: 5, yaw: true), cell: 0.5mm)"#,
+    ),
+    (
+        "scatter.k",
+        r#"field_to_solid(scatter(field_ellipsoid(radii: [4mm, 2mm, 2mm]), 4, min: [0mm, 0mm, 0mm], max: [4mm, 4mm, 0mm], seed: 5), cell: 0.5mm)"#,
+        r#"field_to_solid(scatter(field_ellipsoid(radii: [4mm, 2mm, 2mm]), 4, min: [0mm, 0mm, 0mm], max: [4mm, 4mm, 0mm], seed: 5, k: 2mm), cell: 0.5mm)"#,
+    ),
+    (
         "pipe.r_end",
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm)"#,
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 0.5mm)"#,

@@ -1,0 +1,11 @@
+forma 1.2;
+// Tubo con un raggio per punto: ciocca che si gonfia e poi si assottiglia.
+part Lock() {
+    field_to_solid(
+        field_tube(
+            path([[0mm, 0mm, 0mm], [4mm, 0mm, 8mm], [8mm, 0mm, 16mm], [8mm, 5mm, 24mm]]),
+            radii: [2mm, 3mm, 2mm, 0.8mm]
+        ),
+        cell: 0.5mm
+    )
+}

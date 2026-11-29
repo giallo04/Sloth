@@ -435,8 +435,13 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "edges",
-        "Selects the sharp edges of a solid (angle between face normals at least `angle`) as a Field of capsules of radius r. Pass it to fillet or chamfer with `edges:`. dir: any, x, y or z keeps edges parallel to an axis; kind: any, convex or concave.",
+        "Selects the sharp edges of a solid (angle between face normals at least `angle`) as a Field of capsules of radius r. Pass it to fillet or chamfer with `edges:`. dir: any, x, y or z keeps edges parallel to an axis; kind: any, convex or concave; within_min/within_max (Vec3, each optional) keep only edges entirely inside that box.",
         r#"field_to_solid(edges(box([10mm, 10mm, 10mm]), dir: "z", r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "faces",
+        "Selects the faces of a solid whose normal is within `angle` of `dir` (x, y, z, -x, -y or -z) as a Field, thickened by r. Combine with field_intersect or field_subtract.",
+        r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), dir: "z", r: 1mm), quality: "draft")"#,
     ),
     (
         "chamfer",

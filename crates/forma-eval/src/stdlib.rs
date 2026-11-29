@@ -809,6 +809,82 @@ fn edge_pos_args(args: &[EvalArg]) -> Result<Option<(u8, f64, f64)>, String> {
     Ok(Some((axis, lo, hi)))
 }
 
+/// Box di selezione di `edges` (M-44c): `within_min`/`within_max` (`Vec3`); un lato mancante
+/// resta aperto. Uno spigolo e' scelto se i suoi estremi stanno nel box.
+fn edge_within_args(args: &[EvalArg]) -> Result<Option<[f64; 6]>, String> {
+    let mn = get_arg(args, usize::MAX, "within_min");
+    let mx = get_arg(args, usize::MAX, "within_max");
+    if mn.is_none() && mx.is_none() {
+        return Ok(None);
+    }
+    let rd = |v: Option<&Value>, name: &str, open: f64| -> Result<[f64; 3], String> {
+        match v {
+            None => Ok([open; 3]),
+            Some(v) => v
+                .as_vec3()
+                .filter(|a| a.iter().all(|x| x.is_finite()))
+                .ok_or_else(|| format!("E4010: `{name}` expects a `Vec3` of lengths")),
+        }
+    };
+    let lo = rd(mn, "within_min", -1.0e30)?;
+    let hi = rd(mx, "within_max", 1.0e30)?;
+    if (0..3).any(|i| lo[i] > hi[i]) {
+        return Err("E5332: `within_min` must not exceed `within_max`".into());
+    }
+    Ok(Some([lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]]))
+}
+
+/// Box di selezione memorizzato in un nodo `FEdges`.
+fn edge_within_of(ctx: &EvalContext<'_>, id: forma_ir::NodeId) -> Option<[f64; 6]> {
+    match &ctx.arena.get(id).op {
+        forma_ir::IrOp::FEdges { within, .. } => *within,
+        _ => None,
+    }
+}
+
+/// `faces(s, dir:, angle:, r:)`: regione dei triangoli con normale entro `angle` da `dir`.
+fn faces_field(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let node = match get_arg(args, 0, "s") {
+        Some(v) => solid_node(v)?,
+        None => return Err("E5313: missing `s`".into()),
+    };
+    let angle = match get_arg(args, usize::MAX, "angle") {
+        Some(v) => v.as_f64().ok_or("E4010: `angle` expects an angle")?,
+        None => 30.0_f64 * std::f64::consts::PI / 180.0,
+    };
+    if !(angle.is_finite() && angle > 0.0 && angle < std::f64::consts::PI) {
+        return Err("E5332: `angle` must be between 0 and 180deg".into());
+    }
+    let dir: u8 = match get_arg(args, usize::MAX, "dir")
+        .and_then(Value::as_str)
+        .unwrap_or("z")
+    {
+        "x" => 0,
+        "y" => 1,
+        "z" => 2,
+        "-x" => 3,
+        "-y" => 4,
+        "-z" => 5,
+        other => {
+            return Err(format!(
+                "E4013: unknown `dir` `{other}` (expected x, y, z, -x, -y or -z)"
+            ));
+        }
+    };
+    let r = match get_arg(args, usize::MAX, "r") {
+        Some(v) => v.as_f64().ok_or("E4010: `r` expects a length")?,
+        None => 1.0,
+    };
+    if !(r.is_finite() && r > 0.0) {
+        return Err("E5332: `r` must be finite and > 0".into());
+    }
+    let id = ctx
+        .arena
+        .field_faces(node, libm::cos(angle), dir, r)
+        .map_err(|e| format!("E5332: {e}"))?;
+    Ok(Value::Field(id))
+}
+
 /// Filtro di posizione memorizzato in un nodo `FEdges`.
 fn edge_pos_of(ctx: &EvalContext<'_>, id: forma_ir::NodeId) -> Option<(u8, f64, f64)> {
     match &ctx.arena.get(id).op {
@@ -840,6 +916,7 @@ fn edges_field(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
     };
     let (cos, dir, kind) = edge_select_args(args)?;
     let pos = edge_pos_args(args)?;
+    let within = edge_within_args(args)?;
     let r = match get_arg(args, usize::MAX, "r") {
         Some(v) => v.as_f64().ok_or("E4010: `r` expects a length")?,
         None => 1.0,
@@ -849,7 +926,7 @@ fn edges_field(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
     }
     let id = ctx
         .arena
-        .field_edges_pos(node, cos, dir, kind, r, pos)
+        .field_edges_within(node, cos, dir, kind, r, pos, within)
         .map_err(|e| format!("E5332: {e}"))?;
     Ok(Value::Field(id))
 }
@@ -876,9 +953,10 @@ fn fillet_selective(
     };
     let (esolid, cos, dir, ekind) = edge_params(ctx, eid)?;
     let pos = edge_pos_of(ctx, eid);
+    let within = edge_within_of(ctx, eid);
     let region = ctx
         .arena
-        .field_edges_pos(esolid, cos, dir, ekind, 2.0 * r, pos)
+        .field_edges_within(esolid, cos, dir, ekind, 2.0 * r, pos, within)
         .map_err(|e| format!("E5332: {e}"))?;
     let mut cur = match get_arg(args, 0, "s") {
         Some(v @ Value::Solid(_)) => v.clone(),
@@ -925,16 +1003,17 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
         Some(v) => solid_node(v)?,
         None => return Err("E5313: missing `s`".into()),
     };
-    let (esolid, cos, dir, pos) = match get_arg(args, usize::MAX, "edges") {
+    let (esolid, cos, dir, pos, within) = match get_arg(args, usize::MAX, "edges") {
         Some(Value::Field(eid)) => {
             let (s, cs, d, _) = edge_params(ctx, *eid)?;
-            (s, cs, d, edge_pos_of(ctx, *eid))
+            (s, cs, d, edge_pos_of(ctx, *eid), edge_within_of(ctx, *eid))
         }
         Some(_) => return Err("E4010: `edges` expects the result of `edges(...)`".into()),
         None => (
             src,
             libm::cos(30.0_f64 * std::f64::consts::PI / 180.0),
             0u8,
+            None,
             None,
         ),
     };
@@ -944,7 +1023,7 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
         .map_err(|e| format!("E5332: {e}"))?;
     let cut = ctx
         .arena
-        .field_chamfer_pos(esolid, cos, dir, c, pos)
+        .field_chamfer_within(esolid, cos, dir, c, pos, within)
         .map_err(|e| format!("E5332: {e}"))?;
     let f = fbool(ctx, fs, cut, 1)?;
     let (quality, explicit) = grid_args(args);
@@ -1826,6 +1905,7 @@ fn call_builtin_inner(
         "thicken" => thicken_solid(args, ctx),
         "fillet" => fillet_solid(args, ctx),
         "edges" => edges_field(args, ctx),
+        "faces" => faces_field(args, ctx),
         "chamfer" => chamfer_solid(args, ctx),
         "lattice" => lattice_solid(args, ctx),
         "displace" => displace_solid(args, ctx),

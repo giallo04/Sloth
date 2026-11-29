@@ -88,6 +88,7 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         | IrOp::FDisplace { .. }
         | IrOp::FEdges { .. }
         | IrOp::FChamfer { .. }
+        | IrOp::FFaces { .. }
         | IrOp::FBool { .. }
         | IrOp::FSmoothBool { .. } => Some("field"),
         _ => None,

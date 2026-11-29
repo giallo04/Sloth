@@ -72,6 +72,11 @@ pub enum Sdf {
         segs: Arc<Vec<EdgeSeg>>,
         radius: f64,
     },
+    /// Triangoli selezionati di un solido, dilatati di `radius` (M-44c).
+    Faces {
+        tris: Arc<Vec<[[f64; 3]; 3]>>,
+        radius: f64,
+    },
     /// Cuneo di smusso di lato `c` sugli spigoli convessi (M-44).
     Chamfer {
         segs: Arc<Vec<EdgeSeg>>,
@@ -166,6 +171,20 @@ impl Sdf {
                 let mut best = f64::MAX;
                 for s in segs.iter() {
                     let d = seg_dist(p, s.a, s.b);
+                    if d < best {
+                        best = d;
+                    }
+                }
+                if best == f64::MAX {
+                    1.0e30
+                } else {
+                    best - radius
+                }
+            }
+            Sdf::Faces { tris, radius } => {
+                let mut best = f64::MAX;
+                for t in tris.iter() {
+                    let d = tri_dist(p, t[0], t[1], t[2]);
                     if d < best {
                         best = d;
                     }
@@ -326,6 +345,109 @@ pub struct EdgeSeg {
 
 /// Massimo di segmenti selezionabili (la valutazione e' lineare nei segmenti).
 const MAX_EDGE_SEGS: usize = 20_000;
+
+/// Massimo di triangoli selezionabili da `faces` (valutazione lineare nei triangoli).
+const MAX_FACE_TRIS: usize = 20_000;
+
+/// Come `collect_edges_pos`, tenendo solo gli spigoli con entrambi gli estremi dentro il box
+/// `[xmin, ymin, zmin, xmax, ymax, zmax]` (tolleranza 1e-6 mm). M-44c.
+pub fn collect_edges_within(
+    mesh: &Mesh,
+    cos_angle: f64,
+    dir: u8,
+    kind: u8,
+    pos: Option<(u8, f64, f64)>,
+    within: Option<[f64; 6]>,
+) -> Vec<EdgeSeg> {
+    let segs = collect_edges_pos(mesh, cos_angle, dir, kind, pos);
+    match within {
+        None => segs,
+        Some(w) => {
+            let t = 1.0e-6;
+            let inside = |p: [f64; 3]| (0..3).all(|i| p[i] >= w[i] - t && p[i] <= w[3 + i] + t);
+            segs.into_iter()
+                .filter(|s| inside(s.a) && inside(s.b))
+                .collect()
+        }
+    }
+}
+
+/// Triangoli con normale entro l'angolo (coseno `cos_angle`) da `dir` (0..2 = +x,+y,+z,
+/// 3..5 = -x,-y,-z). M-44c.
+pub fn collect_face_tris(mesh: &Mesh, cos_angle: f64, dir: u8) -> Vec<[[f64; 3]; 3]> {
+    let mut d = [0.0_f64; 3];
+    d[(dir % 3) as usize] = if dir < 3 { 1.0 } else { -1.0 };
+    let mut out = Vec::new();
+    for t in &mesh.triangles {
+        let a = mesh.vertices[t[0] as usize];
+        let b = mesh.vertices[t[1] as usize];
+        let c = mesh.vertices[t[2] as usize];
+        let n = b.sub(a).cross(c.sub(a));
+        let len = n.length();
+        if len < 1.0e-12 {
+            continue;
+        }
+        let nn = [n.x / len, n.y / len, n.z / len];
+        if dot3(nn, d) >= cos_angle {
+            out.push([[a.x, a.y, a.z], [b.x, b.y, b.z], [c.x, c.y, c.z]]);
+        }
+    }
+    out
+}
+
+/// Distanza fra un punto e un triangolo (punto piu' vicino, Ericson). Solo operazioni IEEE.
+fn tri_dist(p: [f64; 3], a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 {
+    let sub = |u: [f64; 3], v: [f64; 3]| [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
+    let lin = |o: [f64; 3], u: [f64; 3], s: f64, v: [f64; 3], t: f64| {
+        [
+            o[0] + u[0] * s + v[0] * t,
+            o[1] + u[1] * s + v[1] * t,
+            o[2] + u[2] * s + v[2] * t,
+        ]
+    };
+    let cp = |q: [f64; 3]| {
+        let e = sub(p, q);
+        dot3(e, e).sqrt()
+    };
+    let ab = sub(b, a);
+    let ac = sub(c, a);
+    let ap = sub(p, a);
+    let d1 = dot3(ab, ap);
+    let d2 = dot3(ac, ap);
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return cp(a);
+    }
+    let bp = sub(p, b);
+    let d3 = dot3(ab, bp);
+    let d4 = dot3(ac, bp);
+    if d3 >= 0.0 && d4 <= d3 {
+        return cp(b);
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        let v = d1 / (d1 - d3);
+        return cp(lin(a, ab, v, ab, 0.0));
+    }
+    let cv = sub(p, c);
+    let d5 = dot3(ab, cv);
+    let d6 = dot3(ac, cv);
+    if d6 >= 0.0 && d5 <= d6 {
+        return cp(c);
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        let w = d2 / (d2 - d6);
+        return cp(lin(a, ac, w, ac, 0.0));
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
+        let w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        let bc = sub(c, b);
+        return cp(lin(b, bc, w, bc, 0.0));
+    }
+    let denom = 1.0 / (va + vb + vc);
+    cp(lin(a, ab, vb * denom, ac, vc * denom))
+}
 
 fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -827,6 +949,7 @@ impl Sdf {
                 kind,
                 radius,
                 pos,
+                within,
             } => {
                 if !(radius.is_finite() && *radius > 0.0) {
                     return Err(KernelError::InvalidDimensions(
@@ -834,7 +957,7 @@ impl Sdf {
                     ));
                 }
                 let mesh = solids(*solid)?;
-                let segs = collect_edges_pos(&mesh, *cos_angle, *dir, *kind, *pos);
+                let segs = collect_edges_within(&mesh, *cos_angle, *dir, *kind, *pos, *within);
                 if segs.len() > MAX_EDGE_SEGS {
                     return Err(KernelError::InvalidDimensions(
                         "too many selected edges: raise `angle` or filter with `dir`/`kind`",
@@ -851,6 +974,7 @@ impl Sdf {
                 dir,
                 c,
                 pos,
+                within,
             } => {
                 if !(c.is_finite() && *c > 0.0) {
                     return Err(KernelError::InvalidDimensions(
@@ -858,7 +982,7 @@ impl Sdf {
                     ));
                 }
                 let mesh = solids(*solid)?;
-                let segs = collect_edges_pos(&mesh, *cos_angle, *dir, 1, *pos);
+                let segs = collect_edges_within(&mesh, *cos_angle, *dir, 1, *pos, *within);
                 if segs.len() > MAX_EDGE_SEGS {
                     return Err(KernelError::InvalidDimensions(
                         "too many selected edges: raise `angle` or filter with `dir`/`kind`",
@@ -867,6 +991,29 @@ impl Sdf {
                 Ok(Sdf::Chamfer {
                     segs: Arc::new(segs),
                     c: *c,
+                })
+            }
+            IrOp::FFaces {
+                solid,
+                cos_angle,
+                dir,
+                radius,
+            } => {
+                if !(radius.is_finite() && *radius > 0.0) {
+                    return Err(KernelError::InvalidDimensions(
+                        "face region radius must be finite and > 0",
+                    ));
+                }
+                let mesh = solids(*solid)?;
+                let tris = collect_face_tris(&mesh, *cos_angle, *dir);
+                if tris.len() > MAX_FACE_TRIS {
+                    return Err(KernelError::InvalidDimensions(
+                        "too many selected faces: tighten `angle` or `dir`",
+                    ));
+                }
+                Ok(Sdf::Faces {
+                    tris: Arc::new(tris),
+                    radius: *radius,
                 })
             }
             IrOp::FSmoothBool { a, b, k, op } => {
@@ -1108,6 +1255,7 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
         }
         IrOp::FEdges { solid, radius, .. } => solid_box_grown(arena, *solid, *radius),
         IrOp::FChamfer { solid, c, .. } => solid_box_grown(arena, *solid, 2.0 * *c),
+        IrOp::FFaces { solid, radius, .. } => solid_box_grown(arena, *solid, *radius),
         IrOp::FBool { a, b, op } => {
             if *op == 0 {
                 match (is_unbounded(arena, *a), is_unbounded(arena, *b)) {

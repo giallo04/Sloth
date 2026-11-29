@@ -115,6 +115,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "frame",
     "shift",
     "attach",
+    "faces",
     "offset",
     "round2",
     "extrude",

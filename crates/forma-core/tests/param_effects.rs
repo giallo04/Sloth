@@ -116,6 +116,16 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), above: 4mm, pos_axis: "x", r: 1mm), quality: "draft")"#,
     ),
     (
+        "edges.within_min",
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), within_min: [-6mm, -6mm, 4mm], r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "edges.within_max",
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(edges(box([10mm, 10mm, 10mm], align: "center"), within_max: [6mm, 6mm, -4mm], r: 1mm), quality: "draft")"#,
+    ),
+    (
         "mirror.offset",
         r#"mirror(move(box(5mm, align: "center"), by: [10mm, 0mm, 0mm]), [1, 0, 0])"#,
         r#"mirror(move(box(5mm, align: "center"), by: [10mm, 0mm, 0mm]), [1, 0, 0], offset: 5mm)"#,
@@ -609,6 +619,21 @@ const CASES: &[(&str, &str, &str)] = &[
         "fillet.edges",
         r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, quality: "draft")"#,
         r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, edges: edges(box([10mm, 10mm, 10mm]), dir: "z"), quality: "draft")"#,
+    ),
+    (
+        "faces.dir",
+        r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), dir: "x", r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "faces.angle",
+        r#"field_to_solid(faces(chamfer_box([10mm, 10mm, 10mm], c: 2mm), angle: 10deg, r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(faces(chamfer_box([10mm, 10mm, 10mm], c: 2mm), angle: 60deg, r: 1mm), quality: "draft")"#,
+    ),
+    (
+        "faces.r",
+        r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), r: 1mm), quality: "draft")"#,
+        r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), r: 2mm), quality: "draft")"#,
     ),
 ];
 

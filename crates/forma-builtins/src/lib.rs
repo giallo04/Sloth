@@ -307,6 +307,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("edges", "dir", &["any", "x", "y", "z"]),
     ("edges", "pos_axis", &["x", "y", "z"]),
     ("edges", "kind", &["any", "convex", "concave"]),
+    ("faces", "dir", &["x", "y", "z", "-x", "-y", "-z"]),
     (
         "screw_hole",
         "head",
@@ -1314,6 +1315,19 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("above", Length, "(none)"),
             Param::named("below", Length, "(none)"),
             Param::named("pos_axis", Str, "\"z\""),
+            Param::named("within_min", Vec3, "(none)"),
+            Param::named("within_max", Vec3, "(none)"),
+        ],
+    ),
+    m(
+        "faces",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("s", Solid, 0),
+            Param::named("dir", Str, "\"z\""),
+            Param::named("angle", Angle, "30deg"),
+            Param::named("r", Length, "1mm"),
         ],
     ),
     m(

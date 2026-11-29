@@ -94,12 +94,10 @@ fn m45_hollow_offset_can_be_opened() {
     assert volume(top) < volume(closed), "the top cap is removed";
     assert volume(bottom) < volume(closed), "the bottom cap is removed";
     s"#);
-    let o = build(
-        r#"hollow(sphere(d: 10mm), 12mm, open: "top", method: "offset", quality: "draft")"#,
-    );
+    let o =
+        build(r#"hollow(sphere(d: 10mm), 12mm, open: "top", method: "offset", quality: "draft")"#);
     assert!(diags(&o).contains("E5314"), "{}", diags(&o));
-    let o = build(
-        r#"hollow(sphere(d: 10mm), 1mm, open: "left", method: "offset", quality: "draft")"#,
-    );
+    let o =
+        build(r#"hollow(sphere(d: 10mm), 1mm, open: "left", method: "offset", quality: "draft")"#);
     assert!(diags(&o).contains("E4013"), "{}", diags(&o));
 }

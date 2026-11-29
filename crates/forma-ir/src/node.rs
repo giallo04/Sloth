@@ -215,6 +215,9 @@ pub enum IrOp {
         /// Filtro di posizione (M-44b): `(asse, min, max)`; lo spigolo deve stare interamente
         /// nell'intervallo. Nell'hash solo se presente.
         pos: Option<(u8, f64, f64)>,
+        /// Box `[xmin, ymin, zmin, xmax, ymax, zmax]` (M-44c): lo spigolo deve starci
+        /// interamente. Nell'hash solo se presente.
+        within: Option<[f64; 6]>,
     },
     /// Cuneo di smusso di lato `c` mm sugli spigoli convessi vivi di `solid`. M-44.
     FChamfer {
@@ -224,6 +227,16 @@ pub enum IrOp {
         c: f64,
         /// Filtro di posizione (M-44b), come in `FEdges`.
         pos: Option<(u8, f64, f64)>,
+        /// Box di selezione (M-44c), come in `FEdges`.
+        within: Option<[f64; 6]>,
+    },
+    /// Regione dei triangoli di `solid` con normale entro l'angolo (coseno `cos_angle`) dalla
+    /// direzione `dir` (0..2 = +x,+y,+z; 3..5 = -x,-y,-z), dilatata di `radius` mm. M-44c.
+    FFaces {
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        radius: f64,
     },
     /// Booleana fra campi: `op` 0 intersezione, 1 sottrazione (a \ b), 2 unione. M-44.
     FBool {
@@ -354,7 +367,9 @@ impl IrOp {
             | IrOp::FMirror { child, .. }
             | IrOp::FLatticeGrad { child, .. } => f(*child),
             IrOp::FDisplace { child, .. } => f(*child),
-            IrOp::FEdges { solid, .. } | IrOp::FChamfer { solid, .. } => f(*solid),
+            IrOp::FEdges { solid, .. }
+            | IrOp::FChamfer { solid, .. }
+            | IrOp::FFaces { solid, .. } => f(*solid),
             IrOp::FSmoothBool { a, b, .. } => {
                 f(*a);
                 f(*b);
@@ -413,7 +428,9 @@ impl IrOp {
             | IrOp::FMirror { child, .. }
             | IrOp::FLatticeGrad { child, .. } => *child = f(*child),
             IrOp::FDisplace { child, .. } => *child = f(*child),
-            IrOp::FEdges { solid, .. } | IrOp::FChamfer { solid, .. } => *solid = f(*solid),
+            IrOp::FEdges { solid, .. }
+            | IrOp::FChamfer { solid, .. }
+            | IrOp::FFaces { solid, .. } => *solid = f(*solid),
             IrOp::FSmoothBool { a, b, .. } => {
                 *a = f(*a);
                 *b = f(*b);
@@ -633,6 +650,7 @@ impl IrOp {
                 kind,
                 radius,
                 pos,
+                within,
             } => {
                 let mut h = IrHasher::new("FEdges");
                 h.update_hash(&child_hash(*solid));
@@ -645,6 +663,12 @@ impl IrOp {
                     h.update_f64(*lo);
                     h.update_f64(*hi);
                 }
+                if let Some(w) = within {
+                    h.update_u32(0xF0_0D);
+                    for v in w {
+                        h.update_f64(*v);
+                    }
+                }
                 h.finalize()
             }
             IrOp::FChamfer {
@@ -653,6 +677,7 @@ impl IrOp {
                 dir,
                 c,
                 pos,
+                within,
             } => {
                 let mut h = IrHasher::new("FChamfer");
                 h.update_hash(&child_hash(*solid));
@@ -664,6 +689,25 @@ impl IrOp {
                     h.update_f64(*lo);
                     h.update_f64(*hi);
                 }
+                if let Some(w) = within {
+                    h.update_u32(0xF0_0D);
+                    for v in w {
+                        h.update_f64(*v);
+                    }
+                }
+                h.finalize()
+            }
+            IrOp::FFaces {
+                solid,
+                cos_angle,
+                dir,
+                radius,
+            } => {
+                let mut h = IrHasher::new("FFaces");
+                h.update_hash(&child_hash(*solid));
+                h.update_f64(*cos_angle);
+                h.update_u32(u32::from(*dir));
+                h.update_f64(*radius);
                 h.finalize()
             }
             IrOp::FBool { a, b, op } => {

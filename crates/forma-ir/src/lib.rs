@@ -433,6 +433,7 @@ impl IrArena {
                 | IrOp::FDisplace { .. }
                 | IrOp::FEdges { .. }
                 | IrOp::FChamfer { .. }
+                | IrOp::FFaces { .. }
                 | IrOp::FBool { .. }
                 | IrOp::FSmoothBool { .. }
                 | IrOp::FRepeat { .. }
@@ -577,6 +578,21 @@ impl IrArena {
         radius: f64,
         pos: Option<(u8, f64, f64)>,
     ) -> Result<NodeId, &'static str> {
+        self.field_edges_within(solid, cos_angle, dir, kind, radius, pos, None)
+    }
+
+    /// Come `field_edges_pos` con box di selezione `within` (M-44c).
+    #[allow(clippy::too_many_arguments)]
+    pub fn field_edges_within(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        kind: u8,
+        radius: f64,
+        pos: Option<(u8, f64, f64)>,
+        within: Option<[f64; 6]>,
+    ) -> Result<NodeId, &'static str> {
         if self.is_field_node(solid) {
             return Err("edges expects a solid");
         }
@@ -591,6 +607,7 @@ impl IrArena {
             return Err("edge region radius must be finite and > 0");
         }
         let cos_angle = cos_angle + 0.0;
+        let within = Self::norm_within(within)?;
         Ok(self.intern(IrOp::FEdges {
             solid,
             cos_angle,
@@ -598,6 +615,7 @@ impl IrArena {
             kind,
             radius,
             pos,
+            within,
         }))
     }
 
@@ -621,6 +639,19 @@ impl IrArena {
         c: f64,
         pos: Option<(u8, f64, f64)>,
     ) -> Result<NodeId, &'static str> {
+        self.field_chamfer_within(solid, cos_angle, dir, c, pos, None)
+    }
+
+    /// Come `field_chamfer_pos` con box di selezione `within` (M-44c).
+    pub fn field_chamfer_within(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        c: f64,
+        pos: Option<(u8, f64, f64)>,
+        within: Option<[f64; 6]>,
+    ) -> Result<NodeId, &'static str> {
         if self.is_field_node(solid) {
             return Err("chamfer expects a solid");
         }
@@ -635,12 +666,55 @@ impl IrArena {
             return Err("chamfer size must be finite and > 0");
         }
         let cos_angle = cos_angle + 0.0;
+        let within = Self::norm_within(within)?;
         Ok(self.intern(IrOp::FChamfer {
             solid,
             cos_angle,
             dir,
             c,
             pos,
+            within,
+        }))
+    }
+
+    fn norm_within(w: Option<[f64; 6]>) -> Result<Option<[f64; 6]>, &'static str> {
+        match w {
+            None => Ok(None),
+            Some(w) => {
+                if w.iter().any(|v| !v.is_finite()) || (0..3).any(|i| w[i] > w[3 + i]) {
+                    return Err("edge within box must be finite with min <= max");
+                }
+                Ok(Some(w.map(|v| v + 0.0)))
+            }
+        }
+    }
+
+    /// Regione dei triangoli con normale vicina a `dir` (M-44c).
+    pub fn field_faces(
+        &mut self,
+        solid: NodeId,
+        cos_angle: f64,
+        dir: u8,
+        radius: f64,
+    ) -> Result<NodeId, &'static str> {
+        if self.is_field_node(solid) {
+            return Err("faces expects a solid");
+        }
+        if !(cos_angle.is_finite() && (-1.0..=1.0).contains(&cos_angle)) {
+            return Err("face angle cosine must be in [-1, 1]");
+        }
+        if dir > 5 {
+            return Err("invalid face direction");
+        }
+        if !radius.is_finite() || radius <= 0.0 {
+            return Err("face region radius must be finite and > 0");
+        }
+        let cos_angle = cos_angle + 0.0;
+        Ok(self.intern(IrOp::FFaces {
+            solid,
+            cos_angle,
+            dir,
+            radius,
         }))
     }
 

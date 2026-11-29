@@ -55,6 +55,51 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 1mm)"#,
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 0.5mm)"#,
     ),
+(
+        "pipe.quality",
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, quality: "draft")"#,
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, quality: "fine")"#,
+),
+    (
+        "pipe.rx",
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 3mm, ry: 2mm)"#,
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 5mm, ry: 2mm)"#,
+    ),
+    (
+        "pipe.ry",
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 3mm, ry: 2mm)"#,
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 3mm, ry: 4mm)"#,
+    ),
+    (
+        "pipe.rx_end",
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 4mm, ry: 2mm, rx_end: 3mm, cell: 0.6mm)"#,
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 4mm, ry: 2mm, rx_end: 1.5mm, cell: 0.6mm)"#,
+    ),
+    (
+        "pipe.ry_end",
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 4mm, ry: 2mm, ry_end: 2mm, cell: 0.6mm)"#,
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 4mm, ry: 2mm, ry_end: 0.8mm, cell: 0.6mm)"#,
+    ),
+    (
+        "field_tube.rx",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 3mm, ry: 1.5mm), cell: 0.6mm)"#,
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 5mm, ry: 1.5mm), cell: 0.6mm)"#,
+    ),
+    (
+        "field_tube.ry",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 3mm, ry: 1.5mm), cell: 0.6mm)"#,
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 3mm, ry: 3mm), cell: 0.6mm)"#,
+    ),
+    (
+        "field_tube.rx_end",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 4mm, ry: 2mm, rx_end: 3mm), cell: 0.6mm)"#,
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 4mm, ry: 2mm, rx_end: 1.2mm), cell: 0.6mm)"#,
+    ),
+    (
+        "field_tube.ry_end",
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 4mm, ry: 2mm, ry_end: 2mm), cell: 0.6mm)"#,
+        r#"field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), rx: 4mm, ry: 2mm, ry_end: 0.8mm), cell: 0.6mm)"#,
+    ),
     (
         "smooth.iterations",
         r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm))"#,

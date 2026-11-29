@@ -359,6 +359,21 @@ impl FallbackMeshKernel {
                 smooth,
                 steps,
             } => loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?,
+            IrOp::SweepGuide {
+                profile,
+                path,
+                guide,
+                twist_rad,
+                scale_end,
+            } => sweep::sweep_from_ir_guided(arena, *profile, *path, *guide, *twist_rad, *scale_end)?,
+            IrOp::LoftGuide {
+                sections,
+                zs,
+                guide,
+                samples,
+                smooth,
+                steps,
+            } => loft::loft_from_ir_guided(arena, sections, zs, *guide, *samples, *smooth, *steps)?,
             IrOp::Paint { child, rgba } => {
                 let inner = self.eval_node(arena, *child)?;
                 let mut m = (*inner).clone();

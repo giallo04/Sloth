@@ -478,6 +478,7 @@ impl IrArena {
                 | IrOp::FInflate { .. }
                 | IrOp::FCrease { .. }
                 | IrOp::FCurveDeform { .. }
+                | IrOp::FVarOffset { .. }
                 | IrOp::FLatticeGrad { .. }
                 | IrOp::FWarp { .. }
                 | IrOp::FPaint { .. }
@@ -1023,6 +1024,35 @@ impl IrArena {
             path,
             axis,
             up,
+        }))
+    }
+
+    /// Offset variabile lineare lungo `axis` (M-54).
+    pub fn field_var_offset(
+        &mut self,
+        child: NodeId,
+        r0: f64,
+        r1: f64,
+        axis: u8,
+        z0: f64,
+        z1: f64,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) {
+            return Err("var_offset expects a Field");
+        }
+        if !r0.is_finite() || !r1.is_finite() || !z0.is_finite() || !z1.is_finite() {
+            return Err("var_offset parameters must be finite");
+        }
+        if axis > 2 {
+            return Err("var_offset axis must be 0, 1, or 2");
+        }
+        Ok(self.intern(IrOp::FVarOffset {
+            child,
+            r0,
+            r1,
+            axis,
+            z0,
+            z1,
         }))
     }
 

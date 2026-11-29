@@ -209,12 +209,49 @@ fn cap_triangles(
     Ok(out)
 }
 
+fn loft_guide_radius_at_z(guide: &[[f64; 3]], z: f64) -> f64 {
+    // Interpolazione lineare del raggio radiale hypot(x, y) lungo la guida rispetto a z.
+    for w in guide.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if (a[2] <= z && z <= b[2]) || (b[2] <= z && z <= a[2]) {
+            let dz = b[2] - a[2];
+            let t = if dz.abs() > 1e-12 {
+                ((z - a[2]) / dz).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let x = a[0] + (b[0] - a[0]) * t;
+            let y = a[1] + (b[1] - a[1]) * t;
+            return (x * x + y * y).sqrt();
+        }
+    }
+    let first = guide[0];
+    let last = guide[guide.len() - 1];
+    let pick = if (z - first[2]).abs() <= (z - last[2]).abs() {
+        first
+    } else {
+        last
+    };
+    (pick[0] * pick[0] + pick[1] * pick[1]).sqrt()
+}
+
 pub fn loft_regions(
     regions: &[Region],
     zs: &[f64],
     samples: usize,
     smooth: bool,
     steps: usize,
+) -> Result<Mesh, KernelError> {
+    loft_regions_impl(regions, zs, samples, smooth, steps, None)
+}
+
+fn loft_regions_impl(
+    regions: &[Region],
+    zs: &[f64],
+    samples: usize,
+    smooth: bool,
+    steps: usize,
+    guide: Option<&[[f64; 3]]>,
 ) -> Result<Mesh, KernelError> {
     let m = regions.len();
     if !(2..=MAX_SECTIONS).contains(&m) || zs.len() != m || zs.iter().any(|z| !z.is_finite()) {
@@ -322,10 +359,32 @@ pub fn loft_regions(
     }
     layers.push((flat[m - 1].clone(), zs[m - 1]));
 
+    let r0_guide = match guide {
+        Some(g) => {
+            if g.len() < 2 {
+                return Err(KernelError::InvalidDimensions(
+                    "loft guide rail needs at least 2 points",
+                ));
+            }
+            let r0 = loft_guide_radius_at_z(g, zs[0]);
+            if r0 <= 1e-9 {
+                return Err(KernelError::InvalidDimensions(
+                    "loft guide rail radius at z0 must be > 0",
+                ));
+            }
+            Some((g, r0))
+        }
+        None => None,
+    };
+
     let mut vertices: Vec<Vec3> = Vec::with_capacity(layers.len() * total);
     for (pts, z) in &layers {
+        let gs = match r0_guide {
+            Some((g, r0)) => (loft_guide_radius_at_z(g, *z) / r0).max(0.05),
+            None => 1.0,
+        };
         for p in pts {
-            vertices.push(Vec3::new(p[0], p[1], *z));
+            vertices.push(Vec3::new(p[0] * gs, p[1] * gs, *z));
         }
     }
 
@@ -378,4 +437,32 @@ pub fn loft_from_ir(
         regions.push(crate::region::realize_region(arena, s)?);
     }
     loft_regions(&regions, zs, samples as usize, smooth, steps as usize)
+}
+
+/// Loft con guide rail 3D (M-54).
+pub fn loft_from_ir_guided(
+    arena: &IrArena,
+    sections: &[NodeId],
+    zs: &[f64],
+    guide: NodeId,
+    samples: u32,
+    smooth: bool,
+    steps: u32,
+) -> Result<Mesh, KernelError> {
+    let mut regions = Vec::with_capacity(sections.len());
+    for &s in sections {
+        regions.push(crate::region::realize_region(arena, s)?);
+    }
+    let guide_pts = match &arena.get(guide).op {
+        forma_ir::IrOp::Path { points, .. } => points.as_slice(),
+        _ => return Err(KernelError::InvalidDimensions("loft guide expects a path node")),
+    };
+    loft_regions_impl(
+        &regions,
+        zs,
+        samples as usize,
+        smooth,
+        steps as usize,
+        Some(guide_pts),
+    )
 }

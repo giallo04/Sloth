@@ -351,12 +351,79 @@ fn v_unit(a: V3) -> Option<V3> {
 /// - `twist_rad` e `scale_end` crescono linearmente con la lunghezza d'arco.
 /// - Un percorso rettilineo lungo +Z riproduce `extrude_region`.
 /// - Errore se la curva e' troppo stretta per la dimensione del profilo (auto-intersezione).
+fn guide_point_at(pts: &[[f64; 3]], cum: &[f64], u: f64) -> [f64; 3] {
+    let total = *cum.last().unwrap_or(&0.0);
+    let s = u.clamp(0.0, 1.0) * total;
+    let mut j = 0usize;
+    while j + 2 < pts.len() && cum[j + 1] < s {
+        j += 1;
+    }
+    let seg = cum[j + 1] - cum[j];
+    let t = if seg > 1e-12 {
+        ((s - cum[j]) / seg).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    [
+        pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t,
+        pts[j][1] + (pts[j + 1][1] - pts[j][1]) * t,
+        pts[j][2] + (pts[j + 1][2] - pts[j][2]) * t,
+    ]
+}
+
+fn guide_scales_for_path(
+    path: &[[f64; 3]],
+    cum: &[f64],
+    total: f64,
+    guide: &[[f64; 3]],
+) -> Result<Vec<f64>, KernelError> {
+    if guide.len() < 2 {
+        return Err(KernelError::InvalidDimensions(
+            "sweep guide rail needs at least 2 points",
+        ));
+    }
+    let mut gcum = Vec::with_capacity(guide.len());
+    gcum.push(0.0);
+    for i in 1..guide.len() {
+        let dv = v_sub(guide[i], guide[i - 1]);
+        let d = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]).sqrt();
+        gcum.push(gcum[i - 1] + d);
+    }
+    let dv0 = v_sub(guide_point_at(guide, &gcum, 0.0), path[0]);
+    let d0 = (dv0[0] * dv0[0] + dv0[1] * dv0[1] + dv0[2] * dv0[2]).sqrt();
+    if d0 <= 1e-9 {
+        return Err(KernelError::InvalidDimensions(
+            "sweep guide rail start must be offset from path start",
+        ));
+    }
+    let mut out = Vec::with_capacity(path.len());
+    for i in 0..path.len() {
+        let u = if total > 0.0 { cum[i] / total } else { 0.0 };
+        let gp = guide_point_at(guide, &gcum, u);
+        let dv = v_sub(gp, path[i]);
+        let d = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]).sqrt();
+        out.push((d / d0).max(MIN_SCALE));
+    }
+    Ok(out)
+}
+
 #[allow(clippy::needless_range_loop)]
 pub fn sweep_region(
     region: &Region,
     path: &[[f64; 3]],
     twist_rad: f64,
     scale_end: [f64; 2],
+) -> Result<Mesh, KernelError> {
+    sweep_region_impl(region, path, twist_rad, scale_end, None)
+}
+
+#[allow(clippy::needless_range_loop)]
+fn sweep_region_impl(
+    region: &Region,
+    path: &[[f64; 3]],
+    twist_rad: f64,
+    scale_end: [f64; 2],
+    guide: Option<&[[f64; 3]]>,
 ) -> Result<Mesh, KernelError> {
     let n = path.len();
     if n < 2
@@ -458,12 +525,18 @@ pub fn sweep_region(
         );
     }
 
+    let g_scales = match guide {
+        Some(g) => Some(guide_scales_for_path(&path, &cum, total, g)?),
+        None => None,
+    };
+
     // Vertici: uno strato per punto del percorso.
     let mut vertices: Vec<Vec3> = Vec::with_capacity(n * n_pts);
     for i in 0..n {
         let u = if total > 0.0 { cum[i] / total } else { 0.0 };
-        let sx = 1.0 + (scale_end[0] - 1.0) * u;
-        let sy = 1.0 + (scale_end[1] - 1.0) * u;
+        let gs = g_scales.as_ref().map_or(1.0, |v| v[i]);
+        let sx = (1.0 + (scale_end[0] - 1.0) * u) * gs;
+        let sy = (1.0 + (scale_end[1] - 1.0) * u) * gs;
         let (s, c) = (twist_rad * u).sin_cos();
         let nrm = normals[i];
         let bin = v_cross(tan[i], nrm);
@@ -701,6 +774,33 @@ pub fn sweep_from_ir(
             points,
             ..
         } => sweep_region_closed(&region, points, twist_rad, scale_end),
+        _ => Err(KernelError::InvalidDimensions("sweep expects a path node")),
+    }
+}
+
+/// Sweep con guide rail 3D (M-54).
+pub fn sweep_from_ir_guided(
+    arena: &IrArena,
+    profile: NodeId,
+    path: NodeId,
+    guide: NodeId,
+    twist_rad: f64,
+    scale_end: [f64; 2],
+) -> Result<Mesh, KernelError> {
+    let region = crate::region::realize_region(arena, profile)?;
+    let guide_pts = match &arena.get(guide).op {
+        IrOp::Path { points, .. } => points.as_slice(),
+        _ => return Err(KernelError::InvalidDimensions("sweep guide expects a path node")),
+    };
+    match &arena.get(path).op {
+        IrOp::Path {
+            closed: false,
+            points,
+            ..
+        } => sweep_region_impl(&region, points, twist_rad, scale_end, Some(guide_pts)),
+        IrOp::Path { closed: true, .. } => Err(KernelError::InvalidDimensions(
+            "sweep with guide rail requires an open path",
+        )),
         _ => Err(KernelError::InvalidDimensions("sweep expects a path node")),
     }
 }

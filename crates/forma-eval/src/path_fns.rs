@@ -376,11 +376,51 @@ pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     let path = read_path(pv, "pipe")?;
     let d = arg(args, 1, "d").and_then(Value::as_f64);
     let r = arg(args, usize::MAX, "r").and_then(Value::as_f64);
+    let rx = arg(args, usize::MAX, "rx").and_then(Value::as_f64);
+    let ry = arg(args, usize::MAX, "ry").and_then(Value::as_f64);
+
+    if let (Some(rxv), Some(ryv)) = (rx, ry) {
+        if d.is_some() || r.is_some() {
+            return Err("E5313: use either `d`/`r` or `rx`/`ry`, not both".into());
+        }
+        if !(rxv.is_finite() && rxv > 0.0 && ryv.is_finite() && ryv > 0.0) {
+            return Err("E5310: `pipe` rx and ry must be > 0".into());
+        }
+        let rx_end = arg(args, usize::MAX, "rx_end").and_then(Value::as_f64);
+        let ry_end = arg(args, usize::MAX, "ry_end").and_then(Value::as_f64);
+        if rx_end.is_some() || ry_end.is_some() {
+            let r1 = rx_end.unwrap_or(rxv);
+            let ry1 = ry_end.unwrap_or(ryv);
+            if !(r1.is_finite() && r1 > 0.0 && ry1.is_finite() && ry1 > 0.0) {
+                return Err("E5310: `pipe` rx_end and ry_end must be > 0".into());
+            }
+            let aspect = ((ryv + ry1) * 0.5) / ((rxv + r1) * 0.5);
+            return pipe_tapered_val(args, ctx, path, rxv, r1, aspect);
+        }
+        let n = match arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
+            Some(s) if (3..=10_000).contains(&s) => s as usize,
+            Some(_) => return Err("E5310: `pipe` segments must be in 3..=10000".into()),
+            None => (auto_segments(rxv.max(ryv), ctx.process.sag) as usize).max(8),
+        };
+        let pts: Vec<[f64; 2]> = (0..n)
+            .map(|i| {
+                let th = TAU * (i as f64) / (n as f64);
+                [rxv * th.cos(), ryv * th.sin()]
+            })
+            .collect();
+        let reg = Region::polygon(&pts, &[]).map_err(|e| format!("{}: {e}", e.code()))?;
+        let profile = ctx.arena.shape2(reg);
+        return build_sweep(ctx, profile, path, 0.0, [1.0, 1.0]);
+    }
+    if rx.is_some() || ry.is_some() {
+        return Err("E5313: `pipe` needs both `rx` and `ry` for an elliptical cross-section".into());
+    }
+
     let radius = match (d, r) {
         (Some(_), Some(_)) => return Err("E5313: specify either `d` or `r`, not both".into()),
         (Some(dv), None) => dv * 0.5,
         (None, Some(rv)) => rv,
-        (None, None) => return Err("E5313: missing diameter `d` or radius `r` in `pipe`".into()),
+        (None, None) => return Err("E5313: missing diameter `d`, radius `r`, or `rx`/`ry` in `pipe`".into()),
     };
     if !radius.is_finite() || radius <= 0.0 {
         return Err("E5310: `pipe` radius must be > 0".into());
@@ -404,8 +444,16 @@ pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     build_sweep(ctx, profile, path, 0.0, [1.0, 1.0])
 }
 
-/// Cono arrotondato fra due punti (stessa costruzione di `field_cone`).
-fn tube_cone(ctx: &mut EvalContext<'_>, a: Pt, b: Pt, r1: f64, r2: f64) -> Result<NodeId, String> {
+/// Cono arrotondato fra due punti (stessa costruzione di `field_cone`), con eventuale
+/// rapporto ellittico `aspect = ry / rx` nel piano trasversale.
+fn tube_cone_elliptical(
+    ctx: &mut EvalContext<'_>,
+    a: Pt,
+    b: Pt,
+    r1: f64,
+    r2: f64,
+    aspect: f64,
+) -> Result<NodeId, String> {
     let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let hxy = (d[0] * d[0] + d[1] * d[1]).sqrt();
     let len = (hxy * hxy + d[2] * d[2]).sqrt();
@@ -416,6 +464,12 @@ fn tube_cone(ctx: &mut EvalContext<'_>, a: Pt, b: Pt, r1: f64, r2: f64) -> Resul
         .arena
         .field_prim(5, 0, [len, r1, r2, 0.0, 0.0, 0.0, 0.0])
         .map_err(|e| format!("E5332: {e}"))?;
+    if (aspect - 1.0).abs() > 1e-9 {
+        node = ctx
+            .arena
+            .field_scale(node, [1.0, aspect, 1.0])
+            .map_err(|e| format!("E5332: {e}"))?;
+    }
     let theta = libm::atan2(hxy, d[2]);
     let phi = libm::atan2(d[1], d[0]);
     if theta != 0.0 || phi != 0.0 {
@@ -429,8 +483,12 @@ fn tube_cone(ctx: &mut EvalContext<'_>, a: Pt, b: Pt, r1: f64, r2: f64) -> Resul
         .map_err(|e| format!("E5332: {e}"))
 }
 
+fn tube_cone(ctx: &mut EvalContext<'_>, a: Pt, b: Pt, r1: f64, r2: f64) -> Result<NodeId, String> {
+    tube_cone_elliptical(ctx, a, b, r1, r2, 1.0)
+}
+
 /// `pipe(path, r:, r_end:)`: tubo a raggio lineare sulla lunghezza d'arco
-/// (un cono arrotondato per segmento, uniti con `smooth_union`).
+/// (un cono arrotondato per segmento, uniti con `smooth_union`). Supporta percorsi chiusi.
 fn pipe_tapered(
     args: &[EvalArg],
     ctx: &mut EvalContext<'_>,
@@ -444,30 +502,26 @@ fn pipe_tapered(
     if !r1.is_finite() || r1 <= 0.0 {
         return Err("E5310: `pipe` r_end must be > 0".into());
     }
-    let raw: Vec<Pt> = match &ctx.arena.get(path).op {
+    pipe_tapered_val(args, ctx, path, r0, r1, 1.0)
+}
+
+fn pipe_tapered_val(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+    path: NodeId,
+    r0: f64,
+    r1: f64,
+    aspect: f64,
+) -> Result<Value, String> {
+    let (closed, raw) = match &ctx.arena.get(path).op {
         forma_ir::IrOp::Path {
-            closed: false,
+            closed,
             points,
             ..
-        } => points.clone(),
-        forma_ir::IrOp::Path { .. } => {
-            return Err("E5310: tapered `pipe` (r_end) needs an open path".into());
-        }
+        } => (*closed, points.clone()),
         _ => return Err("E4010: `pipe` expects a `Path2` or `Path3`".into()),
     };
-    let mut pts: Vec<Pt> = Vec::with_capacity(raw.len());
-    for p in raw {
-        let keep = match pts.last() {
-            None => true,
-            Some(q) => {
-                let d = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
-                (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() > 1e-9
-            }
-        };
-        if keep {
-            pts.push(p);
-        }
-    }
+    let pts = closed_work_pts(&raw, closed);
     if pts.len() < 2 {
         return Err("E5310: tapered `pipe` needs at least 2 distinct points".into());
     }
@@ -494,7 +548,7 @@ fn pipe_tapered(
     let rad = |i: usize| r0 + (r1 - r0) * cum[i] / total;
     let mut nodes: Vec<NodeId> = Vec::with_capacity(pts.len() - 1);
     for i in 1..pts.len() {
-        nodes.push(tube_cone(ctx, pts[i - 1], pts[i], rad(i - 1), rad(i))?);
+        nodes.push(tube_cone_elliptical(ctx, pts[i - 1], pts[i], rad(i - 1), rad(i), aspect)?);
     }
     let k = 0.05 * r0.min(r1);
     while nodes.len() > 1 {
@@ -653,16 +707,17 @@ pub(crate) fn eval_field_tube(
 ) -> Result<Value, String> {
     let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `field_tube`")?;
     let (raw, closed) = path_polyline(ctx, pv, "field_tube")?;
-    if closed {
-        return Err("E5310: `field_tube` needs an open path".into());
-    }
-    let mut idx: Vec<usize> = Vec::with_capacity(raw.len());
-    let mut pts: Vec<Pt> = Vec::with_capacity(raw.len());
+    let mut idx: Vec<usize> = Vec::with_capacity(raw.len() + 1);
+    let mut pts: Vec<Pt> = Vec::with_capacity(raw.len() + 1);
     for (i, p) in raw.iter().enumerate() {
         if pts.last().is_none_or(|q| dist3(*q, *p) > 1e-9) {
             idx.push(i);
             pts.push(*p);
         }
+    }
+    if closed && pts.len() >= 2 && dist3(pts[0], *pts.last().unwrap()) > 1e-9 {
+        idx.push(0);
+        pts.push(pts[0]);
     }
     if pts.len() < 2 {
         return Err("E5310: `field_tube` needs at least 2 distinct points".into());
@@ -670,7 +725,37 @@ pub(crate) fn eval_field_tube(
     if pts.len() > 4096 {
         return Err("E5310: `field_tube` supports at most 4096 points".into());
     }
-    let rad: Vec<f64> = if let Some(rv) = arg(args, usize::MAX, "radii") {
+
+    let rx_opt = arg(args, usize::MAX, "rx").and_then(Value::as_f64);
+    let ry_opt = arg(args, usize::MAX, "ry").and_then(Value::as_f64);
+    let (rad, aspect): (Vec<f64>, f64) = if let (Some(rx0), Some(ry0)) = (rx_opt, ry_opt) {
+        if arg(args, usize::MAX, "radii").is_some()
+            || arg(args, usize::MAX, "r").is_some()
+            || arg(args, usize::MAX, "r_end").is_some()
+        {
+            return Err("E5313: use either `rx`/`ry` or `r`/`radii`, not both".into());
+        }
+        let rx1 = arg(args, usize::MAX, "rx_end")
+            .and_then(Value::as_f64)
+            .unwrap_or(rx0);
+        let ry1 = arg(args, usize::MAX, "ry_end")
+            .and_then(Value::as_f64)
+            .unwrap_or(ry0);
+        if !(rx0.is_finite() && rx0 > 0.0 && ry0.is_finite() && ry0 > 0.0
+            && rx1.is_finite() && rx1 > 0.0 && ry1.is_finite() && ry1 > 0.0)
+        {
+            return Err("E5310: `rx`, `ry`, `rx_end`, `ry_end` must be > 0".into());
+        }
+        let cum = cumulative(&pts);
+        let total = cum[pts.len() - 1];
+        let rvec = (0..pts.len())
+            .map(|i| rx0 + (rx1 - rx0) * cum[i] / total)
+            .collect();
+        let asp = ((ry0 + ry1) * 0.5) / ((rx0 + rx1) * 0.5);
+        (rvec, asp)
+    } else if rx_opt.is_some() || ry_opt.is_some() {
+        return Err("E5313: `field_tube` needs both `rx` and `ry`".into());
+    } else if let Some(rv) = arg(args, usize::MAX, "radii") {
         if arg(args, usize::MAX, "r").is_some() || arg(args, usize::MAX, "r_end").is_some() {
             return Err("E5313: use either `radii` or `r`/`r_end`, not both".into());
         }
@@ -709,11 +794,11 @@ pub(crate) fn eval_field_tube(
             }
             all.push(v);
         }
-        idx.iter().map(|&i| all[i]).collect()
+        (idx.iter().map(|&i| all[i]).collect(), 1.0)
     } else {
         let r0 = arg(args, usize::MAX, "r")
             .and_then(Value::as_f64)
-            .ok_or("E5313: `field_tube` needs `radii` or `r`")?;
+            .ok_or("E5313: `field_tube` needs `radii`, `r`, or `rx`/`ry`")?;
         let r1 = arg(args, usize::MAX, "r_end")
             .and_then(Value::as_f64)
             .unwrap_or(r0);
@@ -722,9 +807,10 @@ pub(crate) fn eval_field_tube(
         }
         let cum = cumulative(&pts);
         let total = cum[pts.len() - 1];
-        (0..pts.len())
+        let rvec = (0..pts.len())
             .map(|i| r0 + (r1 - r0) * cum[i] / total)
-            .collect()
+            .collect();
+        (rvec, 1.0)
     };
     let rmin = rad.iter().copied().fold(f64::INFINITY, f64::min);
     let k = arg(args, usize::MAX, "k")
@@ -732,7 +818,14 @@ pub(crate) fn eval_field_tube(
         .unwrap_or(0.05 * rmin);
     let mut nodes: Vec<NodeId> = Vec::with_capacity(pts.len() - 1);
     for i in 1..pts.len() {
-        nodes.push(tube_cone(ctx, pts[i - 1], pts[i], rad[i - 1], rad[i])?);
+        nodes.push(tube_cone_elliptical(
+            ctx,
+            pts[i - 1],
+            pts[i],
+            rad[i - 1],
+            rad[i],
+            aspect,
+        )?);
     }
     Ok(Value::Field(union_balanced(ctx, nodes, k)?))
 }

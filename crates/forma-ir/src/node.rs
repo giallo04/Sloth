@@ -435,6 +435,15 @@ pub enum IrOp {
         axis: u8,
         up: [f64; 3],
     },
+    /// Offset variabile lineare lungo `axis` da `r0` (a `z0`) a `r1` (a `z1`) (M-54).
+    FVarOffset {
+        child: NodeId,
+        r0: f64,
+        r1: f64,
+        axis: u8,
+        z0: f64,
+        z1: f64,
+    },
     /// Reticolo TPMS con spessore lineare da `t0` a `t1` mm fra le quote `z0` e `z1` lungo
     /// `axis` (costante fuori dall'intervallo). Nodo separato da `FLattice`: gli hash esistenti
     /// non cambiano. M-48e.
@@ -484,6 +493,23 @@ pub enum IrOp {
         smooth: bool,
         steps: u32,
     },
+    /// Sweep con guide rail 3D (M-54).
+    SweepGuide {
+        profile: NodeId,
+        path: NodeId,
+        guide: NodeId,
+        twist_rad: f64,
+        scale_end: [f64; 2],
+    },
+    /// Loft con guide rail 3D (M-54).
+    LoftGuide {
+        sections: Vec<NodeId>,
+        zs: Vec<f64>,
+        guide: NodeId,
+        samples: u32,
+        smooth: bool,
+        steps: u32,
+    },
     /// Affine 2D row-major `[a, b, tx, c, d, ty]`.
     Transform2 {
         child: NodeId,
@@ -514,6 +540,22 @@ impl IrOp {
                 f(*path);
             }
             IrOp::Loft { sections, .. } => sections.iter().for_each(|&x| f(x)),
+            IrOp::SweepGuide {
+                profile,
+                path,
+                guide,
+                ..
+            } => {
+                f(*profile);
+                f(*path);
+                f(*guide);
+            }
+            IrOp::LoftGuide {
+                sections, guide, ..
+            } => {
+                sections.iter().for_each(|&x| f(x));
+                f(*guide);
+            }
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter().for_each(|&x| f(x)),
             IrOp::Difference2 { base, subtract } => {
                 f(*base);
@@ -565,6 +607,7 @@ impl IrOp {
             IrOp::FRepeat { child, .. }
             | IrOp::FMirror { child, .. }
             | IrOp::FClip { child, .. }
+            | IrOp::FVarOffset { child, .. }
             | IrOp::FLatticeGrad { child, .. }
             | IrOp::FWarp { child, .. } => f(*child),
             IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
@@ -609,6 +652,22 @@ impl IrOp {
                 *path = f(*path);
             }
             IrOp::Loft { sections, .. } => sections.iter_mut().for_each(|x| *x = f(*x)),
+            IrOp::SweepGuide {
+                profile,
+                path,
+                guide,
+                ..
+            } => {
+                *profile = f(*profile);
+                *path = f(*path);
+                *guide = f(*guide);
+            }
+            IrOp::LoftGuide {
+                sections, guide, ..
+            } => {
+                sections.iter_mut().for_each(|x| *x = f(*x));
+                *guide = f(*guide);
+            }
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter_mut().for_each(|x| *x = f(*x)),
             IrOp::Difference2 { base, subtract } => {
                 *base = f(*base);
@@ -662,6 +721,7 @@ impl IrOp {
             IrOp::FRepeat { child, .. }
             | IrOp::FMirror { child, .. }
             | IrOp::FClip { child, .. }
+            | IrOp::FVarOffset { child, .. }
             | IrOp::FLatticeGrad { child, .. }
             | IrOp::FWarp { child, .. } => *child = f(*child),
             IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
@@ -1277,6 +1337,23 @@ impl IrOp {
                 }
                 h.finalize()
             }
+            IrOp::FVarOffset {
+                child,
+                r0,
+                r1,
+                axis,
+                z0,
+                z1,
+            } => {
+                let mut h = IrHasher::new("FVarOffset");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*r0);
+                h.update_f64(*r1);
+                h.update_u32(u32::from(*axis));
+                h.update_f64(*z0);
+                h.update_f64(*z1);
+                h.finalize()
+            }
             IrOp::FLatticeGrad {
                 child,
                 cell,
@@ -1405,6 +1482,41 @@ impl IrOp {
                     h.update_hash(&child_hash(*s));
                 }
                 h.update_f64_slice(zs);
+                h.update_f64(*samples as f64);
+                h.update_f64(if *smooth { 1.0 } else { 0.0 });
+                h.update_f64(*steps as f64);
+                h.finalize()
+            }
+            IrOp::SweepGuide {
+                profile,
+                path,
+                guide,
+                twist_rad,
+                scale_end,
+            } => {
+                let mut h = IrHasher::new("SweepGuide");
+                h.update_hash(&child_hash(*profile));
+                h.update_hash(&child_hash(*path));
+                h.update_hash(&child_hash(*guide));
+                h.update_f64(*twist_rad);
+                h.update_f64_slice(scale_end);
+                h.finalize()
+            }
+            IrOp::LoftGuide {
+                sections,
+                zs,
+                guide,
+                samples,
+                smooth,
+                steps,
+            } => {
+                let mut h = IrHasher::new("LoftGuide");
+                h.update_f64(sections.len() as f64);
+                for s in sections {
+                    h.update_hash(&child_hash(*s));
+                }
+                h.update_f64_slice(zs);
+                h.update_hash(&child_hash(*guide));
                 h.update_f64(*samples as f64);
                 h.update_f64(if *smooth { 1.0 } else { 0.0 });
                 h.update_f64(*steps as f64);

@@ -458,6 +458,26 @@ impl ManifoldKernel {
                     }
                 }
             }
+            IrOp::SweepGuide {
+                profile,
+                path,
+                guide,
+                twist_rad,
+                scale_end,
+            } => {
+                let mesh = forma_kernel::sweep::sweep_from_ir_guided(
+                    arena, *profile, *path, *guide, *twist_rad, *scale_end,
+                )?;
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
             IrOp::Loft {
                 sections,
                 zs,
@@ -467,6 +487,27 @@ impl ManifoldKernel {
             } => {
                 let mesh = forma_kernel::loft::loft_from_ir(
                     arena, sections, zs, *samples, *smooth, *steps,
+                )?;
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
+            IrOp::LoftGuide {
+                sections,
+                zs,
+                guide,
+                samples,
+                smooth,
+                steps,
+            } => {
+                let mesh = forma_kernel::loft::loft_from_ir_guided(
+                    arena, sections, zs, *guide, *samples, *smooth, *steps,
                 )?;
                 self.conversions += 1;
                 match self.wasm.import_mesh(&mesh) {
@@ -681,7 +722,9 @@ impl ManifoldKernel {
                         | IrOp::Extrude { .. }
                         | IrOp::Revolve { .. }
                         | IrOp::Sweep { .. }
+                        | IrOp::SweepGuide { .. }
                         | IrOp::Loft { .. }
+                        | IrOp::LoftGuide { .. }
                 );
                 self.paint_slot(slot, region, fresh)?
             }

@@ -85,6 +85,7 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         | IrOp::FInflate { .. }
         | IrOp::FCrease { .. }
         | IrOp::FCurveDeform { .. }
+        | IrOp::FVarOffset { .. }
         | IrOp::FWarp { .. }
         | IrOp::FLatticeGrad { .. }
         | IrOp::FTranslate { .. }
@@ -484,6 +485,42 @@ impl BoundsMemo {
                 steps,
             } => {
                 let m = crate::loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?;
+                Some(m.aabb())
+            }
+            IrOp::SweepGuide {
+                profile,
+                path,
+                guide,
+                twist_rad,
+                scale_end,
+            } => {
+                let m = crate::sweep::sweep_from_ir_guided(
+                    arena,
+                    *profile,
+                    *path,
+                    *guide,
+                    *twist_rad,
+                    *scale_end,
+                )?;
+                Some(m.aabb())
+            }
+            IrOp::LoftGuide {
+                sections,
+                zs,
+                guide,
+                samples,
+                smooth,
+                steps,
+            } => {
+                let m = crate::loft::loft_from_ir_guided(
+                    arena,
+                    sections,
+                    zs,
+                    *guide,
+                    *samples,
+                    *smooth,
+                    *steps,
+                )?;
                 Some(m.aabb())
             }
             IrOp::Paint { child, .. }

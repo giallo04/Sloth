@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5110",
+      "severity": "error",
+      "message": "Vec3 index 5 out of bounds",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 4,
+          "col": 13,
+          "offset": 63
+        },
+        "end": {
+          "line": 4,
+          "col": 17,
+          "offset": 67
+        }
+      },
+      "labels": [],
+      "help": "index out of range in `slice(list, a, b)`",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

@@ -409,6 +409,16 @@ pub mod catalog {
             "un `assert` \u{e8} fallito: correggi il modello o la condizione",
         ),
         e(
+            "FRM-W5201",
+            "an `expect` failed: evaluation continues; fix the model or the condition",
+            "un `expect` \u{e8} fallito: la valutazione prosegue; correggi il modello o la condizione",
+        ),
+        e(
+            "FRM-I5001",
+            "assumption recorded in the report: nothing to fix",
+            "ipotesi registrata nel report: nulla da correggere",
+        ),
+        e(
             "FRM-E5310",
             "builtin error: read the message; check values (> 0, ranges) and the signature",
             "errore di un builtin: leggi il messaggio; controlla i valori (> 0, intervalli) e la firma",

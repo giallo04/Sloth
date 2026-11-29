@@ -1,0 +1,6 @@
+forma 1.2;
+part A() {
+    let b = bbox(box([10mm, 10mm, 10mm]));
+    let x = b.foo;
+    box([10mm, 10mm, 10mm])
+}

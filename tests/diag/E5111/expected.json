@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E5111",
+      "severity": "error",
+      "message": "`sum` of an empty list",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 4,
+          "col": 13,
+          "offset": 79
+        },
+        "end": {
+          "line": 4,
+          "col": 19,
+          "offset": 85
+        }
+      },
+      "labels": [],
+      "help": "`sum` of an empty list: make sure the list has at least one element",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E4040",
+      "severity": "error",
+      "message": "unknown BBox field `foo`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 4,
+          "col": 15,
+          "offset": 79
+        },
+        "end": {
+          "line": 4,
+          "col": 18,
+          "offset": 82
+        }
+      },
+      "labels": [],
+      "help": "unknown field: Frame has no accessible fields, BBox has min/max/size/center",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

@@ -1,0 +1,5 @@
+forma 1.2;
+process { printer: 5 };
+part A() {
+    box([10mm, 10mm, 10mm])
+}

@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E4201",
+      "severity": "error",
+      "message": "cannot add (`+`) a `void` cutter to a `body` solid",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 55,
+          "offset": 76
+        }
+      },
+      "labels": [],
+      "help": "use `-` to subtract the cutter from the body",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

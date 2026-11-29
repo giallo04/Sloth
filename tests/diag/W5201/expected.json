@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-W5201",
+      "severity": "warning",
+      "message": "expectation failed: uno non supera due",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 40,
+          "offset": 61
+        }
+      },
+      "labels": [],
+      "help": "an `expect` failed: evaluation continues; fix the model or the condition",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "infos": 0
+  }
+}

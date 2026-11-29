@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-I5001",
+      "severity": "info",
+      "message": "assumption: la stampante e calibrata",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 1,
+          "offset": 11
+        },
+        "end": {
+          "line": 2,
+          "col": 35,
+          "offset": 45
+        }
+      },
+      "labels": [],
+      "help": "assumption recorded in the report: nothing to fix",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "infos": 1
+  }
+}

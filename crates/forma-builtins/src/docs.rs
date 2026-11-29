@@ -444,6 +444,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), dir: "z", r: 1mm), quality: "draft")"#,
     ),
     (
+        "refine",
+        "Subdivides the mesh edges longer than max_edge (exact midpoints, conforming, deterministic). The shape does not change: it prepares a solid for coordinate deformations. Triangle count grows roughly with (size / max_edge)^2.",
+        r#"refine(box(10mm), max_edge: 2mm)"#,
+    ),
+    (
         "chamfer",
         "Cuts a flat bevel of size c on the convex sharp edges (all edges of at least 30deg, or those given with `edges:`, or lying on the faces given with `faces:`). Computed in the field domain, so corners are approximate.",
         r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, quality: "draft")"#,

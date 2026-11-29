@@ -469,7 +469,7 @@ impl BoundsMemo {
                 let m = crate::loft::loft_from_ir(arena, sections, zs, *samples, *smooth, *steps)?;
                 Some(m.aabb())
             }
-            IrOp::Paint { child, .. } => self.bounds(arena, *child)?,
+            IrOp::Paint { child, .. } | IrOp::Refine { child, .. } => self.bounds(arena, *child)?,
             IrOp::FToSolid { .. } => Some(crate::field::solid_bounds(arena, id)?),
             other => {
                 return Err(unsupported_error(other));

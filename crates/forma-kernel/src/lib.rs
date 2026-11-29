@@ -364,6 +364,17 @@ impl FallbackMeshKernel {
                 m.set_all_regions(*rgba);
                 m
             }
+            IrOp::Refine { child, max_edge } => {
+                const REFINE_CAP: usize = 2_000_000;
+                let inner = self.eval_node(arena, *child)?;
+                let mut m = (*inner).clone();
+                m.refine(*max_edge, REFINE_CAP).map_err(|_| {
+                    KernelError::InvalidDimensions(
+                        "refine: `max_edge` is too small (triangle cap or no convergence)",
+                    )
+                })?;
+                m
+            }
             IrOp::FToSolid { .. } => {
                 let (m, dropped) = field::realize_field_solid_counted_with(
                     arena,

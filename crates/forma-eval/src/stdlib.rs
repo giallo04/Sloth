@@ -1066,6 +1066,25 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
     resolve_field_solid(ctx, f, quality, explicit)
 }
 
+/// `refine(s, max_edge)`: suddivide gli spigoli piu' lunghi di `max_edge` (identita' geometrica).
+fn refine_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let e = req_f64(args, 1, "max_edge")?;
+    if !(e.is_finite() && e > 0.0) {
+        return Err("E5332: `max_edge` must be finite and > 0".into());
+    }
+    let node = ctx
+        .arena
+        .refine(s.node, e)
+        .map_err(|m| format!("E5332: {m}"))?;
+    Ok(Value::Solid(SolidVal {
+        node,
+        role: s.role,
+        anchors: s.anchors.clone(),
+        print: s.print.clone(),
+    }))
+}
+
 fn lattice_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let period = req_f64(args, 1, "period")?;
     let thickness = req_f64(args, 2, "thickness")?;
@@ -1937,6 +1956,7 @@ fn call_builtin_inner(
             resolve_field_solid(ctx, f, quality, explicit)
         }
         "grow" => offset_solid(args, ctx, 1.0),
+        "refine" => refine_solid(args, ctx),
         "shrink" => offset_solid(args, ctx, -1.0),
         "thicken" => thicken_solid(args, ctx),
         "fillet" => fillet_solid(args, ctx),

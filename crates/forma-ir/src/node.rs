@@ -130,6 +130,12 @@ pub enum IrOp {
         child: NodeId,
         rgba: u32,
     },
+    /// Suddivisione conforme degli spigoli piu' lunghi di `max_edge` mm: geometricamente
+    /// un'identita'. M-31a.
+    Refine {
+        child: NodeId,
+        max_edge: f64,
+    },
     /// Campo SDF: sfera di raggio `r` in mm centrata nell'origine.
     FSphere {
         r: f64,
@@ -356,7 +362,8 @@ impl IrOp {
             }
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
-            | IrOp::Paint { child, .. } => f(*child),
+            | IrOp::Paint { child, .. }
+            | IrOp::Refine { child, .. } => f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. } => f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -421,7 +428,8 @@ impl IrOp {
             }
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
-            | IrOp::Paint { child, .. } => *child = f(*child),
+            | IrOp::Paint { child, .. }
+            | IrOp::Refine { child, .. } => *child = f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. } => *child = f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
@@ -580,6 +588,13 @@ impl IrOp {
                 let mut h = IrHasher::new("Transform");
                 h.update_hash(&child_hash(*child));
                 h.update_f64_slice(&matrix.0);
+                h.finalize()
+            }
+
+            IrOp::Refine { child, max_edge } => {
+                let mut h = IrHasher::new("Refine");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*max_edge);
                 h.finalize()
             }
 

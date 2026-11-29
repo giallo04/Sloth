@@ -1542,6 +1542,12 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "refine",
+        "std::ops",
+        Solid,
+        &[Param::req("s", Solid, 0), Param::req("max_edge", Length, 1)],
+    ),
+    m(
         "shrink",
         "std::ops",
         Solid,

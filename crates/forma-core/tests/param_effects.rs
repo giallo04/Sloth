@@ -645,6 +645,11 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, quality: "draft")"#,
         r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, faces: faces(box([10mm, 10mm, 10mm]), dir: "z"), quality: "draft")"#,
     ),
+    (
+        "refine.max_edge",
+        r#"refine(box(10mm), max_edge: 5mm)"#,
+        r#"refine(box(10mm), max_edge: 2mm)"#,
+    ),
 ];
 
 /// Casi noti in cui il parametro non cambia il risultato. Ogni voce va motivata.

@@ -944,6 +944,29 @@ impl IrArena {
         Ok(self.intern(IrOp::Paint { child, rgba }))
     }
 
+    /// Suddivide gli spigoli piu' lunghi di `max_edge` mm (M-31a): identita' geometrica.
+    pub fn refine(&mut self, child: NodeId, max_edge: f64) -> Result<NodeId, &'static str> {
+        if !max_edge.is_finite() || max_edge <= 0.0 {
+            return Err("refine `max_edge` must be finite and > 0");
+        }
+        if self.is_field_node(child)
+            || matches!(
+                self.get(child).op,
+                IrOp::Shape2(_)
+                    | IrOp::Union2(_)
+                    | IrOp::Intersection2(_)
+                    | IrOp::Difference2 { .. }
+                    | IrOp::Offset2 { .. }
+                    | IrOp::Transform2 { .. }
+                    | IrOp::Path { .. }
+            )
+        {
+            return Err("refine expects a solid");
+        }
+        let max_edge = max_edge + 0.0;
+        Ok(self.intern(IrOp::Refine { child, max_edge }))
+    }
+
     pub fn union(&mut self, children: Vec<NodeId>) -> NodeId {
         self.intern(IrOp::Union(children))
     }

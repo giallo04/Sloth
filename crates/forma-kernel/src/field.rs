@@ -19,6 +19,18 @@ pub enum Sdf {
         child: Box<Sdf>,
         by: [f64; 3],
     },
+    /// Campo ruotato (M-51): `inv` e' la trasposta (= inversa) della matrice di rotazione.
+    Rotate {
+        child: Box<Sdf>,
+        inv: [[f64; 3]; 3],
+    },
+    /// Campo scalato (M-51): `f` fattori per asse, `k` = min dei fattori (la distanza e' esatta
+    /// solo per scala uniforme, altrimenti vale per segno e meshing).
+    Scale {
+        child: Box<Sdf>,
+        f: [f64; 3],
+        k: f64,
+    },
     SmoothUnion {
         a: Box<Sdf>,
         b: Box<Sdf>,
@@ -128,6 +140,12 @@ impl Sdf {
         match self {
             Sdf::Sphere { r } => (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt() - r,
             Sdf::Translate { child, by } => child.eval([p[0] - by[0], p[1] - by[1], p[2] - by[2]]),
+            Sdf::Rotate { child, inv } => child.eval([
+                inv[0][0] * p[0] + inv[0][1] * p[1] + inv[0][2] * p[2],
+                inv[1][0] * p[0] + inv[1][1] * p[1] + inv[1][2] * p[2],
+                inv[2][0] * p[0] + inv[2][1] * p[1] + inv[2][2] * p[2],
+            ]),
+            Sdf::Scale { child, f, k } => child.eval([p[0] / f[0], p[1] / f[1], p[2] / f[2]]) * k,
             Sdf::SmoothUnion { a, b, k } => {
                 let da = a.eval(p);
                 let db = b.eval(p);
@@ -1055,6 +1073,31 @@ impl Sdf {
                     by: *offset,
                 })
             }
+            IrOp::FRotate { child, angles } => {
+                if angles.iter().any(|a| !a.is_finite()) {
+                    return Err(KernelError::InvalidDimensions(
+                        "field rotation must be finite",
+                    ));
+                }
+                let r = rot_xyz(*angles);
+                let inv = std::array::from_fn(|i| std::array::from_fn(|j| r[j][i]));
+                Ok(Sdf::Rotate {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    inv,
+                })
+            }
+            IrOp::FScale { child, factors } => {
+                if factors.iter().any(|f| !(f.is_finite() && *f > 0.0)) {
+                    return Err(KernelError::InvalidDimensions(
+                        "field scale factors must be finite and > 0",
+                    ));
+                }
+                Ok(Sdf::Scale {
+                    child: Box::new(Sdf::from_ir(arena, *child, solids)?),
+                    f: *factors,
+                    k: factors[0].min(factors[1]).min(factors[2]),
+                })
+            }
             IrOp::FSmoothUnion { a, b, k } => {
                 if !(k.is_finite() && *k > 0.0) {
                     return Err(KernelError::InvalidDimensions(
@@ -1393,6 +1436,38 @@ impl Sdf {
 
 /// Estensione conservativa della regione `campo < 0` (min, max).
 /// L'unione liscia sporge al piu' `k/4` dall'unione dei figli.
+/// Matrice di rotazione Rz*Ry*Rx (angoli in rad, come `mat4_rotation_xyz`), seno e coseno da `libm`.
+fn rot_xyz(a: [f64; 3]) -> [[f64; 3]; 3] {
+    let (sa, ca) = (libm::sin(a[0]), libm::cos(a[0]));
+    let (sb, cb) = (libm::sin(a[1]), libm::cos(a[1]));
+    let (sc, cc) = (libm::sin(a[2]), libm::cos(a[2]));
+    [
+        [cb * cc, sa * sb * cc - ca * sc, ca * sb * cc + sa * sc],
+        [cb * sc, sa * sb * sc + ca * cc, ca * sb * sc - sa * cc],
+        [-sb, sa * cb, ca * cb],
+    ]
+}
+
+/// Box allineato agli assi che contiene la box `lo..hi` ruotata con `r`.
+#[allow(clippy::needless_range_loop)]
+fn rotated_box(lo: [f64; 3], hi: [f64; 3], r: &[[f64; 3]; 3]) -> ([f64; 3], [f64; 3]) {
+    let mut nlo = [f64::INFINITY; 3];
+    let mut nhi = [f64::NEG_INFINITY; 3];
+    for m in 0..8usize {
+        let c = [
+            if m & 1 == 0 { lo[0] } else { hi[0] },
+            if m & 2 == 0 { lo[1] } else { hi[1] },
+            if m & 4 == 0 { lo[2] } else { hi[2] },
+        ];
+        for i in 0..3 {
+            let v = r[i][0] * c[0] + r[i][1] * c[1] + r[i][2] * c[2];
+            nlo[i] = nlo[i].min(v);
+            nhi[i] = nhi[i].max(v);
+        }
+    }
+    (nlo, nhi)
+}
+
 pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]), KernelError> {
     match &arena.get(id).op {
         IrOp::FSphere { r } => Ok(([-*r; 3], [*r; 3])),
@@ -1420,6 +1495,17 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
             } else {
                 field_extent(arena, *a)
             }
+        }
+        IrOp::FRotate { child, angles } => {
+            let (lo, hi) = field_extent(arena, *child)?;
+            Ok(rotated_box(lo, hi, &rot_xyz(*angles)))
+        }
+        IrOp::FScale { child, factors } => {
+            let (lo, hi) = field_extent(arena, *child)?;
+            Ok((
+                std::array::from_fn(|i| lo[i] * factors[i]),
+                std::array::from_fn(|i| hi[i] * factors[i]),
+            ))
         }
         IrOp::FTranslate { child, offset } => {
             let (lo, hi) = field_extent(arena, *child)?;

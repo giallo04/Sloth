@@ -125,10 +125,13 @@ pub static OVERLOADS: &[(&str, &str)] = &[
         "intersection",
         "List<Solid> -> Solid | List<Shape2> -> Shape2",
     ),
-    ("move", "Solid: by Vec3 | Shape2: by Vec2 o Vec3 (x e y)"),
+    (
+        "move",
+        "Solid o Field: by Vec3 | Shape2: by Vec2 o Vec3 (x e y)",
+    ),
     (
         "rotate",
-        "Solid: by Vec3 di angoli | Shape2: by Angle o Vec3 (z)",
+        "Solid o Field: by Vec3 di angoli | Shape2: by Angle o Vec3 (z)",
     ),
     ("area", "Solid -> Area | Shape2 -> Area"),
     (
@@ -476,6 +479,21 @@ pub static ALT_SIGS: &[Sig] = &[
         "std::ops",
         Any,
         &[Param::req("s", Kind::Field, 0), Param::req("by", Vec3, 1)],
+    ),
+    m(
+        "rotate",
+        "std::ops",
+        Any,
+        &[Param::req("s", Kind::Field, 0), Param::req("by", Vec3, 1)],
+    ),
+    m(
+        "scale",
+        "std::ops",
+        Any,
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::req("by", Kind::Any, 1),
+        ],
     ),
     m(
         "slice",

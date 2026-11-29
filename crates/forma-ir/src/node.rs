@@ -181,6 +181,16 @@ pub enum IrOp {
         child: NodeId,
         offset: [f64; 3],
     },
+    /// Campo ruotato (M-51): angoli in rad attorno a x, y, z, matrice Rz*Ry*Rx come per i solidi.
+    FRotate {
+        child: NodeId,
+        angles: [f64; 3],
+    },
+    /// Campo scalato (M-51): fattori > 0 per asse.
+    FScale {
+        child: NodeId,
+        factors: [f64; 3],
+    },
     /// Unione liscia di due campi con raggio di raccordo `k` in mm (ordine dei figli significativo).
     FSmoothUnion {
         a: NodeId,
@@ -392,7 +402,9 @@ impl IrOp {
             | IrOp::Smooth { child, .. }
             | IrOp::Simplify { child, .. } => f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
-            IrOp::FTranslate { child, .. } => f(*child),
+            IrOp::FTranslate { child, .. }
+            | IrOp::FRotate { child, .. }
+            | IrOp::FScale { child, .. } => f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
                 f(*a);
                 f(*b);
@@ -461,7 +473,9 @@ impl IrOp {
             | IrOp::Smooth { child, .. }
             | IrOp::Simplify { child, .. } => *child = f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
-            IrOp::FTranslate { child, .. } => *child = f(*child),
+            IrOp::FTranslate { child, .. }
+            | IrOp::FRotate { child, .. }
+            | IrOp::FScale { child, .. } => *child = f(*child),
             IrOp::FSmoothUnion { a, b, .. } => {
                 *a = f(*a);
                 *b = f(*b);
@@ -705,6 +719,22 @@ impl IrOp {
                 h.update_hash(&child_hash(*child));
                 for o in offset {
                     h.update_f64(*o);
+                }
+                h.finalize()
+            }
+            IrOp::FRotate { child, angles } => {
+                let mut h = IrHasher::new("FRotate");
+                h.update_hash(&child_hash(*child));
+                for a in angles {
+                    h.update_f64(*a);
+                }
+                h.finalize()
+            }
+            IrOp::FScale { child, factors } => {
+                let mut h = IrHasher::new("FScale");
+                h.update_hash(&child_hash(*child));
+                for f in factors {
+                    h.update_f64(*f);
                 }
                 h.finalize()
             }

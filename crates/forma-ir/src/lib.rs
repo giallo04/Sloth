@@ -385,6 +385,31 @@ impl IrArena {
         Ok(self.intern(IrOp::FTranslate { child, offset }))
     }
 
+    /// Campo ruotato (M-51): `angles` in rad attorno a x, y, z (Rz*Ry*Rx). `-0.0` e' normalizzato.
+    pub fn field_rotate(
+        &mut self,
+        child: NodeId,
+        angles: [f64; 3],
+    ) -> Result<NodeId, &'static str> {
+        if angles.iter().any(|a| !a.is_finite()) {
+            return Err("field rotation must be finite");
+        }
+        let angles = [angles[0] + 0.0, angles[1] + 0.0, angles[2] + 0.0];
+        Ok(self.intern(IrOp::FRotate { child, angles }))
+    }
+
+    /// Campo scalato (M-51): fattori finiti e > 0.
+    pub fn field_scale(
+        &mut self,
+        child: NodeId,
+        factors: [f64; 3],
+    ) -> Result<NodeId, &'static str> {
+        if factors.iter().any(|f| !(f.is_finite() && *f > 0.0)) {
+            return Err("field scale factors must be finite and > 0");
+        }
+        Ok(self.intern(IrOp::FScale { child, factors }))
+    }
+
     /// Unione liscia di due campi. Rifiuta `k` non finito o non positivo.
     pub fn field_smooth_union(
         &mut self,
@@ -440,6 +465,8 @@ impl IrArena {
                 | IrOp::FMirror { .. }
                 | IrOp::FLatticeGrad { .. }
                 | IrOp::FWarp { .. }
+                | IrOp::FRotate { .. }
+                | IrOp::FScale { .. }
         )
     }
 

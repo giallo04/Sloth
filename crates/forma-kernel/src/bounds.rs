@@ -84,6 +84,8 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         | IrOp::FWarp { .. }
         | IrOp::FLatticeGrad { .. }
         | IrOp::FTranslate { .. }
+        | IrOp::FRotate { .. }
+        | IrOp::FScale { .. }
         | IrOp::FSmoothUnion { .. }
         | IrOp::FFromSolid { .. }
         | IrOp::FOffset { .. }

@@ -2231,6 +2231,16 @@ fn call_builtin_inner(
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "rotate" => {
+            if let Some(Value::Field(id)) = get_arg(args, 0, "s") {
+                let by = get_arg(args, 1, "by")
+                    .and_then(Value::as_vec3)
+                    .ok_or("missing `by: Vec3<Angle>` in `rotate`")?;
+                let out = ctx
+                    .arena
+                    .field_rotate(*id, by)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                return Ok(Value::Field(out));
+            }
             if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
                 let by_val = get_arg(args, 1, "by").ok_or("missing `by` in `rotate`")?;
                 let angle = if let Some(a) = by_val.as_f64() {
@@ -2269,6 +2279,21 @@ fn call_builtin_inner(
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "scale" => {
+            if let Some(Value::Field(id)) = get_arg(args, 0, "s") {
+                let by_arg = get_arg(args, 1, "by").ok_or("missing `by` in `scale`")?;
+                let factors = if let Some(v) = by_arg.as_vec3() {
+                    v
+                } else if let Some(k) = by_arg.as_f64() {
+                    [k, k, k]
+                } else {
+                    return Err("E4010: `scale` on `Field` expects `Num` or `Vec3<Num>`".into());
+                };
+                let out = ctx
+                    .arena
+                    .field_scale(*id, factors)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                return Ok(Value::Field(out));
+            }
             if let Some(id) = get_arg(args, 0, "s").and_then(Value::as_shape2) {
                 let by_arg = get_arg(args, 1, "by").ok_or("missing `by` in `scale`")?;
                 let [sx, sy] = if let Some(v2) = by_arg.as_vec2() {

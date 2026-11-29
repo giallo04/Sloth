@@ -1014,7 +1014,13 @@ impl<'a> TypeChecker<'a> {
             | "edges" => Ty::Field,
             "rgb" | "hex" | "mix" | "oklch" => Ty::Color,
             "palette" => Ty::List(Box::new(Ty::Color)),
-            "paint" | "material" => Ty::Solid(SolidRole::Body),
+            "paint" | "material" => {
+                if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {
+                    Ty::Field
+                } else {
+                    Ty::Solid(SolidRole::Body)
+                }
+            }
             "field_to_solid" | "blend" | "grow" | "shrink" | "refine" | "smooth" | "simplify"
             | "remesh" | "thicken" | "fillet" | "lattice" | "displace" | "chamfer" | "draft" => {
                 Ty::Solid(SolidRole::Body)

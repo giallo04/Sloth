@@ -128,6 +128,11 @@ pub static OVERLOADS: &[(&str, &str)] = &[
         "intersection",
         "List<Solid> -> Solid | List<Shape2> -> Shape2 | List<Field> -> Field",
     ),
+    ("paint", "Solid -> Solid | Field -> Field (color: Color)"),
+    (
+        "material",
+        "Solid -> Solid | Field -> Field (color: Color, name: Str)",
+    ),
     (
         "move",
         "Solid o Field: by Vec3 | Shape2: by Vec2 o Vec3 (x e y)",
@@ -1396,7 +1401,7 @@ pub static REGISTRY: &[Sig] = &[
         "std::ops",
         Solid,
         &[
-            Param::req("s", Solid, 0),
+            Param::req("s", Kind::Any, 0),
             Param::req("color", Kind::Color, 1),
         ],
     ),
@@ -1405,7 +1410,7 @@ pub static REGISTRY: &[Sig] = &[
         "std::ops",
         Solid,
         &[
-            Param::req("s", Solid, 0),
+            Param::req("s", Kind::Any, 0),
             Param::req("color", Kind::Color, 1),
             Param::named("name", Str, "\"\""),
         ],

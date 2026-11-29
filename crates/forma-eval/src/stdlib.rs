@@ -1963,12 +1963,19 @@ fn call_builtin_inner(
             None => Err("E5313: missing `colors`".into()),
         },
         "paint" | "material" => {
-            let s = req_solid(args, 0, "s")?;
             let c = match get_arg(args, 1, "color") {
                 Some(Value::Color(c)) => *c,
                 Some(_) => return Err("E4010: `color` expects a `Color`".into()),
                 None => return Err("E5313: missing `color`".into()),
             };
+            if let Some(Value::Field(id)) = get_arg(args, 0, "s") {
+                let out = ctx
+                    .arena
+                    .field_paint(*id, c)
+                    .map_err(|e| format!("E5340: {e}"))?;
+                return Ok(Value::Field(out));
+            }
+            let s = req_solid(args, 0, "s")?;
             let node = ctx
                 .arena
                 .paint(s.node, c)

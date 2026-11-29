@@ -95,5 +95,5 @@ Le primitive danno solidi `body` (si sommano). Gli utensili `hole`, `slot`, `poc
 ## Dove cercare il resto
 
 - language-full.md: istruzioni (4), espressioni e operatori (5), libreria (7), diagnostici (8), CLI (9), limiti noti (11).
-- eference.md: tutti i builtin con firma e descrizione (generata dal registro).
-- orma docs [--topic ...] e orma builtins --json: stessa reference da riga di comando.
+- `reference.md`: tutti i builtin con firma e descrizione (generata dal registro).
+- `forma docs [--topic ...]` e `forma builtins --json`: stessa reference da riga di comando.

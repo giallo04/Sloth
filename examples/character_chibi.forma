@@ -1,0 +1,37 @@
+forma 1.2;
+
+// Personaggio chibi (M-53): testa, capelli, occhi, corpo, braccia, gambe, scarpe.
+// Si costruisce la meta' x >= 0 e si specchia; il colore passa dal campo al meshing (M-52).
+part Chibi() {
+    let skin = rgb(255, 214, 180);
+    let hair = rgb(60, 40, 120);
+    let eye = rgb(20, 20, 30);
+    let shirt = rgb(230, 60, 60);
+    let shorts = rgb(40, 60, 140);
+    let shoe = rgb(240, 240, 240);
+
+    let head = paint(move(field_sphere(r: 14mm), by: [0mm, 0mm, 46mm]), color: skin);
+    let hair_cap = paint(move(field_sphere(r: 15mm), by: [0mm, 4mm, 49mm]), color: hair);
+    let torso = paint(
+        field_capsule(a: [0mm, 0mm, 20mm], b: [0mm, 0mm, 28mm], r: 8mm),
+        color: shirt
+    );
+    let arm = paint(
+        field_capsule(a: [10mm, 0mm, 28mm], b: [14mm, 0mm, 20mm], r: 3mm),
+        color: skin
+    );
+    let leg = paint(
+        field_capsule(a: [4mm, 0mm, 7mm], b: [4mm, 0mm, 15mm], r: 3.5mm),
+        color: shorts
+    );
+    let foot = paint(move(field_cylinder(h: 6mm, r: 5mm), by: [4mm, -1mm, 3mm]), color: shoe);
+
+    let body = smooth_union(
+        smooth_union(smooth_union(head, hair_cap, k: 3mm), torso, k: 4mm),
+        smooth_union(smooth_union(arm, leg, k: 2mm), foot, k: 1.5mm),
+        k: 2mm
+    );
+    let eyes = paint(move(field_sphere(r: 2.2mm), by: [5mm, -12.5mm, 47mm]), color: eye);
+
+    field_to_solid(symmetric(body + eyes, axis: "x", offset: 0mm), quality: "normal")
+}

@@ -711,6 +711,7 @@ impl<'a> TypeChecker<'a> {
         }
         match op {
             BinaryOp::Add => match (&lt, &rt) {
+                (Ty::Field, Ty::Field) => Ty::Field,
                 (Ty::Solid(SolidRole::Body), Ty::Solid(SolidRole::Body)) => {
                     Ty::Solid(SolidRole::Body)
                 }
@@ -747,6 +748,7 @@ impl<'a> TypeChecker<'a> {
                 }
             },
             BinaryOp::Sub => match (&lt, &rt) {
+                (Ty::Field, Ty::Field) => Ty::Field,
                 (Ty::Solid(SolidRole::Body), Ty::Solid(_)) => Ty::Solid(SolidRole::Body),
                 (Ty::Solid(SolidRole::Void), Ty::Solid(_)) => Ty::Solid(SolidRole::Void),
                 (Ty::Shape2, Ty::Shape2) => Ty::Shape2,
@@ -1008,9 +1010,6 @@ impl<'a> TypeChecker<'a> {
             | "f_repeat"
             | "f_mirror"
             | "smooth_union"
-            | "field_union"
-            | "field_intersect"
-            | "field_subtract"
             | "smooth_intersection"
             | "smooth_difference"
             | "field_from_solid"

@@ -46,7 +46,7 @@ fn m44d_fillet_on_top_face_only() {
 fn m44d_faces_combines_with_field_booleans() {
     ok(r#"
     let b = box([10mm, 10mm, 10mm], align: "center");
-    let both = field_union(faces(b, dir: "z"), faces(b, dir: "-z"));
+    let both = union([faces(b, dir: "z"), faces(b, dir: "-z")]);
     let c = chamfer(b, c: 1mm, faces: both, quality: "draft");
     assert volume(c) < volume(b), "chamfered";
     b"#);

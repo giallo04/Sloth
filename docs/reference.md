@@ -1,6 +1,6 @@
 # Forma: reference dei builtin (generata)
 
-Generata da `forma builtins --json` con `scripts\gen-language-ref.ps1`: **non modificare a mano**. Il registro ha 161 builtin. Per esempi e per modulo: `forma docs [--topic ...]`.
+Generata da `forma builtins --json` con `scripts\gen-language-ref.ps1`: **non modificare a mano**. Il registro ha 158 builtin. Per esempi e per modulo: `forma docs [--topic ...]`.
 
 ## std::core
 
@@ -181,7 +181,7 @@ f_mirror(field: Field; axis?: Str, offset?: Length) -> Field
 f_repeat(field: Field, period: Length, count: Int; axis?: Str) -> Field
     Finite repetition of a field along one axis: count copies spaced by period, the first one in place (a negative period goes the other way). Chain calls for a grid. The result is valid for sign and meshing, not an exact distance.
 faces(s: Solid; dir?: Str, angle?: Angle, r?: Length) -> Field
-    Selects the faces of a solid whose normal is within `angle` of `dir` (x, y, z, -x, -y or -z) as a Field, thickened by r. Combine with field_intersect or field_subtract.
+    Selects the faces of a solid whose normal is within `angle` of `dir` (x, y, z, -x, -y or -z) as a Field, thickened by r. Combine with union, intersection or `-`.
 field_box(size: Any; round?: Length) -> Field
     Implicit box field (SDF) centered at the origin; round rounds the edges (at most half the smallest side). Move it with move(f, by: Vec3).
 field_capsule(a: Any, b: Any, d?: Length; r?: Length) -> Field
@@ -190,22 +190,16 @@ field_cylinder(h: Length, d?: Length; r?: Length, axis?: Str) -> Field
     Implicit cylinder field centered at the origin, height h along axis (x|y|z, default z). Give d or r (never both).
 field_from_solid(s: Solid) -> Field
     Signed distance field of a closed solid; combine it with smooth_union and turn it back into a solid with field_to_solid.
-field_intersect(a: Field, b: Field) -> Field
-    Exact intersection of two fields (maximum). One operand may be an unbounded field_plane.
 field_noise(scale: Length, seed: Int; amp?: Length, bias?: Length) -> Field
     Unbounded value-noise field: amp * noise(p / scale) - bias, seed is required. The surface sits where noise = bias / amp, so amp only matters with a non-zero bias. Intersect or subtract it with a bounded field before field_to_solid.
 field_plane(normal: Any; offset?: Length) -> Field
-    Half-space field: negative on the side opposite to normal, at distance offset from the origin. Unbounded: combine it with a bounded field through field_intersect (or field_subtract) before field_to_solid. Only the direction of normal matters.
+    Half-space field: negative on the side opposite to normal, at distance offset from the origin. Unbounded: combine it with a bounded field through intersection (or `-`) before field_to_solid. Only the direction of normal matters.
 field_sphere(d?: Length; r?: Length) -> Field
     Implicit sphere field (SDF); turn it into a solid with field_to_solid. Give d or r (never both).
-field_subtract(a: Field, b: Field) -> Field
-    Exact difference a minus b of two fields.
 field_to_solid(f: Field; quality?: Str, cell?: Length) -> Solid
     Extract the solid of a field. quality (draft|normal|fine) sets the grid from the field bbox; cell sets it explicitly (never both).
 field_torus(major: Length, minor: Length; axis?: Str) -> Field
     Implicit torus field around axis (x|y|z, default z); major is the ring radius, minor the tube radius (minor < major).
-field_union(a: Field, b: Field) -> Field
-    Exact union of two fields (minimum). For a rounded join use smooth_union.
 field_worley(scale: Length, seed: Int, r: Length) -> Field
     Unbounded cellular field: spheres of radius r around one random point per cell of size scale (seed is required, nearest point searched in the 27 neighbouring cells). Subtract it from a bounded field for a porous body.
 fillet(s: Solid, r: Length; kind?: Str, edges?: Field, faces?: Field, quality?: Str, cell?: Length) -> Solid
@@ -271,9 +265,9 @@ simplify(s: Solid, tolerance: Length) -> Solid
 smooth(s: Solid; iterations?: Int, lambda?: Any, method?: Str) -> Solid
     Moves the vertices of the mesh toward the average of their neighbours: iterations passes (default 10) with weight lambda in (0, 1] (default 0.5). method taubin (default) alternates a compensating step so the solid does not shrink; laplace shrinks it. Topology and colours are kept; sharp edges round off. Refine first for a smooth result on coarse meshes.
 smooth_difference(a: Field, b: Field, k: Length) -> Field
-    Smooth difference a minus b of two fields; k is the blend radius. The result is never larger than field_subtract.
+    Smooth difference a minus b of two fields; k is the blend radius. The result is never larger than the plain difference (a - b).
 smooth_intersection(a: Field, b: Field, k: Length) -> Field
-    Smooth intersection of two fields; k is the blend radius. The result is never larger than field_intersect.
+    Smooth intersection of two fields; k is the blend radius. The result is never larger than the plain intersection.
 smooth_union(a: Field, b: Field, k: Length) -> Field
     Smooth union of two fields; k is the blend radius. Move a field with move(f, by: Vec3).
 split(s: Solid, offset: Length; axis?: Str, side?: Str) -> Solid

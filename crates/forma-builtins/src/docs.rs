@@ -440,7 +440,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "faces",
-        "Selects the faces of a solid whose normal is within `angle` of `dir` (x, y, z, -x, -y or -z) as a Field, thickened by r. Combine with field_intersect or field_subtract.",
+        "Selects the faces of a solid whose normal is within `angle` of `dir` (x, y, z, -x, -y or -z) as a Field, thickened by r. Combine with union, intersection or `-`.",
         r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), dir: "z", r: 1mm), quality: "draft")"#,
     ),
     (
@@ -495,18 +495,18 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "field_plane",
-        "Half-space field: negative on the side opposite to normal, at distance offset from the origin. Unbounded: combine it with a bounded field through field_intersect (or field_subtract) before field_to_solid. Only the direction of normal matters.",
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm])), quality: "draft")"#,
+        "Half-space field: negative on the side opposite to normal, at distance offset from the origin. Unbounded: combine it with a bounded field through intersection (or `-`) before field_to_solid. Only the direction of normal matters.",
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm])]), quality: "draft")"#,
     ),
     (
         "field_noise",
         "Unbounded value-noise field: amp * noise(p / scale) - bias, seed is required. The surface sits where noise = bias / amp, so amp only matters with a non-zero bias. Intersect or subtract it with a bounded field before field_to_solid.",
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.2mm)), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.2mm)]), quality: "draft")"#,
     ),
     (
         "field_worley",
         "Unbounded cellular field: spheres of radius r around one random point per cell of size scale (seed is required, nearest point searched in the 27 neighbouring cells). Subtract it from a bounded field for a porous body.",
-        r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_worley(4mm, seed: 1, r: 1.2mm)), quality: "draft")"#,
+        r#"field_to_solid(field_box([10mm, 10mm, 10mm]) - (field_worley(4mm, seed: 1, r: 1.2mm)), quality: "draft")"#,
     ),
     (
         "f_repeat",
@@ -549,28 +549,13 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"wave(box([6mm, 6mm, 30mm]), amp: 1mm, period: 10mm, quality: "draft")"#,
     ),
     (
-        "field_union",
-        "Exact union of two fields (minimum). For a rounded join use smooth_union.",
-        r#"field_to_solid(field_union(field_sphere(r: 5mm), move(field_sphere(r: 5mm), by: [6mm, 0mm, 0mm])), quality: "draft")"#,
-    ),
-    (
-        "field_intersect",
-        "Exact intersection of two fields (maximum). One operand may be an unbounded field_plane.",
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_sphere(r: 6mm)), quality: "draft")"#,
-    ),
-    (
-        "field_subtract",
-        "Exact difference a minus b of two fields.",
-        r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_sphere(r: 4mm)), quality: "draft")"#,
-    ),
-    (
         "smooth_intersection",
-        "Smooth intersection of two fields; k is the blend radius. The result is never larger than field_intersect.",
+        "Smooth intersection of two fields; k is the blend radius. The result is never larger than the plain intersection.",
         r#"field_to_solid(smooth_intersection(field_box([10mm, 10mm, 10mm]), field_sphere(r: 6mm), k: 3mm), quality: "draft")"#,
     ),
     (
         "smooth_difference",
-        "Smooth difference a minus b of two fields; k is the blend radius. The result is never larger than field_subtract.",
+        "Smooth difference a minus b of two fields; k is the blend radius. The result is never larger than the plain difference (a - b).",
         r#"field_to_solid(smooth_difference(field_box([10mm, 10mm, 10mm]), field_sphere(r: 4mm), k: 2mm), quality: "draft")"#,
     ),
     (

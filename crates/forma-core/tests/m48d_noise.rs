@@ -25,9 +25,9 @@ fn ok(body: &str) {
 fn m48d_noise_cuts_the_box_and_depends_on_seed() {
     ok(r#"
     let b = field_box([10mm, 10mm, 10mm]);
-    let n1 = field_to_solid(field_intersect(b, field_noise(3mm, seed: 1)), quality: "normal");
-    let n2 = field_to_solid(field_intersect(b, field_noise(3mm, seed: 2)), quality: "normal");
-    let n1b = field_to_solid(field_intersect(b, field_noise(3mm, seed: 1)), quality: "normal");
+    let n1 = field_to_solid(intersection([b, field_noise(3mm, seed: 1)]), quality: "normal");
+    let n2 = field_to_solid(intersection([b, field_noise(3mm, seed: 2)]), quality: "normal");
+    let n1b = field_to_solid(intersection([b, field_noise(3mm, seed: 1)]), quality: "normal");
     let full = box([10mm, 10mm, 10mm]);
     assert volume(n1) < volume(full) * 0.9, "noise removes material";
     assert volume(n1) > volume(full) * 0.1, "noise keeps material";
@@ -40,8 +40,8 @@ fn m48d_noise_cuts_the_box_and_depends_on_seed() {
 fn m48d_worley_pores_grow_with_r() {
     ok(r#"
     let b = field_box([10mm, 10mm, 10mm]);
-    let s1 = field_to_solid(field_subtract(b, field_worley(4mm, seed: 1, r: 1mm)), quality: "normal");
-    let s2 = field_to_solid(field_subtract(b, field_worley(4mm, seed: 1, r: 1.5mm)), quality: "normal");
+    let s1 = field_to_solid(b - (field_worley(4mm, seed: 1, r: 1mm)), quality: "normal");
+    let s2 = field_to_solid(b - (field_worley(4mm, seed: 1, r: 1.5mm)), quality: "normal");
     let full = box([10mm, 10mm, 10mm]);
     assert volume(s1) < volume(full), "pores remove material";
     assert volume(s2) < volume(s1), "bigger pores remove more";

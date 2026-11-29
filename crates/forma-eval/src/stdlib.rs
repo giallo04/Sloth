@@ -400,9 +400,12 @@ fn kind_accepts(kind: forma_builtins::Kind, v: &Value) -> bool {
             _ => false,
         },
         K::ShapeList => match v {
-            Value::List(items) => items
-                .iter()
-                .all(|i| matches!(i, Value::Shape2(_) | Value::Solid(_))),
+            Value::List(items) => {
+                items
+                    .iter()
+                    .all(|i| matches!(i, Value::Shape2(_) | Value::Solid(_)))
+                    || (!items.is_empty() && items.iter().all(|i| matches!(i, Value::Field(_))))
+            }
             _ => false,
         },
         K::Record => matches!(v, Value::Record(_)),
@@ -1828,7 +1831,22 @@ fn call_builtin_inner(
             if items.is_empty() {
                 return Err(format!("`{name}` cannot take an empty list"));
             }
-            if items[0].as_shape2().is_some() {
+            if let Value::Field(first) = &items[0] {
+                if name == "hull" {
+                    return Err("E4010: `hull` expects `List<Solid>`, not `List<Field>`".into());
+                }
+                let kind = if name == "union" { 2 } else { 0 };
+                let mut acc = *first;
+                for item in &items[1..] {
+                    let Value::Field(id) = item else {
+                        return Err(format!(
+                            "E4010: `{name}` cannot mix `Field` with other types"
+                        ));
+                    };
+                    acc = fbool(ctx, acc, *id, kind)?;
+                }
+                return Ok(Value::Field(acc));
+            }            if items[0].as_shape2().is_some() {
                 if name == "hull" {
                     return Err("E4010: `hull` expects `List<Solid>`, not `List<Shape2>`".into());
                 }
@@ -2096,21 +2114,6 @@ fn call_builtin_inner(
                 .field_mirror(f, axis, offset)
                 .map_err(|e| format!("E5332: {e}"))?;
             Ok(Value::Field(id))
-        }
-        "field_union" => {
-            let a = req_field(args, 0, "a")?;
-            let b = req_field(args, 1, "b")?;
-            Ok(Value::Field(fbool(ctx, a, b, 2)?))
-        }
-        "field_intersect" => {
-            let a = req_field(args, 0, "a")?;
-            let b = req_field(args, 1, "b")?;
-            Ok(Value::Field(fbool(ctx, a, b, 0)?))
-        }
-        "field_subtract" => {
-            let a = req_field(args, 0, "a")?;
-            let b = req_field(args, 1, "b")?;
-            Ok(Value::Field(fbool(ctx, a, b, 1)?))
         }
         "smooth_intersection" => {
             let a = req_field(args, 0, "a")?;

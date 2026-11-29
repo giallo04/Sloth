@@ -1447,6 +1447,13 @@ impl<'a> Evaluator<'a> {
 
         match op {
             BinaryOp::Add => match (&lv, &rv) {
+                (Value::Field(a), Value::Field(b)) => match self.arena.field_bool(*a, *b, 2) {
+                    Ok(id) => Ok(Value::Field(id)),
+                    Err(e) => {
+                        self.err("E5332", e, span);
+                        Err(())
+                    }
+                },
                 (Value::Solid(a), Value::Solid(b)) => {
                     if a.role != b.role {
                         self.err(
@@ -1497,6 +1504,13 @@ impl<'a> Evaluator<'a> {
                 }
             },
             BinaryOp::Sub => match (&lv, &rv) {
+                (Value::Field(a), Value::Field(b)) => match self.arena.field_bool(*a, *b, 1) {
+                    Ok(id) => Ok(Value::Field(id)),
+                    Err(e) => {
+                        self.err("E5332", e, span);
+                        Err(())
+                    }
+                },
                 (Value::Solid(a), Value::Solid(b)) => {
                     let node = self.arena.difference(a.node, vec![b.node]);
                     Ok(Value::Solid(SolidVal {

@@ -1,5 +1,5 @@
 forma 1.2;
 part Top_layer {
     let b = box([20mm, 20mm, 10mm], align: "center");
-    field_to_solid(field_intersect(field_from_solid(b), faces(b, dir: "z", r: 2mm)), quality: "draft")
+    field_to_solid(intersection([field_from_solid(b), faces(b, dir: "z", r: 2mm)]), quality: "draft")
 }

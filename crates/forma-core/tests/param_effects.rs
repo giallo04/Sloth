@@ -267,28 +267,28 @@ const CASES: &[(&str, &str, &str)] = &[
     ),
     (
         "field_plane.offset",
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm])), quality: "draft")"#,
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm], offset: 2mm)), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm])]), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_plane([0mm, 0mm, 1mm], offset: 2mm)]), quality: "draft")"#,
     ),
     (
         "field_noise.amp",
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.3mm)), quality: "draft")"#,
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, amp: 2mm, bias: 0.3mm)), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.3mm)]), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, amp: 2mm, bias: 0.3mm)]), quality: "draft")"#,
     ),
     (
         "field_noise.bias",
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1)), quality: "draft")"#,
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.3mm)), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1)]), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1, bias: 0.3mm)]), quality: "draft")"#,
     ),
     (
         "field_noise.seed",
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1)), quality: "draft")"#,
-        r#"field_to_solid(field_intersect(field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 2)), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 1)]), quality: "draft")"#,
+        r#"field_to_solid(intersection([field_box([10mm, 10mm, 10mm]), field_noise(3mm, seed: 2)]), quality: "draft")"#,
     ),
     (
         "field_worley.r",
-        r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_worley(4mm, seed: 1, r: 1mm)), quality: "draft")"#,
-        r#"field_to_solid(field_subtract(field_box([10mm, 10mm, 10mm]), field_worley(4mm, seed: 1, r: 1.5mm)), quality: "draft")"#,
+        r#"field_to_solid(field_box([10mm, 10mm, 10mm]) - (field_worley(4mm, seed: 1, r: 1mm)), quality: "draft")"#,
+        r#"field_to_solid(field_box([10mm, 10mm, 10mm]) - (field_worley(4mm, seed: 1, r: 1.5mm)), quality: "draft")"#,
     ),
     (
         "f_repeat.axis",

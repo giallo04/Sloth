@@ -120,10 +120,10 @@ pub static ONE_OF: &[(&str, &[&str])] = &[
 /// Overload oggi registrati con una sola firma `Any`: descrizione a parole,
 /// da sostituire con firme tipizzate quando il registro le supportera'.
 pub static OVERLOADS: &[(&str, &str)] = &[
-    ("union", "List<Solid> -> Solid | List<Shape2> -> Shape2"),
+    ("union", "List<Solid> -> Solid | List<Shape2> -> Shape2 | List<Field> -> Field"),
     (
         "intersection",
-        "List<Solid> -> Solid | List<Shape2> -> Shape2",
+        "List<Solid> -> Solid | List<Shape2> -> Shape2 | List<Field> -> Field",
     ),
     (
         "move",
@@ -1618,33 +1618,6 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("center", Kind::Any, "(origin)"),
             Param::named("quality", Kind::Str, "\"normal\""),
             Param::named("cell", Kind::Length, "(from quality)"),
-        ],
-    ),
-    m(
-        "field_union",
-        "std::ops",
-        Kind::Field,
-        &[
-            Param::req("a", Kind::Field, 0),
-            Param::req("b", Kind::Field, 1),
-        ],
-    ),
-    m(
-        "field_intersect",
-        "std::ops",
-        Kind::Field,
-        &[
-            Param::req("a", Kind::Field, 0),
-            Param::req("b", Kind::Field, 1),
-        ],
-    ),
-    m(
-        "field_subtract",
-        "std::ops",
-        Kind::Field,
-        &[
-            Param::req("a", Kind::Field, 0),
-            Param::req("b", Kind::Field, 1),
         ],
     ),
     m(

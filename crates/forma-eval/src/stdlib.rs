@@ -1987,6 +1987,39 @@ fn call_builtin_inner(
                 print: s.print.clone(),
             }))
         }
+        "field_cone" => {
+            let a = get_arg(args, 0, "a")
+                .and_then(Value::as_vec3)
+                .ok_or("E4010: `a` expects `Vec3<Length>`")?;
+            let b = get_arg(args, 1, "b")
+                .and_then(Value::as_vec3)
+                .ok_or("E4010: `b` expects `Vec3<Length>`")?;
+            let r1 = req_f64(args, 2, "r1")?;
+            let r2 = req_f64(args, 3, "r2")?;
+            let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let hxy = (d[0] * d[0] + d[1] * d[1]).sqrt();
+            let len = (hxy * hxy + d[2] * d[2]).sqrt();
+            if !(len > 0.0 && len.is_finite()) {
+                return Err("E5332: field_cone needs two distinct points".into());
+            }
+            let mut node = ctx
+                .arena
+                .field_prim(5, 0, [len, r1, r2, 0.0, 0.0, 0.0, 0.0])
+                .map_err(|e| format!("E5332: {e}"))?;
+            let theta = libm::atan2(hxy, d[2]);
+            let phi = libm::atan2(d[1], d[0]);
+            if theta != 0.0 || phi != 0.0 {
+                node = ctx
+                    .arena
+                    .field_rotate(node, [0.0, theta, phi])
+                    .map_err(|e| format!("E5332: {e}"))?;
+            }
+            node = ctx
+                .arena
+                .field_translate(node, a)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(node))
+        }
         "field_ellipsoid" => {
             let radii = get_arg(args, 0, "radii")
                 .and_then(Value::as_vec3)

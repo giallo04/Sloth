@@ -331,6 +331,17 @@ impl IrArena {
                 q[2] = p[2] / len + 0.0;
                 q[3] = p[3];
             }
+            5 => {
+                if p[0] <= 0.0 || p[1] <= 0.0 || p[2] <= 0.0 {
+                    return Err("field cone height and radii must be > 0");
+                }
+                if p[0] <= (p[1] - p[2]).abs() {
+                    return Err(
+                        "field cone: one sphere contains the other (height must exceed the radius difference)",
+                    );
+                }
+                q[..3].copy_from_slice(&p[..3]);
+            }
             _ => return Err("unknown field primitive"),
         }
         Ok(self.intern(IrOp::FPrim {

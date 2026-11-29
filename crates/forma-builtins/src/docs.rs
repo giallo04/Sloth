@@ -414,6 +414,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"paint(box(size: 10mm), color: rgb(0, 128, 255))"#,
     ),
     (
+        "field_cone",
+        "Rounded cone: a sphere of radius r1 at `a` and one of radius r2 at `b`, joined by the tangent surface (exact distance). Tapered limbs, tufts, tails. Needs a != b and a distance larger than |r1 - r2|, otherwise E5332.",
+        r#"field_to_solid(field_cone(a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 10mm], r1: 4mm, r2: 2mm), cell: 0.5mm)"#,
+    ),
+    (
         "field_ellipsoid",
         "Ellipsoid field centered at the origin; `radii` is a Vec3 of semi-axes (> 0). A unit sphere scaled non-uniformly: exact for sign and meshing, not an exact distance.",
         r#"field_to_solid(field_ellipsoid(radii: [6mm, 4mm, 3mm]), cell: 0.5mm)"#,

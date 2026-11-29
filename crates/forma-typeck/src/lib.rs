@@ -1008,6 +1008,7 @@ impl<'a> TypeChecker<'a> {
             | "field_noise"
             | "field_worley"
             | "field_ellipsoid"
+            | "field_cone"
             | "smooth_union"
             | "smooth_intersection"
             | "smooth_difference"

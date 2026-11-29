@@ -81,6 +81,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "paint",
     "paint_where",
     "field_ellipsoid",
+    "field_cone",
     "material",
     "oklch",
     "mix",

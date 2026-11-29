@@ -1682,6 +1682,17 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "field_cone",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("a", Any, 0),
+            Param::req("b", Any, 1),
+            Param::req("r1", Length, 2),
+            Param::req("r2", Length, 3),
+        ],
+    ),
+    m(
         "field_ellipsoid",
         "std::ops",
         Kind::Field,

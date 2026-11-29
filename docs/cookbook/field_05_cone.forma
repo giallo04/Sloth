@@ -1,0 +1,8 @@
+forma 1.2;
+// Cono arrotondato: braccio che si assottiglia, due sfere unite dalla tangente.
+part Arm() {
+    field_to_solid(
+        field_cone(a: [0mm, 0mm, 0mm], b: [10mm, 0mm, 12mm], r1: 4mm, r2: 2mm),
+        cell: 0.5mm
+    )
+}

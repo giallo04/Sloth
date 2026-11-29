@@ -120,7 +120,10 @@ pub static ONE_OF: &[(&str, &[&str])] = &[
 /// Overload oggi registrati con una sola firma `Any`: descrizione a parole,
 /// da sostituire con firme tipizzate quando il registro le supportera'.
 pub static OVERLOADS: &[(&str, &str)] = &[
-    ("union", "List<Solid> -> Solid | List<Shape2> -> Shape2 | List<Field> -> Field"),
+    (
+        "union",
+        "List<Solid> -> Solid | List<Shape2> -> Shape2 | List<Field> -> Field",
+    ),
     (
         "intersection",
         "List<Solid> -> Solid | List<Shape2> -> Shape2 | List<Field> -> Field",
@@ -132,6 +135,32 @@ pub static OVERLOADS: &[(&str, &str)] = &[
     (
         "rotate",
         "Solid o Field: by Vec3 di angoli | Shape2: by Angle o Vec3 (z)",
+    ),
+    (
+        "scale",
+        "Solid o Field: by Num o Vec3 | Shape2: by Num o Vec2",
+    ),
+    (
+        "twist",
+        "Solid -> Solid | Field -> Field (stessi parametri)",
+    ),
+    (
+        "taper",
+        "Solid -> Solid | Field -> Field (stessi parametri)",
+    ),
+    ("bend", "Solid -> Solid | Field -> Field (stessi parametri)"),
+    (
+        "shear",
+        "Solid -> Solid | Field -> Field (stessi parametri)",
+    ),
+    ("wave", "Solid -> Solid | Field -> Field (stessi parametri)"),
+    (
+        "symmetric",
+        "Solid: unione con lo specchio | Field: tiene il semispazio >= offset e lo riflette",
+    ),
+    (
+        "linear_pattern",
+        "Solid: step Vec3 | Field: step lungo un solo asse",
     ),
     ("area", "Solid -> Area | Shape2 -> Area"),
     (

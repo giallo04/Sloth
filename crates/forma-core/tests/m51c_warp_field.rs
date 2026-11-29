@@ -50,7 +50,9 @@ fn m51c_warp_method_call_and_named_first_argument() {
 
 #[test]
 fn m51c_old_f_names_are_gone() {
-    let o = build("field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 45deg, over: 20mm), quality: \"draft\")");
+    let o = build(
+        "field_to_solid(f_twist(field_box([6mm, 4mm, 20mm]), angle: 45deg, over: 20mm), quality: \"draft\")",
+    );
     assert!(o.exit_code != 0);
 }
 

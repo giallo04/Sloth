@@ -29,27 +29,46 @@ fn hash_of(expr: &str) -> String {
 #[test]
 fn m51c3_linear_pattern_on_field_depends_on_count_and_axis() {
     let x3 = hash_of("linear_pattern(a, count: 3, step: [6mm, 0mm, 0mm])");
-    assert_ne!(x3, hash_of("linear_pattern(a, count: 2, step: [6mm, 0mm, 0mm])"));
-    assert_ne!(x3, hash_of("linear_pattern(a, count: 3, step: [0mm, 6mm, 0mm])"));
-    assert_eq!(x3, hash_of("a.linear_pattern(count: 3, step: [6mm, 0mm, 0mm])"));
+    assert_ne!(
+        x3,
+        hash_of("linear_pattern(a, count: 2, step: [6mm, 0mm, 0mm])")
+    );
+    assert_ne!(
+        x3,
+        hash_of("linear_pattern(a, count: 3, step: [0mm, 6mm, 0mm])")
+    );
+    assert_eq!(
+        x3,
+        hash_of("a.linear_pattern(count: 3, step: [6mm, 0mm, 0mm])")
+    );
 }
 
 #[test]
 fn m51c3_diagonal_step_is_rejected() {
-    let o = build("let a = field_sphere(r: 2mm);\nfield_to_solid(linear_pattern(a, count: 2, step: [3mm, 3mm, 0mm]), quality: \"draft\")");
+    let o = build(
+        "let a = field_sphere(r: 2mm);\nfield_to_solid(linear_pattern(a, count: 2, step: [3mm, 3mm, 0mm]), quality: \"draft\")",
+    );
     assert!(o.exit_code != 0);
 }
 
 #[test]
 fn m51c3_symmetric_on_field_positional_and_named_axis() {
-    assert_eq!(hash_of("symmetric(a, \"x\")"), hash_of("symmetric(a, axis: \"x\")"));
-    assert_ne!(hash_of("symmetric(a, axis: \"x\")"), hash_of("symmetric(a, axis: \"y\")"));
+    assert_eq!(
+        hash_of("symmetric(a, \"x\")"),
+        hash_of("symmetric(a, axis: \"x\")")
+    );
+    assert_ne!(
+        hash_of("symmetric(a, axis: \"x\")"),
+        hash_of("symmetric(a, axis: \"y\")")
+    );
 }
 
 #[test]
 fn m51c3_old_names_are_gone() {
     for call in ["f_repeat(a, period: 3mm, count: 2)", "f_mirror(a)"] {
-        let o = build(&format!("let a = field_sphere(r: 2mm);\nfield_to_solid({call}, quality: \"draft\")"));
+        let o = build(&format!(
+            "let a = field_sphere(r: 2mm);\nfield_to_solid({call}, quality: \"draft\")"
+        ));
         assert!(o.exit_code != 0, "{call} compila ancora");
     }
 }

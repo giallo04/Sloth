@@ -1846,7 +1846,8 @@ fn call_builtin_inner(
                     acc = fbool(ctx, acc, *id, kind)?;
                 }
                 return Ok(Value::Field(acc));
-            }            if items[0].as_shape2().is_some() {
+            }
+            if items[0].as_shape2().is_some() {
                 if name == "hull" {
                     return Err("E4010: `hull` expects `List<Solid>`, not `List<Shape2>`".into());
                 }

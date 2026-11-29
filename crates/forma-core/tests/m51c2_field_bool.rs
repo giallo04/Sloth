@@ -47,20 +47,31 @@ fn m51c2_intersection_differs_from_union() {
 
 #[test]
 fn m51c2_list_folds_left() {
-    assert_eq!(hash_of("union([a, b, c])"), hash_of("union([union([a, b]), c])"));
+    assert_eq!(
+        hash_of("union([a, b, c])"),
+        hash_of("union([union([a, b]), c])")
+    );
     assert_eq!(hash_of("union([a, b, c])"), hash_of("a + b + c"));
 }
 
 #[test]
 fn m51c2_mixed_list_is_rejected() {
-    let o = build("let a = field_sphere(r: 3mm);\nfield_to_solid(union([a, sphere(r: 3mm)]), quality: \"draft\")");
+    let o = build(
+        "let a = field_sphere(r: 3mm);\nfield_to_solid(union([a, sphere(r: 3mm)]), quality: \"draft\")",
+    );
     assert!(o.exit_code != 0);
 }
 
 #[test]
 fn m51c2_old_names_are_gone() {
-    for call in ["field_union(a, a)", "field_intersect(a, a)", "field_subtract(a, a)"] {
-        let o = build(&format!("let a = field_sphere(r: 3mm);\nfield_to_solid({call}, quality: \"draft\")"));
+    for call in [
+        "field_union(a, a)",
+        "field_intersect(a, a)",
+        "field_subtract(a, a)",
+    ] {
+        let o = build(&format!(
+            "let a = field_sphere(r: 3mm);\nfield_to_solid({call}, quality: \"draft\")"
+        ));
         assert!(o.exit_code != 0, "{call} compila ancora");
     }
 }

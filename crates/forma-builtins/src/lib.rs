@@ -906,7 +906,7 @@ pub static REGISTRY: &[Sig] = &[
     ),
     m("len", "std::core", Int, &[Param::req("x", Any, 0)]),
     m("sum", "std::core", Any, &[Param::req("l", List, 0)]),
-    m("reverse", "std::core", List, &[Param::req("l", List, 0)]),
+    m("reverse", "std::core", Any, &[Param::req("l", Any, 0)]),
     m(
         "slice",
         "std::core",
@@ -1859,6 +1859,89 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("seed", Int, 4),
             Param::named("yaw", Any, "false (true = random rotation around z)"),
             Param::named("k", Length, "0.01mm"),
+        ],
+    ),
+    m(
+        "path_length",
+        "std::geom2",
+        Length,
+        &[Param::req("path", Any, 0)],
+    ),
+    m(
+        "point_at",
+        "std::geom2",
+        Any,
+        &[Param::req("path", Any, 0), Param::req("t", Any, 1)],
+    ),
+    m(
+        "tangent_at",
+        "std::geom2",
+        Any,
+        &[Param::req("path", Any, 0), Param::req("t", Any, 1)],
+    ),
+    m(
+        "resample",
+        "std::geom2",
+        Any,
+        &[Param::req("path", Any, 0), Param::req("count", Int, 1)],
+    ),
+    m(
+        "trim_path",
+        "std::geom2",
+        Any,
+        &[
+            Param::req("path", Any, 0),
+            Param::req("start", Any, 1),
+            Param::req("end", Any, 2),
+        ],
+    ),
+    m(
+        "split_path",
+        "std::geom2",
+        Any,
+        &[Param::req("path", Any, 0), Param::req("t", Any, 1)],
+    ),
+    m(
+        "metaball",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("points", Any, 0),
+            Param::named("radii", Any, "(one radius per point)"),
+            Param::named("r", Length, "(uniform radius if radii omitted)"),
+            Param::named("k", Length, "50% of the smallest radius"),
+        ],
+    ),
+    m(
+        "skin_path",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("paths", Any, 0),
+            Param::named("r", Length, "2mm"),
+            Param::named("k", Length, "35% of r"),
+        ],
+    ),
+    m(
+        "field_skeleton",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("nodes", Any, 0),
+            Param::req("radii", Any, 1),
+            Param::req("edges", Any, 2),
+            Param::named("k", Length, "35% of the smallest radius"),
+        ],
+    ),
+    m(
+        "curve_deform",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("f", Kind::Field, 0),
+            Param::req("path", Any, 1),
+            Param::named("axis", Any, "\"z\""),
+            Param::named("up", Any, "[0, 0, 1]"),
         ],
     ),
     m(

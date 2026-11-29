@@ -477,6 +477,7 @@ impl IrArena {
                 | IrOp::FClip { .. }
                 | IrOp::FInflate { .. }
                 | IrOp::FCrease { .. }
+                | IrOp::FCurveDeform { .. }
                 | IrOp::FLatticeGrad { .. }
                 | IrOp::FWarp { .. }
                 | IrOp::FPaint { .. }
@@ -994,6 +995,34 @@ impl IrArena {
             mask,
             depth,
             width,
+        }))
+    }
+
+    /// Deforma un campo `child` lungo un percorso `Path3` (M-56).
+    pub fn field_curve_deform(
+        &mut self,
+        child: NodeId,
+        path: NodeId,
+        axis: u8,
+        up: [f64; 3],
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) {
+            return Err("curve_deform expects a Field");
+        }
+        if !matches!(self.get(path).op, IrOp::Path { dim: 3, .. }) {
+            return Err("curve_deform expects a Path3");
+        }
+        if axis > 2 {
+            return Err("curve_deform axis must be 0 (X), 1 (Y), or 2 (Z)");
+        }
+        if !up.iter().all(|v| v.is_finite()) || (up[0] * up[0] + up[1] * up[1] + up[2] * up[2]) < 1e-12 {
+            return Err("curve_deform `up` vector must be finite and non-zero");
+        }
+        Ok(self.intern(IrOp::FCurveDeform {
+            child,
+            path,
+            axis,
+            up,
         }))
     }
 

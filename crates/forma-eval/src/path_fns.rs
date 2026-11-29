@@ -954,6 +954,434 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     Ok(Value::Solid(SolidVal::body(node)))
 }
 
+fn path_info(
+    ctx: &EvalContext<'_>,
+    v: &Value,
+    who: &str,
+) -> Result<(u8, bool, Vec<Pt>), String> {
+    let id = read_path(v, who)?;
+    match &ctx.arena.get(id).op {
+        forma_ir::IrOp::Path {
+            dim,
+            closed,
+            points,
+        } => Ok((*dim, *closed, points.clone())),
+        _ => Err(format!("E4010: `{who}` expects a `Path2` or `Path3`")),
+    }
+}
+
+fn closed_work_pts(raw: &[Pt], closed: bool) -> Vec<Pt> {
+    let mut pts = dedupe_points(raw);
+    if closed && pts.len() >= 2 && dist3(pts[0], *pts.last().unwrap()) > 1e-9 {
+        pts.push(pts[0]);
+    }
+    pts
+}
+
+fn pt_value(dim: u8, p: Pt, unit: forma_units::Dim) -> Value {
+    if dim == 2 {
+        Value::Vec2([p[0], p[1]], unit)
+    } else {
+        Value::Vec3(p, unit)
+    }
+}
+
+/// `path_length(path)`: lunghezza totale del percorso.
+pub(crate) fn eval_path_length(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `path_length`")?;
+    let (_dim, closed, raw) = path_info(ctx, pv, "path_length")?;
+    let pts = closed_work_pts(&raw, closed);
+    if pts.len() < 2 {
+        return Ok(Value::Qty {
+            value: 0.0,
+            dim: forma_units::Dim::LENGTH,
+        });
+    }
+    let cum = cumulative(&pts);
+    Ok(Value::Qty {
+        value: *cum.last().unwrap(),
+        dim: forma_units::Dim::LENGTH,
+    })
+}
+
+/// `point_at(path, t)`: punto lungo il percorso per `t` in `[0, 1]`.
+pub(crate) fn eval_point_at(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `point_at`")?;
+    let t = arg(args, 1, "t")
+        .and_then(Value::as_f64)
+        .ok_or("E5313: missing `t` in `point_at`")?;
+    if !t.is_finite() {
+        return Err("E5310: `t` in `point_at` must be finite".into());
+    }
+    let (dim, closed, raw) = path_info(ctx, pv, "point_at")?;
+    let pts = closed_work_pts(&raw, closed);
+    if pts.len() < 2 {
+        return Err("E5310: `point_at` needs at least 2 distinct points".into());
+    }
+    let cum = cumulative(&pts);
+    let total = *cum.last().unwrap();
+    let s = t.clamp(0.0, 1.0) * total;
+    let (p, _) = sample_polyline(&pts, &cum, s);
+    Ok(pt_value(dim, p, forma_units::Dim::LENGTH))
+}
+
+/// `tangent_at(path, t)`: tangente unitaria lungo il percorso per `t` in `[0, 1]`.
+pub(crate) fn eval_tangent_at(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `tangent_at`")?;
+    let t = arg(args, 1, "t")
+        .and_then(Value::as_f64)
+        .ok_or("E5313: missing `t` in `tangent_at`")?;
+    if !t.is_finite() {
+        return Err("E5310: `t` in `tangent_at` must be finite".into());
+    }
+    let (dim, closed, raw) = path_info(ctx, pv, "tangent_at")?;
+    let pts = closed_work_pts(&raw, closed);
+    if pts.len() < 2 {
+        return Err("E5310: `tangent_at` needs at least 2 distinct points".into());
+    }
+    let cum = cumulative(&pts);
+    let total = *cum.last().unwrap();
+    let s = t.clamp(0.0, 1.0) * total;
+    let (_, tan) = sample_polyline(&pts, &cum, s);
+    Ok(pt_value(dim, tan, forma_units::Dim::NUM))
+}
+
+/// `reverse(path)`: inverte l'ordine dei punti di un percorso.
+pub(crate) fn eval_reverse(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `reverse`")?;
+    let (dim, closed, mut pts) = path_info(ctx, pv, "reverse")?;
+    pts.reverse();
+    make_path(ctx, "reverse", dim, closed, pts)
+}
+
+/// `resample(path, count)`: ricampiona il percorso a `count` punti equidistanti.
+pub(crate) fn eval_resample(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `resample`")?;
+    let count = arg(args, 1, "count")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: missing `count` in `resample`")?;
+    if !(2..=MAX_POINTS as i64).contains(&count) {
+        return Err(format!(
+            "E5310: `resample` count must be in 2..={MAX_POINTS}"
+        ));
+    }
+    let (dim, closed, raw) = path_info(ctx, pv, "resample")?;
+    let pts = closed_work_pts(&raw, closed);
+    if pts.len() < 2 {
+        return Err("E5310: `resample` needs at least 2 distinct points".into());
+    }
+    let cum = cumulative(&pts);
+    let total = *cum.last().unwrap();
+    let n = count as usize;
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let s = if closed {
+            total * (i as f64) / (n as f64)
+        } else {
+            total * (i as f64) / ((n - 1) as f64)
+        };
+        let (p, _) = sample_polyline(&pts, &cum, s);
+        out.push(p);
+    }
+    make_path(ctx, "resample", dim, closed, out)
+}
+
+fn slice_polyline(pts: &[Pt], cum: &[f64], s0: f64, s1: f64) -> Vec<Pt> {
+    let (p_start, _) = sample_polyline(pts, cum, s0);
+    let (p_end, _) = sample_polyline(pts, cum, s1);
+    let mut out = vec![p_start];
+    for (i, &c) in cum.iter().enumerate() {
+        if c > s0 + 1e-9 && c < s1 - 1e-9 {
+            out.push(pts[i]);
+        }
+    }
+    if dist3(*out.last().unwrap(), p_end) > 1e-9 {
+        out.push(p_end);
+    }
+    if out.len() < 2 {
+        out.push(p_end);
+    }
+    out
+}
+
+/// `trim_path(path, start, end)`: estrae il sotto-percorso tra `start` e `end` in `[0, 1]`.
+pub(crate) fn eval_trim_path(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `trim_path`")?;
+    let t0 = arg(args, 1, "start")
+        .and_then(Value::as_f64)
+        .ok_or("E5313: missing `start` in `trim_path`")?;
+    let t1 = arg(args, 2, "end")
+        .and_then(Value::as_f64)
+        .ok_or("E5313: missing `end` in `trim_path`")?;
+    if !t0.is_finite() || !t1.is_finite() {
+        return Err("E5310: `trim_path` bounds must be finite".into());
+    }
+    let u0 = t0.clamp(0.0, 1.0);
+    let u1 = t1.clamp(0.0, 1.0);
+    if u1 <= u0 + 1e-9 {
+        return Err("E5310: `trim_path` needs `start < end`".into());
+    }
+    let (dim, closed, raw) = path_info(ctx, pv, "trim_path")?;
+    let pts = closed_work_pts(&raw, closed);
+    if pts.len() < 2 {
+        return Err("E5310: `trim_path` needs at least 2 distinct points".into());
+    }
+    let cum = cumulative(&pts);
+    let total = *cum.last().unwrap();
+    let sub = slice_polyline(&pts, &cum, u0 * total, u1 * total);
+    make_path(ctx, "trim_path", dim, false, sub)
+}
+
+/// `split_path(path, t)`: divide un percorso in due al parametro `t` in `(0, 1)`.
+pub(crate) fn eval_split_path(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let pv = arg(args, 0, "path").ok_or("E5313: missing `path` in `split_path`")?;
+    let t = arg(args, 1, "t")
+        .and_then(Value::as_f64)
+        .ok_or("E5313: missing `t` in `split_path`")?;
+    if !(t.is_finite() && t > 1e-9 && t < 1.0 - 1e-9) {
+        return Err("E5310: `split_path` needs `0 < t < 1`".into());
+    }
+    let (dim, closed, raw) = path_info(ctx, pv, "split_path")?;
+    let pts = closed_work_pts(&raw, closed);
+    if pts.len() < 2 {
+        return Err("E5310: `split_path` needs at least 2 distinct points".into());
+    }
+    let cum = cumulative(&pts);
+    let total = *cum.last().unwrap();
+    let smid = t * total;
+    let p1 = make_path(ctx, "split_path", dim, false, slice_polyline(&pts, &cum, 0.0, smid))?;
+    let p2 = make_path(ctx, "split_path", dim, false, slice_polyline(&pts, &cum, smid, total))?;
+    Ok(Value::List(vec![p1, p2]))
+}
+
+/// `metaball(points, radii:, r:, k:)`: unione morbida di sfere ai punti dati.
+pub(crate) fn eval_metaball(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let pv = arg(args, 0, "points").ok_or("E5313: missing `points` in `metaball`")?;
+    let (dim, pts) = read_points(pv, "metaball")?;
+    if dim != 3 {
+        return Err("E4010: `metaball` expects 3D points".into());
+    }
+    if pts.is_empty() {
+        return Err("E5310: `metaball` needs at least 1 point".into());
+    }
+    let radii: Vec<f64> = if let Some(rv) = arg(args, usize::MAX, "radii") {
+        let Value::List(items) = rv else {
+            return Err("E4010: `radii` in `metaball` expects a list of lengths".into());
+        };
+        if items.len() != pts.len() {
+            return Err(format!(
+                "E5310: `radii` has {} values for {} points",
+                items.len(),
+                pts.len()
+            ));
+        }
+        let mut out = Vec::with_capacity(items.len());
+        for it in items {
+            let r = it
+                .as_f64()
+                .ok_or("E4010: `radii` elements must be lengths")?;
+            if !(r.is_finite() && r > 0.0) {
+                return Err("E5310: every radius in `metaball` must be > 0".into());
+            }
+            out.push(r);
+        }
+        out
+    } else {
+        let r = arg(args, usize::MAX, "r")
+            .and_then(Value::as_f64)
+            .ok_or("E5313: `metaball` needs `radii` or `r`")?;
+        if !(r.is_finite() && r > 0.0) {
+            return Err("E5310: `r` in `metaball` must be > 0".into());
+        }
+        vec![r; pts.len()]
+    };
+    let rmin = radii.iter().copied().fold(f64::INFINITY, f64::min);
+    let k = arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.5 * rmin);
+    let mut spheres = Vec::with_capacity(pts.len());
+    for (p, r) in pts.iter().zip(radii.iter()) {
+        let s = ctx
+            .arena
+            .field_sphere(*r)
+            .map_err(|e| format!("E5310: {e}"))?;
+        spheres.push(place_field(ctx, s, None, *p)?);
+    }
+    Ok(Value::Field(union_balanced(ctx, spheres, k)?))
+}
+
+/// `skin_path(paths, r:, k:)`: scheletro organico fuso da lista di percorsi (o singolo percorso).
+pub(crate) fn eval_skin_path(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let pv = arg(args, 0, "paths").ok_or("E5313: missing `paths` in `skin_path`")?;
+    let r = arg(args, usize::MAX, "r")
+        .and_then(Value::as_f64)
+        .unwrap_or(2.0);
+    if !(r.is_finite() && r > 0.0) {
+        return Err("E5310: `r` in `skin_path` must be > 0".into());
+    }
+    let k = arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.35 * r);
+
+    let path_vals: Vec<&Value> = match pv {
+        Value::List(items) => items.iter().collect(),
+        other => vec![other],
+    };
+    if path_vals.is_empty() {
+        return Err("E5310: `skin_path` needs at least one path".into());
+    }
+    let mut segs = Vec::new();
+    for item in path_vals {
+        let (raw, closed) = path_polyline(ctx, item, "skin_path")?;
+        let pts = closed_work_pts(&raw, closed);
+        if pts.len() < 2 {
+            return Err("E5310: each path in `skin_path` needs at least 2 distinct points".into());
+        }
+        for i in 1..pts.len() {
+            segs.push(tube_cone(ctx, pts[i - 1], pts[i], r, r)?);
+        }
+    }
+    Ok(Value::Field(union_balanced(ctx, segs, k)?))
+}
+
+/// `field_skeleton(nodes, radii, edges, k:)`: grafo/scheletro 3D con raggi ai nodi.
+pub(crate) fn eval_field_skeleton(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let nv = arg(args, 0, "nodes").ok_or("E5313: missing `nodes` in `field_skeleton`")?;
+    let (dim, nodes) = read_points(nv, "field_skeleton")?;
+    if dim != 3 || nodes.len() < 2 {
+        return Err("E5310: `field_skeleton` needs at least 2 3D nodes".into());
+    }
+    let rv = arg(args, 1, "radii").ok_or("E5313: missing `radii` in `field_skeleton`")?;
+    let radii: Vec<f64> = match rv {
+        Value::List(items) => {
+            if items.len() != nodes.len() {
+                return Err(format!(
+                    "E5310: `radii` has {} values for {} nodes",
+                    items.len(),
+                    nodes.len()
+                ));
+            }
+            let mut out = Vec::with_capacity(items.len());
+            for it in items {
+                let r = it
+                    .as_f64()
+                    .ok_or("E4010: `radii` elements must be lengths")?;
+                if !(r.is_finite() && r > 0.0) {
+                    return Err("E5310: every radius in `field_skeleton` must be > 0".into());
+                }
+                out.push(r);
+            }
+            out
+        }
+        other => {
+            let r = other
+                .as_f64()
+                .ok_or("E4010: `radii` expects a length or list of lengths")?;
+            if !(r.is_finite() && r > 0.0) {
+                return Err("E5310: radius in `field_skeleton` must be > 0".into());
+            }
+            vec![r; nodes.len()]
+        }
+    };
+    let ev = arg(args, 2, "edges").ok_or("E5313: missing `edges` in `field_skeleton`")?;
+    let Value::List(edge_items) = ev else {
+        return Err("E4010: `edges` in `field_skeleton` expects a list of `[i, j]` pairs".into());
+    };
+    if edge_items.is_empty() {
+        return Err("E5310: `field_skeleton` needs at least one edge".into());
+    }
+    let rmin = radii.iter().copied().fold(f64::INFINITY, f64::min);
+    let k = arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.35 * rmin);
+
+    let mut segs = Vec::with_capacity(edge_items.len());
+    for e in edge_items {
+        let (i0, i1) = match e {
+            Value::List(pair) => {
+                if pair.len() != 2 {
+                    return Err(
+                        "E5310: each edge in `field_skeleton` must have 2 node indices".into(),
+                    );
+                }
+                (
+                    pair[0]
+                        .as_i64()
+                        .ok_or("E4010: edge index must be an integer")?,
+                    pair[1]
+                        .as_i64()
+                        .ok_or("E4010: edge index must be an integer")?,
+                )
+            }
+            Value::Vec2(v, _) => (v[0].round() as i64, v[1].round() as i64),
+            _ => return Err("E4010: each edge in `field_skeleton` must be `[i, j]`".into()),
+        };
+        if i0 < 0 || i1 < 0 || (i0 as usize) >= nodes.len() || (i1 as usize) >= nodes.len() {
+            return Err("E5310: edge index out of bounds in `field_skeleton`".into());
+        }
+        if i0 == i1 {
+            return Err("E5310: self-loop edge in `field_skeleton`".into());
+        }
+        let (a, b) = (i0 as usize, i1 as usize);
+        if dist3(nodes[a], nodes[b]) <= 1e-9 {
+            return Err("E5310: zero-length edge in `field_skeleton`".into());
+        }
+        segs.push(tube_cone(ctx, nodes[a], nodes[b], radii[a], radii[b])?);
+    }
+    Ok(Value::Field(union_balanced(ctx, segs, k)?))
+}
+
+/// `curve_deform(f, path, axis:, up:)`: deforma un `Field` lungo una `Path3`.
+pub(crate) fn eval_curve_deform(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let f = field_arg(args, 0, "f", "curve_deform")?;
+    let pv = arg(args, 1, "path").ok_or("E5313: missing `path` in `curve_deform`")?;
+    let path_id = read_path(pv, "curve_deform")?;
+    let axis = match arg(args, usize::MAX, "axis") {
+        None => 2u8,
+        Some(v) => match v.as_str() {
+            Some("x") => 0,
+            Some("y") => 1,
+            Some("z") => 2,
+            _ => return Err("E4013: `axis` in `curve_deform` must be \"x\", \"y\", or \"z\"".into()),
+        },
+    };
+    let up = match arg(args, usize::MAX, "up") {
+        None => [0.0, 0.0, 1.0],
+        Some(v) => v
+            .as_vec3()
+            .ok_or("E4010: `up` in `curve_deform` expects a 3D vector")?,
+    };
+    let node = ctx
+        .arena
+        .field_curve_deform(f, path_id, axis, up)
+        .map_err(|e| format!("E5310: {e}"))?;
+    Ok(Value::Field(node))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

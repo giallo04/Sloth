@@ -1990,6 +1990,23 @@ fn call_builtin_inner(
         "field_tube" => crate::path_fns::eval_field_tube(args, ctx),
         "path_pattern" => crate::path_fns::eval_path_pattern(args, ctx),
         "scatter" => crate::path_fns::eval_scatter(args, ctx),
+        "path_length" => crate::path_fns::eval_path_length(args, ctx),
+        "point_at" => crate::path_fns::eval_point_at(args, ctx),
+        "tangent_at" => crate::path_fns::eval_tangent_at(args, ctx),
+        "reverse" => match args.first().map(|a| &a.value) {
+            Some(Value::Path(_)) => crate::path_fns::eval_reverse(args, ctx),
+            _ => match crate::core_fns::call_core("reverse", args) {
+                Some(r) => r,
+                None => Err("E4010: `reverse` expects a list or path".into()),
+            },
+        },
+        "resample" => crate::path_fns::eval_resample(args, ctx),
+        "trim_path" => crate::path_fns::eval_trim_path(args, ctx),
+        "split_path" => crate::path_fns::eval_split_path(args, ctx),
+        "metaball" => crate::path_fns::eval_metaball(args, ctx),
+        "skin_path" => crate::path_fns::eval_skin_path(args, ctx),
+        "field_skeleton" => crate::path_fns::eval_field_skeleton(args, ctx),
+        "curve_deform" => crate::path_fns::eval_curve_deform(args, ctx),
         "field_cone" => {
             let a = get_arg(args, 0, "a")
                 .and_then(Value::as_vec3)

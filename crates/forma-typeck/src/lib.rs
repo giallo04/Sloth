@@ -848,7 +848,15 @@ impl<'a> TypeChecker<'a> {
             | BinaryOp::Le
             | BinaryOp::Gt
             | BinaryOp::Ge => {
-                if lt != rt && !matches!((&lt, &rt), (Ty::Int, Ty::Num) | (Ty::Num, Ty::Int)) {
+                if lt != rt
+                    && !matches!(
+                        (&lt, &rt),
+                        (Ty::Int, Ty::Num)
+                            | (Ty::Num, Ty::Int)
+                            | (Ty::Qty(Dim::NUM), Ty::Num | Ty::Int)
+                            | (Ty::Num | Ty::Int, Ty::Qty(Dim::NUM))
+                    )
+                {
                     self.err("E4001", format!("cannot compare `{lt}` with `{rt}`"), span);
                 }
                 Ty::Bool
@@ -1021,7 +1029,11 @@ impl<'a> TypeChecker<'a> {
             | "cut_plane"
             | "inflate"
             | "crease"
-            | "pinch" => Ty::Field,
+            | "pinch"
+            | "metaball"
+            | "skin_path"
+            | "field_skeleton"
+            | "curve_deform" => Ty::Field,
             "rgb" | "hex" | "mix" | "oklch" => Ty::Color,
             "palette" => Ty::List(Box::new(Ty::Color)),
             "paint" | "material" | "paint_decal" | "paint_where" | "gradient"
@@ -1046,6 +1058,31 @@ impl<'a> TypeChecker<'a> {
             }
             "arc" | "offset_path" => Ty::Path2,
             "helix" => Ty::Path3,
+            "reverse" => match arg_tys.first() {
+                Some((_, Ty::List(el), _)) => Ty::List(el.clone()),
+                Some((_, Ty::Path3, _)) => Ty::Path3,
+                _ => Ty::Path2,
+            },
+            "resample" | "trim_path" => match arg_tys.first() {
+                Some((_, Ty::Path3, _)) => Ty::Path3,
+                _ => Ty::Path2,
+            },
+            "split_path" => {
+                let pty = match arg_tys.first() {
+                    Some((_, Ty::Path3, _)) => Ty::Path3,
+                    _ => Ty::Path2,
+                };
+                Ty::List(Box::new(pty))
+            }
+            "point_at" => match arg_tys.first() {
+                Some((_, Ty::Path3, _)) => Ty::Vec3(Dim::LENGTH),
+                _ => Ty::Vec2(Dim::LENGTH),
+            },
+            "tangent_at" => match arg_tys.first() {
+                Some((_, Ty::Path3, _)) => Ty::Vec3(Dim::NUM),
+                _ => Ty::Vec2(Dim::NUM),
+            },
+            "path_length" => Ty::LENGTH,
             "bbox" => Ty::BBox,
             "anchor" | "frame" | "shift" => Ty::Frame,
             "volume" | "overlap_volume" => Ty::VOLUME,

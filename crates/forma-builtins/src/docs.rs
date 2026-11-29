@@ -434,6 +434,56 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(scatter(field_sphere(r: 3mm), 4, min: [0mm, 0mm, 0mm], max: [4mm, 4mm, 0mm], seed: 7), cell: 0.5mm)"#,
     ),
     (
+        "path_length",
+        "Total arc length of a Path2 or Path3.",
+        r#"path_length(path([[0mm, 0mm], [3mm, 4mm]]))"#,
+    ),
+    (
+        "point_at",
+        "Point along a Path2 or Path3 at normalized arc-length parameter t in [0, 1].",
+        r#"point_at(path([[0mm, 0mm], [10mm, 0mm]]), 0.5)"#,
+    ),
+    (
+        "tangent_at",
+        "Unit tangent vector along a Path2 or Path3 at normalized arc-length parameter t in [0, 1].",
+        r#"tangent_at(path([[0mm, 0mm], [10mm, 0mm]]), 0.5)"#,
+    ),
+    (
+        "resample",
+        "Resamples a Path2 or Path3 into `count` equally spaced points by arc length.",
+        r#"resample(path([[0mm, 0mm], [10mm, 0mm]]), 5)"#,
+    ),
+    (
+        "trim_path",
+        "Extracts the open sub-path between normalized parameters `start` and `end` in [0, 1].",
+        r#"trim_path(path([[0mm, 0mm], [10mm, 0mm]]), 0.2, 0.8)"#,
+    ),
+    (
+        "split_path",
+        "Splits a path at normalized parameter `t` in (0, 1), returning a list of two open paths.",
+        r#"split_path(path([[0mm, 0mm], [10mm, 0mm]]), 0.5)"#,
+    ),
+    (
+        "metaball",
+        "Smooth union of spheres at 3D points with uniform `r` or per-point `radii` and blend radius `k`.",
+        r#"field_to_solid(metaball([[0mm, 0mm, 0mm], [5mm, 0mm, 0mm]], r: 4mm, k: 2mm), cell: 0.5mm)"#,
+    ),
+    (
+        "skin_path",
+        "Organic fused skeleton field from a path or list of paths with radius `r` and junction blend `k`.",
+        r#"field_to_solid(skin_path([path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm]]), path([[0mm, 0mm, 6mm], [6mm, 0mm, 12mm]])], r: 2mm), cell: 0.5mm)"#,
+    ),
+    (
+        "field_skeleton",
+        "Organic fused skeleton field from a 3D node graph (`nodes`, `radii`, `edges` as `[i, j]` index pairs) with blend `k`.",
+        r#"field_to_solid(field_skeleton([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [6mm, 0mm, 14mm]], [3mm, 2mm, 1.2mm], [[0, 1], [1, 2]]), cell: 0.5mm)"#,
+    ),
+    (
+        "curve_deform",
+        "Deforms a Field along a 3D path (`Path3`), mapping `axis` (default `Z`) to arc length along the curve.",
+        r#"field_to_solid(curve_deform(field_cylinder(r: 2.5mm, h: 12mm), path([[0mm, 0mm, 0mm], [4mm, 0mm, 6mm], [8mm, 0mm, 12mm]])), cell: 0.5mm)"#,
+    ),
+    (
         "field_ellipsoid",
         "Ellipsoid field centered at the origin; `radii` is a Vec3 of semi-axes (> 0). A unit sphere scaled non-uniformly: exact for sign and meshing, not an exact distance.",
         r#"field_to_solid(field_ellipsoid(radii: [6mm, 4mm, 3mm]), cell: 0.5mm)"#,

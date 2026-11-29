@@ -428,6 +428,13 @@ pub enum IrOp {
         depth: f64,
         width: f64,
     },
+    /// Deforma un campo lungo un percorso `Path3` (M-56).
+    FCurveDeform {
+        child: NodeId,
+        path: NodeId,
+        axis: u8,
+        up: [f64; 3],
+    },
     /// Reticolo TPMS con spessore lineare da `t0` a `t1` mm fra le quote `z0` e `z1` lungo
     /// `axis` (costante fuori dall'intervallo). Nodo separato da `FLattice`: gli hash esistenti
     /// non cambiano. M-48e.
@@ -564,6 +571,10 @@ impl IrOp {
                 f(*child);
                 f(*mask);
             }
+            IrOp::FCurveDeform { child, path, .. } => {
+                f(*child);
+                f(*path);
+            }
             IrOp::FDisplace { child, .. } => f(*child),
             IrOp::FEdges { solid, on, .. } | IrOp::FChamfer { solid, on, .. } => {
                 f(*solid);
@@ -656,6 +667,10 @@ impl IrOp {
             IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
                 *child = f(*child);
                 *mask = f(*mask);
+            }
+            IrOp::FCurveDeform { child, path, .. } => {
+                *child = f(*child);
+                *path = f(*path);
             }
             IrOp::FDisplace { child, .. } => *child = f(*child),
             IrOp::FEdges { solid, on, .. } | IrOp::FChamfer { solid, on, .. } => {
@@ -1245,6 +1260,21 @@ impl IrOp {
                 h.update_hash(&child_hash(*mask));
                 h.update_f64(*depth);
                 h.update_f64(*width);
+                h.finalize()
+            }
+            IrOp::FCurveDeform {
+                child,
+                path,
+                axis,
+                up,
+            } => {
+                let mut h = IrHasher::new("FCurveDeform");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*path));
+                h.update_u32(u32::from(*axis));
+                for c in up {
+                    h.update_f64(*c);
+                }
                 h.finalize()
             }
             IrOp::FLatticeGrad {

@@ -6,6 +6,7 @@ pub mod field;
 pub mod loft;
 pub mod measure;
 pub mod mesh;
+pub mod paint;
 pub mod primitives;
 pub mod region;
 pub mod sweep;
@@ -362,6 +363,80 @@ impl FallbackMeshKernel {
                 let inner = self.eval_node(arena, *child)?;
                 let mut m = (*inner).clone();
                 m.set_all_regions(*rgba);
+                m
+            }
+            IrOp::PaintDecal {
+                child,
+                shape,
+                frame,
+                rgba,
+                depth,
+            } => {
+                let inner = self.eval_node(arena, *child)?;
+                let reg = region::realize_region(arena, *shape)?;
+                let mut m = (*inner).clone();
+                paint::paint_decal_mesh(&mut m, &reg, *frame, *depth, *rgba);
+                m
+            }
+            IrOp::PaintWhere {
+                child,
+                region,
+                rgba,
+            } => {
+                let inner = self.eval_node(arena, *child)?;
+                let sdf = field::Sdf::from_ir(arena, *region, &mut |n| self.eval_node(arena, n))?;
+                let mask_bounds = field::field_extent(arena, *region).ok();
+                let mut m = (*inner).clone();
+                paint::paint_where_mesh(&mut m, &sdf, mask_bounds, *rgba);
+                m
+            }
+            IrOp::PaintGradient {
+                child,
+                p0,
+                p1,
+                axis,
+                use_axis,
+                from,
+                to,
+            } => {
+                let inner = self.eval_node(arena, *child)?;
+                let mut m = (*inner).clone();
+                paint::paint_gradient_mesh(&mut m, *p0, *p1, *axis, *use_axis, *from, *to);
+                m
+            }
+            IrOp::PaintByNormal {
+                child,
+                dir,
+                cos_angle,
+                rgba,
+            } => {
+                let inner = self.eval_node(arena, *child)?;
+                let mut m = (*inner).clone();
+                paint::paint_by_normal_mesh(&mut m, *dir, *cos_angle, *rgba);
+                m
+            }
+            IrOp::PaintCurvature {
+                child,
+                threshold,
+                convex,
+                rgba,
+            } => {
+                let inner = self.eval_node(arena, *child)?;
+                let mut m = (*inner).clone();
+                paint::paint_curvature_mesh(&mut m, *threshold, *convex, *rgba);
+                m
+            }
+            IrOp::PaintTexture {
+                child,
+                kind,
+                scale,
+                seed,
+                from,
+                to,
+            } => {
+                let inner = self.eval_node(arena, *child)?;
+                let mut m = (*inner).clone();
+                paint::paint_texture_mesh(&mut m, *kind, *scale, *seed, *from, *to);
                 m
             }
             IrOp::Refine { child, max_edge } => {

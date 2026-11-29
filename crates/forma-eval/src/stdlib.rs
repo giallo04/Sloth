@@ -2046,21 +2046,249 @@ fn call_builtin_inner(
                 Some(_) => return Err("E4010: `color` expects a `Color`".into()),
                 None => return Err("E5313: missing `color`".into()),
             };
-            let f = match get_arg(args, 0, "s") {
-                Some(Value::Field(id)) => *id,
-                Some(_) => return Err("E4010: `s` expects a `Field`".into()),
-                None => return Err("E5313: missing `s`".into()),
-            };
+            let target = get_arg(args, 0, "s").ok_or("E5313: missing `s`")?;
             let r = match get_arg(args, 1, "region") {
                 Some(Value::Field(id)) => *id,
                 Some(_) => return Err("E4010: `region` expects a `Field`".into()),
                 None => return Err("E5313: missing `region`".into()),
             };
+            match target {
+                Value::Field(f) => {
+                    let out = ctx
+                        .arena
+                        .field_paint_where(*f, r, c)
+                        .map_err(|e| format!("E5340: {e}"))?;
+                    Ok(Value::Field(out))
+                }
+                Value::Solid(s) => {
+                    let out = ctx
+                        .arena
+                        .paint_where(s.node, r, c)
+                        .map_err(|e| format!("E5340: {e}"))?;
+                    Ok(Value::Solid(SolidVal {
+                        node: out,
+                        role: s.role,
+                        anchors: s.anchors.clone(),
+                        print: s.print.clone(),
+                    }))
+                }
+                _ => Err("E4010: `s` expects a `Field` or `Solid`".into()),
+            }
+        }
+        "gradient" => {
+            let target = get_arg(args, 0, "target").ok_or("E5313: missing `target`")?;
+            let from = match get_arg(args, usize::MAX, "from") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `from` expects a `Color`".into()),
+                None => return Err("E5313: missing `from`".into()),
+            };
+            let to = match get_arg(args, usize::MAX, "to") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `to` expects a `Color`".into()),
+                None => return Err("E5313: missing `to`".into()),
+            };
+            let p0_arg = get_arg(args, usize::MAX, "p0").and_then(Value::as_vec3);
+            let p1_arg = get_arg(args, usize::MAX, "p1").and_then(Value::as_vec3);
+            let (p0, p1, axis, use_axis) = match (p0_arg, p1_arg) {
+                (Some(a), Some(b)) => (a, b, 2, false),
+                (Some(_), None) | (None, Some(_)) => {
+                    return Err("E5313: `gradient` requires both `p0` and `p1` when specifying endpoints".into());
+                }
+                (None, None) => {
+                    let ax = match get_arg(args, usize::MAX, "axis") {
+                        Some(Value::Str(s)) => match s.as_str() {
+                            "x" | "X" => 0u8,
+                            "y" | "Y" => 1u8,
+                            "z" | "Z" => 2u8,
+                            _ => return Err("E5312: `axis` must be \"x\", \"y\", or \"z\"".into()),
+                        },
+                        Some(_) => return Err("E4010: `axis` expects a `Str`".into()),
+                        None => 2u8,
+                    };
+                    ([0.0; 3], [0.0; 3], ax, true)
+                }
+            };
+            let child = match target {
+                Value::Field(f) => *f,
+                Value::Solid(s) => s.node,
+                _ => return Err("E4010: `target` expects a `Field` or `Solid`".into()),
+            };
             let out = ctx
                 .arena
-                .field_paint_where(f, r, c)
+                .paint_gradient(child, p0, p1, axis, use_axis, from, to)
                 .map_err(|e| format!("E5340: {e}"))?;
-            Ok(Value::Field(out))
+            match target {
+                Value::Field(_) => Ok(Value::Field(out)),
+                Value::Solid(s) => Ok(Value::Solid(SolidVal {
+                    node: out,
+                    role: s.role,
+                    anchors: s.anchors.clone(),
+                    print: s.print.clone(),
+                })),
+                _ => unreachable!(),
+            }
+        }
+        "paint_by_normal" => {
+            let target = get_arg(args, 0, "target").ok_or("E5313: missing `target`")?;
+            let dir = get_arg(args, usize::MAX, "dir")
+                .and_then(Value::as_vec3)
+                .ok_or("E5313: missing `dir: Vec3`")?;
+            let color = match get_arg(args, usize::MAX, "color") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `color` expects a `Color`".into()),
+                None => return Err("E5313: missing `color`".into()),
+            };
+            let angle = get_arg(args, usize::MAX, "angle")
+                .and_then(Value::as_f64)
+                .unwrap_or(std::f64::consts::FRAC_PI_4);
+            let child = match target {
+                Value::Field(f) => *f,
+                Value::Solid(s) => s.node,
+                _ => return Err("E4010: `target` expects a `Field` or `Solid`".into()),
+            };
+            let out = ctx
+                .arena
+                .paint_by_normal(child, dir, angle.cos(), color)
+                .map_err(|e| format!("E5340: {e}"))?;
+            match target {
+                Value::Field(_) => Ok(Value::Field(out)),
+                Value::Solid(s) => Ok(Value::Solid(SolidVal {
+                    node: out,
+                    role: s.role,
+                    anchors: s.anchors.clone(),
+                    print: s.print.clone(),
+                })),
+                _ => unreachable!(),
+            }
+        }
+        "paint_cavity" | "paint_curvature" => {
+            let target = get_arg(args, 0, "target").ok_or("E5313: missing `target`")?;
+            let color = match get_arg(args, usize::MAX, "color") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `color` expects a `Color`".into()),
+                None => return Err("E5313: missing `color`".into()),
+            };
+            let convex = if name == "paint_cavity" {
+                false
+            } else {
+                match get_arg(args, usize::MAX, "convex") {
+                    Some(Value::Bool(b)) => *b,
+                    Some(_) => return Err("E4010: `convex` expects a `Bool`".into()),
+                    None => true,
+                }
+            };
+            let threshold = get_arg(args, usize::MAX, "threshold")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.08);
+            let child = match target {
+                Value::Field(f) => *f,
+                Value::Solid(s) => s.node,
+                _ => return Err("E4010: `target` expects a `Field` or `Solid`".into()),
+            };
+            let out = ctx
+                .arena
+                .paint_curvature(child, threshold, convex, color)
+                .map_err(|e| format!("E5340: {e}"))?;
+            match target {
+                Value::Field(_) => Ok(Value::Field(out)),
+                Value::Solid(s) => Ok(Value::Solid(SolidVal {
+                    node: out,
+                    role: s.role,
+                    anchors: s.anchors.clone(),
+                    print: s.print.clone(),
+                })),
+                _ => unreachable!(),
+            }
+        }
+        "paint_noise" | "paint_worley" => {
+            let target = get_arg(args, 0, "target").ok_or("E5313: missing `target`")?;
+            let scale = get_arg(args, usize::MAX, "scale")
+                .and_then(Value::as_f64)
+                .ok_or("E5313: missing `scale`")?;
+            let seed = match get_arg(args, usize::MAX, "seed") {
+                Some(Value::Int(i)) => *i,
+                Some(_) => return Err("E4010: `seed` expects an `Int`".into()),
+                None => return Err("E5313: missing `seed`".into()),
+            };
+            let from = match get_arg(args, usize::MAX, "from") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `from` expects a `Color`".into()),
+                None => return Err("E5313: missing `from`".into()),
+            };
+            let to = match get_arg(args, usize::MAX, "to") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `to` expects a `Color`".into()),
+                None => return Err("E5313: missing `to`".into()),
+            };
+            let kind = if name == "paint_noise" { 0 } else { 1 };
+            let child = match target {
+                Value::Field(f) => *f,
+                Value::Solid(s) => s.node,
+                _ => return Err("E4010: `target` expects a `Field` or `Solid`".into()),
+            };
+            let out = ctx
+                .arena
+                .paint_texture(child, kind, scale, seed, from, to)
+                .map_err(|e| format!("E5340: {e}"))?;
+            match target {
+                Value::Field(_) => Ok(Value::Field(out)),
+                Value::Solid(s) => Ok(Value::Solid(SolidVal {
+                    node: out,
+                    role: s.role,
+                    anchors: s.anchors.clone(),
+                    print: s.print.clone(),
+                })),
+                _ => unreachable!(),
+            }
+        }
+        "paint_decal" => {
+            let target = get_arg(args, 0, "target").ok_or("E5313: missing `target`")?;
+            let shape = match get_arg(args, 1, "shape") {
+                Some(Value::Shape2(id)) => *id,
+                Some(_) => return Err("E4010: `shape` expects a `Shape2`".into()),
+                None => return Err("E5313: missing `shape`".into()),
+            };
+            let fr = match get_arg(args, 2, "frame") {
+                Some(Value::Frame(fr)) => *fr,
+                Some(_) => return Err("E4010: `frame` expects a `Frame`".into()),
+                None => return Err("E5313: missing `frame`".into()),
+            };
+            let c = match get_arg(args, usize::MAX, "color") {
+                Some(Value::Color(c)) => *c,
+                Some(_) => return Err("E4010: `color` expects a `Color`".into()),
+                None => return Err("E5313: missing `color`".into()),
+            };
+            let depth = get_arg(args, usize::MAX, "depth")
+                .and_then(Value::as_f64)
+                .unwrap_or(2.0);
+            let frame_arr = [
+                fr.origin[0], fr.origin[1], fr.origin[2],
+                fr.x[0], fr.x[1], fr.x[2],
+                fr.y[0], fr.y[1], fr.y[2],
+                fr.z[0], fr.z[1], fr.z[2],
+            ];
+            match target {
+                Value::Field(f) => {
+                    let out = ctx
+                        .arena
+                        .field_paint_decal(*f, shape, frame_arr, c, depth)
+                        .map_err(|e| format!("E5340: {e}"))?;
+                    Ok(Value::Field(out))
+                }
+                Value::Solid(s) => {
+                    let out = ctx
+                        .arena
+                        .paint_decal(s.node, shape, frame_arr, c, depth)
+                        .map_err(|e| format!("E5340: {e}"))?;
+                    Ok(Value::Solid(SolidVal {
+                        node: out,
+                        role: s.role,
+                        anchors: s.anchors.clone(),
+                        print: s.print.clone(),
+                    }))
+                }
+                _ => Err("E4010: `target` expects a `Field` or `Solid`".into()),
+            }
         }
         "field_sphere" => {
             let r = get_diam_or_radius(args, Some(0), None)?;
@@ -2217,12 +2445,38 @@ fn call_builtin_inner(
             resolve_field_solid(ctx, f, quality, explicit)
         }
         "twist" | "taper" | "bend" | "draft" | "shear" | "wave" => warp_call(name, args, ctx),
-        "grow" => offset_solid(args, ctx, 1.0),
+        "grow" => {
+            if let Some(Value::Field(f)) = get_arg(args, 0, "s") {
+                let by = req_f64(args, 1, "by")?;
+                if !(by.is_finite() && by > 0.0) {
+                    return Err("E5332: `by` must be finite and > 0".into());
+                }
+                let out = ctx
+                    .arena
+                    .field_offset(*f, by)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                return Ok(Value::Field(out));
+            }
+            offset_solid(args, ctx, 1.0)
+        }
         "refine" => refine_solid(args, ctx),
         "smooth" => smooth_solid(args, ctx),
         "simplify" => simplify_solid(args, ctx),
         "remesh" => remesh_solid(args, ctx),
-        "shrink" => offset_solid(args, ctx, -1.0),
+        "shrink" => {
+            if let Some(Value::Field(f)) = get_arg(args, 0, "s") {
+                let by = req_f64(args, 1, "by")?;
+                if !(by.is_finite() && by > 0.0) {
+                    return Err("E5332: `by` must be finite and > 0".into());
+                }
+                let out = ctx
+                    .arena
+                    .field_offset(*f, -by)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                return Ok(Value::Field(out));
+            }
+            offset_solid(args, ctx, -1.0)
+        }
         "thicken" => thicken_solid(args, ctx),
         "fillet" => fillet_solid(args, ctx),
         "edges" => edges_field(args, ctx),
@@ -2458,9 +2712,14 @@ fn call_builtin_inner(
                 let offset = get_arg(args, usize::MAX, "offset")
                     .and_then(Value::as_f64)
                     .unwrap_or(0.0);
+                let keep_side = match get_arg(args, usize::MAX, "keep_side") {
+                    Some(Value::Bool(b)) => *b,
+                    Some(_) => return Err("E4010: `keep_side` expects a `Bool`".into()),
+                    None => true,
+                };
                 let id = ctx
                     .arena
-                    .field_mirror(f, axis, offset)
+                    .field_symmetric(f, axis, offset, keep_side)
                     .map_err(|e| format!("E5332: {e}"))?;
                 return Ok(Value::Field(id));
             }
@@ -2924,7 +3183,6 @@ fn call_builtin_inner(
             }))
         }
         "polar_pattern" => {
-            let s = req_solid(args, 0, "s")?;
             let count = get_arg(args, 1, "count")
                 .and_then(Value::as_i64)
                 .ok_or("missing `count`")?;
@@ -2966,6 +3224,31 @@ fn call_builtin_inner(
             } else {
                 angle / ((count - 1) as f64)
             };
+            if let Some(Value::Field(f)) = get_arg(args, 0, "s") {
+                let f = *f;
+                let mut acc: Option<NodeId> = None;
+                for i in 0..count {
+                    let a = (i as f64) * step;
+                    let angles = match axis {
+                        "x" => [a, 0.0, 0.0],
+                        "y" => [0.0, a, 0.0],
+                        _ => [0.0, 0.0, a],
+                    };
+                    let rot = ctx
+                        .arena
+                        .field_rotate(f, angles)
+                        .map_err(|e| format!("E5332: {e}"))?;
+                    acc = Some(match acc {
+                        None => rot,
+                        Some(prev) => ctx
+                            .arena
+                            .field_bool(prev, rot, 2)
+                            .map_err(|e| format!("E5332: {e}"))?,
+                    });
+                }
+                return Ok(Value::Field(acc.unwrap()));
+            }
+            let s = req_solid(args, 0, "s")?;
             let mut copies = Vec::with_capacity(count as usize);
             for i in 0..count {
                 let a = (i as f64) * step;
@@ -2982,6 +3265,75 @@ fn call_builtin_inner(
                 anchors: BTreeMap::new(),
                 print: None,
             }))
+        }
+        "clip" | "cut_plane" => {
+            let f = match get_arg(args, 0, "target") {
+                Some(Value::Field(id)) => *id,
+                Some(_) => return Err("E4010: `target` expects a `Field`".into()),
+                None => return Err("E5313: missing `target`".into()),
+            };
+            let normal = get_arg(args, usize::MAX, "normal")
+                .and_then(Value::as_vec3)
+                .ok_or("E5313: missing `normal: Vec3`")?;
+            let offset = get_arg(args, usize::MAX, "offset")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let keep_above = match get_arg(args, usize::MAX, "keep") {
+                Some(Value::Str(s)) => match s.as_str() {
+                    "below" => false,
+                    "above" => true,
+                    _ => return Err("E5312: `keep` must be \"below\" or \"above\"".into()),
+                },
+                Some(_) => return Err("E4010: `keep` expects a `Str`".into()),
+                None => false,
+            };
+            let out = ctx
+                .arena
+                .field_clip(f, normal, offset, keep_above)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(out))
+        }
+        "inflate" => {
+            let f = match get_arg(args, 0, "target") {
+                Some(Value::Field(id)) => *id,
+                Some(_) => return Err("E4010: `target` expects a `Field`".into()),
+                None => return Err("E5313: missing `target`".into()),
+            };
+            let mask = match get_arg(args, 1, "mask") {
+                Some(Value::Field(id)) => *id,
+                Some(_) => return Err("E4010: `mask` expects a `Field`".into()),
+                None => return Err("E5313: missing `mask`".into()),
+            };
+            let amount = req_f64(args, 2, "amount")?;
+            let falloff = get_arg(args, usize::MAX, "falloff")
+                .and_then(Value::as_f64)
+                .unwrap_or(2.0);
+            let out = ctx
+                .arena
+                .field_inflate(f, mask, amount, falloff)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(out))
+        }
+        "crease" | "pinch" => {
+            let f = match get_arg(args, 0, "target") {
+                Some(Value::Field(id)) => *id,
+                Some(_) => return Err("E4010: `target` expects a `Field`".into()),
+                None => return Err("E5313: missing `target`".into()),
+            };
+            let mask = match get_arg(args, 1, "mask") {
+                Some(Value::Field(id)) => *id,
+                Some(_) => return Err("E4010: `mask` expects a `Field`".into()),
+                None => return Err("E5313: missing `mask`".into()),
+            };
+            let depth = req_f64(args, 2, "depth")?;
+            let width = get_arg(args, usize::MAX, "width")
+                .and_then(Value::as_f64)
+                .unwrap_or(2.0);
+            let out = ctx
+                .arena
+                .field_crease(f, mask, depth, width)
+                .map_err(|e| format!("E5332: {e}"))?;
+            Ok(Value::Field(out))
         }
 
         // --- std::measure & std::tolerance ---

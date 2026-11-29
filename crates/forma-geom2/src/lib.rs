@@ -316,6 +316,75 @@ impl Region {
         }
         Ok(())
     }
+
+    /// Verifica se il punto `p` (in mm) è interno alla regione (regola even-odd su tutti gli anelli,
+    /// quindi gestisce automaticamente i fori).
+    pub fn contains_mm(&self, p: [f64; 2]) -> bool {
+        if self.rings.is_empty() {
+            return false;
+        }
+        let (px, py) = (p[0], p[1]);
+        let mut inside = false;
+        for r in &self.rings {
+            let pts = &r.0;
+            let n = pts.len();
+            if n < 3 {
+                continue;
+            }
+            let mut j = n - 1;
+            for i in 0..n {
+                let (xi, yi) = (pts[i][0] as f64 / GRID, pts[i][1] as f64 / GRID);
+                let (xj, yj) = (pts[j][0] as f64 / GRID, pts[j][1] as f64 / GRID);
+                let intersects = ((yi > py) != (yj > py))
+                    && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+                if intersects {
+                    inside = !inside;
+                }
+                j = i;
+            }
+        }
+        inside
+    }
+
+    /// Distanza con segno (in mm) dal bordo della regione: `< 0` all'interno, `> 0` all'esterno.
+    /// Restituisce `f64::INFINITY` se la regione è vuota.
+    pub fn signed_distance_mm(&self, p: [f64; 2]) -> f64 {
+        if self.rings.is_empty() {
+            return f64::INFINITY;
+        }
+        let mut min_d2 = f64::INFINITY;
+        for r in &self.rings {
+            let pts = &r.0;
+            let n = pts.len();
+            if n < 2 {
+                continue;
+            }
+            for i in 0..n {
+                let a = pts[i];
+                let b = pts[(i + 1) % n];
+                let ax = a[0] as f64 / GRID;
+                let ay = a[1] as f64 / GRID;
+                let bx = b[0] as f64 / GRID;
+                let by = b[1] as f64 / GRID;
+                let dx = bx - ax;
+                let dy = by - ay;
+                let len2 = dx * dx + dy * dy;
+                let t = if len2 > 0.0 {
+                    (((p[0] - ax) * dx + (p[1] - ay) * dy) / len2).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let cx = ax + t * dx - p[0];
+                let cy = ay + t * dy - p[1];
+                let d2 = cx * cx + cy * cy;
+                if d2 < min_d2 {
+                    min_d2 = d2;
+                }
+            }
+        }
+        let d = min_d2.sqrt();
+        if self.contains_mm(p) { -d } else { d }
+    }
 }
 
 #[cfg(test)]

@@ -130,6 +130,53 @@ pub enum IrOp {
         child: NodeId,
         rgba: u32,
     },
+    /// Proiezione di una `Shape2` lungo un `Frame` (origin, x, y, z) su un solido entro `depth` (M-52d).
+    PaintDecal {
+        child: NodeId,
+        shape: NodeId,
+        frame: [f64; 12],
+        rgba: u32,
+        depth: f64,
+    },
+    /// Colore su solido dove `region` (un Field) e' <= 0 (M-42).
+    PaintWhere {
+        child: NodeId,
+        region: NodeId,
+        rgba: u32,
+    },
+    /// Gradiente Oklab su solido tra `from` e `to` (M-42).
+    PaintGradient {
+        child: NodeId,
+        p0: [f64; 3],
+        p1: [f64; 3],
+        axis: u8,
+        use_axis: bool,
+        from: u32,
+        to: u32,
+    },
+    /// Colora le facce di un solido con normale entro `cos_angle` da `dir` (M-42).
+    PaintByNormal {
+        child: NodeId,
+        dir: [f64; 3],
+        cos_angle: f64,
+        rgba: u32,
+    },
+    /// Colora cavita' (`convex: false`) o spigoli esposti (`convex: true`) di un solido (M-42).
+    PaintCurvature {
+        child: NodeId,
+        threshold: f64,
+        convex: bool,
+        rgba: u32,
+    },
+    /// Texture procedurale (`kind: 0=noise, 1=worley`) su solido tra `from` e `to` (M-42).
+    PaintTexture {
+        child: NodeId,
+        kind: u8,
+        scale: f64,
+        seed: i64,
+        from: u32,
+        to: u32,
+    },
     /// Suddivisione conforme degli spigoli piu' lunghi di `max_edge` mm: geometricamente
     /// un'identita'. M-31a.
     Refine {
@@ -188,6 +235,47 @@ pub enum IrOp {
         child: NodeId,
         region: NodeId,
         rgba: u32,
+    },
+    /// Proiezione di una `Shape2` lungo un `Frame` (origin, x, y, z) su un campo entro `depth` (M-52d).
+    FPaintDecal {
+        child: NodeId,
+        shape: NodeId,
+        frame: [f64; 12],
+        rgba: u32,
+        depth: f64,
+    },
+    /// Gradiente Oklab su campo tra `from` e `to` (M-42).
+    FPaintGradient {
+        child: NodeId,
+        p0: [f64; 3],
+        p1: [f64; 3],
+        axis: u8,
+        use_axis: bool,
+        from: u32,
+        to: u32,
+    },
+    /// Colora un campo dove la normale SDF e' entro `cos_angle` da `dir` (M-42).
+    FPaintByNormal {
+        child: NodeId,
+        dir: [f64; 3],
+        cos_angle: f64,
+        rgba: u32,
+    },
+    /// Colora cavita' (`convex: false`) o spigoli esposti (`convex: true`) di un campo (M-42).
+    FPaintCurvature {
+        child: NodeId,
+        threshold: f64,
+        convex: bool,
+        rgba: u32,
+    },
+    /// Texture procedurale (`kind: 0=noise, 1=worley`) su campo tra `from` e `to` (M-42).
+    FPaintTexture {
+        child: NodeId,
+        kind: u8,
+        scale: f64,
+        seed: i64,
+        from: u32,
+        to: u32,
     },
     /// Campo SDF traslato di `offset` mm.
     FTranslate {
@@ -316,6 +404,29 @@ pub enum IrOp {
         child: NodeId,
         axis: u8,
         offset: f64,
+        /// `false` = semispazio >= offset riflesso (default retrocompatibile), `true` = min(f(p), f(mirror(p))).
+        union_both: bool,
+    },
+    /// Taglio planare netto di un campo (M-56).
+    FClip {
+        child: NodeId,
+        normal: [f64; 3],
+        offset: f64,
+        keep_above: bool,
+    },
+    /// Rigonfiamento localizzato di un campo dove `mask <= 0` (M-56).
+    FInflate {
+        child: NodeId,
+        mask: NodeId,
+        amount: f64,
+        falloff: f64,
+    },
+    /// Piega/incisione lungo la superficie `mask == 0` (M-56).
+    FCrease {
+        child: NodeId,
+        mask: NodeId,
+        depth: f64,
+        width: f64,
     },
     /// Reticolo TPMS con spessore lineare da `t0` a `t1` mm fra le quote `z0` e `z1` lungo
     /// `axis` (costante fuori dall'intervallo). Nodo separato da `FLattice`: gli hash esistenti
@@ -411,17 +522,29 @@ impl IrOp {
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
             | IrOp::Paint { child, .. }
+            | IrOp::PaintGradient { child, .. }
+            | IrOp::PaintByNormal { child, .. }
+            | IrOp::PaintCurvature { child, .. }
+            | IrOp::PaintTexture { child, .. }
             | IrOp::Refine { child, .. }
             | IrOp::Smooth { child, .. }
             | IrOp::Simplify { child, .. } => f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. }
             | IrOp::FPaint { child, .. }
+            | IrOp::FPaintGradient { child, .. }
+            | IrOp::FPaintByNormal { child, .. }
+            | IrOp::FPaintCurvature { child, .. }
+            | IrOp::FPaintTexture { child, .. }
             | IrOp::FRotate { child, .. }
             | IrOp::FScale { child, .. } => f(*child),
-            IrOp::FPaintWhere { child, region, .. } => {
+            IrOp::FPaintWhere { child, region, .. } | IrOp::PaintWhere { child, region, .. } => {
                 f(*child);
                 f(*region);
+            }
+            IrOp::PaintDecal { child, shape, .. } | IrOp::FPaintDecal { child, shape, .. } => {
+                f(*child);
+                f(*shape);
             }
             IrOp::FSmoothUnion { a, b, .. } => {
                 f(*a);
@@ -434,8 +557,13 @@ impl IrOp {
             IrOp::FLattice { child, .. } => f(*child),
             IrOp::FRepeat { child, .. }
             | IrOp::FMirror { child, .. }
+            | IrOp::FClip { child, .. }
             | IrOp::FLatticeGrad { child, .. }
             | IrOp::FWarp { child, .. } => f(*child),
+            IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
+                f(*child);
+                f(*mask);
+            }
             IrOp::FDisplace { child, .. } => f(*child),
             IrOp::FEdges { solid, on, .. } | IrOp::FChamfer { solid, on, .. } => {
                 f(*solid);
@@ -487,17 +615,29 @@ impl IrOp {
             IrOp::Transform { child, .. }
             | IrOp::Chamfer { child, .. }
             | IrOp::Paint { child, .. }
+            | IrOp::PaintGradient { child, .. }
+            | IrOp::PaintByNormal { child, .. }
+            | IrOp::PaintCurvature { child, .. }
+            | IrOp::PaintTexture { child, .. }
             | IrOp::Refine { child, .. }
             | IrOp::Smooth { child, .. }
             | IrOp::Simplify { child, .. } => *child = f(*child),
             IrOp::FSphere { .. } | IrOp::FPrim { .. } | IrOp::FNoise { .. } => {}
             IrOp::FTranslate { child, .. }
             | IrOp::FPaint { child, .. }
+            | IrOp::FPaintGradient { child, .. }
+            | IrOp::FPaintByNormal { child, .. }
+            | IrOp::FPaintCurvature { child, .. }
+            | IrOp::FPaintTexture { child, .. }
             | IrOp::FRotate { child, .. }
             | IrOp::FScale { child, .. } => *child = f(*child),
-            IrOp::FPaintWhere { child, region, .. } => {
+            IrOp::FPaintWhere { child, region, .. } | IrOp::PaintWhere { child, region, .. } => {
                 *child = f(*child);
                 *region = f(*region);
+            }
+            IrOp::PaintDecal { child, shape, .. } | IrOp::FPaintDecal { child, shape, .. } => {
+                *child = f(*child);
+                *shape = f(*shape);
             }
             IrOp::FSmoothUnion { a, b, .. } => {
                 *a = f(*a);
@@ -510,8 +650,13 @@ impl IrOp {
             IrOp::FLattice { child, .. } => *child = f(*child),
             IrOp::FRepeat { child, .. }
             | IrOp::FMirror { child, .. }
+            | IrOp::FClip { child, .. }
             | IrOp::FLatticeGrad { child, .. }
             | IrOp::FWarp { child, .. } => *child = f(*child),
+            IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
+                *child = f(*child);
+                *mask = f(*mask);
+            }
             IrOp::FDisplace { child, .. } => *child = f(*child),
             IrOp::FEdges { solid, on, .. } | IrOp::FChamfer { solid, on, .. } => {
                 *solid = f(*solid);
@@ -748,10 +893,123 @@ impl IrOp {
                 h.update_u32(*rgba);
                 h.finalize()
             }
+            IrOp::PaintDecal {
+                child,
+                shape,
+                frame,
+                rgba,
+                depth,
+            } => {
+                let mut h = IrHasher::new("PaintDecal");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*shape));
+                for x in frame {
+                    h.update_f64(*x);
+                }
+                h.update_u32(*rgba);
+                h.update_f64(*depth);
+                h.finalize()
+            }
+            IrOp::FPaintDecal {
+                child,
+                shape,
+                frame,
+                rgba,
+                depth,
+            } => {
+                let mut h = IrHasher::new("FPaintDecal");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*shape));
+                for x in frame {
+                    h.update_f64(*x);
+                }
+                h.update_u32(*rgba);
+                h.update_f64(*depth);
+                h.finalize()
+            }
             IrOp::FPaint { child, rgba } => {
                 let mut h = IrHasher::new("FPaint");
                 h.update_hash(&child_hash(*child));
                 h.update_u32(*rgba);
+                h.finalize()
+            }
+            IrOp::PaintWhere { child, region, rgba } => {
+                let mut h = IrHasher::new("PaintWhere");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*region));
+                h.update_u32(*rgba);
+                h.finalize()
+            }
+            IrOp::PaintGradient { child, p0, p1, axis, use_axis, from, to } => {
+                let mut h = IrHasher::new("PaintGradient");
+                h.update_hash(&child_hash(*child));
+                for x in p0.iter().chain(p1.iter()) { h.update_f64(*x); }
+                h.update_u32(*axis as u32);
+                h.update_u32(u32::from(*use_axis));
+                h.update_u32(*from);
+                h.update_u32(*to);
+                h.finalize()
+            }
+            IrOp::FPaintGradient { child, p0, p1, axis, use_axis, from, to } => {
+                let mut h = IrHasher::new("FPaintGradient");
+                h.update_hash(&child_hash(*child));
+                for x in p0.iter().chain(p1.iter()) { h.update_f64(*x); }
+                h.update_u32(*axis as u32);
+                h.update_u32(u32::from(*use_axis));
+                h.update_u32(*from);
+                h.update_u32(*to);
+                h.finalize()
+            }
+            IrOp::PaintByNormal { child, dir, cos_angle, rgba } => {
+                let mut h = IrHasher::new("PaintByNormal");
+                h.update_hash(&child_hash(*child));
+                for x in dir { h.update_f64(*x); }
+                h.update_f64(*cos_angle);
+                h.update_u32(*rgba);
+                h.finalize()
+            }
+            IrOp::FPaintByNormal { child, dir, cos_angle, rgba } => {
+                let mut h = IrHasher::new("FPaintByNormal");
+                h.update_hash(&child_hash(*child));
+                for x in dir { h.update_f64(*x); }
+                h.update_f64(*cos_angle);
+                h.update_u32(*rgba);
+                h.finalize()
+            }
+            IrOp::PaintCurvature { child, threshold, convex, rgba } => {
+                let mut h = IrHasher::new("PaintCurvature");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*threshold);
+                h.update_u32(u32::from(*convex));
+                h.update_u32(*rgba);
+                h.finalize()
+            }
+            IrOp::FPaintCurvature { child, threshold, convex, rgba } => {
+                let mut h = IrHasher::new("FPaintCurvature");
+                h.update_hash(&child_hash(*child));
+                h.update_f64(*threshold);
+                h.update_u32(u32::from(*convex));
+                h.update_u32(*rgba);
+                h.finalize()
+            }
+            IrOp::PaintTexture { child, kind, scale, seed, from, to } => {
+                let mut h = IrHasher::new("PaintTexture");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(*kind as u32);
+                h.update_f64(*scale);
+                h.update_i64(*seed);
+                h.update_u32(*from);
+                h.update_u32(*to);
+                h.finalize()
+            }
+            IrOp::FPaintTexture { child, kind, scale, seed, from, to } => {
+                let mut h = IrHasher::new("FPaintTexture");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(*kind as u32);
+                h.update_f64(*scale);
+                h.update_i64(*seed);
+                h.update_u32(*from);
+                h.update_u32(*to);
                 h.finalize()
             }
             IrOp::FTranslate { child, offset } => {
@@ -937,11 +1195,56 @@ impl IrOp {
                 child,
                 axis,
                 offset,
+                union_both,
             } => {
                 let mut h = IrHasher::new("FMirror");
                 h.update_hash(&child_hash(*child));
                 h.update_u32(u32::from(*axis));
                 h.update_f64(*offset);
+                if *union_both {
+                    h.update_u32(1);
+                }
+                h.finalize()
+            }
+            IrOp::FClip {
+                child,
+                normal,
+                offset,
+                keep_above,
+            } => {
+                let mut h = IrHasher::new("FClip");
+                h.update_hash(&child_hash(*child));
+                for x in normal {
+                    h.update_f64(*x);
+                }
+                h.update_f64(*offset);
+                h.update_u32(u32::from(*keep_above));
+                h.finalize()
+            }
+            IrOp::FInflate {
+                child,
+                mask,
+                amount,
+                falloff,
+            } => {
+                let mut h = IrHasher::new("FInflate");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*mask));
+                h.update_f64(*amount);
+                h.update_f64(*falloff);
+                h.finalize()
+            }
+            IrOp::FCrease {
+                child,
+                mask,
+                depth,
+                width,
+            } => {
+                let mut h = IrHasher::new("FCrease");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*mask));
+                h.update_f64(*depth);
+                h.update_f64(*width);
                 h.finalize()
             }
             IrOp::FLatticeGrad {

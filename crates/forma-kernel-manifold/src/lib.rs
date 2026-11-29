@@ -180,6 +180,19 @@ impl ManifoldKernel {
         Ok(self.reimport(m))
     }
 
+    /// Operazione unaria di colorazione per triangolo (non richiede fallback BSP).
+    fn paint_unary<F>(&mut self, arena: &IrArena, child: NodeId, op: F) -> Result<Slot, Fail>
+    where
+        F: FnOnce(&mut Mesh) -> Result<(), KernelError>,
+    {
+        let child_hash = arena.get(child).hash;
+        let slot = self.eval(arena, child)?;
+        let m = self.mesh_for(child_hash, &slot).map_err(Fail::Backend)?;
+        let mut m = (*m).clone();
+        op(&mut m)?;
+        Ok(self.reimport(m))
+    }
+
     /// Mesh di un nodo (in cache per `IrHash`).
     fn mesh_for(&mut self, hash: IrHash, slot: &Slot) -> Result<Arc<Mesh>, String> {
         if let Some(m) = self.meshes.get(&hash) {
@@ -510,6 +523,92 @@ impl ManifoldKernel {
                 // Sempre `as_original`: due colori sullo stesso figlio non devono condividere l'id.
                 let s = self.eval(arena, *child)?;
                 self.paint_slot(s, *rgba, false)?
+            }
+            IrOp::PaintDecal {
+                child,
+                shape,
+                frame,
+                rgba,
+                depth,
+            } => {
+                let reg = forma_kernel::region::realize_region(arena, *shape)?;
+                let (frame, rgba, depth) = (*frame, *rgba, *depth);
+                self.paint_unary(arena, *child, |m| {
+                    forma_kernel::paint::paint_decal_mesh(m, &reg, frame, depth, rgba);
+                    Ok(())
+                })?
+            }
+            IrOp::PaintWhere {
+                child,
+                region,
+                rgba,
+            } => {
+                let sdf = forma_kernel::field::Sdf::from_ir(arena, *region, &mut |n| {
+                    let s = self.eval(arena, n).map_err(|e| match e {
+                        Fail::Kernel(k) => k,
+                        Fail::Backend(b) => KernelError::Backend(b),
+                    })?;
+                    self.mesh_for(arena.get(n).hash, &s).map_err(KernelError::Backend)
+                })?;
+                let mask_bounds = forma_kernel::field::field_extent(arena, *region).ok();
+                let rgba = *rgba;
+                self.paint_unary(arena, *child, |m| {
+                    forma_kernel::paint::paint_where_mesh(m, &sdf, mask_bounds, rgba);
+                    Ok(())
+                })?
+            }
+            IrOp::PaintGradient {
+                child,
+                p0,
+                p1,
+                axis,
+                use_axis,
+                from,
+                to,
+            } => {
+                let (p0, p1, axis, use_axis, from, to) = (*p0, *p1, *axis, *use_axis, *from, *to);
+                self.paint_unary(arena, *child, |m| {
+                    forma_kernel::paint::paint_gradient_mesh(m, p0, p1, axis, use_axis, from, to);
+                    Ok(())
+                })?
+            }
+            IrOp::PaintByNormal {
+                child,
+                dir,
+                cos_angle,
+                rgba,
+            } => {
+                let (dir, cos_angle, rgba) = (*dir, *cos_angle, *rgba);
+                self.paint_unary(arena, *child, |m| {
+                    forma_kernel::paint::paint_by_normal_mesh(m, dir, cos_angle, rgba);
+                    Ok(())
+                })?
+            }
+            IrOp::PaintCurvature {
+                child,
+                threshold,
+                convex,
+                rgba,
+            } => {
+                let (threshold, convex, rgba) = (*threshold, *convex, *rgba);
+                self.paint_unary(arena, *child, |m| {
+                    forma_kernel::paint::paint_curvature_mesh(m, threshold, convex, rgba);
+                    Ok(())
+                })?
+            }
+            IrOp::PaintTexture {
+                child,
+                kind,
+                scale,
+                seed,
+                from,
+                to,
+            } => {
+                let (kind, scale, seed, from, to) = (*kind, *scale, *seed, *from, *to);
+                self.paint_unary(arena, *child, |m| {
+                    forma_kernel::paint::paint_texture_mesh(m, kind, scale, seed, from, to);
+                    Ok(())
+                })?
             }
             IrOp::Refine { child, max_edge } => {
                 if !self.allow_fallback {

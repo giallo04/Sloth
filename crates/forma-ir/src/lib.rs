@@ -474,10 +474,18 @@ impl IrArena {
                 | IrOp::FSmoothBool { .. }
                 | IrOp::FRepeat { .. }
                 | IrOp::FMirror { .. }
+                | IrOp::FClip { .. }
+                | IrOp::FInflate { .. }
+                | IrOp::FCrease { .. }
                 | IrOp::FLatticeGrad { .. }
                 | IrOp::FWarp { .. }
                 | IrOp::FPaint { .. }
                 | IrOp::FPaintWhere { .. }
+                | IrOp::FPaintDecal { .. }
+                | IrOp::FPaintGradient { .. }
+                | IrOp::FPaintByNormal { .. }
+                | IrOp::FPaintCurvature { .. }
+                | IrOp::FPaintTexture { .. }
                 | IrOp::FRotate { .. }
                 | IrOp::FScale { .. }
         )
@@ -887,6 +895,105 @@ impl IrArena {
             child,
             axis,
             offset,
+            union_both: false,
+        }))
+    }
+
+    pub fn field_symmetric(
+        &mut self,
+        child: NodeId,
+        axis: u8,
+        offset: f64,
+        keep_side: bool,
+    ) -> Result<NodeId, &'static str> {
+        if axis > 2 {
+            return Err("symmetric axis must be x, y or z");
+        }
+        if !offset.is_finite() {
+            return Err("symmetric offset must be finite");
+        }
+        if !self.is_field_node(child) {
+            return Err("symmetric expects a field");
+        }
+        Ok(self.intern(IrOp::FMirror {
+            child,
+            axis,
+            offset,
+            union_both: !keep_side,
+        }))
+    }
+
+    pub fn field_clip(
+        &mut self,
+        child: NodeId,
+        normal: [f64; 3],
+        offset: f64,
+        keep_above: bool,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) {
+            return Err("clip expects a field");
+        }
+        let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
+        if !len.is_finite() || len <= 1e-12 {
+            return Err("clip normal must be non-zero");
+        }
+        if !offset.is_finite() {
+            return Err("clip offset must be finite");
+        }
+        let normal = [normal[0] / len, normal[1] / len, normal[2] / len];
+        Ok(self.intern(IrOp::FClip {
+            child,
+            normal,
+            offset,
+            keep_above,
+        }))
+    }
+
+    pub fn field_inflate(
+        &mut self,
+        child: NodeId,
+        mask: NodeId,
+        amount: f64,
+        falloff: f64,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) || !self.is_field_node(mask) {
+            return Err("inflate expects fields");
+        }
+        if !amount.is_finite() {
+            return Err("inflate amount must be finite");
+        }
+        if !falloff.is_finite() || falloff <= 0.0 {
+            return Err("inflate falloff must be finite and > 0");
+        }
+        Ok(self.intern(IrOp::FInflate {
+            child,
+            mask,
+            amount,
+            falloff,
+        }))
+    }
+
+    pub fn field_crease(
+        &mut self,
+        child: NodeId,
+        mask: NodeId,
+        depth: f64,
+        width: f64,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) || !self.is_field_node(mask) {
+            return Err("crease expects fields");
+        }
+        if !depth.is_finite() {
+            return Err("crease depth must be finite");
+        }
+        if !width.is_finite() || width <= 0.0 {
+            return Err("crease width must be finite and > 0");
+        }
+        Ok(self.intern(IrOp::FCrease {
+            child,
+            mask,
+            depth,
+            width,
         }))
     }
 
@@ -1020,6 +1127,204 @@ impl IrArena {
             region,
             rgba,
         }))
+    }
+
+    fn is_2d_node(&self, id: NodeId) -> bool {
+        matches!(
+            self.get(id).op,
+            IrOp::Shape2(_)
+                | IrOp::Union2(_)
+                | IrOp::Intersection2(_)
+                | IrOp::Difference2 { .. }
+                | IrOp::Offset2 { .. }
+                | IrOp::Transform2 { .. }
+        )
+    }
+
+    /// Proietta una `Shape2` lungo un `Frame` (`[ox,oy,oz, xx,xy,xz, yx,yy,yz, zx,zy,zz]`) su un
+    /// campo entro `depth` (M-52d).
+    pub fn field_paint_decal(
+        &mut self,
+        child: NodeId,
+        shape: NodeId,
+        frame: [f64; 12],
+        rgba: u32,
+        depth: f64,
+    ) -> Result<NodeId, &'static str> {
+        if rgba & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        if !self.is_field_node(child) {
+            return Err("paint_decal expects a field");
+        }
+        if !self.is_2d_node(shape) {
+            return Err("paint_decal shape must be a Shape2");
+        }
+        if !depth.is_finite() || depth <= 0.0 {
+            return Err("paint_decal depth must be finite and > 0");
+        }
+        if frame.iter().any(|x| !x.is_finite()) {
+            return Err("paint_decal frame must be finite");
+        }
+        Ok(self.intern(IrOp::FPaintDecal {
+            child,
+            shape,
+            frame,
+            rgba,
+            depth,
+        }))
+    }
+
+    /// Proietta una `Shape2` lungo un `Frame` su un solido entro `depth` (M-52d).
+    pub fn paint_decal(
+        &mut self,
+        child: NodeId,
+        shape: NodeId,
+        frame: [f64; 12],
+        rgba: u32,
+        depth: f64,
+    ) -> Result<NodeId, &'static str> {
+        if rgba & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        if self.is_field_node(child) || self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
+            return Err("paint_decal expects a solid");
+        }
+        if !self.is_2d_node(shape) {
+            return Err("paint_decal shape must be a Shape2");
+        }
+        if !depth.is_finite() || depth <= 0.0 {
+            return Err("paint_decal depth must be finite and > 0");
+        }
+        if frame.iter().any(|x| !x.is_finite()) {
+            return Err("paint_decal frame must be finite");
+        }
+        Ok(self.intern(IrOp::PaintDecal {
+            child,
+            shape,
+            frame,
+            rgba,
+            depth,
+        }))
+    }
+
+    pub fn paint_where(
+        &mut self,
+        child: NodeId,
+        region: NodeId,
+        rgba: u32,
+    ) -> Result<NodeId, &'static str> {
+        if rgba & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        if self.is_field_node(child) || self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
+            return Err("paint_where expects a solid or field");
+        }
+        if !self.is_field_node(region) {
+            return Err("paint_where region must be a field");
+        }
+        Ok(self.intern(IrOp::PaintWhere { child, region, rgba }))
+    }
+
+    pub fn paint_gradient(
+        &mut self,
+        child: NodeId,
+        p0: [f64; 3],
+        p1: [f64; 3],
+        axis: u8,
+        use_axis: bool,
+        from: u32,
+        to: u32,
+    ) -> Result<NodeId, &'static str> {
+        if from & 0xFF == 0 || to & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        if !use_axis {
+            let d2 = (p1[0] - p0[0]).powi(2) + (p1[1] - p0[1]).powi(2) + (p1[2] - p0[2]).powi(2);
+            if !d2.is_finite() || d2 <= 1e-12 {
+                return Err("gradient p0 and p1 must be distinct and finite");
+            }
+        }
+        if self.is_field_node(child) {
+            Ok(self.intern(IrOp::FPaintGradient { child, p0, p1, axis, use_axis, from, to }))
+        } else if self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
+            Err("gradient expects a solid or field")
+        } else {
+            Ok(self.intern(IrOp::PaintGradient { child, p0, p1, axis, use_axis, from, to }))
+        }
+    }
+
+    pub fn paint_by_normal(
+        &mut self,
+        child: NodeId,
+        dir: [f64; 3],
+        cos_angle: f64,
+        rgba: u32,
+    ) -> Result<NodeId, &'static str> {
+        if rgba & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+        if !len.is_finite() || len <= 1e-12 {
+            return Err("paint_by_normal dir must be non-zero");
+        }
+        let dir = [dir[0] / len, dir[1] / len, dir[2] / len];
+        if !cos_angle.is_finite() {
+            return Err("paint_by_normal angle must be finite");
+        }
+        if self.is_field_node(child) {
+            Ok(self.intern(IrOp::FPaintByNormal { child, dir, cos_angle, rgba }))
+        } else if self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
+            Err("paint_by_normal expects a solid or field")
+        } else {
+            Ok(self.intern(IrOp::PaintByNormal { child, dir, cos_angle, rgba }))
+        }
+    }
+
+    pub fn paint_curvature(
+        &mut self,
+        child: NodeId,
+        threshold: f64,
+        convex: bool,
+        rgba: u32,
+    ) -> Result<NodeId, &'static str> {
+        if rgba & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        if !threshold.is_finite() || threshold < 0.0 {
+            return Err("curvature threshold must be finite and >= 0");
+        }
+        if self.is_field_node(child) {
+            Ok(self.intern(IrOp::FPaintCurvature { child, threshold, convex, rgba }))
+        } else if self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
+            Err("paint_curvature expects a solid or field")
+        } else {
+            Ok(self.intern(IrOp::PaintCurvature { child, threshold, convex, rgba }))
+        }
+    }
+
+    pub fn paint_texture(
+        &mut self,
+        child: NodeId,
+        kind: u8,
+        scale: f64,
+        seed: i64,
+        from: u32,
+        to: u32,
+    ) -> Result<NodeId, &'static str> {
+        if from & 0xFF == 0 || to & 0xFF == 0 {
+            return Err("paint color must have alpha > 0");
+        }
+        if !scale.is_finite() || scale <= 0.0 {
+            return Err("paint texture scale must be finite and > 0");
+        }
+        if self.is_field_node(child) {
+            Ok(self.intern(IrOp::FPaintTexture { child, kind, scale, seed, from, to }))
+        } else if self.is_2d_node(child) || matches!(self.get(child).op, IrOp::Path { .. }) {
+            Err("paint texture expects a solid or field")
+        } else {
+            Ok(self.intern(IrOp::PaintTexture { child, kind, scale, seed, from, to }))
+        }
     }
 
     /// Colore `0xRRGGBBAA` su un campo (M-52). Alpha 0 e' rifiutato; `paint(paint(f, c1), c2)`

@@ -1017,21 +1017,27 @@ impl<'a> TypeChecker<'a> {
             | "smooth_difference"
             | "field_from_solid"
             | "edges"
-            | "paint_where" => Ty::Field,
+            | "clip"
+            | "cut_plane"
+            | "inflate"
+            | "crease"
+            | "pinch" => Ty::Field,
             "rgb" | "hex" | "mix" | "oklch" => Ty::Color,
             "palette" => Ty::List(Box::new(Ty::Color)),
-            "paint" | "material" => {
+            "paint" | "material" | "paint_decal" | "paint_where" | "gradient"
+            | "paint_by_normal" | "paint_cavity" | "paint_curvature" | "paint_noise"
+            | "paint_worley" => {
                 if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {
                     Ty::Field
                 } else {
                     Ty::Solid(SolidRole::Body)
                 }
             }
-            "field_to_solid" | "blend" | "grow" | "shrink" | "refine" | "smooth" | "simplify"
+            "field_to_solid" | "blend" | "refine" | "smooth" | "simplify"
             | "remesh" | "thicken" | "fillet" | "lattice" | "displace" | "chamfer" | "draft" => {
                 Ty::Solid(SolidRole::Body)
             }
-            "twist" | "taper" | "bend" | "shear" | "wave" => {
+            "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink" => {
                 if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {
                     Ty::Field
                 } else {

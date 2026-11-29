@@ -81,11 +81,19 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         | IrOp::FNoise { .. }
         | IrOp::FRepeat { .. }
         | IrOp::FMirror { .. }
+        | IrOp::FClip { .. }
+        | IrOp::FInflate { .. }
+        | IrOp::FCrease { .. }
         | IrOp::FWarp { .. }
         | IrOp::FLatticeGrad { .. }
         | IrOp::FTranslate { .. }
         | IrOp::FPaint { .. }
         | IrOp::FPaintWhere { .. }
+        | IrOp::FPaintDecal { .. }
+        | IrOp::FPaintGradient { .. }
+        | IrOp::FPaintByNormal { .. }
+        | IrOp::FPaintCurvature { .. }
+        | IrOp::FPaintTexture { .. }
         | IrOp::FRotate { .. }
         | IrOp::FScale { .. }
         | IrOp::FSmoothUnion { .. }
@@ -478,6 +486,12 @@ impl BoundsMemo {
                 Some(m.aabb())
             }
             IrOp::Paint { child, .. }
+            | IrOp::PaintDecal { child, .. }
+            | IrOp::PaintWhere { child, .. }
+            | IrOp::PaintGradient { child, .. }
+            | IrOp::PaintByNormal { child, .. }
+            | IrOp::PaintCurvature { child, .. }
+            | IrOp::PaintTexture { child, .. }
             | IrOp::Refine { child, .. }
             | IrOp::Smooth { child, .. }
             | IrOp::Simplify { child, .. } => self.bounds(arena, *child)?,

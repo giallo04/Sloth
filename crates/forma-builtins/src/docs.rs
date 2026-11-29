@@ -444,6 +444,66 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(paint_where(paint(field_sphere(r: 8mm), color: rgb(255, 220, 190)), move(field_sphere(r: 2mm), by: [0mm, -8mm, 0mm]), color: rgb(0, 0, 255)), cell: 1mm)"#,
     ),
     (
+        "paint_decal",
+        "Projects a 2D `shape` along `frame` onto a `Field` or `Solid` within `depth` (default `2mm`) and paints the covered surface with `color` without changing the geometry.",
+        r#"paint_decal(box(size: 10mm), circle(d: 4mm), frame(origin: [0mm, 0mm, 5mm], x: [1, 0, 0], z: [0, 0, 1]), color: rgb(255, 0, 0), depth: 1mm)"#,
+    ),
+    (
+        "gradient",
+        "Applies a deterministic Oklab color gradient between `from` and `to` along `axis` (`\"x\"`, `\"y\"`, `\"z\"`, default `\"z\"`) or between `p0` and `p1` on a `Field` or `Solid`.",
+        r#"gradient(sphere(d: 10mm), from: rgb(255, 0, 0), to: rgb(0, 0, 255), axis: "z")"#,
+    ),
+    (
+        "paint_by_normal",
+        "Paints triangles/surface points of a `Field` or `Solid` whose normal is within `angle` (default `45deg`) of `dir`.",
+        r#"paint_by_normal(sphere(d: 10mm), dir: [0, 0, 1], angle: 40deg, color: rgb(255, 255, 255))"#,
+    ),
+    (
+        "paint_cavity",
+        "Paints concave creases and cavities of a `Field` or `Solid` exceeding `threshold` (default `0.08`).",
+        r#"paint_cavity(field_to_solid(field_sphere(r: 5mm), cell: 0.5mm), color: rgb(40, 30, 30))"#,
+    ),
+    (
+        "paint_curvature",
+        "Paints high-curvature regions of a `Field` or `Solid` (`convex: true` for exposed edges, `false` for cavities) exceeding `threshold` (default `0.08`).",
+        r#"paint_curvature(box(size: 10mm), color: rgb(230, 230, 230), convex: true)"#,
+    ),
+    (
+        "paint_noise",
+        "Maps deterministic 3D value noise at `scale` and `seed` onto an Oklab gradient from `from` to `to` on a `Field` or `Solid`.",
+        r#"paint_noise(sphere(d: 12mm), scale: 3mm, seed: 7, from: rgb(80, 50, 30), to: rgb(180, 130, 90))"#,
+    ),
+    (
+        "paint_worley",
+        "Maps deterministic 3D Worley cellular noise at `scale` and `seed` onto an Oklab gradient from `from` to `to` on a `Field` or `Solid`.",
+        r#"paint_worley(sphere(d: 12mm), scale: 3mm, seed: 7, from: rgb(40, 40, 40), to: rgb(160, 160, 160))"#,
+    ),
+    (
+        "clip",
+        "Clips a `Field` against a plane defined by `normal` and `offset` (`keep: \"below\"` keeps `dot(p, normal) <= offset`, `\"above\"` keeps `>= offset`). Preserves finite bounds.",
+        r#"field_to_solid(clip(field_sphere(r: 6mm), normal: [0, 0, 1], offset: 0mm, keep: "below"), cell: 0.5mm)"#,
+    ),
+    (
+        "cut_plane",
+        "Alias for `clip`: cuts a `Field` along a plane (`normal`, `offset`, `keep`).",
+        r#"field_to_solid(cut_plane(field_sphere(r: 6mm), normal: [0, 0, 1], offset: 0mm), cell: 0.5mm)"#,
+    ),
+    (
+        "inflate",
+        "Localized inflation of a `Field` where `mask <= 0`, smoothly decaying over `falloff` (default `2mm`).",
+        r#"field_to_solid(inflate(field_sphere(r: 6mm), move(field_sphere(r: 2mm), by: [5mm, 0mm, 0mm]), 1.5mm), cell: 0.5mm)"#,
+    ),
+    (
+        "crease",
+        "Carves a crisp crease (`depth > 0`) or ridge (`depth < 0`) into a `Field` along the zero-set of `mask` with Gaussian width `width` (default `2mm`).",
+        r#"field_to_solid(crease(field_sphere(r: 6mm), field_plane(normal: [0, 0, 1]), 1mm, width: 1.5mm), cell: 0.5mm)"#,
+    ),
+    (
+        "pinch",
+        "Alias for `crease`: carves or pinches a `Field` along `mask == 0`.",
+        r#"field_to_solid(pinch(field_sphere(r: 6mm), field_plane(normal: [0, 1, 0]), 1mm), cell: 0.5mm)"#,
+    ),
+    (
         "material",
         "Like paint (solid or field); `name` labels the material (not used by the exporters yet).",
         r##"material(box(size: 10mm), color: hex("#00FF00"), name: "lid")"##,

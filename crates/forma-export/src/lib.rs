@@ -15,3 +15,5 @@ pub use report::{
 };
 pub use stl::{encode_stl_binary, write_stl_binary};
 pub use threemf::encode_3mf;
+pub mod png;
+pub mod preview;

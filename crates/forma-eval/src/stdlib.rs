@@ -515,7 +515,35 @@ fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     let names: Vec<Option<&str>> = args.iter().map(|a| a.name.as_deref()).collect();
     let mut value_err: Option<String> = None;
     let mut bind_err: Option<forma_builtins::BindError> = None;
-    for sig in forma_builtins::find_all(name) {
+    let mut sigs: Vec<&'static forma_builtins::Sig> = forma_builtins::find_all(name).collect();
+    // `offset` e' un overload per tipo: la firma si sceglie dal primo argomento (M-36f).
+    let offset_first = if name == "offset" {
+        args.iter()
+            .find(|a| matches!(a.name.as_deref(), None | Some("shape")))
+    } else {
+        None
+    };
+    if let Some(a) = offset_first {
+        if matches!(a.value, Value::Solid(_))
+            && args
+                .iter()
+                .any(|x| matches!(x.name.as_deref(), Some("join" | "miter_limit")))
+        {
+            return Err(
+                "E5314: `join` and `miter_limit` apply to 2D profiles only; drop them when offsetting a solid"
+                    .into(),
+            );
+        }
+        let pick = sigs.iter().copied().find(|s| {
+            s.params
+                .and_then(|p| p.first())
+                .is_some_and(|p0| kind_accepts(p0.kind, &a.value))
+        });
+        if let Some(s) = pick {
+            sigs = vec![s];
+        }
+    }
+    for sig in sigs {
         match forma_builtins::bind_positions(sig, &names) {
             Ok(slots) => match check_arg_values(name, sig, &slots, args) {
                 Ok(()) => return Ok(()),
@@ -1487,7 +1515,7 @@ fn call_builtin_inner(
                     None => role = Some(s.role),
                     Some(r) if r != s.role && name != "intersection" => {
                         return Err(format!(
-                            "`{name}` cannot mix `body` and `void` solids (E4203)"
+                            "E4203: `{name}` cannot mix `body` and `void` solids"
                         ));
                     }
                     _ => {}

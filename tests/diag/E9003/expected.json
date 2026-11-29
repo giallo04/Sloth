@@ -18,7 +18,7 @@
         }
       },
       "labels": [],
-      "help": "triangle limit exceeded on the plate: place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml)",
+      "help": "triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml)",
       "fixes": [],
       "data": {},
       "stack": []

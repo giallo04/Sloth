@@ -287,7 +287,9 @@ pub(crate) fn eval_offset_path(
     args: &[EvalArg],
     ctx: &mut EvalContext<'_>,
 ) -> Result<Value, String> {
-    let v = arg(args, 0, "path").ok_or("E5313: missing `path` in `offset_path`")?;
+    let v = arg(args, 0, "path")
+        .or_else(|| arg(args, usize::MAX, "shape"))
+        .ok_or("E5313: missing `path` in `offset_path`")?;
     let Value::Path(id) = v else {
         return Err("E4010: `offset_path` expects a `Path2`".into());
     };

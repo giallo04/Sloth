@@ -93,7 +93,7 @@ fn offset_on_a_solid_rejects_join() {
         r#"offset(sphere(d: 10mm), 1mm, join: "round", quality: "draft")"#,
     ));
     assert!(
-        e.iter().any(|m| m.contains("E5311") || m.contains("E5314")),
+        e.iter().any(|m| m.contains("E5314")),
         "{e:?}"
     );
 }

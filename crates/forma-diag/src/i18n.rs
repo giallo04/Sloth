@@ -275,8 +275,8 @@ pub mod catalog {
         ),
         e(
             "FRM-E9003",
-            "triangle limit exceeded on the plate: place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml)",
-            "limite di triangoli superato sul piatto: metti meno pezzi o alza `max_triangles` (`--limit`, `[limits]` in forma.toml)",
+            "triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml)",
+            "limite di triangoli superato per un pezzo o per il piatto: semplifica il modello, metti meno pezzi o alza `max_triangles` (`--limit`, `[limits]` in forma.toml)",
         ),
         e(
             "FRM-I9901",
@@ -382,6 +382,11 @@ pub mod catalog {
             "FRM-E4201",
             "`+` needs the same role (body+body or void+void): subtract voids with `-`",
             "`+` richiede lo stesso ruolo (body+body o void+void): sottrai i void con `-`",
+        ),
+        e(
+            "FRM-E4203",
+            "`union`/`hull` cannot mix `body` and `void` solids: subtract voids with `-` or make them all the same role",
+            "`union`/`hull` non possono mescolare solidi `body` e `void`: sottrai i void con `-` o usa lo stesso ruolo",
         ),
         e(
             "FRM-E5102",

@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 29/11/2026 (M-36e). Gate verde: fmt, clippy, test, check/build degli esempi.
+Ultimo aggiornamento: 29/11/2026 (M-36e, M-36f). Gate verde: fmt, clippy, test, check/build degli esempi.
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 
@@ -31,7 +31,7 @@ Regola di processo: ogni commit che modifica codice modifica anche questo file (
 | M-18 | Host JS e distribuzione | P2 | TODO | M-15 |
 | M-19 | Server MCP | P2 | TODO | M-15, M-16 |
 | M-20 | Limiti, isolamento, `--jobs` | P1 | DONE | M-15 |
-| M-21 | Catalogo diagnostici | P2 | WIP: registro codici completo, `help` en/it. Severita' nel catalogo fatta (`Severity::for_code`, `Entry::severity`, test `catalog_severity_matches_code_letter`). Fixture `W5301` (stampante sconosciuta) ed `E2001` (versione, con `help`) aggiunte il 29/11. Restano fixture in `tests/diag`: E1001-E1008 (test del lexer) piu' `E4010`, `E4012`, `E4013`, `E5311`, `E5312`, `E5313`, `E5315` (runner `crates/forma-core/tests/diag_fixtures.rs`, usa `build_source`, rigenera con `UPDATE_EXPECT=1`); piu' `E3001`, `E3003`, `E4001`, `E5102`, `E5201`, `E5330`, `E5332`, `E9001`, `E9003` (`opts.txt` opzionale per i limiti). Senza fixture: `E5320` (il messaggio contiene l'errore dell'OS, dipende dalla lingua), `E4030`, `E5110`, `E5111`, `E5120`, `W9903` (gia' in `w9903_dropped.rs`). Codici morti `W3001` e `W5401` rimossi (erano solo nelle traduzioni it; `meta` non e' mai letto); test inverso `every_registered_code_is_emitted_somewhere`. Debito: l'`help` di `E9003` parla di "piatto" ma scatta anche per un singolo artefatto, completezza: `NOT_YET_REGISTERED` svuotata (lo scanner ignora i moduli `#[cfg(test)]`; `E9999` e `P0011` erano solo in test, `P0011` non e' un codice reale perche' `DfamConfig::set` lo rifiuta). Resta il controllo inverso (voci di catalogo mai emesse: candidati `E4030`, `E5320`, `E5330`, `E9910`, `W3001`, `W5401`) | M-05, M-08 |
+| M-21 | Catalogo diagnostici | P2 | WIP: registro codici completo, `help` en/it. Severita' nel catalogo fatta (`Severity::for_code`, `Entry::severity`, test `catalog_severity_matches_code_letter`). Fixture `W5301` (stampante sconosciuta) ed `E2001` (versione, con `help`) aggiunte il 29/11. Restano fixture in `tests/diag`: E1001-E1008 (test del lexer) piu' `E4010`, `E4012`, `E4013`, `E5311`, `E5312`, `E5313`, `E5315` (runner `crates/forma-core/tests/diag_fixtures.rs`, usa `build_source`, rigenera con `UPDATE_EXPECT=1`); piu' `E3001`, `E3003`, `E4001`, `E5102`, `E5201`, `E5330`, `E5332`, `E9001`, `E9003` (`opts.txt` opzionale per i limiti). Senza fixture: `E5320` (il messaggio contiene l'errore dell'OS, dipende dalla lingua), `E4030`, `E5110`, `E5111`, `E5120`, `W9903` (gia' in `w9903_dropped.rs`). Codici morti `W3001` e `W5401` rimossi (erano solo nelle traduzioni it; `meta` non e' mai letto); test inverso `every_registered_code_is_emitted_somewhere`. `help` di `E9003` corretto il 29/11 (M-36f) e fixture `E4203` aggiunta; completezza: `NOT_YET_REGISTERED` svuotata (lo scanner ignora i moduli `#[cfg(test)]`; `E9999` e `P0011` erano solo in test, `P0011` non e' un codice reale perche' `DfamConfig::set` lo rifiuta). Resta il controllo inverso (voci di catalogo mai emesse: candidati `E4030`, `E5320`, `E5330`, `E9910`, `W3001`, `W5401`) | M-05, M-08 |
 | M-22 | Reference dei builtin generata dal registro | P2 | WIP: `forma docs [--topic] [--format md/json]` e `forma builtins --json` fatti. Mancano indice per scopo (tag), bundle, reference in CI | M-21, M-36 |
 | M-23 | Valutazione LLM (compile rate, pass@1, con/senza docs) | P3 | TODO | M-19, M-20, M-22, M-35, M-37 |
 | M-24 | Hardening di release | P3 | TODO | tutti |
@@ -107,7 +107,7 @@ Incoerenze di firma note (da risolvere o documentare):
 - `ngon` con `circumscribed: true`: il raggio dato e' quello inscritto.
 - `floor/ceil/round` perdono la dimensione; `pow(2, 0.5)` da' "missing `n`"; `cross` da' sempre `Vec3<Length>`; `lerp/abs/min/max/clamp/round_to` restituiscono il tipo del primo argomento.
 - `revolve`: `angle` non numerico vale 360deg; senza `segments` il numero e' calcolato su un raggio fisso di 20 mm. `polyhedron`: facce con piu' di 3 indici triangolate a ventaglio.
-- `union/hull` con ruoli misti: errore `(E4203)` in parentesi ma esce `E5310`. `union`, `intersection`, `hull` perdono ancore e `print`; `symmetric` non specchia le ancore e azzera `print`; `axis` non testuale vale `"x"`.
+- `union/hull` con ruoli misti: ora emette `E4203` (fatto, M-36f). `union`, `intersection`, `hull` perdono ancore e `print`; `symmetric` non specchia le ancore e azzera `print`; `axis` non testuale vale `"x"`.
 - `volume`/`mass` usano il volume assoluto; `center_of_mass` da' sempre `Vec3<Length>`; ogni misura costa una valutazione.
 - `frame` sostituisce in silenzio i valori non vettoriali; `standoff`/`tol` trattano come 0 `hole_d`, `plus`, `minus` non numerici.
 - `==` fra tipi diversi e' falso senza errore; `5mm == 5` e' vero a runtime ma `E4001` nel typeck; `drill` senza `depth` fora passante senza avviso; `a + b` sui solidi perde le ancore.
@@ -115,8 +115,7 @@ Incoerenze di firma note (da risolvere o documentare):
 - `E2001` "incompatible pragma version" ora ha un `help` (fatto, M-36e); le versioni 1.0, 1.1, 1.2 hanno la stessa semantica.
 - Stampante sconosciuta in `process`: ricade su 256^3 con avviso `W5301` (fatto, M-36e; elenco `KNOWN_PRINTERS` in `forma-eval`, da tenere allineato a `build_volume` in `dfam.rs`, test `every_known_printer_has_a_build_volume`). `meta` (`title`, `intent`, `author`) non e' mai letto.
 - `bind_user_args` duplica `bind_positions`; i default delle `fn` sono valutati nell'ambito del chiamante.
-- `offset` su un solido con `join`: `bind_any` riporta l'errore della prima firma (`E5311` su `quality`) invece di `join`; da far scegliere la firma in base al tipo del primo argomento.
-- `offset` su `Path`: l'argomento con nome `shape:` non e' accettato (il ramo `Path2` legge `path`); la firma `Path` dell'overload usa `Any`.
+- `offset`: la firma si sceglie dal tipo del primo argomento in `enforce_bind` (fatto, M-36f); `join` su un solido da `E5314`; `shape:` accettato anche su `Path2`. La firma `Path` dell'overload usa ancora `Any`; `bind_any` (typeck) non sceglie ancora per tipo.
 
 ## M-37: documentazione per LLM
 

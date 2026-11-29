@@ -1,0 +1,4 @@
+forma 1.2;
+part A() {
+    union([box([10mm, 10mm, 10mm]), cutter(box([5mm, 5mm, 5mm]))])
+}

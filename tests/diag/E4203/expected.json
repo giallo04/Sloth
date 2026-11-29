@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E4203",
+      "severity": "error",
+      "message": "`union` cannot mix `body` and `void` solids",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 3,
+          "col": 5,
+          "offset": 26
+        },
+        "end": {
+          "line": 3,
+          "col": 67,
+          "offset": 88
+        }
+      },
+      "labels": [],
+      "help": "`union`/`hull` cannot mix `body` and `void` solids: subtract voids with `-` or make them all the same role",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

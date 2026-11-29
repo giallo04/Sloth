@@ -17,7 +17,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply]
+    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,png]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
@@ -209,6 +209,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut export_3mf = false;
     let mut export_obj = false;
     let mut export_ply = false;
+    let mut export_png = false;
     let mut export_flag = false;
     let mut set_overrides = HashMap::new();
     let mut limit_overrides: Vec<(String, String)> = Vec::new();
@@ -343,6 +344,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                         "3mf" => export_3mf = true,
                         "obj" => export_obj = true,
                         "ply" => export_ply = true,
+                        "png" => export_png = true,
                         other => {
                             eprintln!(
                                 "unknown export format `{other}` (expected stl, 3mf, obj or ply)"
@@ -393,6 +395,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                 "3mf" => export_3mf = true,
                 "obj" => export_obj = true,
                 "ply" => export_ply = true,
+                "png" => export_png = true,
                 _ => {}
             }
         }
@@ -444,6 +447,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         export_3mf,
         export_obj,
         export_ply,
+        export_png,
         set_overrides,
         only,
         deny_warnings,

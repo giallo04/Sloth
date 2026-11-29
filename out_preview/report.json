@@ -1,0 +1,84 @@
+{
+  "forma_version": "1.2.0",
+  "meta": {},
+  "process": {
+    "printer": "bambu-a1",
+    "material": "pla",
+    "nozzle": 0.4,
+    "layer": 0.2,
+    "quality": "standard",
+    "density_g_cm3": 1.24
+  },
+  "params": [],
+  "assumptions": [],
+  "inspections": [],
+  "parts": [
+    {
+      "name": "Knob",
+      "file": "Knob.stl",
+      "ir_hash": "569cce668f1dadd6b60360298f3960a7a3acc4e3b9c754b262b87931d522d49b",
+      "triangles": 1660,
+      "bbox": {
+        "min": [
+          -15.0,
+          -15.0,
+          0.0
+        ],
+        "max": [
+          15.0,
+          15.0,
+          18.0
+        ],
+        "size": [
+          30.0,
+          30.0,
+          18.0
+        ]
+      },
+      "volume_mm3": 8543.842824260479,
+      "surface_mm2": 2525.0052826797955,
+      "mass_g": 10.594365102082993,
+      "center_of_mass": [
+        0.0,
+        0.0,
+        9.0
+      ],
+      "is_closed_manifold": true,
+      "orientation": {
+        "mode": "as-modeled",
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "tolerances": [],
+      "dfam": {
+        "contact_area_mm2": 705.7233924955982,
+        "components": 1,
+        "min_wall_mm": 17.999899999999965,
+        "overhang_area_mm2": 0.0
+      },
+      "extra_files": [
+        "Knob.png"
+      ]
+    }
+  ],
+  "diagnostics": [],
+  "limits": {
+    "max_steps_used": 21,
+    "peak_triangles": 1660
+  }
+}

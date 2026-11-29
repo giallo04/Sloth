@@ -48,6 +48,8 @@ pub struct BuildOptions {
     pub export_obj: bool,
     /// Scrive anche <parte>.ply (colore per faccia, M-41c).
     pub export_ply: bool,
+    /// Anteprima PNG (griglia 2x2 di viste), file `<Parte>.png`.
+    pub export_png: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -561,6 +563,18 @@ fn build_single_target(
                         bytes: mtl,
                     });
                 }
+            }
+            if opts.export_png {
+                let verts: Vec<[f64; 3]> = mesh.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
+                extra.push(BuiltFile {
+                    file_name: format!("{}.png", art.ir.name),
+                    bytes: forma_export::preview::render_png(
+                        &verts,
+                        &mesh.triangles,
+                        &mesh.regions,
+                        400,
+                    ),
+                });
             }
             if opts.export_ply {
                 extra.push(BuiltFile {

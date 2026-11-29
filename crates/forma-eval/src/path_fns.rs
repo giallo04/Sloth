@@ -385,6 +385,9 @@ pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     if !radius.is_finite() || radius <= 0.0 {
         return Err("E5310: `pipe` radius must be > 0".into());
     }
+    if let Some(re) = arg(args, usize::MAX, "r_end") {
+        return pipe_tapered(args, ctx, path, radius, re);
+    }
     let n = match arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
         Some(s) if (3..=10_000).contains(&s) => s as usize,
         Some(_) => return Err("E5310: `pipe` segments must be in 3..=10000".into()),
@@ -399,6 +402,119 @@ pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     let reg = Region::polygon(&pts, &[]).map_err(|e| format!("{}: {e}", e.code()))?;
     let profile = ctx.arena.shape2(reg);
     build_sweep(ctx, profile, path, 0.0, [1.0, 1.0])
+}
+
+/// Cono arrotondato fra due punti (stessa costruzione di `field_cone`).
+fn tube_cone(ctx: &mut EvalContext<'_>, a: Pt, b: Pt, r1: f64, r2: f64) -> Result<NodeId, String> {
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let hxy = (d[0] * d[0] + d[1] * d[1]).sqrt();
+    let len = (hxy * hxy + d[2] * d[2]).sqrt();
+    if !(len > 0.0 && len.is_finite()) {
+        return Err("E5332: tapered `pipe` needs distinct points".into());
+    }
+    let mut node = ctx
+        .arena
+        .field_prim(5, 0, [len, r1, r2, 0.0, 0.0, 0.0, 0.0])
+        .map_err(|e| format!("E5332: {e}"))?;
+    let theta = libm::atan2(hxy, d[2]);
+    let phi = libm::atan2(d[1], d[0]);
+    if theta != 0.0 || phi != 0.0 {
+        node = ctx
+            .arena
+            .field_rotate(node, [0.0, theta, phi])
+            .map_err(|e| format!("E5332: {e}"))?;
+    }
+    ctx.arena
+        .field_translate(node, a)
+        .map_err(|e| format!("E5332: {e}"))
+}
+
+/// `pipe(path, r:, r_end:)`: tubo a raggio lineare sulla lunghezza d'arco
+/// (un cono arrotondato per segmento, uniti con `smooth_union`).
+fn pipe_tapered(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+    path: NodeId,
+    r0: f64,
+    re: &Value,
+) -> Result<Value, String> {
+    let r1 = re
+        .as_f64()
+        .ok_or("E4010: `r_end` in `pipe` expects a `Length`")?;
+    if !r1.is_finite() || r1 <= 0.0 {
+        return Err("E5310: `pipe` r_end must be > 0".into());
+    }
+    let raw: Vec<Pt> = match &ctx.arena.get(path).op {
+        forma_ir::IrOp::Path {
+            closed: false,
+            points,
+            ..
+        } => points.clone(),
+        forma_ir::IrOp::Path { .. } => {
+            return Err("E5310: tapered `pipe` (r_end) needs an open path".into());
+        }
+        _ => return Err("E4010: `pipe` expects a `Path2` or `Path3`".into()),
+    };
+    let mut pts: Vec<Pt> = Vec::with_capacity(raw.len());
+    for p in raw {
+        let keep = match pts.last() {
+            None => true,
+            Some(q) => {
+                let d = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+                (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() > 1e-9
+            }
+        };
+        if keep {
+            pts.push(p);
+        }
+    }
+    if pts.len() < 2 {
+        return Err("E5310: tapered `pipe` needs at least 2 distinct points".into());
+    }
+    if pts.len() > 4096 {
+        return Err(
+            "E5310: tapered `pipe` supports at most 4096 points (use fewer `segments` in `spline`)"
+                .into(),
+        );
+    }
+    let mut cum = vec![0.0f64; pts.len()];
+    for i in 1..pts.len() {
+        let (a, b) = (pts[i - 1], pts[i]);
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        cum[i] = cum[i - 1] + (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    }
+    let total = cum[pts.len() - 1];
+    if (r1 - r0).abs() >= 0.999 * total {
+        return Err(format!(
+            "E5332: `pipe` radius changes by {:.3} over a path of length {:.3}: the taper is too steep (the change must be smaller than the length)",
+            (r1 - r0).abs(),
+            total
+        ));
+    }
+    let rad = |i: usize| r0 + (r1 - r0) * cum[i] / total;
+    let mut nodes: Vec<NodeId> = Vec::with_capacity(pts.len() - 1);
+    for i in 1..pts.len() {
+        nodes.push(tube_cone(ctx, pts[i - 1], pts[i], rad(i - 1), rad(i))?);
+    }
+    let k = 0.05 * r0.min(r1);
+    while nodes.len() > 1 {
+        let mut next: Vec<NodeId> = Vec::with_capacity(nodes.len().div_ceil(2));
+        for ch in nodes.chunks(2) {
+            if ch.len() == 2 {
+                next.push(
+                    ctx.arena
+                        .field_smooth_union(ch[0], ch[1], k)
+                        .map_err(|e| format!("E5332: {e}"))?,
+                );
+            } else {
+                next.push(ch[0]);
+            }
+        }
+        nodes = next;
+    }
+    let quality = arg(args, usize::MAX, "quality");
+    let explicit = arg(args, usize::MAX, "cell");
+    crate::stdlib::resolve_field_solid(ctx, nodes[0], quality, explicit)
 }
 
 pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {

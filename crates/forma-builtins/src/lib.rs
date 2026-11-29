@@ -1052,6 +1052,8 @@ pub static REGISTRY: &[Sig] = &[
             Param::opt("d", Length, 1, "(or r)"),
             Param::named("r", Length, "(or d)"),
             Param::named("segments", Int, "auto"),
+            Param::named("r_end", Length, "(tapered tube: radius at the end)"),
+            Param::named("cell", Length, "auto (only with r_end)"),
         ],
     ),
     m(

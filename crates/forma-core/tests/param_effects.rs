@@ -6,6 +6,16 @@ use forma_core::{BuildOptions, build_source};
 
 const CASES: &[(&str, &str, &str)] = &[
     (
+        "pipe.r_end",
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm)"#,
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 0.5mm)"#,
+    ),
+    (
+        "pipe.cell",
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 1mm)"#,
+        r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 0.5mm)"#,
+    ),
+    (
         "smooth.iterations",
         r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm))"#,
         r#"smooth(refine(box([10mm, 10mm, 10mm], align: "center"), max_edge: 3mm), iterations: 40)"#,

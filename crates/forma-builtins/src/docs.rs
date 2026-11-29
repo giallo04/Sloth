@@ -711,8 +711,8 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "pipe",
-        "Sweep a circle along an open or closed path (d or r).",
-        r#"pipe(helix(8mm, 6mm, 3), d: 2mm)"#,
+        "Sweep a circle along an open or closed path (d or r). With r_end (open path only) the radius changes linearly along the arc length from r to r_end: a tapered tube for tails, tufts, limbs. The change |r_end - r| must be smaller than the path length, otherwise E5332. Optional cell sets the field resolution.",
+        r#"pipe(spline([[0mm, 0mm, 0mm], [6mm, 0mm, 10mm], [6mm, 6mm, 20mm]]), r: 3mm, r_end: 0.8mm)"#,
     ),
     (
         "loft",

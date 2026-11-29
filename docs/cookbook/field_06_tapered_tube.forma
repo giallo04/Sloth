@@ -1,0 +1,10 @@
+forma 1.2;
+// Tubo a raggio variabile: coda che si assottiglia lungo una spline.
+part Tail() {
+    pipe(
+        spline([[0mm, 0mm, 0mm], [8mm, 0mm, 10mm], [8mm, 8mm, 20mm], [0mm, 8mm, 30mm]]),
+        r: 3mm,
+        r_end: 0.8mm,
+        cell: 0.5mm
+    )
+}

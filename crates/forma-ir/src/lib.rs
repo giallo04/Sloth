@@ -837,7 +837,7 @@ impl IrArena {
             return Err("repeat count must be between 1 and 10000");
         }
         if !self.is_field_node(child) {
-            return Err("f_repeat expects a field");
+            return Err("linear_pattern expects a field");
         }
         if count == 1 {
             return Ok(child);
@@ -867,7 +867,7 @@ impl IrArena {
             return Err("mirror offset must be finite");
         }
         if !self.is_field_node(child) {
-            return Err("f_mirror expects a field");
+            return Err("symmetric expects a field");
         }
         let offset = offset + 0.0;
         Ok(self.intern(IrOp::FMirror {

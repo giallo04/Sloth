@@ -2085,36 +2085,6 @@ fn call_builtin_inner(
                 .map_err(|e| format!("E5332: {e}"))?;
             Ok(Value::Field(id))
         }
-        "f_repeat" => {
-            let f = req_field(args, 0, "field")?;
-            let period = req_f64(args, 1, "period")?;
-            let count = match get_arg(args, 2, "count") {
-                Some(Value::Int(i)) => *i,
-                Some(_) => return Err("E4010: `count` expects an integer".into()),
-                None => return Err("E5313: missing `count`".into()),
-            };
-            if !(1..=10_000).contains(&count) {
-                return Err("E5332: `count` must be between 1 and 10000".into());
-            }
-            let axis = axis_named(args, "axis", 0)?;
-            let id = ctx
-                .arena
-                .field_repeat(f, axis, period, count as u32)
-                .map_err(|e| format!("E5332: {e}"))?;
-            Ok(Value::Field(id))
-        }
-        "f_mirror" => {
-            let f = req_field(args, 0, "field")?;
-            let axis = axis_named(args, "axis", 0)?;
-            let offset = get_arg(args, usize::MAX, "offset")
-                .and_then(Value::as_f64)
-                .unwrap_or(0.0);
-            let id = ctx
-                .arena
-                .field_mirror(f, axis, offset)
-                .map_err(|e| format!("E5332: {e}"))?;
-            Ok(Value::Field(id))
-        }
         "smooth_intersection" => {
             let a = req_field(args, 0, "a")?;
             let b = req_field(args, 1, "b")?;
@@ -2392,6 +2362,25 @@ fn call_builtin_inner(
             Ok(Value::Solid(s.transformed(node, &mat)))
         }
         "symmetric" => {
+            if let Some(Value::Field(f)) = get_arg(args, 0, "s") {
+                let f = *f;
+                let axis: u8 = match get_arg(args, 1, "axis").and_then(Value::as_str) {
+                    Some("x") | None => 0,
+                    Some("y") => 1,
+                    Some("z") => 2,
+                    Some(o) => {
+                        return Err(format!("E4013: `axis` must be x, y or z, got `{o}`"));
+                    }
+                };
+                let offset = get_arg(args, usize::MAX, "offset")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                let id = ctx
+                    .arena
+                    .field_mirror(f, axis, offset)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                return Ok(Value::Field(id));
+            }
             let s = req_solid(args, 0, "s")?;
             let axis = get_arg(args, 1, "axis")
                 .and_then(Value::as_str)
@@ -2760,6 +2749,33 @@ fn call_builtin_inner(
 
         // --- std::pattern ---
         "linear_pattern" => {
+            if let Some(Value::Field(f)) = get_arg(args, 0, "s") {
+                let f = *f;
+                let count = match get_arg(args, 1, "count") {
+                    Some(Value::Int(i)) => *i,
+                    Some(_) => return Err("E4010: `count` expects an integer".into()),
+                    None => return Err("E5313: missing `count`".into()),
+                };
+                if !(1..=10_000).contains(&count) {
+                    return Err("E5332: `count` must be between 1 and 10000".into());
+                }
+                let step = get_arg(args, 2, "step")
+                    .and_then(Value::as_vec3)
+                    .ok_or("E5313: missing `step: Vec3<Length>`")?;
+                let nonzero: Vec<usize> = (0..3).filter(|&i| step[i] != 0.0).collect();
+                if nonzero.len() != 1 {
+                    return Err(
+                        "E5332: `linear_pattern` on a `Field` needs a step along exactly one axis (chain calls for a grid)"
+                            .into(),
+                    );
+                }
+                let axis = nonzero[0];
+                let id = ctx
+                    .arena
+                    .field_repeat(f, axis as u8, step[axis], count as u32)
+                    .map_err(|e| format!("E5332: {e}"))?;
+                return Ok(Value::Field(id));
+            }
             let s = req_solid(args, 0, "s")?;
             let count = get_arg(args, 1, "count")
                 .and_then(Value::as_i64)

@@ -291,19 +291,19 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_box([10mm, 10mm, 10mm]) - (field_worley(4mm, seed: 1, r: 1.5mm)), quality: "draft")"#,
     ),
     (
-        "f_repeat.axis",
-        r#"field_to_solid(f_repeat(field_sphere(r: 2mm), period: 6mm, count: 3), quality: "draft")"#,
-        r#"field_to_solid(f_repeat(field_sphere(r: 2mm), period: 6mm, count: 3, axis: "y"), quality: "draft")"#,
+        "linear_pattern.step (field)",
+        r#"field_to_solid(linear_pattern(field_sphere(r: 2mm), count: 3, step: [6mm, 0mm, 0mm]), quality: "draft")"#,
+        r#"field_to_solid(linear_pattern(field_sphere(r: 2mm), count: 3, step: [0mm, 6mm, 0mm]), quality: "draft")"#,
     ),
     (
-        "f_mirror.axis",
-        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm])), quality: "draft")"#,
-        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]), axis: "y"), quality: "draft")"#,
+        "symmetric.axis (field)",
+        r#"field_to_solid(symmetric(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm])), quality: "draft")"#,
+        r#"field_to_solid(symmetric(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]), axis: "y"), quality: "draft")"#,
     ),
     (
-        "f_mirror.offset",
-        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm])), quality: "draft")"#,
-        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]), offset: 1mm), quality: "draft")"#,
+        "symmetric.offset (field)",
+        r#"field_to_solid(symmetric(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm])), quality: "draft")"#,
+        r#"field_to_solid(symmetric(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]), offset: 1mm), quality: "draft")"#,
     ),
     (
         "lattice.thickness_end",

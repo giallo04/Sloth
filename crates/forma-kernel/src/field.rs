@@ -1559,7 +1559,7 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
             let a = *axis as usize;
             if hi[a] < *offset {
                 return Err(KernelError::InvalidDimensions(
-                    "f_mirror: the field lies entirely below `offset`, nothing to mirror",
+                    "symmetric: the field lies entirely below `offset`, nothing to mirror",
                 ));
             }
             lo[a] = 2.0 * *offset - hi[a];

@@ -319,8 +319,6 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("screw_hole", "clearance", &["close", "normal", "loose"]),
     ("offset", "join", &["miter", "bevel", "round"]),
     ("symmetric", "axis", &["x", "y", "z"]),
-    ("f_repeat", "axis", &["x", "y", "z"]),
-    ("f_mirror", "axis", &["x", "y", "z"]),
     ("twist", "axis", &["x", "y", "z"]),
     ("taper", "axis", &["x", "y", "z"]),
     ("bend", "axis", &["x", "y", "z"]),
@@ -597,6 +595,26 @@ pub static ALT_SIGS: &[Sig] = &[
             Param::named("axis", Kind::Str, "\"z\""),
             Param::named("along", Kind::Str, "\"x\" (\"y\" if axis is x)"),
             Param::named("center", Kind::Any, "(origin)"),
+        ],
+    ),
+    m(
+        "symmetric",
+        "std::ops",
+        Any,
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::opt("axis", Str, 1, "\"x\""),
+            Param::named("offset", Length, "0mm"),
+        ],
+    ),
+    m(
+        "linear_pattern",
+        "std::pattern",
+        Any,
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::req("count", Int, 1),
+            Param::req("step", Vec3, 2),
         ],
     ),
 ];
@@ -1512,27 +1530,6 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("scale", Length, 0),
             Param::req("seed", Int, 1),
             Param::req("r", Length, 2),
-        ],
-    ),
-    m(
-        "f_repeat",
-        "std::ops",
-        Kind::Field,
-        &[
-            Param::req("field", Kind::Field, 0),
-            Param::req("period", Length, 1),
-            Param::req("count", Int, 2),
-            Param::named("axis", Str, "\"x\""),
-        ],
-    ),
-    m(
-        "f_mirror",
-        "std::ops",
-        Kind::Field,
-        &[
-            Param::req("field", Kind::Field, 0),
-            Param::named("axis", Str, "\"x\""),
-            Param::named("offset", Length, "0mm"),
         ],
     ),
     m(

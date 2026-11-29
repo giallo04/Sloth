@@ -1,6 +1,6 @@
 # Forma: reference dei builtin (generata)
 
-Generata da `forma builtins --json` con `scripts\gen-language-ref.ps1`: **non modificare a mano**. Il registro ha 158 builtin. Per esempi e per modulo: `forma docs [--topic ...]`.
+Generata da `forma builtins --json` con `scripts\gen-language-ref.ps1`: **non modificare a mano**. Il registro ha 156 builtin. Per esempi e per modulo: `forma docs [--topic ...]`.
 
 ## std::core
 
@@ -176,10 +176,6 @@ edges(s: Solid; angle?: Angle, dir?: Str, kind?: Str, r?: Length, above?: Length
     Selects the sharp edges of a solid (angle between face normals at least `angle`) as a Field of capsules of radius r. Pass it to fillet or chamfer with `edges:`. dir: any, x, y or z keeps edges parallel to an axis; kind: any, convex or concave; within_min/within_max (Vec3, each optional) keep only edges entirely inside that box.
 extrude(profile: Shape2, h: Length; twist?: Angle, scale?: Any) -> Solid
     Extrude a profile along +Z by h, optionally with twist and scale.
-f_mirror(field: Field; axis?: Str, offset?: Length) -> Field
-    Mirrors a field across the plane axis = offset: the half at or above offset is kept and reflected onto the other side. The field must reach above offset.
-f_repeat(field: Field, period: Length, count: Int; axis?: Str) -> Field
-    Finite repetition of a field along one axis: count copies spaced by period, the first one in place (a negative period goes the other way). Chain calls for a grid. The result is valid for sign and meshing, not an exact distance.
 faces(s: Solid; dir?: Str, angle?: Angle, r?: Length) -> Field
     Selects the faces of a solid whose normal is within `angle` of `dir` (x, y, z, -x, -y or -z) as a Field, thickened by r. Combine with union, intersection or `-`.
 field_box(size: Any; round?: Length) -> Field

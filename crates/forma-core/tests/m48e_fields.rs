@@ -1,4 +1,4 @@
-//! M-48e: `f_repeat`, `f_mirror` e `lattice` graduato.
+//! M-48e: `linear_pattern`, `symmetric` su `Field` e `lattice` graduato.
 
 use forma_core::{BuildOptions, BuildOutput, build_source};
 
@@ -25,8 +25,8 @@ fn ok(body: &str) {
 fn m48e_repeat_multiplies_the_volume() {
     ok(r#"
     let one = field_to_solid(field_sphere(r: 2mm), quality: "draft");
-    let row = field_to_solid(f_repeat(field_sphere(r: 2mm), period: 8mm, count: 3), quality: "draft");
-    let single = field_to_solid(f_repeat(field_sphere(r: 2mm), period: 8mm, count: 1), quality: "draft");
+    let row = field_to_solid(linear_pattern(field_sphere(r: 2mm), count: 3, step: [8mm, 0mm, 0mm]), quality: "draft");
+    let single = field_to_solid(linear_pattern(field_sphere(r: 2mm), count: 1, step: [8mm, 0mm, 0mm]), quality: "draft");
     assert volume(row) > volume(one) * 2.5, "three copies";
     assert volume(row) < volume(one) * 3.5, "no more than three";
     assert volume(single) == volume(one), "count 1 is the identity";
@@ -37,8 +37,8 @@ fn m48e_repeat_multiplies_the_volume() {
 fn m48e_repeat_chains_over_axes() {
     ok(r#"
     let one = field_to_solid(field_sphere(r: 2mm), quality: "draft");
-    let row = f_repeat(field_sphere(r: 2mm), period: 8mm, count: 2);
-    let grid = field_to_solid(f_repeat(row, period: 8mm, count: 2, axis: "y"), quality: "draft");
+    let row = linear_pattern(field_sphere(r: 2mm), count: 2, step: [8mm, 0mm, 0mm]);
+    let grid = field_to_solid(linear_pattern(row, count: 2, step: [0mm, 8mm, 0mm]), quality: "draft");
     assert volume(grid) > volume(one) * 3.4, "four copies";
     assert volume(grid) < volume(one) * 4.6, "no more than four";
     one"#);
@@ -49,12 +49,12 @@ fn m48e_mirror_doubles_and_rejects_empty_side() {
     ok(r#"
     let half = move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]);
     let one = field_to_solid(half, quality: "draft");
-    let both = field_to_solid(f_mirror(half, axis: "x"), quality: "draft");
+    let both = field_to_solid(symmetric(half, axis: "x"), quality: "draft");
     assert volume(both) > volume(one) * 1.6, "mirrored copy";
     assert volume(both) < volume(one) * 2.4, "only one mirrored copy";
     one"#);
     let o = build(
-        r#"let f = field_to_solid(f_mirror(move(field_sphere(r: 1mm), by: [-5mm, 0mm, 0mm])), quality: "draft"); box([1mm, 1mm, 1mm])"#,
+        r#"let f = field_to_solid(symmetric(move(field_sphere(r: 1mm), by: [-5mm, 0mm, 0mm])), quality: "draft"); box([1mm, 1mm, 1mm])"#,
     );
     assert!(o.exit_code != 0, "{}", diags(&o));
 }

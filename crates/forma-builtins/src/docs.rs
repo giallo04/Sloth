@@ -509,16 +509,6 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"field_to_solid(field_box([10mm, 10mm, 10mm]) - (field_worley(4mm, seed: 1, r: 1.2mm)), quality: "draft")"#,
     ),
     (
-        "f_repeat",
-        "Finite repetition of a field along one axis: count copies spaced by period, the first one in place (a negative period goes the other way). Chain calls for a grid. The result is valid for sign and meshing, not an exact distance.",
-        r#"field_to_solid(f_repeat(field_sphere(r: 2mm), period: 6mm, count: 3), quality: "draft")"#,
-    ),
-    (
-        "f_mirror",
-        "Mirrors a field across the plane axis = offset: the half at or above offset is kept and reflected onto the other side. The field must reach above offset.",
-        r#"field_to_solid(f_mirror(move(field_sphere(r: 2mm), by: [3mm, 0mm, 0mm]), axis: "x"), quality: "draft")"#,
-    ),
-    (
         "twist",
         "Twists a solid about an axis: the cross-section rotates by angle for every over of length along axis (default z), measured from the centre. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.",
         r#"twist(box([6mm, 6mm, 20mm]), angle: 90deg, over: 20mm, center: [3mm, 3mm, 0mm], quality: "draft")"#,

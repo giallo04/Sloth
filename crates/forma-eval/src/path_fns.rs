@@ -1176,6 +1176,22 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     } else {
         1u32
     };
+    if let Some(gv) = arg(args, usize::MAX, "guide") {
+        let guide = read_path(gv, "loft")?;
+        let node = ctx.arena.intern(forma_ir::IrOp::LoftGuide {
+            sections: sections.clone(),
+            zs: zs.clone(),
+            guide,
+            samples,
+            smooth,
+            steps,
+        });
+        forma_kernel::loft::loft_from_ir_guided(
+            ctx.arena, &sections, &zs, guide, samples, smooth, steps,
+        )
+        .map_err(|e| format!("E5310: {e}"))?;
+        return Ok(Value::Solid(SolidVal::body(node)));
+    }
     let node = ctx.arena.intern(forma_ir::IrOp::Loft {
         sections: sections.clone(),
         zs: zs.clone(),

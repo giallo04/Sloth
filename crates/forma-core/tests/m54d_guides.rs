@@ -53,3 +53,32 @@ fn m54d_guide_starting_on_the_path_is_an_error() {
     ));
     assert!(codes(&g).iter().any(|c| c.starts_with("FRM-E")));
 }
+
+#[test]
+fn m54d_guided_loft_builds_and_is_deterministic() {
+    let s = src(
+        "loft([circle(d: 10mm), circle(d: 10mm)], h: 20mm, guide: path([[8mm, 0mm, 0mm], [12mm, 0mm, 20mm]]))",
+    );
+    let o = BuildOptions::default();
+    let a = build_source("l.forma", &s, &o);
+    let b = build_source("l.forma", &s, &o);
+    assert!(
+        !codes(&s).iter().any(|c| c.starts_with("FRM-E")),
+        "{:?}",
+        a.diagnostic_report.diagnostics
+    );
+    assert_eq!(a.stl_files.len(), 1);
+    assert_eq!(a.stl_files[0].bytes, b.stl_files[0].bytes);
+}
+
+#[test]
+fn m54d_guided_loft_differs_from_plain() {
+    let g = src(
+        "loft([circle(d: 10mm), circle(d: 10mm)], h: 20mm, guide: path([[8mm, 0mm, 0mm], [12mm, 0mm, 20mm]]))",
+    );
+    let p = src("loft([circle(d: 10mm), circle(d: 10mm)], h: 20mm)");
+    let o = BuildOptions::default();
+    let a = build_source("g.forma", &g, &o);
+    let b = build_source("p.forma", &p, &o);
+    assert_ne!(a.stl_files[0].bytes, b.stl_files[0].bytes);
+}

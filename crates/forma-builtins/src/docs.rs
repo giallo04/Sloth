@@ -841,7 +841,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "loft",
-        "Blend 2D sections along +Z; give the total height h or one level per section with at.",
+        "Blend 2D sections along +Z; give the total height h or one level per section with at. With guide (an open path) the sections are scaled to follow the rail.",
         r#"loft([circle(d: 40mm), circle(d: 24mm)], h: 30mm)"#,
     ),
     (

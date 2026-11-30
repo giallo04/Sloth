@@ -1281,6 +1281,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("interp", Str, "\"linear\""),
             Param::named("samples", Int, "auto"),
             Param::named("steps", Int, "8"),
+            Param::named("guide", Any, "(open Path3 rail that scales the sections)"),
         ],
     ),
     m("cutter", "std::ops", Solid, &[Param::req("s", Solid, 0)]),

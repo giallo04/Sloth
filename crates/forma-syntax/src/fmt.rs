@@ -333,6 +333,33 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
             }
             out.push(']');
         }
+        ExprKind::Match { scrutinee, arms } => {
+            out.push_str("match ");
+            fmt_expr(out, scrutinee, indent);
+            out.push_str(" { ");
+            for (i, arm) in arms.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                for (j, p) in arm.pats.iter().enumerate() {
+                    if j > 0 {
+                        out.push_str(" | ");
+                    }
+                    match &p.kind {
+                        crate::ast::PatternKind::Wild => out.push('_'),
+                        crate::ast::PatternKind::Bind(id) => out.push_str(&id.name),
+                        crate::ast::PatternKind::Lit(e) => fmt_expr(out, e, indent),
+                    }
+                }
+                if let Some(g) = &arm.guard {
+                    out.push_str(" if ");
+                    fmt_expr(out, g, indent);
+                }
+                out.push_str(" => ");
+                fmt_expr(out, &arm.body, indent);
+            }
+            out.push_str(" }");
+        }
         ExprKind::Record(fields) => fmt_record(out, fields, indent),
         ExprKind::RecordUpdate { base, fields } => {
             out.push_str("{ ..");

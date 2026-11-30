@@ -6,7 +6,7 @@ use crate::token::{Kw, Token, TokenKind};
 use forma_diag::{Diagnostic, SourceFile};
 
 const RESERVED_KEYWORDS: &[&str] = &[
-    "struct", "enum", "match", "while", "loop", "import", "export", "pub", "mut", "type", "return",
+    "struct", "enum", "while", "loop", "import", "export", "pub", "mut", "type", "return",
     "break", "continue", "yield",
 ];
 
@@ -927,6 +927,124 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Braccio di `match`: `p1 | p2 [if guardia] => corpo` (M-61e).
+    fn parse_match_arm(&mut self) -> Option<crate::ast::MatchArm> {
+        let start = self.cur_span();
+        let mut pats = vec![self.parse_pattern()?];
+        while self.eat(&TokenKind::Pipe) {
+            pats.push(self.parse_pattern()?);
+        }
+        if pats.len() > 1 {
+            for p in &pats {
+                if matches!(p.kind, crate::ast::PatternKind::Bind(_)) {
+                    self.err(
+                        "E2001",
+                        "a name binding cannot be one of several `|` alternatives: use `_` or a literal",
+                        p.span,
+                    );
+                }
+            }
+        }
+        let guard = if self.eat_kw(Kw::If) {
+            Some(self.parse_expr(0, true)?)
+        } else {
+            None
+        };
+        if !self.eat(&TokenKind::FatArrow) {
+            self.err(
+                "E2001",
+                "expected `=>` after the match pattern",
+                self.cur_span(),
+            );
+            return None;
+        }
+        let body = if self.at(&TokenKind::LBrace) {
+            let b = self.parse_block(BlockContext::ValueBlock)?;
+            let bsp = b.span;
+            Expr {
+                kind: ExprKind::Block(b),
+                span: bsp,
+            }
+        } else {
+            self.parse_expr(0, false)?
+        };
+        Some(crate::ast::MatchArm {
+            pats,
+            guard,
+            body,
+            span: start.join(self.prev_span()),
+        })
+    }
+
+    fn parse_pattern(&mut self) -> Option<crate::ast::Pattern> {
+        use crate::ast::{Pattern, PatternKind};
+        let sp = self.cur_span();
+        match self.cur().kind.clone() {
+            TokenKind::Ident(n) if n == "_" => {
+                self.bump();
+                Some(Pattern {
+                    kind: PatternKind::Wild,
+                    span: sp,
+                })
+            }
+            TokenKind::Ident(_) => {
+                let id = self.parse_ident(false)?;
+                let span = id.span;
+                Some(Pattern {
+                    kind: PatternKind::Bind(id),
+                    span,
+                })
+            }
+            TokenKind::Minus
+            | TokenKind::Int(_)
+            | TokenKind::Num(_)
+            | TokenKind::Quantity { .. }
+            | TokenKind::Str(_)
+            | TokenKind::Keyword(Kw::True)
+            | TokenKind::Keyword(Kw::False) => {
+                let neg = self.eat(&TokenKind::Minus);
+                let e = self.parse_primary(false)?;
+                let numeric = matches!(
+                    e.kind,
+                    ExprKind::Int(_) | ExprKind::Num(_) | ExprKind::Quantity { .. }
+                );
+                let plain = matches!(e.kind, ExprKind::Str(_) | ExprKind::Bool(_));
+                if !(numeric || (plain && !neg)) {
+                    self.err(
+                        "E2001",
+                        "a `match` pattern must be a literal, `_` or a name",
+                        e.span,
+                    );
+                    return None;
+                }
+                let lit = if neg {
+                    Expr {
+                        span: sp.join(e.span),
+                        kind: ExprKind::Unary {
+                            op: crate::ast::UnaryOp::Neg,
+                            expr: Box::new(e),
+                        },
+                    }
+                } else {
+                    e
+                };
+                let span = lit.span;
+                Some(Pattern {
+                    kind: PatternKind::Lit(Box::new(lit)),
+                    span,
+                })
+            }
+            _ => {
+                self.err(
+                    "E2001",
+                    "expected a `match` pattern: a literal, `_` or a name",
+                    sp,
+                );
+                None
+            }
+        }
+    }
+
     fn parse_record_fields(&mut self) -> Option<Vec<(Ident, Expr)>> {
         if !self.eat(&TokenKind::LBrace) {
             self.err("E2001", "expected `{` for record", self.cur_span());
@@ -1225,6 +1343,55 @@ impl<'a> Parser<'a> {
                 self.expect_closing(TokenKind::RParen, open, ")");
                 Some(Expr {
                     kind: inner.kind,
+                    span: sp.join(self.prev_span()),
+                })
+            }
+            TokenKind::Keyword(Kw::Match) => {
+                self.bump();
+                let scrutinee = self.parse_expr(0, true)?;
+                if !self.eat(&TokenKind::LBrace) {
+                    self.err(
+                        "E2001",
+                        "expected `{` after the `match` scrutinee",
+                        self.cur_span(),
+                    );
+                    return None;
+                }
+                let open = self.prev_span();
+                let mut arms = Vec::new();
+                while !self.at(&TokenKind::RBrace) && !self.at(&TokenKind::Eof) {
+                    let arm = self.parse_match_arm()?;
+                    let is_block = matches!(arm.body.kind, ExprKind::Block(_));
+                    arms.push(arm);
+                    if self.eat(&TokenKind::Comma) {
+                        continue;
+                    }
+                    if self.at(&TokenKind::RBrace) {
+                        break;
+                    }
+                    if is_block {
+                        continue;
+                    }
+                    self.err(
+                        "E2001",
+                        "expected `,` or `}` after the match arm",
+                        self.cur_span(),
+                    );
+                    return None;
+                }
+                self.expect_closing(TokenKind::RBrace, open, "}");
+                if arms.is_empty() {
+                    self.err(
+                        "E2001",
+                        "`match` needs at least one arm",
+                        sp.join(self.prev_span()),
+                    );
+                }
+                Some(Expr {
+                    kind: ExprKind::Match {
+                        scrutinee: Box::new(scrutinee),
+                        arms,
+                    },
                     span: sp.join(self.prev_span()),
                 })
             }

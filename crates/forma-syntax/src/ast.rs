@@ -217,8 +217,39 @@ pub struct CallArg {
     pub span: Span,
 }
 
+/// Pattern di un braccio di `match` (M-61e).
+#[derive(Debug, Clone, PartialEq)]
+pub enum PatternKind {
+    /// `_`
+    Wild,
+    /// Nome che lega il valore dello scrutinatore.
+    Bind(Ident),
+    /// Letterale: Int, Num, Quantity (anche negativi), Str, Bool.
+    Lit(Box<Expr>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pattern {
+    pub kind: PatternKind,
+    pub span: Span,
+}
+
+/// `p1 | p2 if guardia => corpo`
+#[derive(Debug, Clone, PartialEq)]
+pub struct MatchArm {
+    pub pats: Vec<Pattern>,
+    pub guard: Option<Expr>,
+    pub body: Expr,
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
+    /// `match scrutinee { pat => expr, ... }` (M-61e).
+    Match {
+        scrutinee: Box<Expr>,
+        arms: Vec<MatchArm>,
+    },
     /// Lambda anonima `|x, y: T| expr` (M-61c); i parametri senza tipo hanno `TypeKind::Named("_")`.
     Lambda {
         params: Vec<ParamDecl>,

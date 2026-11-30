@@ -1,6 +1,6 @@
 //! Token del lessico Forma (spec §6.3, §8.2).
 
-/// Le 26 parole chiave (§6.3). `step` e `copies` sono contestuali e restano identificatori.
+/// Le 27 parole chiave (§6.3). `step` e `copies` sono contestuali e restano identificatori.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kw {
     Forma,
@@ -27,6 +27,7 @@ pub enum Kw {
     Expect,
     Assume,
     Inspect,
+    Match,
     True,
     False,
 }
@@ -56,13 +57,14 @@ pub const KEYWORDS: &[(&str, Kw)] = &[
     ("expect", Kw::Expect),
     ("assume", Kw::Assume),
     ("inspect", Kw::Inspect),
+    ("match", Kw::Match),
     ("true", Kw::True),
     ("false", Kw::False),
 ];
 
 /// Parole riservate: errore se usate come identificatori (§6.3).
 pub const RESERVED: &[&str] = &[
-    "struct", "enum", "match", "while", "loop", "import", "export", "pub", "mut", "type", "return",
+    "struct", "enum", "while", "loop", "import", "export", "pub", "mut", "type", "return",
     "break", "continue", "yield",
 ];
 
@@ -127,6 +129,8 @@ pub enum TokenKind {
     LBrace,
     RBrace,
     Arrow,
+    /// `=>` (M-61e, bracci di `match`).
+    FatArrow,
     Eof,
 }
 

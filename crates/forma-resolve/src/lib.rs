@@ -439,6 +439,22 @@ impl<'a> Resolver<'a> {
                 self.pop_scope();
             }
             ExprKind::Block(b) => self.resolve_block(b),
+            ExprKind::Match { scrutinee, arms } => {
+                self.resolve_expr(scrutinee);
+                for arm in arms {
+                    self.push_scope();
+                    for p in &arm.pats {
+                        if let forma_syntax::ast::PatternKind::Bind(id) = &p.kind {
+                            self.define(id.name.clone(), SymbolKind::Param, Some(id.span));
+                        }
+                    }
+                    if let Some(g) = &arm.guard {
+                        self.resolve_expr(g);
+                    }
+                    self.resolve_expr(&arm.body);
+                    self.pop_scope();
+                }
+            }
             ExprKind::Lambda { params, body } => {
                 self.push_scope();
                 for p in params {

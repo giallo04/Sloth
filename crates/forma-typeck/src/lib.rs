@@ -669,6 +669,42 @@ impl<'a> TypeChecker<'a> {
                 Ty::List(Box::new(bt))
             }
             ExprKind::Block(b) => self.check_block(b),
+            // Match (M-61e): il tipo e' quello dei bracci se concordano, altrimenti opaco.
+            ExprKind::Match { scrutinee, arms } => {
+                let st = self.check_expr(scrutinee);
+                let mut result: Option<Ty> = None;
+                for arm in arms {
+                    self.push_scope();
+                    for p in &arm.pats {
+                        match &p.kind {
+                            forma_syntax::ast::PatternKind::Bind(id) => {
+                                self.define(id.name.clone(), st.clone());
+                            }
+                            forma_syntax::ast::PatternKind::Lit(e) => {
+                                self.check_expr(e);
+                            }
+                            forma_syntax::ast::PatternKind::Wild => {}
+                        }
+                    }
+                    if let Some(g) = &arm.guard {
+                        let gt = self.check_expr(g);
+                        self.expect_type(&Ty::Bool, &gt, g);
+                    }
+                    let bt = self.check_expr(&arm.body);
+                    self.pop_scope();
+                    result = Some(match result {
+                        None => bt,
+                        Some(r) => {
+                            if r == bt {
+                                r
+                            } else {
+                                Ty::Error
+                            }
+                        }
+                    });
+                }
+                result.unwrap_or(Ty::Error)
+            }
             // Lambda (M-61c): tipo opaco; i parametri sono `Ty::Error` (silenzioso).
             ExprKind::Lambda { params, body } => {
                 self.push_scope();

@@ -940,6 +940,21 @@ impl<'a> Evaluator<'a> {
         }
     }
 
+    /// Uguaglianza fra scrutinatore e letterale di un pattern (M-61e).
+    fn pat_eq(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Int(x), Value::Int(y)) => x == y,
+            (Value::Num(x), Value::Num(y)) => x == y,
+            (Value::Int(x), Value::Num(y)) | (Value::Num(y), Value::Int(x)) => (*x as f64) == *y,
+            (Value::Qty { value: x, dim: d1 }, Value::Qty { value: y, dim: d2 }) => {
+                d1 == d2 && (x - y).abs() <= 1e-9 * (1.0 + x.abs().max(y.abs()))
+            }
+            (Value::Str(x), Value::Str(y)) => x == y,
+            (Value::Bool(x), Value::Bool(y)) => x == y,
+            _ => false,
+        }
+    }
+
     fn eval_expr(&mut self, expr: &Expr) -> Result<Value, ()> {
         self.tick(expr.span)?;
         match &expr.kind {
@@ -958,6 +973,59 @@ impl<'a> Evaluator<'a> {
             ExprKind::Ident(name) => self.lookup(name).ok_or_else(|| {
                 self.err("E3001", format!("undefined name `{name}`"), expr.span);
             }),
+            ExprKind::Match { scrutinee, arms } => {
+                let sv = self.eval_expr(scrutinee)?;
+                for arm in arms {
+                    for p in &arm.pats {
+                        let bind: Option<Option<String>> = match &p.kind {
+                            forma_syntax::ast::PatternKind::Wild => Some(None),
+                            forma_syntax::ast::PatternKind::Bind(id) => Some(Some(id.name.clone())),
+                            forma_syntax::ast::PatternKind::Lit(e) => {
+                                let lv = self.eval_expr(e)?;
+                                if Self::pat_eq(&sv, &lv) {
+                                    Some(None)
+                                } else {
+                                    None
+                                }
+                            }
+                        };
+                        let Some(bind) = bind else { continue };
+                        self.scopes.push(Default::default());
+                        if let Some(n) = &bind {
+                            self.scopes
+                                .last_mut()
+                                .unwrap()
+                                .insert(Arc::from(n.as_str()), sv.clone());
+                        }
+                        let guard_ok: Result<bool, ()> = match &arm.guard {
+                            None => Ok(true),
+                            Some(g) => match self.eval_expr(g) {
+                                Ok(Value::Bool(b)) => Ok(b),
+                                Ok(_) => {
+                                    self.err("E4010", "match guard must be a boolean", g.span);
+                                    Err(())
+                                }
+                                Err(()) => Err(()),
+                            },
+                        };
+                        let res = match guard_ok {
+                            Ok(true) => Some(self.eval_expr(&arm.body)),
+                            Ok(false) => None,
+                            Err(()) => Some(Err(())),
+                        };
+                        self.scopes.pop();
+                        if let Some(r) = res {
+                            return r;
+                        }
+                    }
+                }
+                self.err(
+                    "E4010",
+                    "no `match` arm matched the value: add a final `_` arm",
+                    expr.span,
+                );
+                Err(())
+            }
             ExprKind::Lambda { params, body } => {
                 let mut cap: HashMap<Arc<str>, Value> = HashMap::new();
                 for sc in self.scopes.iter().skip(1) {

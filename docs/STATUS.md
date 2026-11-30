@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 30/11/2026 (build OK; test mirati verdi; suite completa non rieseguita; formatter: round-trip di spread/match/lambda coperto da m61f; registro builtin a 205 nomi)
+Ultimo aggiornamento: 30/11/2026 (build OK; test mirati verdi; suite completa non rieseguita; aggiunto esempio showcase_reliquary non ancora verificato; registro builtin a 205 nomi)
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 
@@ -91,4 +91,5 @@ Obiettivo architetturale: esprimere in codice la potenza espressiva e il livello
 - **CLI**: `USAGE` non documenta `calibrate` (non ancora implementato).
 - **Documentazione `language-full.md`**: nessuna sezione dedicata a Field (`field_*`, booleane lisce, TPMS), colore (`paint*`, `gradient`), scultura (`crease`, `inflate`, `skin_path`, `curve_deform`) e ancore su Field; i bundle `llms-min.txt` / `llms-full.txt` non esistono ancora (M-37).
 - **M-53**: `character_chibi_v2/v3.forma` passano `forma check`, ma solo v1 e' coperto da un test (`m53_character.rs`); v3 non usa ancora `project_path`, `paint_decal`, `paint_cavity`, `crease`, `inflate`, ancore, `adaptive_curvature` / `detail`.
+- **Esempio vetrina**: `examples/showcase_reliquary.forma` ricorretto con le firme reali di `builtins --json` (TPMS via `lattice`); da verificare con `forma check`/build e aggiungere al gate di test.
 - **CI**: il job `manifold` e' gia' attivo in `ci.yml`; restano da verificare i `[limits]` di `forma.toml` (file di progetto opzionale, non presente nel repo) e da aggiungere il job per `probe_builtins.forma` rigenerata dal registro.

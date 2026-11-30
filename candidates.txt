@@ -1,0 +1,35 @@
+﻿crates\forma-analysis\src\thin.rs:22: fn subdivide(a: Vec3, b: Vec3, c: Vec3, depth: u32, out: &mut Vec<Vec3>) {
+crates\forma-builtins\src\lib.rs:2313: Param::named("adaptive_curvature", Bool, "false"),
+crates\forma-core\src\lib.rs:31: use rayon::prelude::*;
+crates\forma-core\src\lib.rs:821: Some(n) if n > 1 => match rayon::ThreadPoolBuilder::new().num_threads(n).build() {
+crates\forma-core\tests\m58_adaptive_cache.rs:1: //! M-58: Risoluzione adattiva (`detail`, `adaptive_curvature`) e cache sottografi SDF.
+crates\forma-core\tests\m58_adaptive_cache.rs:56: fn adaptive_curvature_increases_density_on_curved_surface() {
+crates\forma-core\tests\m58_adaptive_cache.rs:66: field_to_solid(f, cell: 1.2mm, adaptive_curvature: true)
+crates\forma-core\tests\m58_adaptive_cache.rs:76: "adaptive_curvature must refine high-curvature regions ({tri_curv} vs {tri_base})"
+crates\forma-eval\src\kernel_factory.rs:7: /// resta condivisibile tra i thread rayon di `--jobs`.
+crates\forma-eval\src\lib.rs:1316: fn eval_hof(&mut self, name: &'static str, args: &[EvalArg], span: Span) -> Result<Value, ()> {
+crates\forma-eval\src\stdlib.rs:656: let adaptive_curvature = match adaptive_arg {
+crates\forma-eval\src\stdlib.rs:658: Some(_) => return Err("E4010: `adaptive_curvature` expects a `Bool`".into()),
+crates\forma-eval\src\stdlib.rs:674: .field_to_solid_adaptive(f, cell, detail_zones, adaptive_curvature)
+crates\forma-eval\src\stdlib.rs:2695: let adaptive_arg = get_arg(args, usize::MAX, "adaptive_curvature");
+crates\forma-ir\src\lib.rs:1161: pub fn field_to_solid(&mut self, field: NodeId, cell: f64) -> Result<NodeId, &'static str> {
+crates\forma-ir\src\lib.rs:1165: pub fn field_to_solid_adaptive(
+crates\forma-ir\src\lib.rs:1170: adaptive_curvature: bool,
+crates\forma-ir\src\lib.rs:1190: adaptive_curvature,
+crates\forma-ir\src\lib.rs:1370: pub fn paint_by_normal(
+crates\forma-ir\src\node.rs:308: adaptive_curvature: bool,
+crates\forma-ir\src\node.rs:1201: adaptive_curvature,
+crates\forma-ir\src\node.rs:1213: if *adaptive_curvature {
+crates\forma-kernel\src\field.rs:26: pub enum Sdf {
+crates\forma-kernel\src\field.rs:2639: adaptive_curvature: bool,
+crates\forma-kernel\src\field.rs:2641: if details.is_empty() && !adaptive_curvature {
+crates\forma-kernel\src\field.rs:2674: if adaptive_curvature && max_e > base_cell * 0.35 {
+crates\forma-kernel\src\field.rs:2804: adaptive_curvature,
+crates\forma-kernel\src\field.rs:2810: let adaptive_curvature = *adaptive_curvature;
+crates\forma-kernel\src\field.rs:2833: let mesh = field_to_mesh_adaptive(&sdf, &g, &detail_zones, adaptive_curvature)?;
+crates\forma-kernel\src\field.rs:2931: fn split_by_region(
+crates\forma-kernel\src\field.rs:2981: adaptive_curvature: bool,
+crates\forma-kernel\src\field.rs:3086: adaptive_curvature,
+crates\forma-kernel\src\field.rs:3321: fn field_to_solid_node_gives_valid_solid_with_expected_volume() {
+crates\forma-kernel\src\field.rs:3336: fn field_to_solid_is_deterministic_across_kernels() {
+crates\forma-kernel\src\paint.rs:349: pub fn paint_by_normal_mesh(mesh: &mut Mesh, dir: [f64; 3], cos_angle: f64, rgba: u32) {

@@ -516,6 +516,7 @@ dependencies = [
  "forma-ir",
  "forma-spatial",
  "libm",
+ "rayon",
  "serde",
  "stacker",
 ]

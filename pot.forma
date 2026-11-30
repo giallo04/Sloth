@@ -1,0 +1,272 @@
+forma 1.2;
+
+meta {
+    title: "Pot of Greed (Giara dell'Avidita') - Funko Pop",
+    intent: "Modello unico ad alta fedelta' ispirato al Funko Pop Pot of Greed con greca dorata, volute blu, dentatura e manico a ricciolo"
+};
+
+process {
+    material: "pla",
+    supports: "allow",
+    bodies: "multiple",
+    min_wall: 0.2mm
+};
+
+// ============================================================
+// PALETTE FEDELE ALLA FOTO
+// ============================================================
+const JADE_GREEN  = hex("#56964c"); // Verde giada principale dell'anfora
+const JADE_LIGHT  = hex("#70b364"); // Lumeggiature superiori e guance
+const JADE_DARK   = hex("#3a6b33"); // Cavita' e ombre del volto
+const COBALT_BLUE = hex("#23427d"); // Blu cobalto di orlo, base, manico e volute
+const COBALT_DARK = hex("#162b54"); // Ombre profonde sul blu
+const GOLD_TRIM   = hex("#d9bd54"); // Greca dorata sul collo
+const LIP_RED     = hex("#c7443e"); // Labbra rosso corallo e palpebre
+const TOOTH_IVORY = hex("#ebd778"); // Denti giallo-avorio
+const MOUTH_DEEP  = hex("#2a1618"); // Interno cavita' orale
+
+// ============================================================
+// 1) CORPO DELL'ANFORA, ORLO, PIEDE E GRECA DORATA SUL COLLO
+// ============================================================
+fn make_vessel_and_frieze() -> Solid {
+    // Corpo panciuto dell'anfora + collo conico rastremato
+    let belly_f = move(field_ellipsoid(radii: [28mm, 26mm, 27mm]), by: [0mm, 0mm, 29mm]);
+    let neck_f = move(
+        field_cone(a: [0mm, 0mm, 47mm], b: [0mm, 0mm, 62mm], r1: 21.5mm, r2: 16.5mm),
+        by: [0mm, 0mm, 0mm]
+    );
+    // Cavita' interna superiore del vaso
+    let bore_cut = move(field_cylinder(16mm, r: 13.5mm), by: [0mm, 0mm, 54mm]);
+    let jar_body = paint((belly_f + neck_f) - bore_cut, color: JADE_GREEN);
+
+    // Anello blu alla base del collo (sotto la greca)
+    let collar_ring = paint(
+        move(field_torus(major: 21.6mm, minor: 1.5mm), by: [0mm, 0mm, 47.2mm]),
+        color: COBALT_BLUE
+    );
+
+    // Orlo superiore blu svasato e piedistallo inferiore blu
+    let top_rim_main = move(
+        field_cone(a: [0mm, 0mm, 60.5mm], b: [0mm, 0mm, 65.5mm], r1: 16.2mm, r2: 19.2mm),
+        by: [0mm, 0mm, 0mm]
+    );
+    let top_rim_lip = move(field_torus(major: 18.8mm, minor: 1.6mm), by: [0mm, 0mm, 64.5mm]);
+    let top_bore = move(field_cylinder(10mm, r: 14.0mm), by: [0mm, 0mm, 62mm]);
+    let top_rim = paint((top_rim_main + top_rim_lip) - top_bore, color: COBALT_BLUE);
+
+    let foot_cone = field_cone(a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 5.5mm], r1: 18.5mm, r2: 14.5mm);
+    let foot_rim  = move(field_torus(major: 18.2mm, minor: 1.4mm), by: [0mm, 0mm, 1.4mm]);
+    let base_foot = paint(foot_cone + foot_rim, color: COBALT_BLUE);
+
+    let vessel_mesh = paint_by_normal(
+        paint_cavity(
+            field_to_solid((jar_body + collar_ring) + (top_rim + base_foot), cell: 0.65mm),
+            color: JADE_DARK
+        ),
+        dir: [0, 0, 1],
+        angle: 45deg,
+        color: JADE_LIGHT
+    );
+
+    // Greca dorata sul collo (10 moduli attorno alla circonferenza del tronco di cono)
+    let greek_bars = for i in 0..10 {
+        let ang = i * 36deg;
+        let r_mid = 18.6mm;
+        // Montante verticale inclinato come la parete del collo
+        let v_bar = rounded_box([1.3mm, 1.3mm, 8.8mm], r: 0.3mm, align: "center");
+        let v_tilted = rotate(v_bar, by: [18deg, 0deg, 0deg]);
+        let v_placed = move(rotate(v_tilted, by: [0deg, 0deg, ang]), by: [r_mid * sin(ang), -r_mid * cos(ang), 54.2mm]);
+
+        // Traversa orizzontale alternata sopra/sotto
+        let z_h = if i % 2 == 0 { 58.2mm } else { 50.2mm };
+        let r_h = if i % 2 == 0 { 17.3mm } else { 19.9mm };
+        let h_bar = rounded_box([6.4mm, 1.3mm, 1.3mm], r: 0.3mm, align: "center");
+        let h_placed = move(rotate(h_bar, by: [0deg, 0deg, ang + 18deg]), by: [r_h * sin(ang + 18deg), -r_h * cos(ang + 18deg), z_h]);
+
+        paint(v_placed + h_placed, color: GOLD_TRIM)
+    };
+
+    vessel_mesh + union(greek_bars)
+}
+
+// ============================================================
+// 2) VOLTO SCOLPITO: OCCHI, PALPEBRE ROSSE, NASO E VOLUTE BLU
+// ============================================================
+fn make_face_and_scrolls() -> Solid {
+    // Bulbi oculari sporgenti e guance rialzate (simmetrici su X)
+    let eye_mound = move(field_ellipsoid(radii: [6.8mm, 4.5mm, 6.4mm]), by: [9.2mm, -23.5mm, 37.5mm]);
+    let cheek_mound = move(field_ellipsoid(radii: [7.5mm, 4.2mm, 5.2mm]), by: [15.5mm, -20.5mm, 29.0mm]);
+    let eyes_and_cheeks = paint(symmetric(eye_mound + cheek_mound, axis: "x"), color: JADE_LIGHT);
+
+    // Naso camuso centrale con punta arrotondata
+    let nose_bridge = move(field_ellipsoid(radii: [4.2mm, 4.6mm, 3.6mm]), by: [0mm, -27.2mm, 32.0mm]);
+    let nostril_wing = move(field_ellipsoid(radii: [2.6mm, 2.8mm, 2.2mm]), by: [3.6mm, -26.2mm, 31.2mm]);
+    let nose = paint(nose_bridge + symmetric(nostril_wing, axis: "x"), color: JADE_GREEN);
+
+    // Narici blu a goccia sopra le ali del naso
+    let blue_nostril = move(
+        rotate(field_ellipsoid(radii: [2.2mm, 1.5mm, 1.4mm]), by: [15deg, -25deg, -20deg]),
+        by: [3.8mm, -26.8mm, 33.4mm]
+    );
+    let nostrils = paint(symmetric(blue_nostril, axis: "x"), color: COBALT_BLUE);
+
+    // Sopracciglia blu aggrottate sopra gli occhi
+    let brow = move(
+        rotate(field_ellipsoid(radii: [6.5mm, 2.2mm, 1.8mm]), by: [10deg, 22deg, -18deg]),
+        by: [12.5mm, -22.2mm, 43.8mm]
+    );
+    let brows = paint(symmetric(brow, axis: "x"), color: COBALT_BLUE);
+
+    let face_sdf = (eyes_and_cheeks + nose) + (nostrils + brows);
+    let face_mesh = paint_cavity(field_to_solid(face_sdf, cell: 0.65mm), color: JADE_DARK);
+
+    // Palpebre superiori a mezzaluna rosso corallo
+    let lid_path = spline([
+        [4.2mm, -26.4mm, 37.2mm],
+        [9.2mm, -27.6mm, 39.2mm],
+        [14.2mm, -25.2mm, 37.4mm]
+    ], segments: 12);
+    let lid_r = paint(pipe(lid_path, rx: 0.9mm, ry: 0.7mm, rx_end: 0.35mm, ry_end: 0.35mm, cell: 0.5mm), color: LIP_RED);
+    let lids = symmetric(lid_r, axis: "x");
+
+    // Voluta blu laterale che scende lungo la guancia e abbraccia la mascella
+    let side_scroll_path = spline([
+        [18.5mm, -16.5mm, 42.0mm],
+        [24.5mm, -11.5mm, 35.5mm],
+        [22.5mm, -16.5mm, 28.0mm],
+        [25.5mm, -8.5mm, 20.0mm],
+        [20.5mm, -15.5mm, 11.5mm],
+        [8.5mm, -23.5mm, 9.5mm]
+    ], segments: 20);
+    let side_scroll = pipe(side_scroll_path, rx: 1.6mm, ry: 1.2mm, rx_end: 1.2mm, ry_end: 1.0mm, cell: 0.6mm);
+
+    // Ricciolo centrale blu sotto il labbro inferiore (simmetrico a cuore)
+    let chin_curl_path = spline([
+        [8.5mm, -23.5mm, 9.5mm],
+        [2.2mm, -25.8mm, 10.2mm],
+        [1.2mm, -26.4mm, 12.8mm],
+        [4.8mm, -25.6mm, 13.8mm]
+    ], segments: 14);
+    let chin_curl = pipe(chin_curl_path, rx: 1.3mm, ry: 1.0mm, rx_end: 0.45mm, ry_end: 0.45mm, cell: 0.55mm);
+
+    let scrolls = paint(symmetric(side_scroll + chin_curl, axis: "x"), color: COBALT_BLUE);
+
+    (face_mesh + lids) + scrolls
+}
+
+// ============================================================
+// 3) BOCCA SPALANCATA: LABBRA CORALLO E 20 DENTI AVORIO
+// ============================================================
+fn make_mouth_and_teeth() -> Solid {
+    // Labbro superiore arcuato a "M" morbida
+    let upper_lip_path = spline([
+        [-17.2mm, -20.8mm, 26.8mm],
+        [-9.5mm, -25.6mm, 26.2mm],
+        [0.0mm, -27.4mm, 25.4mm],
+        [9.5mm, -25.6mm, 26.2mm],
+        [17.2mm, -20.8mm, 26.8mm]
+    ], segments: 18);
+    let upper_lip = pipe(upper_lip_path, rx: 1.75mm, ry: 1.55mm, rx_end: 1.0mm, ry_end: 1.0mm, cell: 0.55mm);
+
+    // Labbro inferiore ampio e sporgente
+    let lower_lip_path = spline([
+        [-17.2mm, -20.8mm, 26.8mm],
+        [-13.5mm, -23.2mm, 16.5mm],
+        [0.0mm, -26.2mm, 13.2mm],
+        [13.5mm, -23.2mm, 16.5mm],
+        [17.2mm, -20.8mm, 26.8mm]
+    ], segments: 20);
+    let lower_lip = pipe(lower_lip_path, rx: 1.9mm, ry: 1.65mm, rx_end: 1.0mm, ry_end: 1.0mm, cell: 0.55mm);
+
+    let lips = paint(upper_lip + lower_lip, color: LIP_RED);
+
+    // Sfondo scuro della cavita' orale dietro i denti
+    let oral_back = paint(
+        move(field_to_solid(field_ellipsoid(radii: [15.5mm, 6.5mm, 7.2mm]), cell: 0.8mm), by: [0mm, -19.5mm, 20.5mm]),
+        color: MOUTH_DEEP
+    );
+
+    // 10 denti superiori grandi e arrotondati lungo l'arco frontale
+    let upper_teeth = for i in 0..10 {
+        let a = (i - 4.5) * 9.5deg;
+        let x = 15.8mm * sin(a);
+        let y = -9.8mm - 15.8mm * cos(a);
+        let z = 22.4mm + 1.4mm * (1.0 - cos(a));
+        let t = rounded_box([2.85mm, 2.3mm, 4.3mm], r: 0.65mm, align: "center");
+        paint(move(rotate(t, by: [6deg, 0deg, a]), by: [x, y, z]), color: TOOTH_IVORY)
+    };
+
+    // 10 denti inferiori grandi e arrotondati
+    let lower_teeth = for i in 0..10 {
+        let a = (i - 4.5) * 9.5deg;
+        let x = 15.5mm * sin(a);
+        let y = -9.8mm - 15.5mm * cos(a);
+        let z = 18.2mm - 1.2mm * (1.0 - cos(a));
+        let t = rounded_box([2.8mm, 2.3mm, 4.1mm], r: 0.65mm, align: "center");
+        paint(move(rotate(t, by: [-6deg, 0deg, a]), by: [x, y, z]), color: TOOTH_IVORY)
+    };
+
+    (lips + oral_back) + (union(upper_teeth) + union(lower_teeth))
+}
+
+// ============================================================
+// 4) MANICO SINISTRO SINUOSO CON FASCETTE E RICCIOLO
+// ============================================================
+fn make_handle() -> Solid {
+    // Attacco superiore diagonale che entra nel collo dell'anfora
+    let top_arm = spline([
+        [-16.5mm, 0mm, 54.0mm],
+        [-24.5mm, 0mm, 56.5mm],
+        [-31.5mm, 0mm, 58.5mm]
+    ], segments: 10);
+    let top_arm_mesh = pipe(top_arm, rx: 3.0mm, ry: 2.2mm, rx_end: 3.4mm, ry_end: 2.4mm, cell: 0.6mm);
+
+    // Grande curva a "C" del manico verso sinistra (-X) fino alla voluta inferiore
+    let main_curve = spline([
+        [-30.5mm, 0mm, 59.5mm],
+        [-39.5mm, 0mm, 62.5mm],
+        [-45.0mm, 0mm, 54.0mm],
+        [-43.5mm, 0mm, 43.0mm],
+        [-36.5mm, 0mm, 36.5mm],
+        [-37.5mm, 0mm, 31.0mm],
+        [-34.0mm, 0mm, 27.5mm]
+    ], segments: 24);
+    let main_curve_mesh = pipe(main_curve, rx: 3.3mm, ry: 2.3mm, rx_end: 2.4mm, ry_end: 1.9mm, cell: 0.6mm);
+
+    // Ricciolo a spirale alla base del manico (come nella foto)
+    let curl_curve = spline([
+        [-34.0mm, 0mm, 27.5mm],
+        [-36.5mm, 0mm, 23.0mm],
+        [-41.5mm, 0mm, 23.5mm],
+        [-42.5mm, 0mm, 27.5mm],
+        [-39.5mm, 0mm, 28.5mm]
+    ], segments: 16);
+    let curl_mesh = pipe(curl_curve, rx: 2.2mm, ry: 1.8mm, rx_end: 1.0mm, ry_end: 1.0mm, cell: 0.55mm);
+
+    // Due fascette trasversali a rilievo (una sul braccio alto, una sopra il ricciolo)
+    let upper_band = move(
+        rotate(rounded_box([2.4mm, 5.6mm, 7.6mm], r: 0.6mm, align: "center"), by: [0deg, -18deg, 0deg]),
+        by: [-25.5mm, 0mm, 56.8mm]
+    );
+    let lower_band = move(
+        rounded_box([6.4mm, 5.2mm, 2.4mm], r: 0.6mm, align: "center"),
+        by: [-36.8mm, 0mm, 32.8mm]
+    );
+
+    let full_handle = paint(
+        (top_arm_mesh + main_curve_mesh) + (curl_mesh + (upper_band + lower_band)),
+        color: COBALT_BLUE
+    );
+    paint_cavity(full_handle, color: COBALT_DARK)
+}
+
+// ============================================================
+// PARTE UNICA COMPLETA: GENERA UN SOLO PNG E UN SOLO 3MF INTERO
+// ============================================================
+part PotOfGreed() {
+    print { orient: "as-modeled", bodies: "multiple" };
+
+    let body_and_face = make_vessel_and_frieze() + make_face_and_scrolls();
+    let mouth_and_handle = make_mouth_and_teeth() + make_handle();
+    body_and_face + mouth_and_handle
+}

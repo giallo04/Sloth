@@ -818,7 +818,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
                 build_single_target(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
             })
             .collect(),
-        Some(n) if n > 1 => match rayon::ThreadPoolBuilder::new().num_threads(n).build() {
+        Some(n) if n > 1 => match rayon::ThreadPoolBuilder::new().stack_size(64 * 1024 * 1024).num_threads(n).build() {
             Ok(pool) => pool.install(|| {
                 selected
                     .par_iter()

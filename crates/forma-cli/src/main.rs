@@ -170,6 +170,17 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
 }
 
 fn main() -> ExitCode {
+    // Windows da' solo 1 MB al thread principale: la pipeline gira in un thread dedicato.
+    let handle = std::thread::Builder::new()
+        .name("forma-main".into())
+        .stack_size(256 * 1024 * 1024)
+        .spawn(real_main)
+        .expect("impossibile creare il thread principale");
+    handle.join().unwrap_or(ExitCode::from(101))
+}
+
+fn real_main() -> ExitCode {
+
     let args: Vec<String> = env::args().skip(1).collect();
     let Some(cmd) = args.first().map(String::as_str) else {
         print_usage();

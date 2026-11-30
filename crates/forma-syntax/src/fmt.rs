@@ -239,6 +239,18 @@ fn fmt_stmt(out: &mut String, stmt: &Stmt, indent: usize) {
     }
 }
 
+/// Come `fmt_expr`, ma racchiude fra parentesi un record: nell'header di `match`/guardia
+/// e come corpo di un braccio un `{` aprirebbe un blocco (o darebbe E2011).
+fn fmt_expr_paren_record(out: &mut String, e: &Expr, indent: usize) {
+    if matches!(e.kind, ExprKind::Record(_) | ExprKind::RecordUpdate { .. }) {
+        out.push('(');
+        fmt_expr(out, e, indent);
+        out.push(')');
+    } else {
+        fmt_expr(out, e, indent);
+    }
+}
+
 fn fmt_record(out: &mut String, fields: &[(Ident, Expr)], indent: usize) {
     out.push_str("{ ");
     for (i, (k, v)) in fields.iter().enumerate() {
@@ -335,7 +347,7 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
         }
         ExprKind::Match { scrutinee, arms } => {
             out.push_str("match ");
-            fmt_expr(out, scrutinee, indent);
+            fmt_expr_paren_record(out, scrutinee, indent);
             out.push_str(" { ");
             for (i, arm) in arms.iter().enumerate() {
                 if i > 0 {
@@ -353,10 +365,10 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
                 }
                 if let Some(g) = &arm.guard {
                     out.push_str(" if ");
-                    fmt_expr(out, g, indent);
+                    fmt_expr_paren_record(out, g, indent);
                 }
                 out.push_str(" => ");
-                fmt_expr(out, &arm.body, indent);
+                fmt_expr_paren_record(out, &arm.body, indent);
             }
             out.push_str(" }");
         }

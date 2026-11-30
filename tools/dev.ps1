@@ -74,7 +74,7 @@ function New-File {
 
 # Sostituzione esatta: l'ancora deve comparire UNA sola volta. Robusta ai finali di riga misti.
 function Edit-File {
-  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$New)
+  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][AllowEmptyString()][string]$New)
   $t = [IO.File]::ReadAllText($Path, $script:Utf8)
   $crlf = ([regex]::Matches($t, "`r`n")).Count
   $lf   = ([regex]::Matches($t, "(?<!`r)`n")).Count

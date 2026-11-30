@@ -14,6 +14,8 @@ pub struct UserFn {
     pub params: Vec<ParamDecl>,
     pub body: Block,
     pub is_part: bool,
+    /// Stato locale catturato alla creazione di una lambda (M-61c); `None` per fn e part.
+    pub captured: Option<Arc<std::collections::HashMap<Arc<str>, Value>>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

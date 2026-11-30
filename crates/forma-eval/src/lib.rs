@@ -378,6 +378,7 @@ impl<'a> Evaluator<'a> {
                         params: params.clone(),
                         body: body.clone(),
                         is_part: false,
+                        captured: None,
                     });
                     self.define(name.name.as_str(), Value::Fn(f));
                 }
@@ -387,6 +388,7 @@ impl<'a> Evaluator<'a> {
                         params: params.clone(),
                         body: body.clone(),
                         is_part: true,
+                        captured: None,
                     });
                     self.define(name.name.as_str(), Value::Fn(f));
                     targets.push(ArtifactTarget {
@@ -956,6 +958,26 @@ impl<'a> Evaluator<'a> {
             ExprKind::Ident(name) => self.lookup(name).ok_or_else(|| {
                 self.err("E3001", format!("undefined name `{name}`"), expr.span);
             }),
+            ExprKind::Lambda { params, body } => {
+                let mut cap: HashMap<Arc<str>, Value> = HashMap::new();
+                for sc in self.scopes.iter().skip(1) {
+                    for (k, v) in sc {
+                        cap.insert(k.clone(), v.clone());
+                    }
+                }
+                let blk = Block {
+                    stmts: Vec::new(),
+                    tail: Some(body.clone()),
+                    span: body.span,
+                };
+                Ok(Value::Fn(Arc::new(UserFn {
+                    name: "<lambda>".to_string(),
+                    params: params.clone(),
+                    body: blk,
+                    is_part: false,
+                    captured: Some(Arc::new(cap)),
+                })))
+            }
             ExprKind::Path(segs) => {
                 let Some(first) = segs.first() else {
                     return Err(());
@@ -1173,6 +1195,135 @@ impl<'a> Evaluator<'a> {
         }
     }
 
+    fn hof_err(&mut self, code: &str, msg: String, span: Span) -> Result<Value, ()> {
+        self.err(code, msg, span);
+        Err(())
+    }
+
+    /// Chiama un valore chiamabile (`Fn` o `Builtin`) con argomenti posizionali (M-61b).
+    fn call_value(&mut self, f: &Value, args: Vec<Value>, span: Span) -> Result<Value, ()> {
+        let eval_args: Vec<EvalArg> = args
+            .into_iter()
+            .map(|value| EvalArg { name: None, value })
+            .collect();
+        match f {
+            Value::Fn(func) => self.call_user_fn(func, &eval_args, span),
+            Value::Builtin(name) => {
+                let mut ctx = EvalContext {
+                    arena: &mut self.arena,
+                    kernel: &mut *self.kernel,
+                    process: &self.process,
+                    tolerances: &mut self.tolerances,
+                    base_dir: self.opts.base_dir.as_deref(),
+                    max_triangles: self.opts.max_triangles,
+                    max_cells: self.opts.max_cells,
+                    field_anchors: &mut self.field_anchors,
+                };
+                call_builtin(name, &eval_args, &mut ctx).map_err(|msg| {
+                    let (code, text) = split_error_code(&msg);
+                    self.err(code, text, span);
+                })
+            }
+            other => self.hof_err("E4010", format!("value `{other}` is not callable"), span),
+        }
+    }
+
+    /// M-61b: `map(l, f)`, `filter(l, f)`, `fold(l, init, f)`. `f` e' una `fn`, un builtin oppure
+    /// una stringa con il nome della funzione.
+    fn eval_hof(&mut self, name: &'static str, args: &[EvalArg], span: Span) -> Result<Value, ()> {
+        fn pick<'a>(args: &'a [EvalArg], pos: usize, key: &str) -> Option<&'a Value> {
+            args.iter()
+                .find(|a| a.name.as_deref() == Some(key))
+                .or_else(|| args.iter().filter(|a| a.name.is_none()).nth(pos))
+                .map(|a| &a.value)
+        }
+        let Some(l) = pick(args, 0, "l").cloned() else {
+            return self.hof_err(
+                "E5313",
+                format!("missing required argument `l` in `{name}`"),
+                span,
+            );
+        };
+        let items: Vec<Value> = match &l {
+            Value::List(v) => v.clone(),
+            Value::Vec2(c, d) => c.iter().map(|x| Value::from_dim(*x, *d)).collect(),
+            Value::Vec3(c, d) => c.iter().map(|x| Value::from_dim(*x, *d)).collect(),
+            _ => {
+                return self.hof_err(
+                    "E5310",
+                    format!("argument `l` of `{name}` must be a List"),
+                    span,
+                );
+            }
+        };
+        if items.len() > self.opts.max_loop_iterations {
+            return self.hof_err("E9002", "maximum loop iterations exceeded".to_string(), span);
+        }
+        let (init, f_pos) = if name == "fold" {
+            let Some(init) = pick(args, 1, "init").cloned() else {
+                return self.hof_err(
+                    "E5313",
+                    "missing required argument `init` in `fold`".to_string(),
+                    span,
+                );
+            };
+            (Some(init), 2)
+        } else {
+            (None, 1)
+        };
+        let Some(fv) = pick(args, f_pos, "f").cloned() else {
+            return self.hof_err(
+                "E5313",
+                format!("missing required argument `f` in `{name}`"),
+                span,
+            );
+        };
+        let f = match fv {
+            Value::Fn(_) | Value::Builtin(_) => fv,
+            Value::Str(n) => match self.lookup_callee(&n) {
+                Some(c) => c,
+                None => {
+                    return self.hof_err("E3002", format!("undefined function `{n}`"), span);
+                }
+            },
+            other => {
+                return self.hof_err("E4010", format!("value `{other}` is not callable"), span);
+            }
+        };
+        match name {
+            "map" => {
+                let mut out = Vec::with_capacity(items.len());
+                for it in items {
+                    out.push(self.call_value(&f, vec![it], span)?);
+                }
+                Ok(Value::List(out))
+            }
+            "filter" => {
+                let mut out = Vec::new();
+                for it in items {
+                    match self.call_value(&f, vec![it.clone()], span)? {
+                        Value::Bool(true) => out.push(it),
+                        Value::Bool(false) => {}
+                        other => {
+                            return self.hof_err(
+                                "E4010",
+                                format!("`filter` predicate must return Bool, got `{other}`"),
+                                span,
+                            );
+                        }
+                    }
+                }
+                Ok(Value::List(out))
+            }
+            _ => {
+                let mut acc = init.unwrap_or(Value::Unit);
+                for it in items {
+                    acc = self.call_value(&f, vec![acc, it], span)?;
+                }
+                Ok(acc)
+            }
+        }
+    }
     fn eval_call(&mut self, callee: &Expr, args: &[CallArg], span: Span) -> Result<Value, ()> {
         let mut eval_args = Vec::with_capacity(args.len() + 1);
         let callee_val = match &callee.kind {
@@ -1204,6 +1355,12 @@ impl<'a> Evaluator<'a> {
             });
         }
 
+        if let Value::Builtin(b) = &callee_val
+            && matches!(*b, "map" | "filter" | "fold")
+        {
+            let b: &'static str = b;
+            return self.eval_hof(b, &eval_args, span);
+        }
         match callee_val {
             Value::Builtin(name) => {
                 let mut ctx = EvalContext {
@@ -1402,9 +1559,18 @@ impl<'a> Evaluator<'a> {
             local_scope.insert(Arc::from(param.name.name.as_str()), bound);
         }
         let saved_print = self.active_print.take();
+        let has_cap = if let Some(c) = &func.captured {
+            self.scopes.push((**c).clone());
+            true
+        } else {
+            false
+        };
         self.scopes.push(local_scope);
         let mut res = self.eval_block(&func.body);
         self.pop_scope();
+        if has_cap {
+            self.pop_scope();
+        }
         let fn_print = self.active_print.take();
         self.active_print = saved_print;
         if let (Ok(Value::Solid(s)), Some(p)) = (&mut res, fn_print) {

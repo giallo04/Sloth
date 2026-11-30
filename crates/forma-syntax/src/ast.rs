@@ -219,6 +219,11 @@ pub struct CallArg {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
+    /// Lambda anonima `|x, y: T| expr` (M-61c); i parametri senza tipo hanno `TypeKind::Named("_")`.
+    Lambda {
+        params: Vec<ParamDecl>,
+        body: Box<Expr>,
+    },
     Int(i64),
     Num(f64),
     Quantity {

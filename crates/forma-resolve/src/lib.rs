@@ -370,7 +370,12 @@ impl<'a> Resolver<'a> {
                                     .insert(fn_name.clone());
                             }
                         } else if !is_callable_builtin(fn_name) {
-                            self.report_undefined(fn_name, callee.span, true);
+                            // M-61c: una variabile che contiene una funzione (lambda) e' chiamabile.
+                            if let Some(id) = self.table.lookup(self.cur_scope, fn_name) {
+                                self.table.resolutions.insert(callee.span.start as u32, id);
+                            } else {
+                                self.report_undefined(fn_name, callee.span, true);
+                            }
                         }
                     }
                     // UFCS: `x.f(a)` -> risolve `x` e verifica che `f` sia una funzione in scope
@@ -428,6 +433,14 @@ impl<'a> Resolver<'a> {
                 self.pop_scope();
             }
             ExprKind::Block(b) => self.resolve_block(b),
+            ExprKind::Lambda { params, body } => {
+                self.push_scope();
+                for p in params {
+                    self.define(p.name.name.clone(), SymbolKind::Param, Some(p.name.span));
+                }
+                self.resolve_expr(body);
+                self.pop_scope();
+            }
         }
     }
 

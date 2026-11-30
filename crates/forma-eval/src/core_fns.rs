@@ -22,6 +22,13 @@ pub(crate) const NAMES: &[&str] = &[
     "normalize",
     "distance",
     "angle_between",
+    "concat",
+    "flatten",
+    "zip",
+    "enumerate",
+    "sort",
+    "polar",
+    "cylindrical",
 ];
 
 /// Limite provvisorio sulla lunghezza di una lista (da allineare a §5.5).
@@ -40,6 +47,13 @@ pub(crate) fn call_core(name: &str, args: &[EvalArg]) -> Option<Result<Value, St
         "linspace" => linspace(args),
         "sum" => sum(args),
         "reverse" => reverse(args),
+        "concat" => concat(args),
+        "flatten" => flatten(args),
+        "zip" => zip(args),
+        "enumerate" => enumerate(args),
+        "sort" => sort(args),
+        "polar" => polar(args),
+        "cylindrical" => cylindrical(args),
         "slice" => slice(args),
         "rand" => rand(args),
         "dot" => dot(args),
@@ -273,6 +287,137 @@ fn sum(args: &[EvalArg]) -> Result<Value, String> {
     } else {
         Value::from_dim(acc, d0)
     })
+}
+
+/// Sequenza di valori: una `List`, oppure un `Vec2`/`Vec3` letto come lista di numeri
+/// (i letterali `[1, 2]` e `[3mm, 1mm, 2mm]` sono vettori).
+fn list_arg_at(args: &[EvalArg], pos: usize, name: &str) -> Result<Vec<Value>, String> {
+    match get_arg(args, pos, name) {
+        Some(Value::List(l)) => Ok(l.clone()),
+        Some(Value::Vec2(c, d)) => Ok(c.iter().map(|x| Value::from_dim(*x, *d)).collect()),
+        Some(Value::Vec3(c, d)) => Ok(c.iter().map(|x| Value::from_dim(*x, *d)).collect()),
+        Some(_) => Err(format!("argument `{name}` must be a List")),
+        None => Err(format!("missing argument `{name}`")),
+    }
+}
+
+/// M-61a: concatena due liste.
+fn concat(args: &[EvalArg]) -> Result<Value, String> {
+    let mut out = list_arg_at(args, 0, "a")?.clone();
+    out.extend(list_arg_at(args, 1, "b")?.iter().cloned());
+    Ok(Value::List(out))
+}
+
+/// M-61a: appiattisce di un livello; gli elementi non-lista restano invariati.
+fn flatten(args: &[EvalArg]) -> Result<Value, String> {
+    let mut out = Vec::new();
+    for it in &list_arg_at(args, 0, "l")? {
+        match it {
+            Value::List(inner) => out.extend(inner.iter().cloned()),
+            Value::Vec2(c, d) => out.extend(c.iter().map(|x| Value::from_dim(*x, *d))),
+            Value::Vec3(c, d) => out.extend(c.iter().map(|x| Value::from_dim(*x, *d))),
+            other => out.push(other.clone()),
+        }
+    }
+    Ok(Value::List(out))
+}
+
+/// M-61a: coppie `[a_i, b_i]`, troncate alla lista piu' corta.
+fn zip(args: &[EvalArg]) -> Result<Value, String> {
+    let a = list_arg_at(args, 0, "a")?;
+    let b = list_arg_at(args, 1, "b")?;
+    Ok(Value::List(
+        a.iter()
+            .zip(b.iter())
+            .map(|(x, y)| Value::List(vec![x.clone(), y.clone()]))
+            .collect(),
+    ))
+}
+
+/// M-61a: coppie `[indice, elemento]` con indice Int da 0.
+fn enumerate(args: &[EvalArg]) -> Result<Value, String> {
+    Ok(Value::List(
+        list_arg_at(args, 0, "l")?
+            .iter()
+            .enumerate()
+            .map(|(i, x)| Value::List(vec![Value::Int(i as i64), x.clone()]))
+            .collect(),
+    ))
+}
+
+/// M-61a: ordina numeri della stessa dimensione (crescente, `desc: true` decrescente).
+fn sort(args: &[EvalArg]) -> Result<Value, String> {
+    let items = list_arg_at(args, 0, "l")?;
+    let items = &items;
+    let desc = matches!(get_arg(args, usize::MAX, "desc"), Some(Value::Bool(true)));
+    let mut keyed: Vec<(f64, &Value)> = Vec::with_capacity(items.len());
+    let mut d0: Option<Dim> = None;
+    for it in items {
+        let (Some(v), Some(d)) = (it.as_f64(), it.as_dim()) else {
+            return Err("list elements must be numeric".to_string());
+        };
+        match d0 {
+            None => d0 = Some(d),
+            Some(p) => same_dim(p, d, "sort")?,
+        }
+        keyed.push((v, it));
+    }
+    keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if desc {
+        keyed.reverse();
+    }
+    Ok(Value::List(keyed.into_iter().map(|(_, v)| v.clone()).collect()))
+}
+
+/// M-61a: `min(list)` / `max(list)`; conserva l'unita' dell'elemento scelto.
+pub(crate) fn list_extreme(args: &[EvalArg], is_min: bool) -> Result<Value, String> {
+    let name = if is_min { "min" } else { "max" };
+    let items = list_arg_at(args, 0, "a")?;
+    let items = &items;
+    if items.is_empty() {
+        return Err(coded("E5111", format!("`{name}` of an empty list")));
+    }
+    let mut best: Option<(f64, Dim, &Value)> = None;
+    for it in items {
+        let (Some(v), Some(d)) = (it.as_f64(), it.as_dim()) else {
+            return Err("list elements must be numeric".to_string());
+        };
+        best = match best {
+            None => Some((v, d, it)),
+            Some((bv, bd, bi)) => {
+                same_dim(bd, d, name)?;
+                if (is_min && v < bv) || (!is_min && v > bv) {
+                    Some((v, d, it))
+                } else {
+                    Some((bv, bd, bi))
+                }
+            }
+        };
+    }
+    best.map(|b| b.2.clone())
+        .ok_or_else(|| coded("E5111", format!("`{name}` of an empty list")))
+}
+
+/// M-61a: `polar(r, angle)` -> `Vec2` con la dimensione di `r`.
+fn polar(args: &[EvalArg]) -> Result<Value, String> {
+    let (r, d) = num(args, 0, "r")?;
+    let (a, da) = num(args, 1, "angle")?;
+    if da != Dim::ANGLE {
+        return Err(coded("E4001", "`polar` expects an Angle as `angle`"));
+    }
+    Ok(Value::Vec2([r * a.cos(), r * a.sin()], d))
+}
+
+/// M-61a: `cylindrical(r, angle, z)` -> `Vec3`; `r` e `z` stessa dimensione.
+fn cylindrical(args: &[EvalArg]) -> Result<Value, String> {
+    let (r, d) = num(args, 0, "r")?;
+    let (a, da) = num(args, 1, "angle")?;
+    let (z, dz) = num(args, 2, "z")?;
+    if da != Dim::ANGLE {
+        return Err(coded("E4001", "`cylindrical` expects an Angle as `angle`"));
+    }
+    same_dim(d, dz, "cylindrical")?;
+    Ok(Value::Vec3([r * a.cos(), r * a.sin(), z], d))
 }
 
 fn reverse(args: &[EvalArg]) -> Result<Value, String> {

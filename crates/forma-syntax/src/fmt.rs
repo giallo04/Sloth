@@ -251,6 +251,41 @@ fn fmt_record(out: &mut String, fields: &[(Ident, Expr)], indent: usize) {
     out.push_str(" }");
 }
 
+fn fmt_lambda_ty(out: &mut String, ty: &crate::ast::TypeExpr) {
+    use crate::ast::TypeKind;
+    match &ty.kind {
+        TypeKind::Named(n) => out.push_str(n),
+        TypeKind::List(t) => {
+            out.push_str("List<");
+            fmt_lambda_ty(out, t);
+            out.push('>');
+        }
+        TypeKind::Vec2(t) | TypeKind::Vec3(t) => {
+            out.push_str(if matches!(&ty.kind, TypeKind::Vec2(_)) {
+                "Vec2"
+            } else {
+                "Vec3"
+            });
+            if let Some(t) = t {
+                out.push('<');
+                fmt_lambda_ty(out, t);
+                out.push('>');
+            }
+        }
+        TypeKind::Record(fields) => {
+            out.push_str("{ ");
+            for (i, (k, t)) in fields.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                let _ = write!(out, "{}: ", k.name);
+                fmt_lambda_ty(out, t);
+            }
+            out.push_str(" }");
+        }
+    }
+}
+
 fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
     match &expr.kind {
         ExprKind::Int(i) => {
@@ -269,6 +304,21 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
             let _ = write!(out, "\"{s}\"");
         }
         ExprKind::Ident(n) => out.push_str(n),
+        ExprKind::Lambda { params, body } => {
+            out.push('|');
+            for (i, p) in params.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                out.push_str(&p.name.name);
+                if !matches!(&p.ty.kind, crate::ast::TypeKind::Named(n) if n == "_") {
+                    out.push_str(": ");
+                    fmt_lambda_ty(out, &p.ty);
+                }
+            }
+            out.push_str("| ");
+            fmt_expr(out, body, indent);
+        }
         ExprKind::Path(segs) => {
             let names: Vec<_> = segs.iter().map(|i| i.name.as_str()).collect();
             out.push_str(&names.join("::"));

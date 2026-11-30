@@ -1242,6 +1242,58 @@ impl<'a> Parser<'a> {
                     span: sp.join(self.prev_span()),
                 })
             }
+            TokenKind::Pipe | TokenKind::OrOr => {
+                let mut params = Vec::new();
+                if !self.eat(&TokenKind::OrOr) {
+                    self.bump();
+                    while !self.at(&TokenKind::Pipe) && !self.at(&TokenKind::Eof) {
+                        let name = self.parse_ident(false)?;
+                        let ty = if self.eat(&TokenKind::Colon) {
+                            self.parse_type()?
+                        } else {
+                            crate::ast::TypeExpr {
+                                kind: crate::ast::TypeKind::Named("_".to_string()),
+                                span: name.span,
+                            }
+                        };
+                        let span = name.span.join(self.prev_span());
+                        params.push(crate::ast::ParamDecl {
+                            name,
+                            ty,
+                            default: None,
+                            span,
+                        });
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    if !self.eat(&TokenKind::Pipe) {
+                        self.err(
+                            "E2001",
+                            "expected `|` to close the lambda parameters",
+                            self.cur_span(),
+                        );
+                        return None;
+                    }
+                }
+                let body = if self.at(&TokenKind::LBrace) {
+                    let b = self.parse_block(BlockContext::ValueBlock)?;
+                    let bsp = b.span;
+                    Expr {
+                        kind: ExprKind::Block(b),
+                        span: bsp,
+                    }
+                } else {
+                    self.parse_expr(0, in_header)?
+                };
+                Some(Expr {
+                    kind: ExprKind::Lambda {
+                        params,
+                        body: Box::new(body),
+                    },
+                    span: sp.join(self.prev_span()),
+                })
+            }
             _ => {
                 self.err("E2001", "expected expression", sp);
                 None

@@ -3962,6 +3962,9 @@ fn call_builtin_inner(
         "ceil" => Ok(Value::Int(req_f64(args, 0, "x")?.ceil() as i64)),
         "round" => Ok(Value::Int(req_f64(args, 0, "x")?.round() as i64)),
         "min" | "max" => {
+            if args.len() == 1 {
+                return crate::core_fns::list_extreme(args, name == "min");
+            }
             let a = get_arg(args, 0, "a").ok_or("missing `a`")?;
             let b = get_arg(args, 1, "b").ok_or("missing `b`")?;
             let dim = crate::core_fns::common_dim(a, b, name)?;
@@ -3990,6 +3993,10 @@ fn call_builtin_inner(
                 dim,
             ))
         }
+        "map" | "filter" | "fold" => Err(
+            "E5310: `map`/`filter`/`fold` need the evaluator and cannot be called through a function value"
+                .into(),
+        ),
         "len" => match get_arg(args, 0, "x").ok_or("missing `x`")? {
             Value::List(l) => Ok(Value::Int(l.len() as i64)),
             Value::Str(s) => Ok(Value::Int(s.chars().count() as i64)),

@@ -478,13 +478,7 @@ impl Lexer<'_> {
                 );
             }
             (b'|', b'|', _) => (T::OrOr, 2),
-            (b'|', _, _) => {
-                return self.bad_op(
-                    s,
-                    1,
-                    "there is no `|`: use `||` for booleans, `union([a, b])` for solids",
-                );
-            }
+            (b'|', _, _) => (T::Pipe, 1),
             (b'^', _, _) => return self.bad_op(s, 1, "there is no `^`: use `pow(x, n)`"),
             (b'!', b'=', _) => (T::NotEq, 2),
             (b'!', _, _) => (T::Bang, 1),

@@ -104,6 +104,7 @@ pub enum TokenKind {
     Percent,
     AndAnd,
     OrOr,
+    Pipe,
     Bang,
     EqEq,
     NotEq,

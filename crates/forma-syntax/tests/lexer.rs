@@ -219,7 +219,7 @@ fn e1007_nonexistent_operators() {
         ("a ^ b", "pow"),
         ("a++", "immutable"),
         ("a += 1", "immutable"),
-        ("a | b", "||"),
+        // `|` e' il token Pipe (lambda, M-61c): l'uso binario lo rifiuta il parser (m61c_lambda).
     ] {
         let d = diags(src);
         assert_eq!(d[0].code, "FRM-E1007", "{src}");

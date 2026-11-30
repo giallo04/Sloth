@@ -655,6 +655,16 @@ impl<'a> TypeChecker<'a> {
                 Ty::List(Box::new(bt))
             }
             ExprKind::Block(b) => self.check_block(b),
+            // Lambda (M-61c): tipo opaco; i parametri sono `Ty::Error` (silenzioso).
+            ExprKind::Lambda { params, body } => {
+                self.push_scope();
+                for p in params {
+                    self.define(p.name.name.clone(), Ty::Error);
+                }
+                self.check_expr(body);
+                self.pop_scope();
+                Ty::Error
+            }
         }
     }
 
@@ -1212,6 +1222,44 @@ impl<'a> TypeChecker<'a> {
             "sin" | "cos" | "tan" | "rand" => Ty::Num,
             "asin" | "acos" | "atan" | "atan2" | "angle_between" => Ty::ANGLE,
             "str" => Ty::Str,
+            "min" | "max" if matches!(arg_tys.first(), Some((_, Ty::Vec2(_) | Ty::Vec3(_), _))) => {
+                match arg_tys.first() {
+                    Some((_, Ty::Vec2(d) | Ty::Vec3(d), _)) => Ty::from_dim(*d),
+                    _ => Ty::Error,
+                }
+            }
+            "concat" | "sort" if matches!(arg_tys.first(), Some((_, Ty::Vec2(_) | Ty::Vec3(_), _))) => {
+                match arg_tys.first() {
+                    Some((_, Ty::Vec2(d) | Ty::Vec3(d), _)) => Ty::List(Box::new(Ty::from_dim(*d))),
+                    _ => Ty::Error,
+                }
+            }
+            "min" | "max" if matches!(arg_tys.first(), Some((_, Ty::List(_), _))) => {
+                match arg_tys.first() {
+                    Some((_, Ty::List(inner), _)) => (**inner).clone(),
+                    _ => Ty::Error,
+                }
+            }
+            "concat" | "sort" => arg_tys
+                .first()
+                .map(|(_, t, _)| t.clone())
+                .unwrap_or(Ty::Error),
+            "flatten" => match arg_tys.first() {
+                Some((_, Ty::List(inner), _)) => match &**inner {
+                    Ty::List(t) => Ty::List(t.clone()),
+                    other => Ty::List(Box::new(other.clone())),
+                },
+                _ => Ty::Error,
+            },
+            "zip" | "enumerate" => Ty::List(Box::new(Ty::List(Box::new(Ty::Error)))),
+            "polar" => match arg_tys.first() {
+                Some((_, Ty::Qty(d), _)) => Ty::Vec2(*d),
+                _ => Ty::Error,
+            },
+            "cylindrical" => match arg_tys.first() {
+                Some((_, Ty::Qty(d), _)) => Ty::Vec3(*d),
+                _ => Ty::Error,
+            },
             "abs" | "min" | "max" | "clamp" | "round_to" | "lerp" => arg_tys
                 .first()
                 .map(|(_, t, _)| t.clone())

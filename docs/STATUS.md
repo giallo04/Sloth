@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 30/11/2026 (build OK, `clippy --all-targets` senza warning, 686 test passati / 10 ignorati, registro builtin a 194 nomi).
+Ultimo aggiornamento: 30/11/2026 (build OK, `clippy --all-targets` senza warning, 690 test passati / 10 ignorati, registro builtin a 195 nomi).
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 
@@ -42,7 +42,7 @@ Obiettivo architetturale: esprimere in codice la potenza espressiva e il livello
 
 | ID | Modulo | Pri | Stato | Dipende da | Descrizione e Criteri di Accettazione |
 | --- | --- | --- | --- | --- | --- |
-| M-54 | Primitive organiche, tubi a sezione variabile e guide rails | P1 | WIP | M-48 | Fatti: `field_ellipsoid`, `field_cone`, `pipe(r_end:)`, `quality:` e percorsi chiusi su `pipe(r_end:)`, sezione ellittica (`rx`, `ry`, `rx_end`, `ry_end`) su `pipe` e `field_tube`. Fatto anche: `sweep(guide:)` e `loft(guide:)` (test `m54d_guides.rs`). Resta: **`variable_fillet(s, edges:, r_start:, r_end:)`** lungo lo spigolo. || M-56 | Scultura su Field, Skin Modifier e Curve Deform | P1 | DONE | M-51 | `field_tube`, `path_pattern`, `scatter`, `symmetric(keep_side:)`, `clip`/`cut_plane`, `grow`/`shrink`/`polar_pattern` su Field, `crease`/`pinch`, `inflate`, `skin_path`, `field_skeleton`, `curve_deform`, `metaball`, `path_length`, `point_at`, `tangent_at`, `reverse`, `resample`, `trim_path`, `split_path`. |
+| M-54 | Primitive organiche, tubi a sezione variabile e guide rails | P1 | DONE | M-48 | Fatti: `field_ellipsoid`, `field_cone`, `pipe(r_end:)`, `quality:` e percorsi chiusi su `pipe(r_end:)`, sezione ellittica (`rx`, `ry`, `rx_end`, `ry_end`) su `pipe` e `field_tube`. Fatto anche: `sweep(guide:)` e `loft(guide:)` (test `m54d_guides.rs`). Fatto anche: `variable_fillet(s, r_start, r_end, from:, to:, axis:, edges:)` (test `m54e_variable_fillet.rs`, apertura morfologica a raggio variabile: erosione, rimeshing, dilatazione via `FVarOffset`). || M-56 | Scultura su Field, Skin Modifier e Curve Deform | P1 | DONE | M-51 | `field_tube`, `path_pattern`, `scatter`, `symmetric(keep_side:)`, `clip`/`cut_plane`, `grow`/`shrink`/`polar_pattern` su Field, `crease`/`pinch`, `inflate`, `skin_path`, `field_skeleton`, `curve_deform`, `metaball`, `path_length`, `point_at`, `tangent_at`, `reverse`, `resample`, `trim_path`, `split_path`. |
 | M-59 | Ancore, Frame e Query su Field | P1 | DONE | M-50, M-56 | `anchor`/`with_anchor`/`attach` su `Field`, `rotate`/`scale` con `pivot:`/`center:` su `Field` e `Solid`, `instances(target, frames, k:)`, `path_pattern` controllabile (`step:`, `up:`, `scale_range:`, `jitter:`, `seed:`). |
 | M-49 | Superfici, timbri micro-superficiali, panel lines e filettature | P1 | TODO | M-31, M-48 | 1. **`patch`**: superfici Coons / Bezier / loft multi-guida per capelli, vestiti, scocche. 2. **Rilievi e timbri (`stamp` / `heightmap`)**: `heightmap` da PNG (planare/cilindrica) e **`stamp(target, heightmap, frame, depth:, tiling:)`** (proiezione triplanare o tramite `Frame` su superfici curve per squame, pori della pelle, zigrinature *knurling*, cuciture). 3. **Panel lines (`panel_cut` / `groove_along`)**: incisione di linee di giunzione nette lungo una curva o un piano su scocche/mecha con smusso automatico sui bordi. 4. **`emboss` / `engrave`** su superfici curve e piane, **`thread`** (filettature parametriche ISO/custom). |
 

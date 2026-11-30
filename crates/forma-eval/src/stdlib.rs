@@ -1079,6 +1079,87 @@ fn fillet_selective(
     Ok(cur)
 }
 
+/// `variable_fillet(s, r_start, r_end, from:, to:, axis:, edges:)`: fillet convesso con raggio
+/// che varia linearmente da `r_start` a `r_end` fra le quote `from` e `to` lungo `axis`
+/// (costante fuori dall'intervallo). Apertura morfologica a raggio variabile (M-54).
+fn variable_fillet(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let src = match get_arg(args, 0, "s") {
+        Some(v) => solid_node(v)?,
+        None => return Err("E5313: missing `s`".into()),
+    };
+    let r0 = req_f64(args, 1, "r_start")?;
+    let r1 = req_f64(args, 2, "r_end")?;
+    if !(r0.is_finite() && r0 > 0.0 && r1.is_finite() && r1 > 0.0) {
+        return Err("E5332: `r_start` and `r_end` must be finite and > 0".into());
+    }
+    let axis: u8 = match get_arg(args, usize::MAX, "axis")
+        .and_then(Value::as_str)
+        .unwrap_or("z")
+    {
+        "x" => 0,
+        "y" => 1,
+        "z" => 2,
+        other => {
+            return Err(format!(
+                "E4013: unknown `axis` `{other}` (expected x, y or z)"
+            ));
+        }
+    };
+    let z0 = get_arg(args, usize::MAX, "from")
+        .and_then(Value::as_f64)
+        .ok_or("E5313: missing `from` (length where the ramp starts)")?;
+    let z1 = get_arg(args, usize::MAX, "to")
+        .and_then(Value::as_f64)
+        .ok_or("E5313: missing `to` (length where the ramp ends)")?;
+    if !(z0.is_finite() && z1.is_finite()) || z0 == z1 {
+        return Err("E5332: `from` and `to` must be finite and different".into());
+    }
+    let (quality, explicit) = grid_args(args);
+    let (esolid, cos, dir, ekind, pos, within) = match get_arg(args, usize::MAX, "edges") {
+        Some(Value::Field(eid)) => {
+            let (s, c, d, k) = edge_params(ctx, *eid)?;
+            (s, c, d, k, edge_pos_of(ctx, *eid), edge_within_of(ctx, *eid))
+        }
+        Some(_) => return Err("E4010: `edges` expects the result of `edges(...)`".into()),
+        None => (
+            src,
+            libm::cos(30.0_f64 * std::f64::consts::PI / 180.0),
+            0u8,
+            0u8,
+            None,
+            None,
+        ),
+    };
+    let region = ctx
+        .arena
+        .field_edges_on(esolid, cos, dir, ekind, 2.0 * r0.max(r1), pos, within, None)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let fs = ctx
+        .arena
+        .field_from_solid(src)
+        .map_err(|e| format!("E5332: {e}"))?;
+    // Erosione -> mesh -> nuovo SDF -> dilatazione: la distanza va ricalcolata dalla mesh
+    // erosa, altrimenti offset(-r) e offset(+r) si annullano sul campo.
+    let eroded = ctx
+        .arena
+        .field_var_offset(fs, -r0, -r1, axis, z0, z1)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let eroded_solid = resolve_field_solid(ctx, eroded, quality, explicit)?;
+    let eroded_node = solid_node(&eroded_solid)?;
+    let eroded_field = ctx
+        .arena
+        .field_from_solid(eroded_node)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let opened = ctx
+        .arena
+        .field_var_offset(eroded_field, r0, r1, axis, z0, z1)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let diff = fbool(ctx, fs, opened, 1)?;
+    let removed = fbool(ctx, diff, region, 0)?;
+    let f = fbool(ctx, fs, removed, 1)?;
+    resolve_field_solid(ctx, f, quality, explicit)
+}
+
 /// `chamfer(s, c, edges:)`: smusso piano di lato `c` sugli spigoli convessi vivi.
 fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let c = req_f64(args, 1, "c")?;
@@ -2642,6 +2723,7 @@ fn call_builtin_inner(
         }
         "thicken" => thicken_solid(args, ctx),
         "fillet" => fillet_solid(args, ctx),
+        "variable_fillet" => variable_fillet(args, ctx),
         "edges" => edges_field(args, ctx),
         "faces" => faces_field(args, ctx),
         "chamfer" => chamfer_solid(args, ctx),

@@ -729,6 +729,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"fillet(box([10mm, 10mm, 10mm]), r: 1mm, kind: "convex", quality: "draft")"#,
     ),
     (
+        "variable_fillet",
+        "Round the convex edges with a radius that changes linearly from r_start to r_end between the heights from and to along axis (constant outside). Variable-radius opening of the solid, limited to the edges selected with `edges:`. Details thinner than 2r vanish. quality or cell, never both.",
+        r#"variable_fillet(box([10mm, 10mm, 10mm]), 0.5mm, 2mm, from: 0mm, to: 10mm, cell: 0.5mm)"#,
+    ),
+    (
         "lattice",
         "Fill a solid with a TPMS lattice: kind is \"gyroid\" (default), \"schwarz-p\" or \"diamond\"; period is the cell size, thickness the approximate wall (exact on average, thinner or thicker locally); quality or cell set the grid (use a grid finer than thickness).",
         r#"lattice(box(20mm), period: 8mm, thickness: 1.5mm, quality: "normal")"#,

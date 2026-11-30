@@ -1700,6 +1700,22 @@ pub static REGISTRY: &[Sig] = &[
         ],
     ),
     m(
+        "variable_fillet",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("r_start", Length, 1),
+            Param::req("r_end", Length, 2),
+            Param::named("from", Length, "(required: where the ramp starts)"),
+            Param::named("to", Length, "(required: where the ramp ends)"),
+            Param::named("axis", Str, "\"z\""),
+            Param::named("edges", Kind::Field, "(all)"),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
         "chamfer",
         "std::ops",
         Solid,

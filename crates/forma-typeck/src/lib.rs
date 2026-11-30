@@ -1052,7 +1052,7 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             "field_to_solid" | "blend" | "refine" | "smooth" | "simplify" | "remesh"
-            | "thicken" | "fillet" | "lattice" | "displace" | "chamfer" | "draft" => {
+            | "thicken" | "fillet" | "variable_fillet" | "lattice" | "displace" | "chamfer" | "draft" => {
                 Ty::Solid(SolidRole::Body)
             }
             "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink" => {

@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 30/11/2026 (build OK; test mirati verdi dopo codici E4014/E4015: forma-diag, forma-typeck, m61d, m61e; suite completa non rieseguita; registro builtin a 205 nomi)
+Ultimo aggiornamento: 30/11/2026 (build OK; test mirati verdi; suite completa non rieseguita; docs: match, spread, lambda, E4014/E4015 in language-full.md; registro builtin a 205 nomi)
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 
@@ -84,7 +84,7 @@ Obiettivo architetturale: esprimere in codice la potenza espressiva e il livello
 - **Mesh ops su Manifold (`M-31`)**: `refine`, `smooth` e `simplify` ripiegano sul BSP con `--kernel auto` (danno errore con `--kernel manifold`); inoltre `simplify` usa clustering su griglia allineata all'origine anziche' edge-collapse con quadriche e `smooth` non preserva gli spigoli vivi.
 - **Type checker (`M-36`)**: completare il wiring guidato dal registro per `norm`, `distance`, `dot`, `abs/min/max/clamp/lerp/round_to`, `range/linspace`, `union/hull/intersection`, `vec2/vec3`; `E4090` su lista vuota ignora l'annotazione di tipo (`let e: List<Length> = [];`); `.origin` su `Frame` emette `E4040`; regressione `m27_for_body_vec2_literal_keeps_vec2`.
 - **Match (`M-61e`)**: l'esaustivita' e' solo sintattica (nessuna analisi sui letterali, es. due `Bool` con guardia). Mancano pattern su record/liste e un test di round-trip del formatter per `match`; un record come corpo di braccio non fa round-trip nel formatter (serve `({ .. })`).
-- **Spread record (`M-61d`)**: `E4014` non scatta se il tipo della base e' opaco (`Ty::Error`); resta il controllo a runtime. `E4014`/`E4015` da documentare in `language-full.md` (M-37). Manca anche un test di round-trip del formatter per `{ ..base }`.
+- **Spread record (`M-61d`)**: `E4014` non scatta se il tipo della base e' opaco (`Ty::Error`); resta il controllo a runtime. Manca anche un test di round-trip del formatter per `{ ..base }`.
 - **Incoerenze minori stdlib**: `ellipse([a, b])` usa dimensioni totali mentre `ellipse(rx, ry)` usa raggi; `floor/ceil/round` perdono l'unita' fisica; `5mm == 5` e' vero a runtime ma `E4001` nel typeck; `E9002` (`max_loop_iterations`) conta solo `a..b` e non `range()` o `for` su liste; `W9903` (`dropped_components`) e' cumulativo per kernel invece che per singola parte.
 - **Diagnostici e pulizia sorgente**: i diagnostici DFAM puntano tutti a `1:1` invece che alla riga della `part`; `E2001` su parola chiave usata come identificatore necessita di `help` dedicato; riferimenti `§x` alla specifica ancora presenti nei commenti di `forma-analysis`, `forma-cli`, `forma-core`, `forma-diag` (mojibake risolto).
 - **Allineamento codici diagnostici**: 49 codici emessi dai sorgenti (`forma-diag/src/i18n.rs`) non compaiono in nessun file di `docs/`; da documentare in `language-full.md` (M-37). Ogni codice citato nei docs risulta emesso dal codice (`E5330` incluso: lo emette `forma-eval/src/stdlib.rs`).

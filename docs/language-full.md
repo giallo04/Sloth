@@ -47,6 +47,9 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 - Chiamate con argomenti posizionali e/o **con nome**. Sintassi a metodo: `post.move([0mm, 0mm, 1mm])` passa `post` come primo argomento.
 - **Solidi:** `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, suggerisce `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` si perdono le ancore, con `-` si conservano quelle di `a`. Non esistono `*` e `/` tra solidi.
 - **`if cond { … } else { … }`** (anche `else if`): la condizione deve essere `Bool` (`FRM-E4010`); senza `else` il valore è `Unit`.
+- **`match valore { pat => espr, ... }`**: i pattern sono letterali (`Int`, `Num`, quantita', testo, `Bool`, anche negativi), `_`, un nome che lega il valore, alternative `p1 | p2` (senza nomi) e una guardia `if cond`. I bracci si provano in ordine; il valore e' quello del primo che combacia. Un corpo che inizia con `{` e' un blocco: per un record scrivi `=> ({ a: 1 })`. Serve un braccio finale `_` (o un nome senza guardia), oppure sia `true` sia `false`, altrimenti `FRM-E4015`. `match` non e' piu' parola riservata.
+- **Spread di record** `{ ..base }` e `{ ..base, k: v }`: copia i campi di `base` (che deve essere un record, altrimenti `FRM-E4014`); i campi espliciti vincono e `base` non cambia. Lo spread puo' stare solo come primo elemento.
+- **Lambda** `|x| espr`, `|x: T, y| { ... }`, `|| espr`: catturano le variabili locali; si passano a `map`, `filter`, `fold` o si legano con `let`.
 - **`for x in lista { … }`** itera una lista, un intervallo o un `Vec2`/`Vec3` (altro → `FRM-E4010`), con filtro opzionale `where cond` (un filtro non booleano vale «falso», senza errore). **Il valore del `for` è la lista dei valori del corpo**, uno per iterazione non filtrata; ogni iterazione ha il proprio ambito. Gli elementi di un `for` su un vettore portano la dimensione del vettore. Intervalli `a..b` e `a..=b` (estremi `Int`). Anche un blocco `{ … }` è un'espressione.
 
 **Funzioni `fn` dell'utente.** Si chiamano con argomenti posizionali e/o con nome, con le **stesse regole dei builtin**:
@@ -248,6 +251,8 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E4001` | operandi o tipi incompatibili |
 | `E4003` | esponente di dimensione fuori intervallo |
 | `E4010` | tipo non valido per l'operazione o l'argomento |
+| `E4014` | `{ ..base }` con una base che non e' un record |
+| `E4015` | `match` non esaustivo: manca un braccio finale `_` |
 | `E4012` | numero senza unità |
 | `E4013` | valore enumerato non valido (`join`, `align`, `orient`, …) |
 | `E4040` | campo inesistente |

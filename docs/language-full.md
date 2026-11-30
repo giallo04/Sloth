@@ -96,6 +96,8 @@ Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, ge
 
 **Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
 
+**Import di file (`use "file.forma";`).** Un file può includerne altri con `use "percorso.forma";` a primo livello; il percorso è relativo al file che contiene lo `use`. Il file importato viene incluso così com'è nella posizione dello `use`: tutte le sue `fn` e `const` diventano visibili. Regole: una libreria contiene solo `fn`, `const`, `use` e al massimo il pragma `forma X.Y;` (altro: `FRM-E3412`); ogni file è incluso una sola volta, anche se importato da più file; i cicli danno `FRM-E3411`; un file mancante o illeggibile `FRM-E3410`; le forme `as`, lista di nomi e `::*` non sono supportate sui file (`FRM-E3413`). Un errore dentro una libreria è riportato con il nome e la riga della libreria.
+
 ### Matematica, liste, vettori
 
 - **Matematica:** `abs sign min max clamp sqrt pow sin cos tan asin acos atan atan2 floor ceil round round_to lerp`, costanti `PI`, `TAU`. Avvertenze: `floor`, `ceil`, `round` perdono l'unità (`floor(2.5mm)` dà `2`); `min`/`max` non controllano che `a` e `b` abbiano la stessa dimensione; `pow(x, n)` richiede `n` intero; `sin`/`cos`/`tan` leggono un numero grezzo.

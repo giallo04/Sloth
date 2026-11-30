@@ -2,6 +2,7 @@
 
 pub mod branding;
 pub mod dfam;
+mod imports;
 pub mod kernel;
 pub mod limits;
 
@@ -66,6 +67,21 @@ pub struct BuildOutput {
     /// File aggiuntivi richiesti con `--export` (3MF, ...).
     pub extra_files: Vec<BuiltFile>,
     pub exit_code: u8,
+    /// Tempi per fase (solo per `--stats`).
+    pub stats: BuildStats,
+}
+
+/// Tempi per fase di una build. Solo per `--stats`: non finiscono mai nei file prodotti.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BuildStats {
+    /// Parsing, risoluzione dei nomi e controllo dei tipi.
+    pub front_ms: f64,
+    /// Valutazione degli elementi di primo livello.
+    pub globals_ms: f64,
+    /// Costruzione dei target (tempo reale, anche se in parallelo).
+    pub parts_ms: f64,
+    /// Tempo totale di `build_source`.
+    pub total_ms: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -127,7 +143,15 @@ pub fn check_source(
     deny_warnings: bool,
 ) -> CheckOutput {
     let normalized = normalize_source(raw_source);
-    let sf = SourceFile::new(file_name, &normalized);
+    let expansion = imports::expand(file_name, &normalized);
+    if expansion.has_errors() {
+        return CheckOutput {
+            report: Report::new(expansion.diagnostics.clone()),
+            fixed_source: None,
+            exit_code: 1,
+        };
+    }
+    let sf = SourceFile::new(file_name, &expansion.text);
 
     let parse_out = parse(&sf);
     let mut diagnostics = parse_out.diagnostics;
@@ -139,7 +163,7 @@ pub fn check_source(
     let typeck_out = typecheck(&sf, &parse_out.module, &resolve_out.table);
     diagnostics.extend(typeck_out.diagnostics);
 
-    let report = Report::new(diagnostics);
+    let report = Report::new(expansion.remap(diagnostics));
     let fixed_source = if apply_fixes {
         Some(apply_machine_fixes(
             file_name,
@@ -647,8 +671,13 @@ fn build_single_target(
 }
 
 pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> BuildOutput {
+    let t_start = std::time::Instant::now();
     let normalized = normalize_source(raw_source);
-    let sf = SourceFile::new(file_name, &normalized);
+    let expansion = imports::expand(file_name, &normalized);
+    if expansion.has_errors() {
+        return import_error_output(expansion.diagnostics.clone());
+    }
+    let sf = SourceFile::new(file_name, &expansion.text);
 
     let parse_out = parse(&sf);
     let mut diagnostics = parse_out.diagnostics;
@@ -660,6 +689,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     let typeck_out = typecheck(&sf, &parse_out.module, &resolve_out.table);
     diagnostics.extend(typeck_out.diagnostics);
 
+    let t_front = std::time::Instant::now();
     let mut eval_opts = EvalOptions {
         base_dir: Some(match std::path::Path::new(file_name).parent() {
             Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
@@ -684,7 +714,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     }
 
     if diagnostics.iter().any(|d| d.severity == Severity::Error) {
-        let diag_report = Report::new(diagnostics);
+        let diag_report = Report::new(expansion.remap(diagnostics));
         let proj = ProjectReport {
             forma_version: COMPILER_VERSION.to_string(),
             meta: Default::default(),
@@ -705,10 +735,12 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             stl_files: Vec::new(),
             extra_files: Vec::new(),
             exit_code: 1,
+            stats: BuildStats::default(),
         };
     }
 
     let global_state = evaluate_globals(&sf, &parse_out.module, &eval_opts);
+    let t_globals = std::time::Instant::now();
     diagnostics.extend(global_state.diagnostics.iter().cloned());
 
     let selected: Vec<ArtifactTarget> = global_state
@@ -767,6 +799,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             .collect(),
     };
 
+    let t_parts = std::time::Instant::now();
     let mut stl_files = Vec::new();
     let mut extra_files = Vec::new();
     let mut part_reports = Vec::new();
@@ -788,7 +821,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         }
     }
 
-    let diag_report = Report::new(diagnostics);
+    let diag_report = Report::new(expansion.remap(diagnostics));
     let has_err =
         diag_report.summary.errors > 0 || (opts.deny_warnings && diag_report.summary.warnings > 0);
 
@@ -818,12 +851,46 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     } else {
         0
     };
+    let stats = BuildStats {
+        front_ms: t_front.duration_since(t_start).as_secs_f64() * 1000.0,
+        globals_ms: t_globals.duration_since(t_front).as_secs_f64() * 1000.0,
+        parts_ms: t_parts.duration_since(t_globals).as_secs_f64() * 1000.0,
+        total_ms: t_start.elapsed().as_secs_f64() * 1000.0,
+    };
     BuildOutput {
         diagnostic_report: diag_report,
         project_report,
         stl_files,
         extra_files,
         exit_code,
+        stats,
+    }
+}
+
+/// Esito di una build interrotta dagli errori di espansione degli `use "file"` (M-60).
+fn import_error_output(diagnostics: Vec<Diagnostic>) -> BuildOutput {
+    let diag_report = Report::new(diagnostics);
+    let proj = ProjectReport {
+        forma_version: COMPILER_VERSION.to_string(),
+        meta: Default::default(),
+        process: ProcessReport::default(),
+        params: Vec::new(),
+        assumptions: Vec::new(),
+        inspections: Vec::new(),
+        parts: Vec::new(),
+        diagnostics: diag_report.diagnostics.clone(),
+        limits: LimitsReport {
+            max_steps_used: 0,
+            peak_triangles: 0,
+        },
+    };
+    BuildOutput {
+        diagnostic_report: diag_report,
+        project_report: proj,
+        stl_files: Vec::new(),
+        extra_files: Vec::new(),
+        exit_code: 1,
+        stats: BuildStats::default(),
     }
 }
 

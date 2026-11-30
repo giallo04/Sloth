@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "FRM-E3413",
+      "severity": "error",
+      "message": "`use \"lib.forma\"` accepts only the plain form `use \"path\";`",
+      "span": {
+        "file": "bad.forma",
+        "start": {
+          "line": 2,
+          "col": 1,
+          "offset": 11
+        },
+        "end": {
+          "line": 2,
+          "col": 22,
+          "offset": 32
+        }
+      },
+      "labels": [],
+      "help": "write `use \"path.forma\";`: every `fn` and `const` of the file becomes available; `as`, name lists and `::*` are not supported for files",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

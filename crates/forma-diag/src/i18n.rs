@@ -144,6 +144,26 @@ pub mod catalog {
 
     pub static ENTRIES: &[Entry] = &[
         e(
+            "FRM-E3410",
+            "check the path in `use \"...\"`: it is relative to the file that contains the `use`, and the file must exist and be readable",
+            "controlla il percorso in `use \"...\"`: \u{e8} relativo al file che contiene lo `use`, e il file deve esistere ed essere leggibile",
+        ),
+        e(
+            "FRM-E3411",
+            "the imported files include each other: remove one `use \"...\"` so that no file imports itself, directly or through other files",
+            "i file importati si includono a vicenda: rimuovi uno `use \"...\"` in modo che nessun file importi se stesso, direttamente o tramite altri file",
+        ),
+        e(
+            "FRM-E3412",
+            "an imported library may only contain `fn`, `const` and `use`: move `part`, `assembly`, `plate`, `param`, `meta`, `process` and statements into the main file",
+            "una libreria importata pu\u{f2} contenere solo `fn`, `const` e `use`: sposta `part`, `assembly`, `plate`, `param`, `meta`, `process` e le istruzioni nel file principale",
+        ),
+        e(
+            "FRM-E3413",
+            "write `use \"path.forma\";`: every `fn` and `const` of the file becomes available; `as`, name lists and `::*` are not supported for files",
+            "scrivi `use \"percorso.forma\";`: ogni `fn` e `const` del file diventa disponibile; `as`, liste di nomi e `::*` non sono supportati per i file",
+        ),
+        e(
             "FRM-E9901",
             "the mesh is closed but its normals point inward (negative signed volume): typical of a mirrored or hand-built solid; if it comes from a plain builtin call it is a compiler bug, please report it with the source",
             "la mesh \u{e8} chiusa ma le normali puntano verso l'interno (volume con segno negativo): tipico di un solido specchiato o costruito a mano; se nasce da una normale chiamata a un builtin \u{e8} un bug del compilatore, segnalalo con il sorgente",

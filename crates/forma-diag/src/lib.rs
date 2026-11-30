@@ -295,7 +295,10 @@ impl SourceFile {
             d.code,
             message
         );
-        if d.span.start.line >= 1 && (d.span.start.line as usize) <= self.line_starts.len() {
+        if d.span.file == self.name
+            && d.span.start.line >= 1
+            && (d.span.start.line as usize) <= self.line_starts.len()
+        {
             let text = self.line_text(d.span.start.line);
             let width = if d.span.end.line == d.span.start.line {
                 (d.span.end.col.saturating_sub(d.span.start.col)).max(1)

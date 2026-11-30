@@ -203,6 +203,36 @@ fn main() -> ExitCode {
     }
 }
 
+/// `--stats`: tempi per fase, passi, picco di triangoli e dimensioni per parte, su stderr.
+fn print_stats(out: &forma_core::BuildOutput) {
+    let s = &out.stats;
+    eprintln!("stats:");
+    eprintln!(
+        "  front    {:>9.1} ms  (parse + resolve + typeck)",
+        s.front_ms
+    );
+    eprintln!(
+        "  globals  {:>9.1} ms  (top-level evaluation)",
+        s.globals_ms
+    );
+    eprintln!(
+        "  parts    {:>9.1} ms  (meshing and analysis, wall clock)",
+        s.parts_ms
+    );
+    eprintln!("  total    {:>9.1} ms", s.total_ms);
+    let l = &out.project_report.limits;
+    eprintln!(
+        "  steps    max {}, peak triangles {}",
+        l.max_steps_used, l.peak_triangles
+    );
+    for p in &out.project_report.parts {
+        eprintln!(
+            "  part {}: {} triangles, bbox {:.3} x {:.3} x {:.3} mm",
+            p.file, p.triangles, p.bbox.size[0], p.bbox.size[1], p.bbox.size[2]
+        );
+    }
+}
+
 fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut out_dir = PathBuf::from("out");
@@ -222,6 +252,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut lenient = false;
     let mut allow_open_mesh = false;
     let mut lang_flag: Option<String> = None;
+    let mut stats_flag = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -356,6 +387,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
             }
             "--lenient" => lenient = true,
             "--allow-open-mesh" => allow_open_mesh = true,
+            "--stats" => stats_flag = true,
             "--deny-warnings" => deny_warnings = true,
             flag if flag.starts_with('-') => {
                 eprintln!("unknown flag `{flag}`");
@@ -458,6 +490,9 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         allow_open_mesh,
     };
     let out = build_source(&file_name, &raw, &opts);
+    if stats_flag {
+        print_stats(&out);
+    }
 
     if out.exit_code != 0 {
         if json_format {

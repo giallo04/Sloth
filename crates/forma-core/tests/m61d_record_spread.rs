@@ -79,8 +79,8 @@ fn m61d_nested_spread_and_trailing_comma() {
 }
 
 #[test]
-fn m61d_spread_of_non_record_is_e4010() {
+fn m61d_spread_of_non_record_is_e4014() {
     let o = build("let r = { ..5 };");
     assert!(o.exit_code != 0, "doveva fallire");
-    assert!(diags(&o).contains("E4010"), "{}", diags(&o));
+    assert!(diags(&o).contains("E4014"), "{}", diags(&o));
 }

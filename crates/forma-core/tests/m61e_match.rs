@@ -90,10 +90,22 @@ fn m61e_binding_scope_does_not_leak() {
 }
 
 #[test]
-fn m61e_no_matching_arm_is_e4010() {
+fn m61e_non_exhaustive_match_is_e4015() {
     let o = build("let d = match 5 { 0 => 1mm, 1 => 2mm };\nassert d == 1mm, \"x\";");
     assert!(o.exit_code != 0, "doveva fallire");
-    assert!(diags(&o).contains("E4010"), "{}", diags(&o));
+    assert!(diags(&o).contains("E4015"), "{}", diags(&o));
+}
+
+#[test]
+fn m61e_guarded_catch_all_is_not_exhaustive() {
+    let o = build("let d = match 1 { k if k > 0 => 1 };");
+    assert!(diags(&o).contains("E4015"), "{}", diags(&o));
+}
+
+#[test]
+fn m61e_bool_match_with_both_arms_is_exhaustive() {
+    ok(r#"let d = match true { true => 1, false => 2 };
+    assert d == 1, "ok";"#);
 }
 
 #[test]

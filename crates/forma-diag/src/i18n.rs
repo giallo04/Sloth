@@ -389,6 +389,16 @@ pub mod catalog {
             "valore non valido per un argomento enumerato (es. align, join, orient)",
         ),
         e(
+            "FRM-E4014",
+            "`{ ..base }` needs a record as the base: bind a record first (`let base = { a: 1mm };`) and spread that",
+            "`{ ..base }` richiede un record come base: legane prima uno (`let base = { a: 1mm };`) e fai lo spread di quello",
+        ),
+        e(
+            "FRM-E4015",
+            "the `match` may not cover every value: add a final arm `_ => ...` (or a name without guard); for booleans, handle both `true` and `false`",
+            "il `match` potrebbe non coprire ogni valore: aggiungi un braccio finale `_ => ...` (o un nome senza guardia); per i booleani gestisci sia `true` sia `false`",
+        ),
+        e(
             "FRM-E4030",
             "required argument missing (e.g. size, or `d`/`r`)",
             "argomento obbligatorio mancante (es. size, oppure `d`/`r`)",

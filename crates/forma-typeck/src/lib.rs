@@ -535,6 +535,26 @@ impl<'a> TypeChecker<'a> {
             }
             ExprKind::RecordUpdate { base, fields } => {
                 let bt = self.check_expr(base);
+                if matches!(
+                    bt,
+                    Ty::Int
+                        | Ty::Num
+                        | Ty::Bool
+                        | Ty::Qty(_)
+                        | Ty::List(_)
+                        | Ty::Vec2(_)
+                        | Ty::Vec3(_)
+                        | Ty::Range
+                        | Ty::BBox
+                ) {
+                    self.err(
+                        "E4014",
+                        format!(
+                            "cannot spread a `{bt}` in `{{ ..base }}`: the base must be a record"
+                        ),
+                        base.span,
+                    );
+                }
                 let mut upd = BTreeMap::new();
                 for (k, v) in fields {
                     upd.insert(k.name.clone(), self.check_expr(v));
@@ -702,6 +722,30 @@ impl<'a> TypeChecker<'a> {
                             }
                         }
                     });
+                }
+                {
+                    use forma_syntax::ast::{ExprKind as K, PatternKind as P};
+                    let catch_all = arms.iter().any(|a| {
+                        a.guard.is_none()
+                            && a.pats
+                                .iter()
+                                .any(|p| matches!(p.kind, P::Wild | P::Bind(_)))
+                    });
+                    let has_bool = |v: bool| {
+                        arms.iter().any(|a| {
+                            a.guard.is_none()
+                                && a.pats.iter().any(|p| {
+                                    matches!(&p.kind, P::Lit(e) if matches!(e.kind, K::Bool(b) if b == v))
+                                })
+                        })
+                    };
+                    if !arms.is_empty() && !catch_all && !(has_bool(true) && has_bool(false)) {
+                        self.err(
+                            "E4015",
+                            "non-exhaustive `match`: add a final `_` arm",
+                            expr.span,
+                        );
+                    }
                 }
                 result.unwrap_or(Ty::Error)
             }

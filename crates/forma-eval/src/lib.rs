@@ -1097,7 +1097,7 @@ impl<'a> Evaluator<'a> {
                 let b = self.eval_expr(base)?;
                 let Value::Record(mut map) = b else {
                     self.err(
-                        "E4010",
+                        "E4014",
                         "cannot spread a non-record value in `{ ..base }`",
                         base.span,
                     );

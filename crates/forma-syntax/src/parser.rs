@@ -6,8 +6,8 @@ use crate::token::{Kw, Token, TokenKind};
 use forma_diag::{Diagnostic, SourceFile};
 
 const RESERVED_KEYWORDS: &[&str] = &[
-    "struct", "enum", "while", "loop", "import", "export", "pub", "mut", "type", "return",
-    "break", "continue", "yield",
+    "struct", "enum", "while", "loop", "import", "export", "pub", "mut", "type", "return", "break",
+    "continue", "yield",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

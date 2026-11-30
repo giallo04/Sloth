@@ -64,8 +64,8 @@ pub const KEYWORDS: &[(&str, Kw)] = &[
 
 /// Parole riservate: errore se usate come identificatori (§6.3).
 pub const RESERVED: &[&str] = &[
-    "struct", "enum", "while", "loop", "import", "export", "pub", "mut", "type", "return",
-    "break", "continue", "yield",
+    "struct", "enum", "while", "loop", "import", "export", "pub", "mut", "type", "return", "break",
+    "continue", "yield",
 ];
 
 impl Kw {

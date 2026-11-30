@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 30/11/2026 (build OK, `clippy --all-targets` senza warning, 690 test passati / 10 ignorati, registro builtin a 195 nomi).
+Ultimo aggiornamento: 30/11/2026 (build OK, `clippy --all-targets` senza warning, 693 test passati / 10 ignorati, registro builtin a 195 nomi).
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 
@@ -67,7 +67,7 @@ Obiettivo architetturale: esprimere in codice la potenza espressiva e il livello
 
 | ID | Modulo | Pri | Stato | Dipende da | Descrizione e Criteri di Accettazione |
 | --- | --- | --- | --- | --- | --- |
-| M-62 | CLI Diagnostics, Stima e Progress | P1 | WIP | M-15, M-58 | 1. **`forma estimate` / `--dry-run`**: stima rapida di bbox, numero di celle e triangoli previsti prima del meshing per prevenire `E5330`. 2. **Output di progresso e `--stats`**: FATTO `--stats` (tempi per fase, passi, picco triangoli e bbox per parte su stderr). Restano: avanzamento per parte, tempi per singola parte, celle per parte. |
+| M-62 | CLI Diagnostics, Stima e Progress | P1 | WIP | M-15, M-58 | 1. **`forma estimate` / `build --dry-run`**: FATTO (test `m62_estimate.rs`; bbox, celle e triangoli stimati per ogni `field_to_solid` senza meshing, sovrastima ~1.3x, segnala i campi oltre `max_cells` che darebbero `E5330`). 2. **Output di progresso e `--stats`**: FATTO `--stats` (tempi per fase, passi, picco triangoli e bbox per parte su stderr). Restano: avanzamento per parte, tempi per singola parte, celle per parte. |
 | M-16 / M-55 | Anteprima PNG avanzata | P1 | WIP | M-43 | Fatti: render ortografico 2x2, normali lisce (`M-55a`), legenda colori base (`M-55b`). Restano: **testo nella legenda** (font bitmap con nome/hex/id), **viste configurabili** (angoli arbitrari, vista dal basso, zoom per singola parte, **sezione cutaway**, **turntable** multi-frame), **anteprima di plate e assembly**, dimensione cella/risoluzione configurabile. |
 | M-41 / M-43 | Export 3MF Multi-Oggetto, GLTF/GLB, Slicer check e Report Colore | P1 | WIP | M-45 | Fatti: encoder 3MF/OBJ/PLY (`M-41a..c3`). Restano: 1. **3MF multi-regione e multi-oggetto** (preservare i materiali nell'assemblaggio plate ed esportare parti separabili sullo stesso piatto slicer). 2. **Export GLTF/GLB** con colori per regione e materiali PBR per visualizzatori 3D/web. 3. Esportazione esplicita del **nome del materiale** (`material(name:)`). 4. **Verifica reale in slicer** (Bambu Studio / OrcaSlicer / PrusaSlicer). 5. **M-43**: regola DFAM `max_colors` e report `area`/`volume` per colore in `report.json`. |
 | M-53 | Personaggi target (`examples/character_*.forma`) | P1 | WIP | M-54..M-60 | Fatti: `character_chibi.forma` (v1) e `character_chibi_v2.forma`. `character_chibi_v3.forma` (M-53d) e' presente in `examples/`; resta da verificarne ed estenderne l'uso di proiezione SDF, cella adattiva, `paint_decal`, `paint_cavity`, `crease`/`inflate`, ancore su Field, tubo ellittico, `project_path` e `use` per raggiungere qualita' da produzione; test automatico nel gate. |
@@ -85,7 +85,7 @@ Obiettivo architetturale: esprimere in codice la potenza espressiva e il livello
 - **Incoerenze minori stdlib**: `ellipse([a, b])` usa dimensioni totali mentre `ellipse(rx, ry)` usa raggi; `floor/ceil/round` perdono l'unita' fisica; `5mm == 5` e' vero a runtime ma `E4001` nel typeck; `E9002` (`max_loop_iterations`) conta solo `a..b` e non `range()` o `for` su liste; `W9903` (`dropped_components`) e' cumulativo per kernel invece che per singola parte.
 - **Diagnostici e pulizia sorgente**: i diagnostici DFAM puntano tutti a `1:1` invece che alla riga della `part`; `E2001` su parola chiave usata come identificatore necessita di `help` dedicato; riferimenti `§x` alla specifica ancora presenti nei commenti di `forma-analysis`, `forma-cli`, `forma-core`, `forma-diag` (mojibake risolto).
 - **Allineamento codici diagnostici**: 49 codici emessi dai sorgenti (`forma-diag/src/i18n.rs`) non compaiono in nessun file di `docs/`; da documentare in `language-full.md` (M-37). Ogni codice citato nei docs risulta emesso dal codice (`E5330` incluso: lo emette `forma-eval/src/stdlib.rs`).
-- **CLI**: `forma build --help` risponde `unknown flag --help`; `USAGE` non documenta `estimate` ne' `calibrate` (non ancora implementati).
+- **CLI**: `forma build --help` risponde `unknown flag --help`; `USAGE` non documenta `calibrate` (non ancora implementato).
 - **Documentazione `language-full.md`**: nessuna sezione dedicata a Field (`field_*`, booleane lisce, TPMS), colore (`paint*`, `gradient`), scultura (`crease`, `inflate`, `skin_path`, `curve_deform`) e ancore su Field; i bundle `llms-min.txt` / `llms-full.txt` non esistono ancora (M-37).
 - **M-53**: `character_chibi_v2/v3.forma` passano `forma check`, ma solo v1 e' coperto da un test (`m53_character.rs`); v3 non usa ancora `project_path`, `paint_decal`, `paint_cavity`, `crease`, `inflate`, ancore, `adaptive_curvature` / `detail`.
 - **CI**: il job `manifold` e' gia' attivo in `ci.yml`; restano da verificare i `[limits]` di `forma.toml` (file di progetto opzionale, non presente nel repo) e da aggiungere il job per `probe_builtins.forma` rigenerata dal registro.

@@ -34,6 +34,8 @@ use std::collections::{BTreeSet, HashMap};
 
 #[derive(Debug, Clone, Default)]
 pub struct BuildOptions {
+    /// Solo stima (M-62): valuta le parti senza fare il meshing.
+    pub dry_run: bool,
     pub set_overrides: HashMap<String, String>,
     pub only: Option<BTreeSet<String>>,
     pub deny_warnings: bool,
@@ -61,6 +63,8 @@ pub struct BuiltFile {
 
 #[derive(Debug, Clone)]
 pub struct BuildOutput {
+    /// Stime per parte (solo con `dry_run`).
+    pub estimates: Vec<estimate::PartEstimate>,
     pub diagnostic_report: Report,
     pub project_report: ProjectReport,
     pub stl_files: Vec<BuiltFile>,
@@ -698,6 +702,9 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         ..Default::default()
     };
     opts.limits.apply_to_eval(&mut eval_opts);
+    if opts.dry_run {
+        eval_opts.max_cells = usize::MAX;
+    }
     match kernel_factory(opts.kernel) {
         Ok(f) => eval_opts.kernel = f,
         Err(msg) => diagnostics.push(Diagnostic::new("E6106", msg, sf.span(0, 0))),
@@ -736,6 +743,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             extra_files: Vec::new(),
             exit_code: 1,
             stats: BuildStats::default(),
+            estimates: Vec::new(),
         };
     }
 
@@ -759,6 +767,48 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             "no exportable `part` found in file",
             sf.span(0, 0),
         ));
+    }
+
+    if opts.dry_run {
+        let real_max = opts.limits.max_cells;
+        let mut estimates = Vec::new();
+        for t in &selected {
+            let mut single =
+                evaluate_artifact(&sf, &parse_out.module, &global_state, t, &eval_opts);
+            diagnostics.extend(std::mem::take(&mut single.diagnostics));
+            estimates.push(estimate::PartEstimate {
+                name: t.name.clone(),
+                fields: estimate::estimate_fields(&single.arena, real_max),
+            });
+        }
+        let diag_report = Report::new(expansion.remap(diagnostics));
+        let exit_code = if diag_report.summary.errors > 0 { 1 } else { 0 };
+        let project_report = ProjectReport {
+            forma_version: COMPILER_VERSION.to_string(),
+            meta: global_state.meta,
+            process: ProcessReport::from_eval(
+                &global_state.process_info,
+                &global_state.process_params,
+            ),
+            params: global_state.params,
+            assumptions: global_state.assumptions,
+            inspections: global_state.inspections.clone(),
+            parts: Vec::new(),
+            diagnostics: diag_report.diagnostics.clone(),
+            limits: LimitsReport {
+                max_steps_used: global_state.steps_used,
+                peak_triangles: 0,
+            },
+        };
+        return BuildOutput {
+            diagnostic_report: diag_report,
+            project_report,
+            stl_files: Vec::new(),
+            extra_files: Vec::new(),
+            exit_code,
+            stats: BuildStats::default(),
+            estimates,
+        };
     }
 
     let worker_results: Vec<ItemBuildResult> = match opts.jobs {
@@ -864,6 +914,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         extra_files,
         exit_code,
         stats,
+        estimates: Vec::new(),
     }
 }
 
@@ -891,6 +942,7 @@ fn import_error_output(diagnostics: Vec<Diagnostic>) -> BuildOutput {
         extra_files: Vec::new(),
         exit_code: 1,
         stats: BuildStats::default(),
+            estimates: Vec::new(),
     }
 }
 
@@ -926,3 +978,5 @@ fn parse_set_value(raw: &str) -> Result<Value, String> {
         lookup_unit(unit_part).ok_or_else(|| format!("unknown unit `{unit_part}` in `--set`"))?;
     Ok(Value::from_dim(to_canonical(num, unit), unit.dim))
 }
+
+pub mod estimate;

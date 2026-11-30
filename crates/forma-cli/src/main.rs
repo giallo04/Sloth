@@ -19,6 +19,7 @@ fn print_usage() {
 USAGE:
     forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,png]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
+    forma estimate <file.forma> [--set N=V] [--limit N=V]   (stima celle/triangoli, = build --dry-run)
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
     forma builtins [--json]
@@ -180,6 +181,7 @@ fn main() -> ExitCode {
     match cmd {
         "build" => cmd_build(&args[1..], default_json),
         "check" => cmd_check(&args[1..], default_json),
+        "estimate" => cmd_estimate(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "schema" => cmd_schema(&args[1..]),
         "builtins" => cmd_builtins(&args[1..]),
@@ -234,6 +236,10 @@ fn print_stats(out: &forma_core::BuildOutput) {
 }
 
 fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
+    if args.iter().any(|a| a == "--dry-run") {
+        let rest: Vec<String> = args.iter().filter(|a| *a != "--dry-run").cloned().collect();
+        return cmd_estimate(&rest);
+    }
     let mut input: Option<PathBuf> = None;
     let mut out_dir = PathBuf::from("out");
     let mut export_3mf = false;
@@ -476,6 +482,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
 
     let file_name = path.display().to_string();
     let opts = BuildOptions {
+        dry_run: false,
         export_3mf,
         export_obj,
         export_ply,
@@ -570,6 +577,102 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     }
 
     ExitCode::SUCCESS
+}
+
+fn cmd_estimate(args: &[String]) -> ExitCode {
+    let mut input: Option<PathBuf> = None;
+    let mut set_overrides = HashMap::new();
+    let mut limit_overrides: Vec<(String, String)> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--set" | "--limit" => {
+                let flag = args[i].clone();
+                i += 1;
+                let Some((k, v)) = args.get(i).and_then(|s| s.split_once('=')) else {
+                    eprintln!("`{flag}` expects `NAME=VALUE`");
+                    return ExitCode::from(2);
+                };
+                if flag == "--set" {
+                    set_overrides.insert(k.trim().to_string(), v.trim().to_string());
+                } else {
+                    limit_overrides.push((k.trim().to_string(), v.trim().to_string()));
+                }
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            p => input = Some(PathBuf::from(p)),
+        }
+        i += 1;
+    }
+    let Some(path) = input else {
+        eprintln!("missing input `.forma` file");
+        return ExitCode::from(2);
+    };
+    let raw = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            return ExitCode::from(4);
+        }
+    };
+    let cfg = match load_project_config(&path) {
+        Ok(c) => c,
+        Err(msg) => {
+            eprintln!("error[FRM-E8001]: {msg}");
+            return ExitCode::from(3);
+        }
+    };
+    let mut limits = cfg.limits.clone();
+    for (k, v) in &limit_overrides {
+        if let Err(e) = limits.set(k, v) {
+            eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    }
+    let max_cells = limits.max_cells;
+    let opts = forma_core::BuildOptions {
+        dry_run: true,
+        set_overrides,
+        limits,
+        ..Default::default()
+    };
+    let out = forma_core::build_source(&path.display().to_string(), &raw, &opts);
+    let mut over = 0usize;
+    for part in &out.estimates {
+        println!("part {}:", part.name);
+        if part.fields.is_empty() {
+            println!("  (nessun field_to_solid)");
+        }
+        for (n, f) in part.fields.iter().enumerate() {
+            let sz: Vec<String> = (0..3)
+                .map(|a| format!("{:.2}", f.bbox_max[a] - f.bbox_min[a]))
+                .collect();
+            println!(
+                "  field #{n}: bbox {} mm, cell {:.4} mm, ~{} celle, ~{} triangoli{}",
+                sz.join(" x "),
+                f.cell,
+                f.cells,
+                f.est_triangles,
+                if f.exceeds_limit {
+                    over += 1;
+                    format!("  [OLTRE max_cells={max_cells}: E5330]")
+                } else {
+                    String::new()
+                }
+            );
+        }
+    }
+    for d in &out.diagnostic_report.diagnostics {
+        eprintln!("{}: {}", d.code, d.message);
+    }
+    if over > 0 {
+        eprintln!("{over} campo/i oltre `max_cells`: la build darebbe E5330");
+        return ExitCode::from(1);
+    }
+    ExitCode::from(out.exit_code)
 }
 
 fn cmd_check(args: &[String], default_json: bool) -> ExitCode {

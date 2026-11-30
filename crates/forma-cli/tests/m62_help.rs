@@ -15,16 +15,25 @@ fn run(args: &[&str]) -> (i32, String) {
 
 #[test]
 fn build_help_exits_zero_and_lists_flags() {
-    for args in [&["build", "--help"][..], &["build", "-h"], &["help", "build"]] {
+    for args in [
+        &["build", "--help"][..],
+        &["build", "-h"],
+        &["help", "build"],
+    ] {
         let (code, out) = run(args);
         assert_eq!(code, 0, "{args:?}");
-        assert!(out.contains("--stats") && out.contains("--dry-run"), "{args:?}: {out}");
+        assert!(
+            out.contains("--stats") && out.contains("--dry-run"),
+            "{args:?}: {out}"
+        );
     }
 }
 
 #[test]
 fn every_subcommand_answers_help() {
-    for c in ["build", "check", "estimate", "fmt", "schema", "builtins", "docs"] {
+    for c in [
+        "build", "check", "estimate", "fmt", "schema", "builtins", "docs",
+    ] {
         let (code, out) = run(&[c, "--help"]);
         assert_eq!(code, 0, "{c}");
         assert!(out.starts_with(&format!("forma {c}")), "{c}: {out}");

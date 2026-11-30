@@ -70,7 +70,11 @@ fn m57_regions_survive_transform_and_warp_nodes() {
         "shear(f, angle: 20deg)",
     ];
     let failures: Vec<String> = cases.iter().filter_map(|c| check(c)).collect();
-    assert!(failures.is_empty(), "regioni perse:\n{}", failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "regioni perse:\n{}",
+        failures.join("\n")
+    );
 }
 
 #[test]

@@ -1118,7 +1118,14 @@ fn variable_fillet(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value,
     let (esolid, cos, dir, ekind, pos, within) = match get_arg(args, usize::MAX, "edges") {
         Some(Value::Field(eid)) => {
             let (s, c, d, k) = edge_params(ctx, *eid)?;
-            (s, c, d, k, edge_pos_of(ctx, *eid), edge_within_of(ctx, *eid))
+            (
+                s,
+                c,
+                d,
+                k,
+                edge_pos_of(ctx, *eid),
+                edge_within_of(ctx, *eid),
+            )
         }
         Some(_) => return Err("E4010: `edges` expects the result of `edges(...)`".into()),
         None => (

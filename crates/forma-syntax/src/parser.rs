@@ -886,6 +886,47 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Letterale record oppure aggiornamento `{ ..base, k: v }` (M-61d).
+    fn parse_record_expr(&mut self) -> Option<ExprKind> {
+        if !self.eat(&TokenKind::LBrace) {
+            self.err("E2001", "expected `{` for record", self.cur_span());
+            return None;
+        }
+        let open = self.prev_span();
+        let base = if self.eat(&TokenKind::DotDot) {
+            let b = self.parse_expr(0, false)?;
+            if !self.eat(&TokenKind::Comma) && !self.at(&TokenKind::RBrace) {
+                self.err(
+                    "E2001",
+                    "expected `,` or `}` after the record spread",
+                    self.cur_span(),
+                );
+                return None;
+            }
+            Some(Box::new(b))
+        } else {
+            None
+        };
+        let mut fields = Vec::new();
+        while !self.at(&TokenKind::RBrace) && !self.at(&TokenKind::Eof) {
+            let k = self.parse_ident(false)?;
+            if !self.eat(&TokenKind::Colon) {
+                self.err("E2001", "expected `:` after field name", self.cur_span());
+                return None;
+            }
+            let v = self.parse_expr(0, false)?;
+            fields.push((k, v));
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect_closing(TokenKind::RBrace, open, "}");
+        Some(match base {
+            Some(base) => ExprKind::RecordUpdate { base, fields },
+            None => ExprKind::Record(fields),
+        })
+    }
+
     fn parse_record_fields(&mut self) -> Option<Vec<(Ident, Expr)>> {
         if !self.eat(&TokenKind::LBrace) {
             self.err("E2001", "expected `{` for record", self.cur_span());
@@ -1171,9 +1212,9 @@ impl<'a> Parser<'a> {
                 if in_header {
                     self.err("E2011", "record literal inside `if`/`for`/`where` condition must be wrapped in parentheses `({ ... })`", sp);
                 }
-                let fields = self.parse_record_fields()?;
+                let kind = self.parse_record_expr()?;
                 Some(Expr {
-                    kind: ExprKind::Record(fields),
+                    kind,
                     span: sp.join(self.prev_span()),
                 })
             }

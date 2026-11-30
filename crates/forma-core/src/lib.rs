@@ -942,7 +942,7 @@ fn import_error_output(diagnostics: Vec<Diagnostic>) -> BuildOutput {
         extra_files: Vec::new(),
         exit_code: 1,
         stats: BuildStats::default(),
-            estimates: Vec::new(),
+        estimates: Vec::new(),
     }
 }
 

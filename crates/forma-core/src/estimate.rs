@@ -34,7 +34,8 @@ pub fn estimate_fields(arena: &IrArena, max_cells: usize) -> Vec<FieldEstimate> 
         let n: [usize; 3] =
             std::array::from_fn(|i| ((hi[i] - lo[i]) / cell).ceil().min(1.0e9) as usize + 3);
         let cells = n[0].saturating_mul(n[1]).saturating_mul(n[2]);
-        let r: [usize; 3] = std::array::from_fn(|i| ((hi[i] - lo[i]) / cell).ceil().min(1.0e9) as usize);
+        let r: [usize; 3] =
+            std::array::from_fn(|i| ((hi[i] - lo[i]) / cell).ceil().min(1.0e9) as usize);
         let faces = r[0] * r[1] + r[1] * r[2] + r[0] * r[2];
         out.push(FieldEstimate {
             bbox_min: lo,

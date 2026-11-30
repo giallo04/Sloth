@@ -27,7 +27,11 @@ fn ok(body: &str) {
 fn fails_with(body: &str, code: &str) {
     let o = build(body);
     assert!(o.exit_code != 0, "expected failure for: {body}");
-    assert!(diags(&o).contains(code), "expected {code}, got: {}", diags(&o));
+    assert!(
+        diags(&o).contains(code),
+        "expected {code}, got: {}",
+        diags(&o)
+    );
 }
 
 const SOLID: &str = r#"box([10mm, 10mm, 10mm], align: "center")"#;

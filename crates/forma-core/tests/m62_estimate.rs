@@ -31,7 +31,10 @@ fn m62_estimate_is_within_factor_of_real_triangles() {
         let real = build_source("r.forma", &s, &BuildOptions::default());
         let tris = (real.stl_files[0].bytes.len() - 84) / 50;
         let ratio = f.est_triangles as f64 / tris as f64;
-        eprintln!("CALIB {c}: stima {} reali {tris} rapporto {ratio:.2}", f.est_triangles);
+        eprintln!(
+            "CALIB {c}: stima {} reali {tris} rapporto {ratio:.2}",
+            f.est_triangles
+        );
         assert!((0.5..=2.0).contains(&ratio), "{c}: rapporto {ratio}");
     }
 }

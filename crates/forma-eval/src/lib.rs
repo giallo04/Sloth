@@ -1025,6 +1025,21 @@ impl<'a> Evaluator<'a> {
                 }
                 Ok(Value::Record(map))
             }
+            ExprKind::RecordUpdate { base, fields } => {
+                let b = self.eval_expr(base)?;
+                let Value::Record(mut map) = b else {
+                    self.err(
+                        "E4010",
+                        "cannot spread a non-record value in `{ ..base }`",
+                        base.span,
+                    );
+                    return Err(());
+                };
+                for (k, v) in fields {
+                    map.insert(k.name.clone(), self.eval_expr(v)?);
+                }
+                Ok(Value::Record(map))
+            }
             ExprKind::Unary { op, expr: inner } => {
                 let v = self.eval_expr(inner)?;
                 match op {
@@ -1257,7 +1272,11 @@ impl<'a> Evaluator<'a> {
             }
         };
         if items.len() > self.opts.max_loop_iterations {
-            return self.hof_err("E9002", "maximum loop iterations exceeded".to_string(), span);
+            return self.hof_err(
+                "E9002",
+                "maximum loop iterations exceeded".to_string(),
+                span,
+            );
         }
         let (init, f_pos) = if name == "fold" {
             let Some(init) = pick(args, 1, "init").cloned() else {

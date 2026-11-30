@@ -346,6 +346,12 @@ impl<'a> Resolver<'a> {
                     self.resolve_expr(v);
                 }
             }
+            ExprKind::RecordUpdate { base, fields } => {
+                self.resolve_expr(base);
+                for (_, v) in fields {
+                    self.resolve_expr(v);
+                }
+            }
             ExprKind::Unary { expr: inner, .. } => self.resolve_expr(inner),
             ExprKind::Binary { lhs, rhs, .. }
             | ExprKind::Range {

@@ -533,6 +533,20 @@ impl<'a> TypeChecker<'a> {
                 }
                 Ty::Record(map)
             }
+            ExprKind::RecordUpdate { base, fields } => {
+                let bt = self.check_expr(base);
+                let mut upd = BTreeMap::new();
+                for (k, v) in fields {
+                    upd.insert(k.name.clone(), self.check_expr(v));
+                }
+                match bt {
+                    Ty::Record(mut map) => {
+                        map.extend(upd);
+                        Ty::Record(map)
+                    }
+                    _ => Ty::Error,
+                }
+            }
             ExprKind::Unary { op, expr: inner } => {
                 let t = self.check_expr(inner);
                 match op {
@@ -1062,9 +1076,8 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             "field_to_solid" | "blend" | "refine" | "smooth" | "simplify" | "remesh"
-            | "thicken" | "fillet" | "variable_fillet" | "lattice" | "displace" | "chamfer" | "draft" => {
-                Ty::Solid(SolidRole::Body)
-            }
+            | "thicken" | "fillet" | "variable_fillet" | "lattice" | "displace" | "chamfer"
+            | "draft" => Ty::Solid(SolidRole::Body),
             "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink" => {
                 if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {
                     Ty::Field
@@ -1228,7 +1241,9 @@ impl<'a> TypeChecker<'a> {
                     _ => Ty::Error,
                 }
             }
-            "concat" | "sort" if matches!(arg_tys.first(), Some((_, Ty::Vec2(_) | Ty::Vec3(_), _))) => {
+            "concat" | "sort"
+                if matches!(arg_tys.first(), Some((_, Ty::Vec2(_) | Ty::Vec3(_), _))) =>
+            {
                 match arg_tys.first() {
                     Some((_, Ty::Vec2(d) | Ty::Vec3(d), _)) => Ty::List(Box::new(Ty::from_dim(*d))),
                     _ => Ty::Error,

@@ -334,6 +334,15 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
             out.push(']');
         }
         ExprKind::Record(fields) => fmt_record(out, fields, indent),
+        ExprKind::RecordUpdate { base, fields } => {
+            out.push_str("{ ..");
+            fmt_expr(out, base, indent);
+            for (k, v) in fields {
+                let _ = write!(out, ", {}: ", k.name);
+                fmt_expr(out, v, indent);
+            }
+            out.push_str(" }");
+        }
         ExprKind::Unary { op, expr } => {
             out.push(match op {
                 UnaryOp::Neg => '-',

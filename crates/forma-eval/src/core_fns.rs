@@ -366,7 +366,9 @@ fn sort(args: &[EvalArg]) -> Result<Value, String> {
     if desc {
         keyed.reverse();
     }
-    Ok(Value::List(keyed.into_iter().map(|(_, v)| v.clone()).collect()))
+    Ok(Value::List(
+        keyed.into_iter().map(|(_, v)| v.clone()).collect(),
+    ))
 }
 
 /// M-61a: `min(list)` / `max(list)`; conserva l'unita' dell'elemento scelto.

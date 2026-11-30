@@ -114,7 +114,10 @@ fn m61b_unknown_function_name_is_e3002() {
 
 #[test]
 fn m61b_filter_predicate_must_return_bool() {
-    let o = build(FNS, &format!("let m = filter([1mm, 2mm], \"double\");\n{SOLID}"));
+    let o = build(
+        FNS,
+        &format!("let m = filter([1mm, 2mm], \"double\");\n{SOLID}"),
+    );
     assert!(o.exit_code != 0);
     assert!(diags(&o).contains("E4010"), "{}", diags(&o));
 }

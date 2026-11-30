@@ -940,13 +940,27 @@ fn cmd_docs(args: &[String]) -> ExitCode {
 /// Testo di `forma <cmd> --help` (M-62 debito CLI).
 fn help_for(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
-        "build" => "forma build <file.forma> [options]\n\nCompila le parti del file ed esporta STL.\n\nOpzioni:\n  -o, --out <dir>        cartella di output (default: out)\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite (max_steps, max_triangles, max_cells, ...)\n  -j, --jobs <n>         numero di worker\n  --export <formati>     stl, 3mf, obj, ply\n  --lenient              export permissivo\n  --allow-open-mesh      esporta anche mesh non chiuse\n  --stats                tempi per fase e picco triangoli su stderr\n  --deny-warnings        i warning diventano errori\n  --dry-run              solo stima (come `forma estimate`)\n  -h, --help             mostra questo aiuto\n",
-        "check" => "forma check <file.forma> [options]\n\nControlla il file senza costruire la geometria.\n\nOpzioni:\n  --fix                  applica le correzioni automatiche\n  --deny-warnings        i warning diventano errori\n  --format text|json     formato dei diagnostici\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n",
-        "estimate" => "forma estimate <file.forma> [options]\n\nStima bbox, celle e triangoli di ogni `field_to_solid` senza meshing\ne segnala i campi oltre `max_cells` (E5330).\n\nOpzioni:\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite\n  -h, --help             mostra questo aiuto\n",
-        "fmt" => "forma fmt <file.forma>\n\nFormatta il sorgente.\n\n  -h, --help             mostra questo aiuto\n",
-        "schema" => "forma schema\n\nStampa lo schema JSON dei report.\n\n  -h, --help             mostra questo aiuto\n",
-        "builtins" => "forma builtins [--json]\n\nElenca i builtin registrati.\n\n  -h, --help             mostra questo aiuto\n",
-        "docs" => "forma docs [nome]\n\nMostra la documentazione dei builtin e dei diagnostici.\n\n  -h, --help             mostra questo aiuto\n",
+        "build" => {
+            "forma build <file.forma> [options]\n\nCompila le parti del file ed esporta STL.\n\nOpzioni:\n  -o, --out <dir>        cartella di output (default: out)\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite (max_steps, max_triangles, max_cells, ...)\n  -j, --jobs <n>         numero di worker\n  --export <formati>     stl, 3mf, obj, ply\n  --lenient              export permissivo\n  --allow-open-mesh      esporta anche mesh non chiuse\n  --stats                tempi per fase e picco triangoli su stderr\n  --deny-warnings        i warning diventano errori\n  --dry-run              solo stima (come `forma estimate`)\n  -h, --help             mostra questo aiuto\n"
+        }
+        "check" => {
+            "forma check <file.forma> [options]\n\nControlla il file senza costruire la geometria.\n\nOpzioni:\n  --fix                  applica le correzioni automatiche\n  --deny-warnings        i warning diventano errori\n  --format text|json     formato dei diagnostici\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
+        }
+        "estimate" => {
+            "forma estimate <file.forma> [options]\n\nStima bbox, celle e triangoli di ogni `field_to_solid` senza meshing\ne segnala i campi oltre `max_cells` (E5330).\n\nOpzioni:\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite\n  -h, --help             mostra questo aiuto\n"
+        }
+        "fmt" => {
+            "forma fmt <file.forma>\n\nFormatta il sorgente.\n\n  -h, --help             mostra questo aiuto\n"
+        }
+        "schema" => {
+            "forma schema\n\nStampa lo schema JSON dei report.\n\n  -h, --help             mostra questo aiuto\n"
+        }
+        "builtins" => {
+            "forma builtins [--json]\n\nElenca i builtin registrati.\n\n  -h, --help             mostra questo aiuto\n"
+        }
+        "docs" => {
+            "forma docs [nome]\n\nMostra la documentazione dei builtin e dei diagnostici.\n\n  -h, --help             mostra questo aiuto\n"
+        }
         _ => return None,
     })
 }

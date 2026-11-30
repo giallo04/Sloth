@@ -28,7 +28,11 @@ fn m54e_ramp_builds_and_differs_from_constant_radii() {
     let ramp = build(&vf("0.5mm", "2mm"));
     let lo = build(&vf("0.5mm", "0.5mm"));
     let hi = build(&vf("2mm", "2mm"));
-    assert!(!has_error(&ramp), "{:?}", ramp.diagnostic_report.diagnostics);
+    assert!(
+        !has_error(&ramp),
+        "{:?}",
+        ramp.diagnostic_report.diagnostics
+    );
     assert!(!has_error(&lo) && !has_error(&hi));
     assert_eq!(ramp.stl_files.len(), 1);
     assert_ne!(ramp.stl_files[0].bytes, lo.stl_files[0].bytes);

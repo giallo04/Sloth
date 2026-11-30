@@ -72,7 +72,6 @@ function New-File {
   Write-Host "creato  $Path"
 }
 
-# Sostituzione esatta: l'ancora deve comparire UNA sola volta, altrimenti la patch si ferma
 # Sostituzione esatta: l'ancora deve comparire UNA sola volta. Robusta ai finali di riga misti.
 function Edit-File {
   param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$New)

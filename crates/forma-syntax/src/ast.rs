@@ -236,6 +236,11 @@ pub enum ExprKind {
     Path(Vec<Ident>),
     List(Vec<Expr>),
     Record(Vec<(Ident, Expr)>),
+    /// Aggiornamento di record `{ ..base, k: v }` (M-61d): i campi espliciti sovrascrivono quelli di `base`.
+    RecordUpdate {
+        base: Box<Expr>,
+        fields: Vec<(Ident, Expr)>,
+    },
     Unary {
         op: UnaryOp,
         expr: Box<Expr>,

@@ -53,7 +53,10 @@ fn keywords_reserved_and_contextual() {
     assert_eq!(k[3], T::Ident("target".into()));
     assert_eq!(k[4], T::Reserved("while".into()));
     assert_eq!(k[5], T::Ident("forma_x".into()));
-    assert_eq!(forma_syntax::token::KEYWORDS.len(), 26);
+    assert_eq!(forma_syntax::token::KEYWORDS.len(), 27);
+    // M-61e: `match` e' una keyword (non piu' riservata) e `=>` e' un token
+    assert_eq!(kinds("match")[0], T::Keyword(Kw::Match));
+    assert_eq!(kinds("=>")[0], T::FatArrow);
 }
 
 #[test]

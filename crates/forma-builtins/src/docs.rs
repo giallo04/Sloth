@@ -831,7 +831,7 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "sweep",
-        "Sweep a 2D profile along a path, optionally twisting and scaling. A closed path gives a ring without end caps: twist must then be a multiple of 360deg and scale 1.",
+        "Sweep a 2D profile along a path, optionally twisting and scaling. A closed path gives a ring without end caps: twist must then be a multiple of 360deg and scale 1. With guide (an open path, offset from the start of the path) the profile is scaled so its distance from the path follows the rail.",
         r#"sweep(circle(d: 6mm), spline([[0mm, 0mm, 0mm], [10mm, 0mm, 10mm], [20mm, 0mm, 10mm], [30mm, 0mm, 0mm]], segments: 16))"#,
     ),
     (

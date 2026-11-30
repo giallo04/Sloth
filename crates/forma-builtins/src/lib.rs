@@ -1245,6 +1245,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("path", Any, 1),
             Param::named("twist", Angle, "0deg"),
             Param::named("scale", Any, "1"),
+            Param::named("guide", Any, "(open Path3 rail: scales the profile to follow it)"),
         ],
     ),
     m(

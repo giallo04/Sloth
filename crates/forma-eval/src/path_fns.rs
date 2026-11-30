@@ -368,6 +368,25 @@ pub(crate) fn eval_sweep(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<
             }
         }
     };
+    if let Some(gv) = arg(args, usize::MAX, "guide") {
+        let guide = read_path(gv, "sweep")?;
+        if !twist.is_finite() {
+            return Err("E5310: `twist` must be finite".into());
+        }
+        if !scale[0].is_finite() || !scale[1].is_finite() || scale[0] <= 0.0 || scale[1] <= 0.0 {
+            return Err("E5310: `scale` must be > 0".into());
+        }
+        let node = ctx.arena.intern(forma_ir::IrOp::SweepGuide {
+            profile,
+            path,
+            guide,
+            twist_rad: twist,
+            scale_end: scale,
+        });
+        forma_kernel::sweep::sweep_from_ir_guided(ctx.arena, profile, path, guide, twist, scale)
+            .map_err(|e| format!("E5310: {e}"))?;
+        return Ok(Value::Solid(SolidVal::body(node)));
+    }
     build_sweep(ctx, profile, path, twist, scale)
 }
 

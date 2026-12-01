@@ -56,6 +56,51 @@ const CASES: &[(&str, &str, &str)] = &[
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, cell: 0.5mm)"#,
     ),
     (
+        "patch.thickness",
+        r#"patch([path([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm]]), path([[0mm, 10mm, 0mm], [10mm, 10mm, 2mm]]), path([[0mm, 0mm, 0mm], [0mm, 10mm, 0mm]]), path([[10mm, 0mm, 0mm], [10mm, 10mm, 2mm]])], thickness: 1mm)"#,
+        r#"patch([path([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm]]), path([[0mm, 10mm, 0mm], [10mm, 10mm, 2mm]]), path([[0mm, 0mm, 0mm], [0mm, 10mm, 0mm]]), path([[10mm, 0mm, 0mm], [10mm, 10mm, 2mm]])], thickness: 2.5mm)"#,
+    ),
+    (
+        "patch.u_steps",
+        r#"patch([path([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm]]), path([[0mm, 10mm, 0mm], [10mm, 10mm, 2mm]]), path([[0mm, 0mm, 0mm], [0mm, 10mm, 0mm]]), path([[10mm, 0mm, 0mm], [10mm, 10mm, 2mm]])], u_steps: 3)"#,
+        r#"patch([path([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm]]), path([[0mm, 10mm, 0mm], [10mm, 10mm, 2mm]]), path([[0mm, 0mm, 0mm], [0mm, 10mm, 0mm]]), path([[10mm, 0mm, 0mm], [10mm, 10mm, 2mm]])], u_steps: 12)"#,
+    ),
+    (
+        "patch.v_steps",
+        r#"patch([path([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm]]), path([[0mm, 10mm, 0mm], [10mm, 10mm, 2mm]]), path([[0mm, 0mm, 0mm], [0mm, 10mm, 0mm]]), path([[10mm, 0mm, 0mm], [10mm, 10mm, 2mm]])], v_steps: 3)"#,
+        r#"patch([path([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm]]), path([[0mm, 10mm, 0mm], [10mm, 10mm, 2mm]]), path([[0mm, 0mm, 0mm], [0mm, 10mm, 0mm]]), path([[10mm, 0mm, 0mm], [10mm, 10mm, 2mm]])], v_steps: 12)"#,
+    ),
+    (
+        "thread.pitch",
+        r#"thread(8mm, pitch: 1mm)"#,
+        r#"thread(8mm, pitch: 2mm)"#,
+    ),
+    (
+        "thread.length",
+        r#"thread(8mm, length: 6mm)"#,
+        r#"thread(8mm, length: 12mm)"#,
+    ),
+    (
+        "thread.depth",
+        r#"thread(8mm, depth: 0.4mm)"#,
+        r#"thread(8mm, depth: 1.0mm)"#,
+    ),
+    (
+        "thread.internal",
+        r#"thread(8mm, internal: false)"#,
+        r#"thread(8mm, internal: true)"#,
+    ),
+    (
+        "thread.lead_in",
+        r#"thread(8mm, lead_in: 0mm)"#,
+        r#"thread(8mm, lead_in: 2mm)"#,
+    ),
+    (
+        "thread.segments",
+        r#"thread(8mm, segments: 16)"#,
+        r#"thread(8mm, segments: 48)"#,
+    ),
+    (
         "pipe.quality",
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, quality: "draft")"#,
         r#"pipe(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]]), r: 3mm, r_end: 1mm, quality: "fine")"#,

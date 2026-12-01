@@ -206,7 +206,9 @@ impl ManifoldKernel {
         Ok(m)
     }
 
-    /// Operazione n-aria: prima Manifold (se tutti gli operandi sono handle), altrimenti BSP.
+    /// Operazione n-aria. Con mesh colorate (non importabili con i run) si importa la sola
+    /// geometria in Manifold e i colori si riassegnano per triangolo sorgente piu' vicino;
+    /// il BSP resta l'ultima risorsa.
     fn combine<M, F>(
         &mut self,
         arena: &IrArena,
@@ -222,6 +224,25 @@ impl ManifoldKernel {
         for &id in ids {
             slots.push(self.eval(arena, id)?);
         }
+        let mut manifold = Some(manifold);
+
+        let any_colored_mesh = slots
+            .iter()
+            .any(|s| matches!(s, Slot::Mesh(m) if m.has_regions()));
+        if any_colored_mesh && color_lookup_enabled() {
+            if let Some(mf) = manifold.take() {
+                let t0 = std::time::Instant::now();
+                match self.combine_colored(arena, ids, &slots, mf) {
+                    Ok(slot) => {
+                        self.manifold_ops += 1;
+                        prof_op("color-mf", ids.len(), 0, 0, t0);
+                        return Ok(slot);
+                    }
+                    Err(e) => self.degrade(e)?,
+                }
+            }
+        }
+
         let handles: Option<Vec<Handle>> = slots
             .iter()
             .map(|s| match s {
@@ -231,17 +252,22 @@ impl ManifoldKernel {
             .collect();
 
         if let Some(hs) = handles {
-            let r = if self.inject_failure {
-                Err("injected failure".to_string())
-            } else {
-                { let t0 = std::time::Instant::now(); let rr = manifold(&mut self.wasm, &hs).and_then(|h| self.check(h)); prof_op("manifold", hs.len(), 0, 0, t0); rr }
-            };
-            match r {
-                Ok(h) => {
-                    self.manifold_ops += 1;
-                    return Ok(Slot::Solid(h));
+            if let Some(mf) = manifold.take() {
+                let r = if self.inject_failure {
+                    Err("injected failure".to_string())
+                } else {
+                    let t0 = std::time::Instant::now();
+                    let rr = mf(&mut self.wasm, &hs).and_then(|h| self.check(h));
+                    prof_op("manifold", hs.len(), 0, 0, t0);
+                    rr
+                };
+                match r {
+                    Ok(h) => {
+                        self.manifold_ops += 1;
+                        return Ok(Slot::Solid(h));
+                    }
+                    Err(e) => self.degrade(e)?,
                 }
-                Err(e) => self.degrade(e)?,
             }
         }
 
@@ -252,23 +278,107 @@ impl ManifoldKernel {
                     .map_err(Fail::Backend)?,
             );
         }
-        {
-            let tris: usize = meshes.iter().map(|m| m.triangles.len()).sum();
-            let colored = meshes.iter().filter(|m| m.has_regions()).count();
-            forma_kernel::field::emit_phase(&format!("booleana BSP: {} mesh, {}k tri, {} colorate", meshes.len(), tris / 1000, colored));
-        }
-        self.fallback_ops += 1;
         let prof_tris: usize = meshes.iter().map(|m| m.triangles.len()).sum();
         let prof_col = meshes.iter().filter(|m| m.has_regions()).count();
         let t_bsp = std::time::Instant::now();
         let bsp_out = fallback(&meshes);
         prof_op("bsp", meshes.len(), prof_tris, prof_col, t_bsp);
+        self.fallback_ops += 1;
         let t_re = std::time::Instant::now();
         let re_slot = self.reimport(bsp_out);
         prof_op("reimport", 1, prof_tris, 0, t_re);
         Ok(re_slot)
     }
 
+    /// Booleana su Manifold con operandi mesh colorati: geometria in Manifold, colori per
+    /// triangolo sorgente piu' vicino (deterministico: a parita' di distanza vince l'indice minore).
+    fn combine_colored<M>(
+        &mut self,
+        arena: &IrArena,
+        ids: &[NodeId],
+        slots: &[Slot],
+        manifold: M,
+    ) -> Result<Slot, String>
+    where
+        M: FnOnce(&mut Wasm, &[Handle]) -> Result<Handle, String>,
+    {
+        if self.inject_failure {
+            return Err("injected failure".to_string());
+        }
+        // 1) un handle per operando: i solidi usano il proprio, le mesh vengono importate
+        let mut hs: Vec<Handle> = Vec::with_capacity(slots.len());
+        let mut temp: Vec<Handle> = Vec::new();
+        let mut import_err: Option<String> = None;
+        for s in slots {
+            match s {
+                Slot::Solid(h) => hs.push(*h),
+                Slot::Mesh(m) => {
+                    self.conversions += 1;
+                    match self.wasm.import_mesh(m) {
+                        Ok(h) => {
+                            temp.push(h);
+                            hs.push(h);
+                        }
+                        Err(e) => {
+                            import_err = Some(e);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        let result = match import_err {
+            Some(e) => Err(e),
+            None => manifold(&mut self.wasm, &hs).and_then(|h| self.check(h)),
+        };
+        for h in temp {
+            self.wasm.delete(h);
+        }
+        let rh = result?;
+        let exported = self.wasm.export_mesh(rh, &HashMap::new());
+        self.wasm.delete(rh);
+        let mut out = exported?;
+        if out.triangles.is_empty() {
+            return Ok(self.reimport(out));
+        }
+
+        // 2) sorgenti: mesh di ogni operando con le sue regioni
+        let mut verts: Vec<[f64; 3]> = Vec::new();
+        let mut tris: Vec<[u32; 3]> = Vec::new();
+        let mut regs: Vec<u32> = Vec::new();
+        for (&id, s) in ids.iter().zip(slots) {
+            let m = self.mesh_for(arena.get(id).hash, s)?;
+            let base = verts.len() as u32;
+            verts.extend(m.vertices.iter().map(|v| [v.x, v.y, v.z]));
+            for (i, t) in m.triangles.iter().enumerate() {
+                tris.push([t[0] + base, t[1] + base, t[2] + base]);
+                regs.push(m.region_of(i));
+            }
+        }
+        let bvh = forma_spatial::Bvh::new(&verts, &tris).map_err(|e| format!("bvh colore: {e}"))?;
+
+        // 3) colore per triangolo del risultato
+        let mut regions: Vec<u32> = Vec::with_capacity(out.triangles.len());
+        for t in &out.triangles {
+            let (a, b, c) = (
+                out.vertices[t[0] as usize],
+                out.vertices[t[1] as usize],
+                out.vertices[t[2] as usize],
+            );
+            let p = [
+                (a.x + b.x + c.x) / 3.0,
+                (a.y + b.y + c.y) / 3.0,
+                (a.z + b.z + c.z) / 3.0,
+            ];
+            regions.push(regs[bvh.nearest(p).tri as usize]);
+        }
+        out.regions = if regions.iter().all(|&r| r == 0) {
+            Vec::new()
+        } else {
+            regions
+        };
+        Ok(self.reimport(out))
+    }
     /// Rende tracciabile un solido: una foglia appena importata ha gia' un `originalID`
     /// unico; ogni altro nodo (puo' condividere l'id con un figlio) passa da `as_original`.
     fn track_solid(&mut self, h: Handle, fresh: bool) -> Result<Option<(Handle, u32)>, String> {
@@ -532,6 +642,87 @@ impl ManifoldKernel {
                     }
                 }
             }
+            IrOp::Patch {
+                kind,
+                curves,
+                grid,
+                rows,
+                cols,
+                thickness,
+                u_steps,
+                v_steps,
+            } => {
+                let mesh = forma_kernel::patch::patch_from_ir(
+                    arena,
+                    *kind,
+                    curves,
+                    grid,
+                    *rows,
+                    *cols,
+                    *thickness,
+                    *u_steps,
+                    *v_steps,
+                )?;
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
+            IrOp::Thread {
+                d,
+                pitch,
+                length,
+                depth,
+                internal,
+                lead_in,
+                segments,
+            } => {
+                let mesh = forma_kernel::thread::thread_mesh(
+                    *d,
+                    *pitch,
+                    *length,
+                    *depth,
+                    *internal,
+                    *lead_in,
+                    *segments,
+                )?;
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
+            IrOp::Heightmap {
+                w,
+                h,
+                pixels,
+                width,
+                height,
+                depth,
+                base,
+            } => {
+                let mesh = forma_kernel::patch::heightmap_mesh(
+                    *w, *h, pixels, *width, *height, *depth, *base,
+                )?;
+                self.conversions += 1;
+                match self.wasm.import_mesh(&mesh) {
+                    Ok(h) => Slot::Solid(h),
+                    Err(e) => {
+                        self.degrade(e)?;
+                        self.fallback_ops += 1;
+                        Slot::Mesh(Arc::new(mesh))
+                    }
+                }
+            }
             IrOp::Hull(children) => self.combine(arena, children, |w, hs| w.hull(hs), csg_hull)?,
             IrOp::Intersection(children) => match children.len() {
                 0 => self.reimport(Mesh::default()),
@@ -739,6 +930,9 @@ impl ManifoldKernel {
                         | IrOp::SweepGuide { .. }
                         | IrOp::Loft { .. }
                         | IrOp::LoftGuide { .. }
+                        | IrOp::Patch { .. }
+                        | IrOp::Thread { .. }
+                        | IrOp::Heightmap { .. }
                 );
                 self.paint_slot(slot, region, fresh)?
             }
@@ -793,6 +987,7 @@ impl GeometryKernel for ManifoldKernel {
         let r = self.eval(arena, root);
         let slot = r.map_err(|f| self.kerr(f))?;
         let r = self.mesh_for(hash, &slot);
+        if let Ok(m) = &r { forma_kernel::field::region_hist("risultato finale", m); }
         r.map_err(|e| self.kerr(Fail::Backend(e)))
     }
 
@@ -1173,4 +1368,14 @@ fn prof_op(kind: &str, n: usize, tris: usize, colored: usize, t0: std::time::Ins
     if s >= 0.2 {
         eprintln!("[bool] {kind:<9} operandi={n} tri_in={tris} colorate={colored} {s:.2}s");
     }
+}
+
+/// `FORMA_COLOR_LOOKUP=0` disattiva le booleane Manifold con mesh colorate (torna al BSP).
+fn color_lookup_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var("FORMA_COLOR_LOOKUP")
+            .map(|v| v != "0")
+            .unwrap_or(true)
+    })
 }

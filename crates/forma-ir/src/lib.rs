@@ -479,6 +479,9 @@ impl IrArena {
                 | IrOp::FCrease { .. }
                 | IrOp::FCurveDeform { .. }
                 | IrOp::FVarOffset { .. }
+                | IrOp::FPanelCut { .. }
+                | IrOp::FEmboss { .. }
+                | IrOp::FStamp { .. }
                 | IrOp::FLatticeGrad { .. }
                 | IrOp::FWarp { .. }
                 | IrOp::FPaint { .. }
@@ -1055,6 +1058,109 @@ impl IrArena {
             axis,
             z0,
             z1,
+        }))
+    }
+
+    /// Incisione di panel line lungo `path` (`Path3`) (M-49).
+    pub fn field_panel_cut(
+        &mut self,
+        child: NodeId,
+        path: NodeId,
+        width: f64,
+        depth: f64,
+        bevel: f64,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) {
+            return Err("panel_cut expects a Field");
+        }
+        if !matches!(self.get(path).op, IrOp::Path { dim: 3, .. }) {
+            return Err("panel_cut expects a Path3");
+        }
+        if !width.is_finite() || width <= 0.0 || !depth.is_finite() || depth <= 0.0 || !bevel.is_finite() || bevel < 0.0 {
+            return Err("panel_cut width/depth must be > 0 and bevel >= 0");
+        }
+        Ok(self.intern(IrOp::FPanelCut {
+            child,
+            path,
+            width,
+            depth,
+            bevel,
+        }))
+    }
+
+    /// Rilievo (`engrave == false`) o incisione (`engrave == true`) di una `Shape2` tramite `Frame` (M-49).
+    #[allow(clippy::too_many_arguments)]
+    pub fn field_emboss(
+        &mut self,
+        child: NodeId,
+        shape: NodeId,
+        origin: [f64; 3],
+        x_axis: [f64; 3],
+        y_axis: [f64; 3],
+        z_axis: [f64; 3],
+        depth: f64,
+        engrave: bool,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) {
+            return Err("emboss/engrave expects a Field");
+        }
+        if !self.is_2d_node(shape) {
+            return Err("emboss/engrave expects a Shape2");
+        }
+        if !depth.is_finite() || depth <= 0.0 {
+            return Err("emboss/engrave depth must be > 0");
+        }
+        Ok(self.intern(IrOp::FEmboss {
+            child,
+            shape,
+            origin,
+            x_axis,
+            y_axis,
+            z_axis,
+            depth,
+            engrave,
+        }))
+    }
+
+    /// Timbro/heightmap proiettato tramite `Frame` (M-49).
+    #[allow(clippy::too_many_arguments)]
+    pub fn field_stamp(
+        &mut self,
+        child: NodeId,
+        w: u32,
+        h: u32,
+        pixels: Vec<u8>,
+        origin: [f64; 3],
+        x_axis: [f64; 3],
+        y_axis: [f64; 3],
+        z_axis: [f64; 3],
+        width: f64,
+        height: f64,
+        depth: f64,
+        tiling: bool,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) {
+            return Err("stamp expects a Field");
+        }
+        if w < 2 || h < 2 || pixels.len() != (w as usize) * (h as usize) {
+            return Err("stamp heightmap must be at least 2x2");
+        }
+        if !width.is_finite() || width <= 0.0 || !height.is_finite() || height <= 0.0 || !depth.is_finite() {
+            return Err("stamp dimensions must be finite and > 0");
+        }
+        Ok(self.intern(IrOp::FStamp {
+            child,
+            w,
+            h,
+            pixels,
+            origin,
+            x_axis,
+            y_axis,
+            z_axis,
+            width,
+            height,
+            depth,
+            tiling,
         }))
     }
 

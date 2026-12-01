@@ -1156,9 +1156,11 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             "field_to_solid" | "blend" | "refine" | "smooth" | "simplify" | "remesh"
-            | "thicken" | "fillet" | "variable_fillet" | "lattice" | "displace" | "chamfer"
+            | "thicken" | "fillet" | "variable_fillet" | "patch" | "thread" | "heightmap" | "lattice"
+            | "displace" | "chamfer"
             | "draft" => Ty::Solid(SolidRole::Body),
-            "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink" => {
+            "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink"
+            | "panel_cut" | "groove_along" | "emboss" | "engrave" | "stamp" => {
                 if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {
                     Ty::Field
                 } else {

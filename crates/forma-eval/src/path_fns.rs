@@ -1636,6 +1636,128 @@ pub(crate) fn eval_curve_deform(
     Ok(Value::Field(node))
 }
 
+/// `patch(source, thickness:, u_steps:, v_steps:)`: Coons patch da 4 `Path3` oppure
+/// superficie Bezier su griglia `List<List<Pt3>>` spessorata in un `Solid` manifold.
+pub(crate) fn eval_patch(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let sv = arg(args, 0, "source").ok_or("E5313: missing `source` in `patch`")?;
+    let thickness = arg(args, usize::MAX, "thickness")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0);
+    if !thickness.is_finite() || thickness <= 0.0 {
+        return Err("E5310: `thickness` in `patch` must be > 0".into());
+    }
+    let u_steps = match arg(args, usize::MAX, "u_steps").and_then(Value::as_i64) {
+        None => 16u32,
+        Some(n) if (2..=128).contains(&n) => n as u32,
+        Some(_) => return Err("E5310: `u_steps` in `patch` must be in 2..=128".into()),
+    };
+    let v_steps = match arg(args, usize::MAX, "v_steps").and_then(Value::as_i64) {
+        None => 16u32,
+        Some(n) if (2..=128).contains(&n) => n as u32,
+        Some(_) => return Err("E5310: `v_steps` in `patch` must be in 2..=128".into()),
+    };
+
+    let Value::List(items) = sv else {
+        return Err(
+            "E4010: `patch` expects a list of 4 boundary paths `[u0, u1, v0, v1]` or a 2D grid of 3D points".into(),
+        );
+    };
+    if items.is_empty() {
+        return Err("E5310: `patch` input list cannot be empty".into());
+    }
+
+    let (kind, curves, grid, rows, cols) = if matches!(items[0], Value::Path(_)) {
+        if items.len() != 4 {
+            return Err("E5310: Coons `patch` requires exactly 4 boundary paths".into());
+        }
+        let mut cids = Vec::with_capacity(4);
+        for it in items {
+            cids.push(read_path(it, "patch")?);
+        }
+        (0u8, cids, Vec::new(), 0u32, 0u32)
+    } else {
+        let rows = items.len();
+        if rows < 2 {
+            return Err("E5310: Bezier `patch` grid needs at least 2 rows".into());
+        }
+        let mut cols_opt: Option<usize> = None;
+        let mut pts = Vec::new();
+        for row in items {
+            let (dim, rpts) = read_points(row, "patch")?;
+            if dim != 3 || rpts.len() < 2 {
+                return Err(
+                    "E5310: each row of Bezier `patch` must have at least 2 3D points".into(),
+                );
+            }
+            match cols_opt {
+                None => cols_opt = Some(rpts.len()),
+                Some(c) if c != rpts.len() => {
+                    return Err("E5310: Bezier `patch` grid rows must have equal length".into());
+                }
+                _ => {}
+            }
+            pts.extend(rpts);
+        }
+        (1u8, Vec::new(), pts, rows as u32, cols_opt.unwrap() as u32)
+    };
+
+    forma_kernel::patch::patch_from_ir(
+        ctx.arena, kind, &curves, &grid, rows, cols, thickness, u_steps, v_steps,
+    )
+    .map_err(|e| format!("E5310: {e}"))?;
+    let node = ctx.arena.intern(forma_ir::IrOp::Patch {
+        kind,
+        curves,
+        grid,
+        rows,
+        cols,
+        thickness,
+        u_steps,
+        v_steps,
+    });
+    Ok(Value::Solid(SolidVal::body(node)))
+}
+
+/// `thread(d, pitch:, length:, depth:, internal:, lead_in:, segments:)`: filettatura ISO/custom.
+pub(crate) fn eval_thread(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let d = arg(args, 0, "d")
+        .and_then(Value::as_f64)
+        .ok_or("E5313: missing `d` in `thread`")?;
+    let pitch = arg(args, usize::MAX, "pitch")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.5);
+    let length = arg(args, usize::MAX, "length")
+        .and_then(Value::as_f64)
+        .unwrap_or(10.0);
+    let depth = arg(args, usize::MAX, "depth")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.541266 * pitch);
+    let internal = arg(args, usize::MAX, "internal")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let lead_in = arg(args, usize::MAX, "lead_in")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.5 * pitch);
+    let segments = match arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
+        None => 32u32,
+        Some(n) if (12..=256).contains(&n) => n as u32,
+        Some(_) => return Err("E5310: `segments` in `thread` must be in 12..=256".into()),
+    };
+
+    forma_kernel::thread::thread_mesh(d, pitch, length, depth, internal, lead_in, segments)
+        .map_err(|e| format!("E5310: {e}"))?;
+    let node = ctx.arena.intern(forma_ir::IrOp::Thread {
+        d,
+        pitch,
+        length,
+        depth,
+        internal,
+        lead_in,
+        segments,
+    });
+    Ok(Value::Solid(SolidVal::body(node)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

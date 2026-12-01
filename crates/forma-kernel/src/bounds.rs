@@ -86,6 +86,9 @@ pub fn unsupported_name(op: &IrOp) -> Option<&'static str> {
         | IrOp::FCrease { .. }
         | IrOp::FCurveDeform { .. }
         | IrOp::FVarOffset { .. }
+        | IrOp::FPanelCut { .. }
+        | IrOp::FEmboss { .. }
+        | IrOp::FStamp { .. }
         | IrOp::FWarp { .. }
         | IrOp::FLatticeGrad { .. }
         | IrOp::FTranslate { .. }
@@ -512,6 +515,52 @@ impl BoundsMemo {
                 )?;
                 Some(m.aabb())
             }
+            IrOp::Patch {
+                kind,
+                curves,
+                grid,
+                rows,
+                cols,
+                thickness,
+                u_steps,
+                v_steps,
+            } => {
+                let m = crate::patch::patch_from_ir(
+                    arena,
+                    *kind,
+                    curves,
+                    grid,
+                    *rows,
+                    *cols,
+                    *thickness,
+                    *u_steps,
+                    *v_steps,
+                )?;
+                Some(m.aabb())
+            }
+            IrOp::Thread {
+                d,
+                depth,
+                length,
+                internal,
+                ..
+            } => {
+                let r = *d * 0.5 + if *internal { *depth } else { 0.0 };
+                Some(Aabb {
+                    min: Vec3::new(-r, -r, 0.0),
+                    max: Vec3::new(r, r, *length),
+                })
+            }
+            IrOp::Heightmap {
+                width,
+                height,
+                depth,
+                base,
+                ..
+            } => Some(Aabb {
+                min: Vec3::new(-0.5 * *width, -0.5 * *height, 0.0),
+                max: Vec3::new(0.5 * *width, 0.5 * *height, *base + *depth),
+            }),
             IrOp::Paint { child, .. }
             | IrOp::PaintDecal { child, .. }
             | IrOp::PaintWhere { child, .. }

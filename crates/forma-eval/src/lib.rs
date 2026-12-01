@@ -12,6 +12,7 @@ mod path_fns;
 pub mod shape2_fns;
 mod solid_fns;
 pub mod stdlib;
+mod surface_fns;
 #[cfg(test)]
 mod sync_test;
 pub mod value;

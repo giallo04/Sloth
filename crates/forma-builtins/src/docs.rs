@@ -784,6 +784,46 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"variable_fillet(box([10mm, 10mm, 10mm]), 0.5mm, 2mm, from: 0mm, to: 10mm, cell: 0.5mm)"#,
     ),
     (
+        "patch",
+        "Builds a closed thickened surface solid from either 4 boundary Path3 curves (Coons patch) or a 2D grid of 3D control points (Bezier surface).",
+        r#"patch([path([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm]]), path([[0mm, 10mm, 0mm], [10mm, 10mm, 2mm]]), path([[0mm, 0mm, 0mm], [0mm, 10mm, 0mm]]), path([[10mm, 0mm, 0mm], [10mm, 10mm, 2mm]])], thickness: 1mm)"#,
+    ),
+    (
+        "thread",
+        "Builds a parametric ISO trapezoidal helical thread solid (external screw or internal cutter when `internal: true`).",
+        r#"thread(8mm, pitch: 1.25mm, length: 10mm)"#,
+    ),
+    (
+        "panel_cut",
+        "Carves a crisp beveled seam groove along a Path3 on a Field or Solid.",
+        r#"panel_cut(box(20mm), path([[-10mm, 0mm, 20mm], [10mm, 0mm, 20mm]]), width: 1mm, depth: 0.6mm, bevel: 0.3mm, cell: 0.5mm)"#,
+    ),
+    (
+        "groove_along",
+        "Alias of `panel_cut`: carves a beveled seam groove along a Path3 on a Field or Solid.",
+        r#"groove_along(box(20mm), path([[-10mm, 0mm, 20mm], [10mm, 0mm, 20mm]]), width: 1mm, depth: 0.6mm, cell: 0.5mm)"#,
+    ),
+    (
+        "emboss",
+        "Raises a 2D Shape2 relief onto a Field or Solid surface using a projection Frame.",
+        r#"emboss(box(20mm), circle(d: 8mm), frame: frame([0mm, 0mm, 20mm]), depth: 0.8mm, cell: 0.5mm)"#,
+    ),
+    (
+        "engrave",
+        "Carves a 2D Shape2 recess into a Field or Solid surface using a projection Frame.",
+        r#"engrave(box(20mm), circle(d: 8mm), frame: frame([0mm, 0mm, 20mm]), depth: 0.8mm, cell: 0.5mm)"#,
+    ),
+    (
+        "heightmap",
+        "Builds a closed solid relief plate from a PNG/PGM image path or a 2D numeric matrix (values in 0..1).",
+        r#"heightmap([[0.0, 0.5, 0.0], [0.5, 1.0, 0.5], [0.0, 0.5, 0.0]], width: 20mm, depth: 3mm, base: 1.5mm)"#,
+    ),
+    (
+        "stamp",
+        "Projects a heightmap (PNG/PGM file or 2D numeric matrix) onto a Field or Solid using a Frame, with optional tiling.",
+        r#"stamp(box(20mm), [[0.0, 1.0], [1.0, 0.0]], frame: frame([0mm, 0mm, 20mm]), width: 8mm, depth: 0.8mm, cell: 0.5mm)"#,
+    ),
+    (
         "lattice",
         "Fill a solid with a TPMS lattice: kind is \"gyroid\" (default), \"schwarz-p\" or \"diamond\"; period is the cell size, thickness the approximate wall (exact on average, thinner or thicker locally); quality or cell set the grid (use a grid finer than thickness).",
         r#"lattice(box(20mm), period: 8mm, thickness: 1.5mm, quality: "normal")"#,

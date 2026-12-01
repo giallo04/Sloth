@@ -448,6 +448,50 @@ pub enum IrOp {
         z0: f64,
         z1: f64,
     },
+    /// Incisione di panel line lungo `path` (`Path3`) con larghezza, profondità e smusso (M-49).
+    FPanelCut {
+        child: NodeId,
+        path: NodeId,
+        width: f64,
+        depth: f64,
+        bevel: f64,
+    },
+    /// Rilievo (`engrave == false`) o incisione (`engrave == true`) di una `Shape2` tramite `Frame` (M-49).
+    FEmboss {
+        child: NodeId,
+        shape: NodeId,
+        origin: [f64; 3],
+        x_axis: [f64; 3],
+        y_axis: [f64; 3],
+        z_axis: [f64; 3],
+        depth: f64,
+        engrave: bool,
+    },
+    /// Timbro/heightmap (griglia `w x h` di byte `0..=255`) proiettato tramite `Frame` (M-49).
+    FStamp {
+        child: NodeId,
+        w: u32,
+        h: u32,
+        pixels: Vec<u8>,
+        origin: [f64; 3],
+        x_axis: [f64; 3],
+        y_axis: [f64; 3],
+        z_axis: [f64; 3],
+        width: f64,
+        height: f64,
+        depth: f64,
+        tiling: bool,
+    },
+    /// Heightmap 3D solida su base piana `z = 0` (M-49).
+    Heightmap {
+        w: u32,
+        h: u32,
+        pixels: Vec<u8>,
+        width: f64,
+        height: f64,
+        depth: f64,
+        base: f64,
+    },
     /// Reticolo TPMS con spessore lineare da `t0` a `t1` mm fra le quote `z0` e `z1` lungo
     /// `axis` (costante fuori dall'intervallo). Nodo separato da `FLattice`: gli hash esistenti
     /// non cambiano. M-48e.
@@ -514,6 +558,27 @@ pub enum IrOp {
         smooth: bool,
         steps: u32,
     },
+    /// Superficie parametrica spessorata (Coons da 4 curve o Bezier su griglia) (M-49).
+    Patch {
+        kind: u8,
+        curves: Vec<NodeId>,
+        grid: Vec<[f64; 3]>,
+        rows: u32,
+        cols: u32,
+        thickness: f64,
+        u_steps: u32,
+        v_steps: u32,
+    },
+    /// Filettatura parametrica ISO/custom (M-49).
+    Thread {
+        d: f64,
+        pitch: f64,
+        length: f64,
+        depth: f64,
+        internal: bool,
+        lead_in: f64,
+        segments: u32,
+    },
     /// Affine 2D row-major `[a, b, tx, c, d, ty]`.
     Transform2 {
         child: NodeId,
@@ -560,6 +625,8 @@ impl IrOp {
                 sections.iter().for_each(|&x| f(x));
                 f(*guide);
             }
+            IrOp::Patch { curves, .. } => curves.iter().for_each(|&x| f(x)),
+            IrOp::Thread { .. } | IrOp::Heightmap { .. } => {}
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter().for_each(|&x| f(x)),
             IrOp::Difference2 { base, subtract } => {
                 f(*base);
@@ -617,15 +684,21 @@ impl IrOp {
             | IrOp::FMirror { child, .. }
             | IrOp::FClip { child, .. }
             | IrOp::FVarOffset { child, .. }
+            | IrOp::FStamp { child, .. }
             | IrOp::FLatticeGrad { child, .. }
             | IrOp::FWarp { child, .. } => f(*child),
             IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
                 f(*child);
                 f(*mask);
             }
-            IrOp::FCurveDeform { child, path, .. } => {
+            IrOp::FCurveDeform { child, path, .. }
+            | IrOp::FPanelCut { child, path, .. } => {
                 f(*child);
                 f(*path);
+            }
+            IrOp::FEmboss { child, shape, .. } => {
+                f(*child);
+                f(*shape);
             }
             IrOp::FDisplace { child, .. } => f(*child),
             IrOp::FEdges { solid, on, .. } | IrOp::FChamfer { solid, on, .. } => {
@@ -677,6 +750,8 @@ impl IrOp {
                 sections.iter_mut().for_each(|x| *x = f(*x));
                 *guide = f(*guide);
             }
+            IrOp::Patch { curves, .. } => curves.iter_mut().for_each(|x| *x = f(*x)),
+            IrOp::Thread { .. } | IrOp::Heightmap { .. } => {}
             IrOp::Union2(c) | IrOp::Intersection2(c) => c.iter_mut().for_each(|x| *x = f(*x)),
             IrOp::Difference2 { base, subtract } => {
                 *base = f(*base);
@@ -736,15 +811,21 @@ impl IrOp {
             | IrOp::FMirror { child, .. }
             | IrOp::FClip { child, .. }
             | IrOp::FVarOffset { child, .. }
+            | IrOp::FStamp { child, .. }
             | IrOp::FLatticeGrad { child, .. }
             | IrOp::FWarp { child, .. } => *child = f(*child),
             IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
                 *child = f(*child);
                 *mask = f(*mask);
             }
-            IrOp::FCurveDeform { child, path, .. } => {
+            IrOp::FCurveDeform { child, path, .. }
+            | IrOp::FPanelCut { child, path, .. } => {
                 *child = f(*child);
                 *path = f(*path);
+            }
+            IrOp::FEmboss { child, shape, .. } => {
+                *child = f(*child);
+                *shape = f(*shape);
             }
             IrOp::FDisplace { child, .. } => *child = f(*child),
             IrOp::FEdges { solid, on, .. } | IrOp::FChamfer { solid, on, .. } => {
@@ -1445,6 +1526,94 @@ impl IrOp {
                 h.update_f64(*z1);
                 h.finalize()
             }
+            IrOp::FPanelCut {
+                child,
+                path,
+                width,
+                depth,
+                bevel,
+            } => {
+                let mut h = IrHasher::new("FPanelCut");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*path));
+                h.update_f64(*width);
+                h.update_f64(*depth);
+                h.update_f64(*bevel);
+                h.finalize()
+            }
+            IrOp::FEmboss {
+                child,
+                shape,
+                origin,
+                x_axis,
+                y_axis,
+                z_axis,
+                depth,
+                engrave,
+            } => {
+                let mut h = IrHasher::new("FEmboss");
+                h.update_hash(&child_hash(*child));
+                h.update_hash(&child_hash(*shape));
+                h.update_f64_slice(origin);
+                h.update_f64_slice(x_axis);
+                h.update_f64_slice(y_axis);
+                h.update_f64_slice(z_axis);
+                h.update_f64(*depth);
+                h.update_u32(u32::from(*engrave));
+                h.finalize()
+            }
+            IrOp::FStamp {
+                child,
+                w,
+                h: hh,
+                pixels,
+                origin,
+                x_axis,
+                y_axis,
+                z_axis,
+                width,
+                height,
+                depth,
+                tiling,
+            } => {
+                let mut h = IrHasher::new("FStamp");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(*w);
+                h.update_u32(*hh);
+                for &px in pixels {
+                    h.update_u32(u32::from(px));
+                }
+                h.update_f64_slice(origin);
+                h.update_f64_slice(x_axis);
+                h.update_f64_slice(y_axis);
+                h.update_f64_slice(z_axis);
+                h.update_f64(*width);
+                h.update_f64(*height);
+                h.update_f64(*depth);
+                h.update_u32(u32::from(*tiling));
+                h.finalize()
+            }
+            IrOp::Heightmap {
+                w,
+                h: hh,
+                pixels,
+                width,
+                height,
+                depth,
+                base,
+            } => {
+                let mut h = IrHasher::new("Heightmap");
+                h.update_u32(*w);
+                h.update_u32(*hh);
+                for &px in pixels {
+                    h.update_u32(u32::from(px));
+                }
+                h.update_f64(*width);
+                h.update_f64(*height);
+                h.update_f64(*depth);
+                h.update_f64(*base);
+                h.finalize()
+            }
             IrOp::FLatticeGrad {
                 child,
                 cell,
@@ -1617,6 +1786,51 @@ impl IrOp {
                 let mut h = IrHasher::new("Transform2");
                 h.update_hash(&child_hash(*child));
                 h.update_f64_slice(m);
+                h.finalize()
+            }
+            IrOp::Patch {
+                kind,
+                curves,
+                grid,
+                rows,
+                cols,
+                thickness,
+                u_steps,
+                v_steps,
+            } => {
+                let mut h = IrHasher::new("Patch");
+                h.update_u32(u32::from(*kind));
+                h.update_u32(curves.len() as u32);
+                for c in curves {
+                    h.update_hash(&child_hash(*c));
+                }
+                h.update_u32(*rows);
+                h.update_u32(*cols);
+                for p in grid {
+                    h.update_f64_slice(p);
+                }
+                h.update_f64(*thickness);
+                h.update_u32(*u_steps);
+                h.update_u32(*v_steps);
+                h.finalize()
+            }
+            IrOp::Thread {
+                d,
+                pitch,
+                length,
+                depth,
+                internal,
+                lead_in,
+                segments,
+            } => {
+                let mut h = IrHasher::new("Thread");
+                h.update_f64(*d);
+                h.update_f64(*pitch);
+                h.update_f64(*length);
+                h.update_f64(*depth);
+                h.update_u32(u32::from(*internal));
+                h.update_f64(*lead_in);
+                h.update_u32(*segments);
                 h.finalize()
             }
         }

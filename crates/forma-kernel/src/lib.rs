@@ -7,9 +7,11 @@ pub mod loft;
 pub mod measure;
 pub mod mesh;
 pub mod paint;
+pub mod patch;
 pub mod primitives;
 pub mod region;
 pub mod sweep;
+pub mod thread;
 pub use forma_geom2 as shape2;
 pub mod trace;
 pub use bounds::{BoundsMemo, analytic_bounds};
@@ -376,6 +378,52 @@ impl FallbackMeshKernel {
                 smooth,
                 steps,
             } => loft::loft_from_ir_guided(arena, sections, zs, *guide, *samples, *smooth, *steps)?,
+            IrOp::Patch {
+                kind,
+                curves,
+                grid,
+                rows,
+                cols,
+                thickness,
+                u_steps,
+                v_steps,
+            } => patch::patch_from_ir(
+                arena,
+                *kind,
+                curves,
+                grid,
+                *rows,
+                *cols,
+                *thickness,
+                *u_steps,
+                *v_steps,
+            )?,
+            IrOp::Thread {
+                d,
+                pitch,
+                length,
+                depth,
+                internal,
+                lead_in,
+                segments,
+            } => thread::thread_mesh(
+                *d,
+                *pitch,
+                *length,
+                *depth,
+                *internal,
+                *lead_in,
+                *segments,
+            )?,
+            IrOp::Heightmap {
+                w,
+                h,
+                pixels,
+                width,
+                height,
+                depth,
+                base,
+            } => patch::heightmap_mesh(*w, *h, pixels, *width, *height, *depth, *base)?,
             IrOp::Paint { child, rgba } => {
                 let inner = self.eval_node(arena, *child)?;
                 let mut m = (*inner).clone();

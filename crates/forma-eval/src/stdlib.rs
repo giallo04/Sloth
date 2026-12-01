@@ -1252,9 +1252,18 @@ fn smooth_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
             ));
         }
     };
+    let preserve_edges = get_arg(args, usize::MAX, "preserve_edges")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let angle = get_arg(args, usize::MAX, "angle")
+        .and_then(Value::as_f64)
+        .unwrap_or(30.0_f64.to_radians());
+    if !(angle.is_finite() && angle > 0.0 && angle < std::f64::consts::PI) {
+        return Err("E5332: `angle` must be in (0deg, 180deg)".into());
+    }
     let node = ctx
         .arena
-        .smooth(s.node, iterations as u32, lambda, taubin)
+        .smooth_ex(s.node, iterations as u32, lambda, taubin, u8::from(preserve_edges), angle)
         .map_err(|m| format!("E5332: {m}"))?;
     Ok(Value::Solid(SolidVal {
         node,
@@ -3132,10 +3141,27 @@ fn call_builtin_inner(
                 .arena
                 .transform(cuboid, Mat4::translation(center[0], center[1], center[2]));
             let node = ctx.arena.intersection(vec![s.node, cuboid]);
+            let make_anchors = get_arg(args, usize::MAX, "anchors")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let mut anchors = s.anchors.clone();
+            if make_anchors {
+                let cx = (bb.min[0] + bb.max[0]) * 0.5;
+                let cy = (bb.min[1] + bb.max[1]) * 0.5;
+                let cz = (bb.min[2] + bb.max[2]) * 0.5;
+                let (origin, x_ax, z_out) = match axis {
+                    0 => ([offset, cy, cz], [0.0, 1.0, 0.0], if above { [-1.0, 0.0, 0.0] } else { [1.0, 0.0, 0.0] }),
+                    1 => ([cx, offset, cz], [0.0, 0.0, 1.0], if above { [0.0, -1.0, 0.0] } else { [0.0, 1.0, 0.0] }),
+                    _ => ([cx, cy, offset], [1.0, 0.0, 0.0], if above { [0.0, 0.0, -1.0] } else { [0.0, 0.0, 1.0] }),
+                };
+                if let Ok(fr) = FrameVal::from_origin_xz(origin, x_ax, z_out) {
+                    anchors.insert("cut".to_string(), fr);
+                }
+            }
             Ok(Value::Solid(SolidVal {
                 node,
                 role: s.role,
-                anchors: s.anchors.clone(),
+                anchors,
                 print: s.print.clone(),
             }))
         }

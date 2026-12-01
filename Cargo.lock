@@ -469,6 +469,7 @@ dependencies = [
  "forma-geom2",
  "forma-ir",
  "forma-kernel",
+ "forma-kernel-manifold",
  "forma-resolve",
  "forma-spatial",
  "forma-syntax",

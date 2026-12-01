@@ -1,4 +1,4 @@
-//! Diagnostici strutturati JSON-first (spec §14.2, ADR-08).
+﻿//! Diagnostici strutturati JSON-first (spec §14.2, ADR-08).
 //!
 //! Il tipo [`Diagnostic`] è la fonte unica: JSON, resa testuale e schema ne derivano.
 //! L'ordine dei campi è fisso (è l'ordine di dichiarazione dei campi `struct`).
@@ -495,7 +495,7 @@ mod tests {
         let f = SourceFile::new("a.forma", "let x = 10;");
         let d = Diagnostic::new("E4012", "bare number", f.span(8, 10));
         let r = f.render_lang(&d, Lang::It);
-        assert!(r.contains("numero senza unità"), "got: {r}");
+        assert!(r.contains("numero senza unit\u{00e0}"), "got: {r}");
         assert!(r.starts_with("a.forma:1:9: errore[FRM-E4012]:"));
     }
 

@@ -4,7 +4,7 @@ pub mod hash;
 pub mod node;
 
 pub use hash::{IrHash, IrHasher, canonical_f64_bits};
-pub use node::{IrNode, IrOp, Mat4, NodeId};
+pub use node::{BoneData, IrNode, IrOp, Mat4, NodeId};
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -484,6 +484,8 @@ impl IrArena {
                 | IrOp::FStamp { .. }
                 | IrOp::FLatticeGrad { .. }
                 | IrOp::FWarp { .. }
+                | IrOp::FieldFfd { .. }
+                | IrOp::FieldSkin { .. }
                 | IrOp::FPaint { .. }
                 | IrOp::FPaintWhere { .. }
                 | IrOp::FPaintDecal { .. }
@@ -1204,6 +1206,100 @@ impl IrArena {
             c,
         }))
     }
+
+    /// Free-form deformation (M-32): reticolo `n` di punti di controllo sul box `[min, max]`.
+    /// `offsets` ha `n[0] * n[1] * n[2]` spostamenti (x piu' lento, z piu' veloce). Ogni `n[i]`
+    /// e' in `2..=32`. Con tutti gli spostamenti a zero e' l'identita' (ritorna `child`).
+    pub fn field_ffd(
+        &mut self,
+        child: NodeId,
+        min: [f64; 3],
+        max: [f64; 3],
+        n: [u32; 3],
+        offsets: Vec<[f64; 3]>,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) {
+            return Err("ffd expects a field");
+        }
+        if min.iter().chain(max.iter()).any(|v| !v.is_finite()) {
+            return Err("ffd bounds must be finite");
+        }
+        if (0..3).any(|i| min[i] >= max[i]) {
+            return Err("ffd bounds need min < max on every axis");
+        }
+        if n.iter().any(|&c| !(2..=32).contains(&c)) {
+            return Err("ffd grid size must be between 2 and 32 on every axis");
+        }
+        let expected = (n[0] as usize) * (n[1] as usize) * (n[2] as usize);
+        if offsets.len() != expected {
+            return Err("ffd grid must have n_x * n_y * n_z control points");
+        }
+        if offsets.iter().any(|o| o.iter().any(|v| !v.is_finite())) {
+            return Err("ffd offsets must be finite");
+        }
+        if offsets.iter().all(|o| o.iter().all(|v| *v == 0.0)) {
+            return Ok(child);
+        }
+        let min = min.map(|v| v + 0.0);
+        let max = max.map(|v| v + 0.0);
+        let offsets: Vec<[f64; 3]> = offsets
+            .into_iter()
+            .map(|o| [o[0] + 0.0, o[1] + 0.0, o[2] + 0.0])
+            .collect();
+        Ok(self.intern(IrOp::FieldFfd {
+            child,
+            min,
+            max,
+            n,
+            offsets,
+        }))
+    }
+
+    /// Posa a scheletro (M-32): `bones` (1..=256) con trasformazione affine finita e `falloff`
+    /// in mm finito e > 0. Con tutte le ossa a identita' e' l'identita' (ritorna `child`).
+    pub fn field_skin(
+        &mut self,
+        child: NodeId,
+        bones: Vec<BoneData>,
+        falloff: f64,
+    ) -> Result<NodeId, &'static str> {
+        if !self.is_field_node(child) {
+            return Err("pose expects a field");
+        }
+        if bones.is_empty() || bones.len() > 256 {
+            return Err("pose needs between 1 and 256 bones");
+        }
+        if !falloff.is_finite() || falloff <= 0.0 {
+            return Err("pose falloff must be finite and > 0");
+        }
+        for b in &bones {
+            if b.a.iter().chain(b.b.iter()).any(|v| !v.is_finite())
+                || b.m.0.iter().any(|v| !v.is_finite())
+            {
+                return Err("pose bones must be finite");
+            }
+            if b.m.0[12] != 0.0 || b.m.0[13] != 0.0 || b.m.0[14] != 0.0 || b.m.0[15] != 1.0 {
+                return Err("pose bone transforms must be affine");
+            }
+        }
+        if bones.iter().all(|b| b.m == Mat4::IDENTITY) {
+            return Ok(child);
+        }
+        let bones: Vec<BoneData> = bones
+            .into_iter()
+            .map(|b| BoneData {
+                a: b.a.map(|v| v + 0.0),
+                b: b.b.map(|v| v + 0.0),
+                m: Mat4(b.m.0.map(|v| v + 0.0)),
+            })
+            .collect();
+        Ok(self.intern(IrOp::FieldSkin {
+            child,
+            bones,
+            falloff,
+        }))
+    }
+
     /// Reticolo TPMS con spessore lineare `thickness = [t0, t1]` mm fra le quote
     /// `range = [z0, z1]` lungo `axis` (M-48e). Con `t0 == t1` equivale a `field_lattice_kind`.
     pub fn field_lattice_grad(
@@ -1660,13 +1756,36 @@ impl IrArena {
             )
     }
 
-    /// Smoothing dei vertici di un solido (M-31b).
+    /// Smoothing dei vertici di un solido (M-31b), senza preservare gli spigoli.
+    /// Equivale a `smooth_ex(.., preserve_edges = 0, ..)`.
     pub fn smooth(
         &mut self,
         child: NodeId,
         iterations: u32,
         lambda: f64,
         taubin: u8,
+    ) -> Result<NodeId, &'static str> {
+        self.smooth_ex(
+            child,
+            iterations,
+            lambda,
+            taubin,
+            0,
+            std::f64::consts::FRAC_PI_6,
+        )
+    }
+
+    /// Smoothing con `preserve_edges` (0/1) e `angle` in rad, in `[0, pi]` (M-31b/M-45).
+    /// Con `preserve_edges == 0` l'angolo e' ignorato e normalizzato al default (30 gradi),
+    /// cosi' `smooth` e `smooth_ex(.., 0, ..)` producono lo stesso nodo.
+    pub fn smooth_ex(
+        &mut self,
+        child: NodeId,
+        iterations: u32,
+        lambda: f64,
+        taubin: u8,
+        preserve_edges: u8,
+        angle: f64,
     ) -> Result<NodeId, &'static str> {
         if iterations == 0 || iterations > 1000 {
             return Err("smooth `iterations` must be between 1 and 1000");
@@ -1677,19 +1796,32 @@ impl IrArena {
         if taubin > 1 {
             return Err("unknown smooth method");
         }
+        if preserve_edges > 1 {
+            return Err("smooth `preserve_edges` must be 0 or 1");
+        }
+        if !(angle.is_finite() && (0.0..=std::f64::consts::PI).contains(&angle)) {
+            return Err("smooth `angle` must be between 0 and 180 degrees");
+        }
         if self.is_non_solid_node(child) {
             return Err("smooth expects a solid");
         }
         let lambda = lambda + 0.0;
+        let angle = if preserve_edges == 0 {
+            std::f64::consts::FRAC_PI_6
+        } else {
+            angle + 0.0
+        };
         Ok(self.intern(IrOp::Smooth {
             child,
             iterations,
             lambda,
             taubin,
+            preserve_edges,
+            angle,
         }))
     }
 
-    /// Semplificazione per clustering dei vertici (M-31b).
+    /// Semplificazione per edge-collapse con quadriche, errore massimo `tolerance` mm (M-31b).
     pub fn simplify(&mut self, child: NodeId, tolerance: f64) -> Result<NodeId, &'static str> {
         if !tolerance.is_finite() || tolerance <= 0.0 {
             return Err("simplify `tolerance` must be finite and > 0");
@@ -2083,5 +2215,85 @@ mod field_paint_where_ir_tests {
         a.get(p).op.for_each_child(|c| seen.push(c));
         assert_eq!(seen.len(), 2);
         assert!(a.field_to_solid(p, 0.5).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod deform_ir_tests {
+    use super::*;
+
+    fn bone(m: Mat4) -> BoneData {
+        BoneData {
+            a: [0.0, 0.0, 0.0],
+            b: [0.0, 0.0, 10.0],
+            m,
+        }
+    }
+
+    #[test]
+    fn ffd_is_identity_when_offsets_are_zero_and_validates() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(5.0).unwrap();
+        let (lo, hi) = ([-6.0; 3], [6.0; 3]);
+        let zero = vec![[0.0; 3]; 8];
+        assert!(a.field_ffd(s, lo, hi, [2, 2, 2], zero.clone()).unwrap() == s);
+
+        let mut moved = zero.clone();
+        moved[7] = [1.0, 0.0, 0.0];
+        let f = a.field_ffd(s, lo, hi, [2, 2, 2], moved.clone()).unwrap();
+        assert!(f != s);
+        assert!(a.field_ffd(s, lo, hi, [2, 2, 2], moved.clone()).unwrap() == f);
+        assert!(a.field_offset(f, 1.0).is_ok());
+        let mut seen = Vec::new();
+        a.get(f).op.for_each_child(|c| seen.push(c));
+        assert_eq!(seen, vec![s]);
+
+        assert!(a.field_ffd(s, lo, hi, [2, 2, 2], vec![[0.0; 3]; 7]).is_err());
+        assert!(a.field_ffd(s, lo, hi, [1, 2, 2], vec![[0.0; 3]; 4]).is_err());
+        assert!(a.field_ffd(s, hi, lo, [2, 2, 2], moved.clone()).is_err());
+        let mut nan = moved;
+        nan[0] = [f64::NAN, 0.0, 0.0];
+        assert!(a.field_ffd(s, lo, hi, [2, 2, 2], nan).is_err());
+        let b = a.box3(1.0, 1.0, 1.0, true);
+        assert!(a.field_ffd(b, lo, hi, [2, 2, 2], zero).is_err());
+    }
+
+    #[test]
+    fn skin_is_identity_for_identity_bones_and_validates() {
+        let mut a = IrArena::new();
+        let s = a.field_sphere(5.0).unwrap();
+        assert!(a.field_skin(s, vec![bone(Mat4::IDENTITY)], 5.0).unwrap() == s);
+
+        let t = bone(Mat4::translation(1.0, 0.0, 0.0));
+        let k = a.field_skin(s, vec![t], 5.0).unwrap();
+        assert!(k != s);
+        assert!(a.field_skin(s, vec![t], 6.0).unwrap() != k);
+        assert!(a.field_skin(s, vec![t], 5.0).unwrap() == k);
+
+        assert!(a.field_skin(s, Vec::new(), 5.0).is_err());
+        assert!(a.field_skin(s, vec![t], 0.0).is_err());
+        let mut proj = Mat4::IDENTITY;
+        proj.0[15] = 2.0;
+        assert!(a.field_skin(s, vec![bone(proj)], 5.0).is_err());
+        let bx = a.box3(1.0, 1.0, 1.0, true);
+        assert!(a.field_skin(bx, vec![t], 5.0).is_err());
+    }
+
+    #[test]
+    fn smooth_edges_options_are_validated_and_hashed_only_when_active() {
+        let mut a = IrArena::new();
+        let b = a.box3(2.0, 2.0, 2.0, true);
+        let plain = a.smooth(b, 3, 0.5, 0).unwrap();
+        // senza preserve_edges l'angolo e' ininfluente: stesso nodo
+        assert!(a.smooth_ex(b, 3, 0.5, 0, 0, 1.0).unwrap() == plain);
+        let keep = a.smooth_ex(b, 3, 0.5, 0, 1, 0.5).unwrap();
+        assert!(keep != plain);
+        assert!(a.smooth_ex(b, 3, 0.5, 0, 1, 0.6).unwrap() != keep);
+        assert!(a.smooth_ex(b, 3, 0.5, 0, 1, 0.5).unwrap() == keep);
+        assert!(a.smooth_ex(b, 3, 0.5, 0, 1, -0.1).is_err());
+        assert!(a.smooth_ex(b, 3, 0.5, 0, 1, 4.0).is_err());
+        assert!(a.smooth_ex(b, 3, 0.5, 0, 1, f64::NAN).is_err());
+        assert!(a.smooth_ex(b, 3, 0.5, 0, 2, 0.5).is_err());
+        assert!(a.smooth_ex(b, 3, 0.5, 2, 0, 0.5).is_err());
     }
 }

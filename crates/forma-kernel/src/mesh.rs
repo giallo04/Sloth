@@ -2,7 +2,8 @@
 
 use forma_ir::Mat4;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Vec3 {
@@ -134,6 +135,9 @@ pub struct Mesh {
     /// Vuoto = mesh senza regioni (tutte 0). Mai valorizzato con soli zeri.
     #[serde(default)]
     pub regions: Vec<u32>,
+    /// Nome materiale per id di regione (popolato dal builtin `material`), ordinato per id.
+    #[serde(default)]
+    pub region_names: Vec<(u32, String)>,
 }
 
 impl AsRef<Mesh> for Mesh {
@@ -201,6 +205,7 @@ impl Mesh {
             vertices,
             triangles,
             regions: Vec::new(),
+            region_names: Vec::new(),
         }
     }
 
@@ -236,6 +241,39 @@ impl Mesh {
             area += 0.5 * b.sub(a).cross(c.sub(a)).length();
         }
         area
+    }
+
+    /// Contributo di volume (mm³, con segno) della regione `r`: somma dei tetraedri
+    /// (centro dell'AABB, triangolo) per i soli triangoli di `r`. Su una mesh chiusa con
+    /// normali uscenti la somma su tutte le regioni (0 compresa) vale `volume_mm3()`.
+    pub fn volume_of_region(&self, r: u32) -> f64 {
+        let c = self.aabb().center();
+        let mut vol6 = 0.0;
+        for (i, &[a, b, d]) in self.triangles.iter().enumerate() {
+            if self.region_of(i) != r {
+                continue;
+            }
+            let pa = self.vertices[a as usize].sub(c);
+            let pb = self.vertices[b as usize].sub(c);
+            let pd = self.vertices[d as usize].sub(c);
+            vol6 += pa.dot(pb.cross(pd));
+        }
+        vol6 / 6.0
+    }
+
+    /// Nome materiale associato a una regione, se presente.
+    pub fn name_of_region(&self, r: u32) -> Option<&str> {
+        self.region_names
+            .iter()
+            .find(|(id, _)| *id == r)
+            .map(|(_, n)| n.as_str())
+    }
+
+    /// Associa un nome a una regione (sostituisce quello esistente, mantiene l'ordine per id).
+    pub fn set_region_name(&mut self, r: u32, name: &str) {
+        self.region_names.retain(|(id, _)| *id != r);
+        self.region_names.push((r, name.to_string()));
+        self.region_names.sort_by_key(|(id, _)| *id);
     }
 
     pub fn is_empty(&self) -> bool {
@@ -280,6 +318,11 @@ impl Mesh {
         }
         if colored {
             regions.extend((0..other.triangles.len()).map(|i| other.region_of(i)));
+        }
+        for (id, n) in &other.region_names {
+            if self.name_of_region(*id).is_none() {
+                self.set_region_name(*id, n);
+            }
         }
         self.regions = regions;
     }
@@ -1008,7 +1051,7 @@ impl Mesh {
                     vec![[a, m[k], c], [m[k], b, c]]
                 }
                 _ => {
-                    // due spigoli divisi: ruota in modo che quello intero sia ca
+                    // due spigoli divisi: ruota in modo che quello intero sia in coda
                     let k = (0..3).find(|&k| !split[k]).unwrap_or(0);
                     let kk = (k + 1) % 3;
                     let (a, b, c) = (t[kk], t[(kk + 1) % 3], t[(kk + 2) % 3]);
@@ -1051,13 +1094,28 @@ impl Mesh {
     }
 }
 
+/// Peso dei piani di vincolo sui bordi (bordo aperto o confine fra regioni) nel QEM.
+const QEM_BORDER_WEIGHT: f64 = 100.0;
+
 impl Mesh {
     /// Smoothing deterministico (M-31b): `iterations` passate, vertici coincidenti mossi
     /// insieme, vicini ordinati. Con `taubin` ogni passata Laplaciana (`lambda`) e' seguita da
-    /// una di compensazione con `mu = 1 / (0.1 - 1 / lambda)`. Topologia e regioni invariate.
-    pub fn smooth(&mut self, iterations: u32, lambda: f64, taubin: bool) -> Result<(), String> {
+    /// una di compensazione con `mu = 1 / (0.1 - 1 / lambda)`. Con `preserve_edges` i vertici
+    /// su spigoli con angolo diedro > `angle` (radianti) e sui bordi aperti restano fermi.
+    /// Topologia e regioni invariate.
+    pub fn smooth(
+        &mut self,
+        iterations: u32,
+        lambda: f64,
+        taubin: bool,
+        preserve_edges: bool,
+        angle: f64,
+    ) -> Result<(), String> {
         if !(lambda.is_finite() && lambda > 0.0 && lambda <= 1.0) {
             return Err("`lambda` must be in (0, 1]".to_string());
+        }
+        if !(angle.is_finite() && (0.0..=std::f64::consts::PI).contains(&angle)) {
+            return Err("`angle` must be in [0, 180] degrees".to_string());
         }
         let n = self.vertices.len();
         let mut canon: Vec<u32> = Vec::with_capacity(n);
@@ -1085,6 +1143,38 @@ impl Mesh {
             l.sort_unstable();
             l.dedup();
         }
+
+        // Vertici da non muovere: estremi di spigoli vivi o aperti (solo flag: l'ordine
+        // di iterazione della mappa non influisce sul risultato).
+        let mut fixed = vec![false; n];
+        if preserve_edges {
+            let cos_t = angle.cos();
+            let mut edges: HashMap<(u32, u32), Vec<Vec3>> = HashMap::new();
+            for t in &self.triangles {
+                let c = [
+                    canon[t[0] as usize],
+                    canon[t[1] as usize],
+                    canon[t[2] as usize],
+                ];
+                if c[0] == c[1] || c[1] == c[2] || c[2] == c[0] {
+                    continue;
+                }
+                let nrm = self.triangle_normal(*t);
+                for k in 0..3 {
+                    let (a, b) = (c[k], c[(k + 1) % 3]);
+                    edges.entry((a.min(b), a.max(b))).or_default().push(nrm);
+                }
+            }
+            for (&(a, b), ns) in &edges {
+                let sharp = ns.len() != 2
+                    || (ns[0].length() > 0.0 && ns[1].length() > 0.0 && ns[0].dot(ns[1]) < cos_t);
+                if sharp {
+                    fixed[a as usize] = true;
+                    fixed[b as usize] = true;
+                }
+            }
+        }
+
         let weights = [lambda, 1.0 / (0.1 - 1.0 / lambda)];
         let steps: &[f64] = if taubin { &weights[..] } else { &weights[..1] };
         let mut pos = self.vertices.clone();
@@ -1096,7 +1186,7 @@ impl Mesh {
                         continue;
                     }
                     let list = &nbrs[i];
-                    if list.is_empty() {
+                    if fixed[i] || list.is_empty() {
                         next[i] = pos[i];
                         continue;
                     }
@@ -1120,40 +1210,39 @@ impl Mesh {
         Ok(())
     }
 
-    /// Semplificazione per clustering (M-31b): i vertici nella stessa cella di lato
-    /// `tolerance` diventano la loro media (in ordine di indice), i triangoli degeneri
-    /// spariscono. Errore se il risultato non e' un solido valido con volume positivo.
+    /// Semplificazione per edge-collapse con quadriche (Garland-Heckbert), deterministica.
+    /// `tolerance` (mm) e' l'errore massimo: si collassa finche' la distanza quadratica dai
+    /// piani adiacenti resta <= `tolerance`². Bordi aperti e confini fra regioni sono
+    /// vincolati da piani pesati; le regioni dei triangoli superstiti sono conservate.
+    /// Errore se il risultato non e' un solido valido con volume positivo.
     pub fn simplify(&mut self, tolerance: f64) -> Result<(), String> {
         if !(tolerance.is_finite() && tolerance > 0.0) {
             return Err("`tolerance` must be finite and > 0".to_string());
         }
-        let mut cells: HashMap<[i64; 3], u32> = HashMap::new();
-        let mut sums: Vec<(Vec3, u32)> = Vec::new();
-        let mut map: Vec<u32> = Vec::with_capacity(self.vertices.len());
-        for v in &self.vertices {
+        let n = self.vertices.len();
+        let mut canon: Vec<u32> = Vec::with_capacity(n);
+        let mut seen: HashMap<[u64; 3], u32> = HashMap::new();
+        for (i, v) in self.vertices.iter().enumerate() {
             let key = [
-                (v.x / tolerance).floor() as i64,
-                (v.y / tolerance).floor() as i64,
-                (v.z / tolerance).floor() as i64,
+                (v.x + 0.0).to_bits(),
+                (v.y + 0.0).to_bits(),
+                (v.z + 0.0).to_bits(),
             ];
-            let id = *cells.entry(key).or_insert_with(|| {
-                sums.push((Vec3::new(0.0, 0.0, 0.0), 0));
-                (sums.len() - 1) as u32
-            });
-            let e = &mut sums[id as usize];
-            e.0 = e.0.add(*v);
-            e.1 += 1;
-            map.push(id);
+            canon.push(*seen.entry(key).or_insert(i as u32));
         }
         let colored = self.has_regions();
-        let mut tris: Vec<[u32; 3]> = Vec::new();
+        let mut tris: Vec<[u32; 3]> = Vec::with_capacity(self.triangles.len());
         let mut regs: Vec<u32> = Vec::new();
         for (ti, t) in self.triangles.iter().enumerate() {
-            let (a, b, c) = (map[t[0] as usize], map[t[1] as usize], map[t[2] as usize]);
-            if a == b || b == c || a == c {
+            let c = [
+                canon[t[0] as usize],
+                canon[t[1] as usize],
+                canon[t[2] as usize],
+            ];
+            if c[0] == c[1] || c[1] == c[2] || c[2] == c[0] {
                 continue;
             }
-            tris.push([a, b, c]);
+            tris.push(c);
             if colored {
                 regs.push(self.region_of(ti));
             }
@@ -1161,28 +1250,371 @@ impl Mesh {
         if tris.is_empty() {
             return Err("everything collapsed".to_string());
         }
-        let mut used = vec![u32::MAX; sums.len()];
+
+        let mut q = Qem::new(self.vertices.clone(), tris, &regs);
+        q.run(tolerance * tolerance);
+
+        // Compattazione: vertici nell'ordine di prima comparsa.
+        let mut used = vec![u32::MAX; n];
         let mut verts: Vec<Vec3> = Vec::new();
-        for t in &mut tris {
-            for idx in t.iter_mut() {
-                let old = *idx as usize;
+        let mut tris_out: Vec<[u32; 3]> = Vec::new();
+        let mut regs_out: Vec<u32> = Vec::new();
+        for (ti, t) in q.tris.iter().enumerate() {
+            if !q.alive_t[ti] {
+                continue;
+            }
+            let mut o = [0u32; 3];
+            for k in 0..3 {
+                let old = t[k] as usize;
                 if used[old] == u32::MAX {
-                    let (s, c) = sums[old];
                     used[old] = verts.len() as u32;
-                    verts.push(s.scale(1.0 / f64::from(c)));
+                    verts.push(q.pos[old]);
                 }
-                *idx = used[old];
+                o[k] = used[old];
+            }
+            tris_out.push(o);
+            if colored {
+                regs_out.push(regs[ti]);
             }
         }
-        let mut out = Mesh::new(verts, tris);
-        out.regions = regs;
+        if tris_out.is_empty() {
+            return Err("everything collapsed".to_string());
+        }
+        let mut out = Mesh::new(verts, tris_out);
+        out.regions = regs_out;
+        out.region_names = self.region_names.clone();
         if !out.check_manifold().is_valid_solid() || out.signed_volume_mm3() <= 0.0 {
-            return Err("clustered mesh is not a valid solid".to_string());
+            return Err("simplified mesh is not a valid solid".to_string());
         }
         *self = out;
         Ok(())
     }
 }
+
+/// Quadrica simmetrica 4x4 in forma compatta (10 coefficienti).
+#[derive(Clone, Copy, Default)]
+struct Quadric([f64; 10]);
+
+impl Quadric {
+    fn from_plane(n: Vec3, d: f64, w: f64) -> Self {
+        let (a, b, c) = (n.x, n.y, n.z);
+        Quadric([
+            a * a * w,
+            a * b * w,
+            a * c * w,
+            a * d * w,
+            b * b * w,
+            b * c * w,
+            b * d * w,
+            c * c * w,
+            c * d * w,
+            d * d * w,
+        ])
+    }
+
+    fn add(self, o: Self) -> Self {
+        let mut r = [0.0; 10];
+        for (i, x) in r.iter_mut().enumerate() {
+            *x = self.0[i] + o.0[i];
+        }
+        Quadric(r)
+    }
+
+    fn eval(&self, p: Vec3) -> f64 {
+        let q = &self.0;
+        let (x, y, z) = (p.x, p.y, p.z);
+        q[0] * x * x
+            + 2.0 * q[1] * x * y
+            + 2.0 * q[2] * x * z
+            + 2.0 * q[3] * x
+            + q[4] * y * y
+            + 2.0 * q[5] * y * z
+            + 2.0 * q[6] * y
+            + q[7] * z * z
+            + 2.0 * q[8] * z
+            + q[9]
+    }
+
+    /// Minimo della forma quadratica (None se il sistema e' mal condizionato).
+    fn optimal(&self) -> Option<Vec3> {
+        let q = &self.0;
+        let det3 = |m: [[f64; 3]; 3]| {
+            m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+                - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+                + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+        };
+        let a = [[q[0], q[1], q[2]], [q[1], q[4], q[5]], [q[2], q[5], q[7]]];
+        let b = [-q[3], -q[6], -q[8]];
+        let scale = (q[0] + q[4] + q[7]) / 3.0;
+        let det = det3(a);
+        if scale.is_nan() || scale <= 0.0 || det.abs() < 1e-9 * scale * scale * scale {
+            return None;
+        }
+        let col = |c: usize| {
+            let mut m = a;
+            for r in 0..3 {
+                m[r][c] = b[r];
+            }
+            det3(m) / det
+        };
+        let p = Vec3::new(col(0), col(1), col(2));
+        (p.x.is_finite() && p.y.is_finite() && p.z.is_finite()).then_some(p)
+    }
+}
+
+fn qem_normal(a: Vec3, b: Vec3, c: Vec3) -> Vec3 {
+    b.sub(a).cross(c.sub(a)).normalize()
+}
+
+/// Stato dell'edge-collapse: tutto indicizzato per vertice/triangolo, nessuna iterazione
+/// su mappe hash dopo l'inizializzazione (risultato deterministico).
+struct Qem {
+    pos: Vec<Vec3>,
+    quad: Vec<Quadric>,
+    tris: Vec<[u32; 3]>,
+    alive_t: Vec<bool>,
+    vt: Vec<Vec<u32>>,
+    alive_v: Vec<bool>,
+    ver: Vec<u32>,
+    alive_count: usize,
+}
+
+type QemHeap = BinaryHeap<Reverse<(u64, u32, u32, u32, u32)>>;
+
+impl Qem {
+    fn new(pos: Vec<Vec3>, tris: Vec<[u32; 3]>, regs: &[u32]) -> Self {
+        let n = pos.len();
+        let mut quad = vec![Quadric::default(); n];
+        let mut vt: Vec<Vec<u32>> = vec![Vec::new(); n];
+        let mut alive_v = vec![false; n];
+        let mut edges: HashMap<(u32, u32), Vec<usize>> = HashMap::new();
+        for (ti, t) in tris.iter().enumerate() {
+            let nrm = qem_normal(pos[t[0] as usize], pos[t[1] as usize], pos[t[2] as usize]);
+            if nrm.length() > 0.0 {
+                let d = -nrm.dot(pos[t[0] as usize]);
+                let p = Quadric::from_plane(nrm, d, 1.0);
+                for &v in t {
+                    quad[v as usize] = quad[v as usize].add(p);
+                }
+            }
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                edges.entry((a.min(b), a.max(b))).or_default().push(ti);
+                vt[t[k] as usize].push(ti as u32);
+                alive_v[t[k] as usize] = true;
+            }
+        }
+        for l in &mut vt {
+            l.sort_unstable();
+            l.dedup();
+        }
+        // Vincoli di bordo: piani perpendicolari alla faccia lungo lo spigolo.
+        let mut keys: Vec<(u32, u32)> = edges.keys().copied().collect();
+        keys.sort_unstable();
+        for key in keys {
+            let list = &edges[&key];
+            let border = list.len() != 2 || (!regs.is_empty() && regs[list[0]] != regs[list[1]]);
+            if !border {
+                continue;
+            }
+            let (a, b) = key;
+            let (pa, pb) = (pos[a as usize], pos[b as usize]);
+            let ed = pb.sub(pa).normalize();
+            for &ti in list {
+                let t = tris[ti];
+                let nf = qem_normal(pos[t[0] as usize], pos[t[1] as usize], pos[t[2] as usize]);
+                let pn = ed.cross(nf).normalize();
+                if pn.length() == 0.0 {
+                    continue;
+                }
+                let p = Quadric::from_plane(pn, -pn.dot(pa), QEM_BORDER_WEIGHT);
+                quad[a as usize] = quad[a as usize].add(p);
+                quad[b as usize] = quad[b as usize].add(p);
+            }
+        }
+        let count = tris.len();
+        Self {
+            pos,
+            quad,
+            alive_t: vec![true; count],
+            tris,
+            vt,
+            alive_v,
+            ver: vec![0; n],
+            alive_count: count,
+        }
+    }
+
+    fn neighbors(&self, v: u32) -> Vec<u32> {
+        let mut out = Vec::new();
+        for &ti in &self.vt[v as usize] {
+            if !self.alive_t[ti as usize] {
+                continue;
+            }
+            for &x in &self.tris[ti as usize] {
+                if x != v {
+                    out.push(x);
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    fn shared(&self, a: u32, b: u32) -> Vec<u32> {
+        self.vt[a as usize]
+            .iter()
+            .copied()
+            .filter(|&ti| self.alive_t[ti as usize] && self.tris[ti as usize].contains(&b))
+            .collect()
+    }
+
+    fn target(&self, a: u32, b: u32) -> (f64, Vec3) {
+        let q = self.quad[a as usize].add(self.quad[b as usize]);
+        let (pa, pb) = (self.pos[a as usize], self.pos[b as usize]);
+        let mid = pa.add(pb).scale(0.5);
+        let mut best = (q.eval(pa), pa);
+        for p in [pb, mid] {
+            let c = q.eval(p);
+            if c < best.0 {
+                best = (c, p);
+            }
+        }
+        if let Some(o) = q.optimal() {
+            if o.sub(mid).length() <= pb.sub(pa).length() {
+                let c = q.eval(o);
+                if c < best.0 {
+                    best = (c, o);
+                }
+            }
+        }
+        (best.0.max(0.0), best.1)
+    }
+
+    fn can_collapse(&self, a: u32, b: u32, p: Vec3) -> bool {
+        let shared = self.shared(a, b);
+        let s = shared.len();
+        if s == 0 || s > 2 {
+            return false;
+        }
+        // condizione di link: i vicini comuni sono solo i vertici opposti ai triangoli condivisi
+        let (na, nb) = (self.neighbors(a), self.neighbors(b));
+        let common = na
+            .iter()
+            .filter(|x| **x != b && nb.binary_search(x).is_ok())
+            .count();
+        if common != s {
+            return false;
+        }
+        // nessun triangolo adiacente si ribalta o degenera
+        for (v, other) in [(a, b), (b, a)] {
+            for &ti in &self.vt[v as usize] {
+                let t = self.tris[ti as usize];
+                if !self.alive_t[ti as usize] || t.contains(&other) {
+                    continue;
+                }
+                let old = [
+                    self.pos[t[0] as usize],
+                    self.pos[t[1] as usize],
+                    self.pos[t[2] as usize],
+                ];
+                let mut new = old;
+                for k in 0..3 {
+                    if t[k] == v {
+                        new[k] = p;
+                    }
+                }
+                let n0 = qem_normal(old[0], old[1], old[2]);
+                if n0.length() == 0.0 {
+                    continue;
+                }
+                let n1 = qem_normal(new[0], new[1], new[2]);
+                if n1.length() == 0.0 || n0.dot(n1) < 0.2 {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn collapse(&mut self, a: u32, b: u32, p: Vec3) {
+        self.pos[a as usize] = p;
+        self.quad[a as usize] = self.quad[a as usize].add(self.quad[b as usize]);
+        self.alive_v[b as usize] = false;
+        let list = std::mem::take(&mut self.vt[b as usize]);
+        for ti in list {
+            if !self.alive_t[ti as usize] {
+                continue;
+            }
+            if self.tris[ti as usize].contains(&a) {
+                self.alive_t[ti as usize] = false;
+                self.alive_count -= 1;
+            } else {
+                for x in self.tris[ti as usize].iter_mut() {
+                    if *x == b {
+                        *x = a;
+                    }
+                }
+                self.vt[a as usize].push(ti);
+            }
+        }
+        let alive = &self.alive_t;
+        self.vt[a as usize].retain(|&ti| alive[ti as usize]);
+        self.vt[a as usize].sort_unstable();
+        self.vt[a as usize].dedup();
+        self.ver[a as usize] += 1;
+    }
+
+    fn push(&self, heap: &mut QemHeap, a: u32, b: u32, tol2: f64) {
+        let (a, b) = (a.min(b), a.max(b));
+        let (c, _) = self.target(a, b);
+        if c <= tol2 {
+            heap.push(Reverse((
+                c.to_bits(),
+                a,
+                b,
+                self.ver[a as usize],
+                self.ver[b as usize],
+            )));
+        }
+    }
+
+    fn run(&mut self, tol2: f64) {
+        let mut heap: QemHeap = BinaryHeap::new();
+        for a in 0..self.pos.len() as u32 {
+            if !self.alive_v[a as usize] {
+                continue;
+            }
+            for b in self.neighbors(a) {
+                if b > a {
+                    self.push(&mut heap, a, b, tol2);
+                }
+            }
+        }
+        while let Some(Reverse((_, a, b, va, vb))) = heap.pop() {
+            if !self.alive_v[a as usize]
+                || !self.alive_v[b as usize]
+                || self.ver[a as usize] != va
+                || self.ver[b as usize] != vb
+            {
+                continue;
+            }
+            if self.alive_count <= 4 {
+                break;
+            }
+            let (cost, p) = self.target(a, b);
+            if cost > tol2 || !self.can_collapse(a, b, p) {
+                continue;
+            }
+            self.collapse(a, b, p);
+            for nb in self.neighbors(a) {
+                self.push(&mut heap, a, nb, tol2);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod refine_tests {
     use super::*;
@@ -1276,5 +1708,68 @@ mod refine_tests {
         let mut m = cube();
         assert!(m.refine(0.0, 100).is_err());
         assert!(m.refine(f64::NAN, 100).is_err());
+    }
+
+    #[test]
+    fn smooth_preserve_edges_keeps_cube_edges_fixed() {
+        let mut m = cube();
+        m.refine(0.3, 1_000_000).unwrap();
+        let before = m.aabb();
+        m.smooth(5, 0.5, false, true, 30f64.to_radians()).unwrap();
+        let after = m.aabb();
+        assert!(after.max.sub(before.max).length() < 1e-9);
+        assert!(after.min.sub(before.min).length() < 1e-9);
+
+        let mut free = cube();
+        free.refine(0.3, 1_000_000).unwrap();
+        free.smooth(5, 0.5, false, false, 0.0).unwrap();
+        let fa = free.aabb();
+        assert!(fa.max.sub(before.max).length() > 1e-3);
+
+        assert!(m.smooth(1, 0.5, false, true, -1.0).is_err());
+    }
+
+    #[test]
+    fn simplify_reduces_flat_refined_cube_and_keeps_regions() {
+        let build = || {
+            let mut m = cube();
+            m.regions = (0..12).map(|i| if i < 2 { 7 } else { 9 }).collect();
+            m.refine(0.25, 1_000_000).unwrap();
+            m
+        };
+        let mut m = build();
+        let n0 = m.triangles.len();
+        m.simplify(0.01).unwrap();
+        assert!(m.triangles.len() < n0);
+        assert!(m.check_manifold().is_valid_solid());
+        assert!((m.signed_volume_mm3() - 1.0).abs() < 1e-6);
+        assert_eq!(m.regions.len(), m.triangles.len());
+        assert!((m.area_of_region(7) - 1.0).abs() < 1e-6);
+        let mut again = build();
+        again.simplify(0.01).unwrap();
+        assert_eq!(m, again);
+    }
+
+    #[test]
+    fn volume_of_region_sums_to_total() {
+        let mut m = cube();
+        m.regions = (0..12).map(|i| if i < 2 { 7 } else { 9 }).collect();
+        let s = m.volume_of_region(7) + m.volume_of_region(9);
+        assert!((s - 1.0).abs() < 1e-9, "{s}");
+    }
+
+    #[test]
+    fn region_names_roundtrip_and_append() {
+        let mut a = cube();
+        a.set_region_name(9, "nylon");
+        a.set_region_name(7, "pla");
+        assert_eq!(a.name_of_region(7), Some("pla"));
+        assert_eq!(a.region_names[0].0, 7);
+        let mut b = cube();
+        b.set_region_name(9, "altro");
+        b.set_region_name(11, "tpu");
+        a.append(&b);
+        assert_eq!(a.name_of_region(9), Some("nylon"));
+        assert_eq!(a.name_of_region(11), Some("tpu"));
     }
 }

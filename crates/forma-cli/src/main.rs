@@ -17,7 +17,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold|fallback] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,png]
+    forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,png]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma estimate <file.forma> [--set N=V] [--limit N=V]   (stima celle/triangoli, = build --dry-run)
     forma fmt <file.forma> [--check] [--lang en|it]
@@ -29,7 +29,7 @@ USAGE:
 ENV:
     FORMA_FORMAT=json     default --format
     FORMA_LANG=en|it      default --lang
-    FORMA_KERNEL=auto|manifold|fallback   default --kernel
+    FORMA_KERNEL=auto|manifold   default --kernel
 "
     );
 }
@@ -124,9 +124,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
                 Section::Kernel => match k.trim() {
                     "backend" => {
                         kernel_cfg = Some(KernelChoice::parse(val).ok_or_else(|| {
-                            format!(
-                                "invalid kernel backend `{val}` (expected auto|manifold|fallback)"
-                            )
+                            format!("invalid kernel backend `{val}` (expected auto|manifold)")
                         })?)
                     }
                     other => {
@@ -141,10 +139,10 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
                         for item in val.split(',') {
                             let it = item.trim();
                             match it {
-                                "stl" | "3mf" | "obj" | "ply" => list.push(it.to_string()),
+                                "stl" | "3mf" | "obj" | "ply" | "glb" => list.push(it.to_string()),
                                 other => {
                                     return Err(format!(
-                                        "unknown export format `{other}` in [export] (expected stl, 3mf, obj or ply)"
+                                        "unknown export format `{other}` in [export] (expected stl, 3mf, obj, ply, glb or png)"
                                     ));
                                 }
                             }
@@ -185,7 +183,6 @@ fn main() -> ExitCode {
 }
 
 fn real_main() -> ExitCode {
-
     let args: Vec<String> = env::args().skip(1).collect();
     let Some(cmd) = args.first().map(String::as_str) else {
         print_usage();
@@ -272,6 +269,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let mut export_3mf = false;
     let mut export_obj = false;
     let mut export_ply = false;
+    let mut export_glb = false;
     let mut export_png = false;
     let mut export_flag = false;
     let mut set_overrides = HashMap::new();
@@ -339,13 +337,11 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
             "--kernel" => {
                 i += 1;
                 let Some(s) = args.get(i) else {
-                    eprintln!("missing `auto|manifold|fallback` after `--kernel`");
+                    eprintln!("missing `auto|manifold` after `--kernel`");
                     return ExitCode::from(2);
                 };
                 let Some(c) = KernelChoice::parse(s) else {
-                    eprintln!(
-                        "invalid `--kernel` value `{s}`: expected auto, manifold or fallback"
-                    );
+                    eprintln!("invalid `--kernel` value `{s}`: expected auto or manifold");
                     return ExitCode::from(2);
                 };
                 kernel_flag = Some(c);
@@ -408,10 +404,11 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                         "3mf" => export_3mf = true,
                         "obj" => export_obj = true,
                         "ply" => export_ply = true,
+                        "glb" => export_glb = true,
                         "png" => export_png = true,
                         other => {
                             eprintln!(
-                                "unknown export format `{other}` (expected stl, 3mf, obj or ply)"
+                                "unknown export format `{other}` (expected stl, 3mf, obj, ply, glb or png)"
                             );
                             return ExitCode::from(2);
                         }
@@ -460,6 +457,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
                 "3mf" => export_3mf = true,
                 "obj" => export_obj = true,
                 "ply" => export_ply = true,
+                "glb" => export_glb = true,
                 "png" => export_png = true,
                 _ => {}
             }
@@ -471,7 +469,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
             Some(c) => Some(c),
             None => {
                 eprintln!(
-                    "error[FRM-E8001]: invalid FORMA_KERNEL `{s}` (expected auto|manifold|fallback)"
+                    "error[FRM-E8001]: invalid FORMA_KERNEL `{s}` (expected auto|manifold)"
                 );
                 return ExitCode::from(3);
             }
@@ -513,6 +511,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         export_3mf,
         export_obj,
         export_ply,
+        export_glb,
         export_png,
         set_overrides,
         only,

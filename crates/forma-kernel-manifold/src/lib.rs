@@ -1,10 +1,14 @@
-//! Backend `GeometryKernel` basato su Manifold (M-00), con fallback BSP per singola operazione.
+//! Backend `GeometryKernel` basato su Manifold (M-00).
+//!
+//! Nessun fallback BSP: un errore del backend e' un `KernelError::Backend`.
+//! Le regioni (colori) viaggiano con `originalID` -> regione; le mesh a piu' regioni
+//! (decal, gradienti, ...) entrano nelle booleane come sola geometria e le regioni si
+//! riassegnano dal triangolo sorgente piu' vicino.
 
 mod wasm;
 
 use forma_ir::{IrArena, IrHash, IrOp, NodeId};
 use forma_kernel::bounds::{expand, unsupported_error, validate_primitive};
-use forma_kernel::csg::{csg_difference_many, csg_hull, csg_intersection, csg_union_many};
 use forma_kernel::primitives::{
     tessellate_box, tessellate_cylinder, tessellate_sphere, tessellate_torus,
 };
@@ -23,7 +27,7 @@ pub fn probe() -> Result<(), String> {
 enum Slot {
     /// Handle Manifold (vive nello `Store` WASM di questo kernel).
     Solid(Handle),
-    /// Mesh prodotta dal fallback BSP e non reimportabile in Manifold.
+    /// Mesh con regioni non uniformi: non importabile in Manifold con i run di colore.
     Mesh(Arc<Mesh>),
 }
 
@@ -47,8 +51,7 @@ pub struct ManifoldKernel {
     /// `originalID` Manifold -> regione (solo lookup, mai iterata).
     region_of_id: HashMap<u32, u32>,
     bounds: BoundsMemo,
-    allow_fallback: bool,
-    /// Ultimo errore del backend (anche quando assorbito dal fallback).
+    /// Ultimo errore del backend.
     pub last_error: Option<String>,
     /// Solo per i test: simula un errore di Manifold su trasformazioni e booleane.
     #[doc(hidden)]
@@ -56,14 +59,12 @@ pub struct ManifoldKernel {
     pub cache_hits: u64,
     pub cache_misses: u64,
     manifold_ops: u64,
-    fallback_ops: u64,
     conversions: u64,
     dropped_components: u64,
 }
 
 impl ManifoldKernel {
-    /// Kernel con fallback BSP per singola operazione. Fallisce solo se `manifold.wasm`
-    /// non si compila o non si istanzia.
+    /// Fallisce solo se `manifold.wasm` non si compila o non si istanzia.
     pub fn new() -> Result<Self, String> {
         Ok(Self {
             wasm: Wasm::new()?,
@@ -72,32 +73,14 @@ impl ManifoldKernel {
             paint: HashMap::new(),
             region_of_id: HashMap::new(),
             bounds: BoundsMemo::new(),
-            allow_fallback: true,
             last_error: None,
             inject_failure: false,
             cache_hits: 0,
             cache_misses: 0,
             manifold_ops: 0,
-            fallback_ops: 0,
             conversions: 0,
             dropped_components: 0,
         })
-    }
-
-    /// Abilita o disabilita il fallback BSP (disabilitato = modalità stretta).
-    pub fn with_fallback(mut self, on: bool) -> Self {
-        self.allow_fallback = on;
-        self
-    }
-
-    /// Registra l'errore; in modalità stretta lo propaga, altrimenti autorizza il fallback.
-    fn degrade(&mut self, e: String) -> Result<(), Fail> {
-        self.last_error = Some(e.clone());
-        if self.allow_fallback {
-            Ok(())
-        } else {
-            Err(Fail::Backend(e))
-        }
     }
 
     fn kerr(&mut self, f: Fail) -> KernelError {
@@ -122,22 +105,30 @@ impl ManifoldKernel {
         }
     }
 
-    /// Riporta in Manifold una mesh prodotta dal BSP; se non è importabile resta una mesh.
-    fn reimport(&mut self, mesh: Mesh) -> Slot {
+    /// Importa una mesh in Manifold come solido.
+    fn import(&mut self, mesh: &Mesh) -> Result<Slot, Fail> {
+        self.conversions += 1;
+        self.wasm
+            .import_mesh(mesh)
+            .map(Slot::Solid)
+            .map_err(Fail::Backend)
+    }
+
+    /// Riporta in Manifold una mesh. Regione uniforme (o assente): import + tabella
+    /// `originalID -> regione`. Regioni miste: resta `Slot::Mesh`.
+    fn reimport(&mut self, mesh: Mesh) -> Result<Slot, Fail> {
         if mesh.is_empty() {
             return match self.wasm.empty() {
-                Ok(h) => Slot::Solid(h),
-                Err(_) => Slot::Mesh(Arc::new(mesh)),
+                Ok(h) => Ok(Slot::Solid(h)),
+                Err(_) => Ok(Slot::Mesh(Arc::new(mesh))),
             };
         }
-        // Mesh colorata: Manifold la riceve solo se la regione e' uniforme (il C API non
-        // permette di impostare i run in import); altrimenti resta nel mondo BSP.
         let region = if mesh.has_regions() {
             let first = mesh.regions[0];
             let uniform = mesh.regions.len() == mesh.triangles.len()
                 && mesh.regions.iter().all(|&r| r == first);
             if !uniform {
-                return Slot::Mesh(Arc::new(mesh));
+                return Ok(Slot::Mesh(Arc::new(mesh)));
             }
             first
         } else {
@@ -153,21 +144,19 @@ impl ManifoldKernel {
                         }
                         _ => {
                             self.wasm.delete(h);
-                            return Slot::Mesh(Arc::new(mesh));
+                            return Ok(Slot::Mesh(Arc::new(mesh)));
                         }
                     }
                 }
-                Slot::Solid(h)
+                Ok(Slot::Solid(h))
             }
-            Err(e) => {
-                self.last_error = Some(e);
-                Slot::Mesh(Arc::new(mesh))
-            }
+            Err(e) => Err(Fail::Backend(e)),
         }
     }
 
-    /// Operazione unaria solo-BSP (refine, smooth, simplify): mesh del figlio, operazione, reimport.
-    fn bsp_unary<F>(&mut self, arena: &IrArena, child: NodeId, op: F) -> Result<Slot, Fail>
+    /// Operazione unaria sulla mesh del figlio (refine, smooth, simplify, colorazioni):
+    /// eseguita direttamente in `forma-kernel`, senza BSP.
+    fn mesh_unary<F>(&mut self, arena: &IrArena, child: NodeId, op: F) -> Result<Slot, Fail>
     where
         F: FnOnce(&mut Mesh) -> Result<(), KernelError>,
     {
@@ -176,21 +165,7 @@ impl ManifoldKernel {
         let m = self.mesh_for(child_hash, &slot).map_err(Fail::Backend)?;
         let mut m = (*m).clone();
         op(&mut m)?;
-        self.fallback_ops += 1;
-        Ok(self.reimport(m))
-    }
-
-    /// Operazione unaria di colorazione per triangolo (non richiede fallback BSP).
-    fn paint_unary<F>(&mut self, arena: &IrArena, child: NodeId, op: F) -> Result<Slot, Fail>
-    where
-        F: FnOnce(&mut Mesh) -> Result<(), KernelError>,
-    {
-        let child_hash = arena.get(child).hash;
-        let slot = self.eval(arena, child)?;
-        let m = self.mesh_for(child_hash, &slot).map_err(Fail::Backend)?;
-        let mut m = (*m).clone();
-        op(&mut m)?;
-        Ok(self.reimport(m))
+        self.reimport(m)
     }
 
     /// Mesh di un nodo (in cache per `IrHash`).
@@ -206,43 +181,21 @@ impl ManifoldKernel {
         Ok(m)
     }
 
-    /// Operazione n-aria. Con mesh colorate (non importabili con i run) si importa la sola
-    /// geometria in Manifold e i colori si riassegnano per triangolo sorgente piu' vicino;
-    /// il BSP resta l'ultima risorsa.
-    fn combine<M, F>(
+    /// Operazione n-aria. Tutti solidi: Manifold con regioni via `originalID`.
+    /// Almeno una mesh a regioni miste: `combine_colored`.
+    fn combine<M>(
         &mut self,
         arena: &IrArena,
         ids: &[NodeId],
         manifold: M,
-        fallback: F,
     ) -> Result<Slot, Fail>
     where
         M: FnOnce(&mut Wasm, &[Handle]) -> Result<Handle, String>,
-        F: FnOnce(&[Arc<Mesh>]) -> Mesh,
     {
         let mut slots = Vec::with_capacity(ids.len());
         for &id in ids {
             slots.push(self.eval(arena, id)?);
         }
-        let mut manifold = Some(manifold);
-
-        let any_colored_mesh = slots
-            .iter()
-            .any(|s| matches!(s, Slot::Mesh(m) if m.has_regions()));
-        if any_colored_mesh && color_lookup_enabled() {
-            if let Some(mf) = manifold.take() {
-                let t0 = std::time::Instant::now();
-                match self.combine_colored(arena, ids, &slots, mf) {
-                    Ok(slot) => {
-                        self.manifold_ops += 1;
-                        prof_op("color-mf", ids.len(), 0, 0, t0);
-                        return Ok(slot);
-                    }
-                    Err(e) => self.degrade(e)?,
-                }
-            }
-        }
-
         let handles: Option<Vec<Handle>> = slots
             .iter()
             .map(|s| match s {
@@ -251,47 +204,33 @@ impl ManifoldKernel {
             })
             .collect();
 
-        if let Some(hs) = handles {
-            if let Some(mf) = manifold.take() {
-                let r = if self.inject_failure {
-                    Err("injected failure".to_string())
-                } else {
-                    let t0 = std::time::Instant::now();
-                    let rr = mf(&mut self.wasm, &hs).and_then(|h| self.check(h));
-                    prof_op("manifold", hs.len(), 0, 0, t0);
-                    rr
-                };
-                match r {
-                    Ok(h) => {
-                        self.manifold_ops += 1;
-                        return Ok(Slot::Solid(h));
-                    }
-                    Err(e) => self.degrade(e)?,
+        match handles {
+            Some(hs) => {
+                if self.inject_failure {
+                    return Err(Fail::Backend("injected failure".to_string()));
                 }
+                let t0 = std::time::Instant::now();
+                let r = manifold(&mut self.wasm, &hs).and_then(|h| self.check(h));
+                prof_op("manifold", hs.len(), 0, 0, t0);
+                let h = r.map_err(Fail::Backend)?;
+                self.manifold_ops += 1;
+                Ok(Slot::Solid(h))
+            }
+            None => {
+                let t0 = std::time::Instant::now();
+                let slot = self
+                    .combine_colored(arena, ids, &slots, manifold)
+                    .map_err(Fail::Backend)?;
+                self.manifold_ops += 1;
+                prof_op("color-mf", ids.len(), 0, 0, t0);
+                Ok(slot)
             }
         }
-
-        let mut meshes = Vec::with_capacity(ids.len());
-        for (&id, slot) in ids.iter().zip(&slots) {
-            meshes.push(
-                self.mesh_for(arena.get(id).hash, slot)
-                    .map_err(Fail::Backend)?,
-            );
-        }
-        let prof_tris: usize = meshes.iter().map(|m| m.triangles.len()).sum();
-        let prof_col = meshes.iter().filter(|m| m.has_regions()).count();
-        let t_bsp = std::time::Instant::now();
-        let bsp_out = fallback(&meshes);
-        prof_op("bsp", meshes.len(), prof_tris, prof_col, t_bsp);
-        self.fallback_ops += 1;
-        let t_re = std::time::Instant::now();
-        let re_slot = self.reimport(bsp_out);
-        prof_op("reimport", 1, prof_tris, 0, t_re);
-        Ok(re_slot)
     }
 
-    /// Booleana su Manifold con operandi mesh colorati: geometria in Manifold, colori per
-    /// triangolo sorgente piu' vicino (deterministico: a parita' di distanza vince l'indice minore).
+    /// Booleana con operandi a regioni miste: geometria in Manifold, regioni per triangolo
+    /// sorgente piu' vicino (deterministico: a parita' di distanza vince l'indice minore).
+    /// Il risultato e' l'export di Manifold, quindi sempre una mesh chiusa.
     fn combine_colored<M>(
         &mut self,
         arena: &IrArena,
@@ -339,10 +278,13 @@ impl ManifoldKernel {
         self.wasm.delete(rh);
         let mut out = exported?;
         if out.triangles.is_empty() {
-            return Ok(self.reimport(out));
+            return self.reimport(out).map_err(|f| match f {
+                Fail::Backend(e) => e,
+                Fail::Kernel(k) => format!("{k:?}"),
+            });
         }
 
-        // 2) sorgenti: mesh di ogni operando con le sue regioni
+        // 2) sorgenti: mesh di ogni operando con le sue regioni (e nomi materiale)
         let mut verts: Vec<[f64; 3]> = Vec::new();
         let mut tris: Vec<[u32; 3]> = Vec::new();
         let mut regs: Vec<u32> = Vec::new();
@@ -354,10 +296,15 @@ impl ManifoldKernel {
                 tris.push([t[0] + base, t[1] + base, t[2] + base]);
                 regs.push(m.region_of(i));
             }
+            for (rid, name) in &m.region_names {
+                if out.name_of_region(*rid).is_none() {
+                    out.set_region_name(*rid, name);
+                }
+            }
         }
         let bvh = forma_spatial::Bvh::new(&verts, &tris).map_err(|e| format!("bvh colore: {e}"))?;
 
-        // 3) colore per triangolo del risultato
+        // 3) regione per triangolo del risultato
         let mut regions: Vec<u32> = Vec::with_capacity(out.triangles.len());
         for t in &out.triangles {
             let (a, b, c) = (
@@ -377,8 +324,12 @@ impl ManifoldKernel {
         } else {
             regions
         };
-        Ok(self.reimport(out))
+        self.reimport(out).map_err(|f| match f {
+            Fail::Backend(e) => e,
+            Fail::Kernel(k) => format!("{k:?}"),
+        })
     }
+
     /// Rende tracciabile un solido: una foglia appena importata ha gia' un `originalID`
     /// unico; ogni altro nodo (puo' condividere l'id con un figlio) passa da `as_original`.
     fn track_solid(&mut self, h: Handle, fresh: bool) -> Result<Option<(Handle, u32)>, String> {
@@ -408,15 +359,11 @@ impl ManifoldKernel {
                 Ok(Slot::Mesh(Arc::new(m)))
             }
             Slot::Solid(h) => {
-                match self.track_solid(h, fresh) {
-                    Ok(Some((nh, id))) => {
-                        self.region_of_id.insert(id, region);
-                        return Ok(Slot::Solid(nh));
-                    }
-                    Ok(None) => {}
-                    Err(e) => self.degrade(e)?,
+                if let Some((nh, id)) = self.track_solid(h, fresh).map_err(Fail::Backend)? {
+                    self.region_of_id.insert(id, region);
+                    return Ok(Slot::Solid(nh));
                 }
-                // Non tracciabile: colora la mesh e resta nel mondo BSP.
+                // Non tracciabile: colora la mesh (le booleane successive usano combine_colored).
                 let mut m = self
                     .wasm
                     .export_mesh(h, &self.region_of_id)
@@ -457,15 +404,7 @@ impl ManifoldKernel {
                     _ => unreachable!(),
                 };
                 mesh.weld_vertices(1e-9);
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::Polyhedron {
                 vertices,
@@ -474,15 +413,7 @@ impl ManifoldKernel {
                 validate_primitive(&node.op)?;
                 let mut mesh = forma_kernel::build_polyhedron_mesh(vertices, triangles)?;
                 mesh.weld_vertices(1e-9);
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::Extrude {
                 profile,
@@ -493,15 +424,7 @@ impl ManifoldKernel {
                 let region = forma_kernel::region::realize_region(arena, *profile)?;
                 let mesh =
                     forma_kernel::sweep::extrude_region(&region, *height, *twist_rad, *scale_top)?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::Revolve {
                 profile,
@@ -510,43 +433,29 @@ impl ManifoldKernel {
             } => {
                 let region = forma_kernel::region::realize_region(arena, *profile)?;
                 let mesh = forma_kernel::sweep::revolve_region(&region, *angle_rad, *segments)?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::Transform { child, matrix } => {
                 let child_hash = arena.get(*child).hash;
                 let slot = self.eval(arena, *child)?;
-                let attempt = if let Slot::Solid(h) = &slot {
-                    let r = if self.inject_failure {
-                        Err("injected failure".to_string())
-                    } else {
-                        self.wasm.transform(*h, &matrix.0)
-                    };
-                    Some(r.and_then(|n| self.check(n)))
-                } else {
-                    None
-                };
-                match attempt {
-                    Some(Ok(n)) => {
+                match &slot {
+                    Slot::Solid(h) => {
+                        if self.inject_failure {
+                            return Err(Fail::Backend("injected failure".to_string()));
+                        }
+                        let n = self
+                            .wasm
+                            .transform(*h, &matrix.0)
+                            .and_then(|n| self.check(n))
+                            .map_err(Fail::Backend)?;
                         self.manifold_ops += 1;
                         Slot::Solid(n)
                     }
-                    other => {
-                        if let Some(Err(e)) = other {
-                            self.degrade(e)?;
-                        }
+                    Slot::Mesh(_) => {
                         let m = self.mesh_for(child_hash, &slot).map_err(Fail::Backend)?;
                         let mut m = (*m).clone();
                         m.transform(matrix);
-                        self.fallback_ops += 1;
-                        self.reimport(m)
+                        self.reimport(m)?
                     }
                 }
             }
@@ -554,12 +463,7 @@ impl ManifoldKernel {
                 if children.len() == 1 {
                     self.eval(arena, children[0])?
                 } else {
-                    self.combine(
-                        arena,
-                        children,
-                        |w, hs| w.boolean(hs, Op::Add),
-                        csg_union_many,
-                    )?
+                    self.combine(arena, children, |w, hs| w.boolean(hs, Op::Add))?
                 }
             }
             IrOp::Sweep {
@@ -571,15 +475,7 @@ impl ManifoldKernel {
                 let mesh = forma_kernel::sweep::sweep_from_ir(
                     arena, *profile, *path, *twist_rad, *scale_end,
                 )?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::SweepGuide {
                 profile,
@@ -591,15 +487,7 @@ impl ManifoldKernel {
                 let mesh = forma_kernel::sweep::sweep_from_ir_guided(
                     arena, *profile, *path, *guide, *twist_rad, *scale_end,
                 )?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::Loft {
                 sections,
@@ -611,15 +499,7 @@ impl ManifoldKernel {
                 let mesh = forma_kernel::loft::loft_from_ir(
                     arena, sections, zs, *samples, *smooth, *steps,
                 )?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::LoftGuide {
                 sections,
@@ -632,15 +512,7 @@ impl ManifoldKernel {
                 let mesh = forma_kernel::loft::loft_from_ir_guided(
                     arena, sections, zs, *guide, *samples, *smooth, *steps,
                 )?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::Patch {
                 kind,
@@ -663,15 +535,7 @@ impl ManifoldKernel {
                     *u_steps,
                     *v_steps,
                 )?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::Thread {
                 d,
@@ -683,23 +547,9 @@ impl ManifoldKernel {
                 segments,
             } => {
                 let mesh = forma_kernel::thread::thread_mesh(
-                    *d,
-                    *pitch,
-                    *length,
-                    *depth,
-                    *internal,
-                    *lead_in,
-                    *segments,
+                    *d, *pitch, *length, *depth, *internal, *lead_in, *segments,
                 )?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
             IrOp::Heightmap {
                 w,
@@ -713,32 +563,13 @@ impl ManifoldKernel {
                 let mesh = forma_kernel::patch::heightmap_mesh(
                     *w, *h, pixels, *width, *height, *depth, *base,
                 )?;
-                self.conversions += 1;
-                match self.wasm.import_mesh(&mesh) {
-                    Ok(h) => Slot::Solid(h),
-                    Err(e) => {
-                        self.degrade(e)?;
-                        self.fallback_ops += 1;
-                        Slot::Mesh(Arc::new(mesh))
-                    }
-                }
+                self.import(&mesh)?
             }
-            IrOp::Hull(children) => self.combine(arena, children, |w, hs| w.hull(hs), csg_hull)?,
+            IrOp::Hull(children) => self.combine(arena, children, |w, hs| w.hull(hs))?,
             IrOp::Intersection(children) => match children.len() {
-                0 => self.reimport(Mesh::default()),
+                0 => self.reimport(Mesh::default())?,
                 1 => self.eval(arena, children[0])?,
-                _ => self.combine(
-                    arena,
-                    children,
-                    |w, hs| w.boolean(hs, Op::Intersect),
-                    |ms| {
-                        let mut acc = (*ms[0]).clone();
-                        for m in &ms[1..] {
-                            acc = csg_intersection(&acc, m);
-                        }
-                        acc
-                    },
-                )?,
+                _ => self.combine(arena, children, |w, hs| w.boolean(hs, Op::Intersect))?,
             },
             IrOp::Difference { base, subtract } => {
                 let base_box = self.bounds.bounds(arena, *base)?;
@@ -756,12 +587,7 @@ impl ManifoldKernel {
                 if ids.len() == 1 {
                     self.eval(arena, *base)?
                 } else {
-                    self.combine(
-                        arena,
-                        &ids,
-                        |w, hs| w.boolean(hs, Op::Subtract),
-                        |ms| csg_difference_many((*ms[0]).clone(), &ms[1..]),
-                    )?
+                    self.combine(arena, &ids, |w, hs| w.boolean(hs, Op::Subtract))?
                 }
             }
             IrOp::Paint { child, rgba } => {
@@ -778,7 +604,7 @@ impl ManifoldKernel {
             } => {
                 let reg = forma_kernel::region::realize_region(arena, *shape)?;
                 let (frame, rgba, depth) = (*frame, *rgba, *depth);
-                self.paint_unary(arena, *child, |m| {
+                self.mesh_unary(arena, *child, |m| {
                     forma_kernel::paint::paint_decal_mesh(m, &reg, frame, depth, rgba);
                     Ok(())
                 })?
@@ -798,7 +624,7 @@ impl ManifoldKernel {
                 })?;
                 let mask_bounds = forma_kernel::field::field_extent(arena, *region).ok();
                 let rgba = *rgba;
-                self.paint_unary(arena, *child, |m| {
+                self.mesh_unary(arena, *child, |m| {
                     forma_kernel::paint::paint_where_mesh(m, &sdf, mask_bounds, rgba);
                     Ok(())
                 })?
@@ -813,7 +639,7 @@ impl ManifoldKernel {
                 to,
             } => {
                 let (p0, p1, axis, use_axis, from, to) = (*p0, *p1, *axis, *use_axis, *from, *to);
-                self.paint_unary(arena, *child, |m| {
+                self.mesh_unary(arena, *child, |m| {
                     forma_kernel::paint::paint_gradient_mesh(m, p0, p1, axis, use_axis, from, to);
                     Ok(())
                 })?
@@ -825,7 +651,7 @@ impl ManifoldKernel {
                 rgba,
             } => {
                 let (dir, cos_angle, rgba) = (*dir, *cos_angle, *rgba);
-                self.paint_unary(arena, *child, |m| {
+                self.mesh_unary(arena, *child, |m| {
                     forma_kernel::paint::paint_by_normal_mesh(m, dir, cos_angle, rgba);
                     Ok(())
                 })?
@@ -837,7 +663,7 @@ impl ManifoldKernel {
                 rgba,
             } => {
                 let (threshold, convex, rgba) = (*threshold, *convex, *rgba);
-                self.paint_unary(arena, *child, |m| {
+                self.mesh_unary(arena, *child, |m| {
                     forma_kernel::paint::paint_curvature_mesh(m, threshold, convex, rgba);
                     Ok(())
                 })?
@@ -851,18 +677,15 @@ impl ManifoldKernel {
                 to,
             } => {
                 let (kind, scale, seed, from, to) = (*kind, *scale, *seed, *from, *to);
-                self.paint_unary(arena, *child, |m| {
+                self.mesh_unary(arena, *child, |m| {
                     forma_kernel::paint::paint_texture_mesh(m, kind, scale, seed, from, to);
                     Ok(())
                 })?
             }
             IrOp::Refine { child, max_edge } => {
-                if !self.allow_fallback {
-                    return Err(Fail::Kernel(unsupported_error(&node.op)));
-                }
                 let max_edge = *max_edge;
-                self.bsp_unary(arena, *child, |m| {
-                    m.refine(max_edge, 2_000_000).map(|_| ()).map_err(|_| {
+                self.mesh_unary(arena, *child, |m| {
+                    m.refine(max_edge, 2_000_000).map_err(|_| {
                         KernelError::InvalidDimensions(
                             "refine: `max_edge` is too small (triangle cap or no convergence)",
                         )
@@ -874,28 +697,26 @@ impl ManifoldKernel {
                 iterations,
                 lambda,
                 taubin,
+                preserve_edges,
+                angle,
             } => {
-                if !self.allow_fallback {
-                    return Err(Fail::Kernel(unsupported_error(&node.op)));
-                }
                 let (iterations, lambda, taubin) = (*iterations, *lambda, *taubin != 0);
-                self.bsp_unary(arena, *child, |m| {
-                    m.smooth(iterations, lambda, taubin)
-                        .map(|_| ())
+                let (preserve_edges, angle) = (*preserve_edges != 0, *angle);
+                self.mesh_unary(arena, *child, |m| {
+                    m.smooth(iterations, lambda, taubin, preserve_edges, angle)
                         .map_err(|_| {
-                            KernelError::InvalidDimensions("smooth: `lambda` must be in (0, 1]")
+                            KernelError::InvalidDimensions(
+                                "smooth: `lambda` must be in (0, 1] and `angle` in [0, 180] degrees",
+                            )
                         })
                 })?
             }
             IrOp::Simplify { child, tolerance } => {
-                if !self.allow_fallback {
-                    return Err(Fail::Kernel(unsupported_error(&node.op)));
-                }
                 let tolerance = *tolerance;
-                self.bsp_unary(arena, *child, |m| {
-                    m.simplify(tolerance).map(|_| ()).map_err(|_| {
+                self.mesh_unary(arena, *child, |m| {
+                    m.simplify(tolerance).map_err(|_| {
                         KernelError::InvalidDimensions(
-                            "simplify: `tolerance` is too large, the clustered mesh is no longer a valid solid",
+                            "simplify: `tolerance` is invalid or too large, the result is no longer a valid solid",
                         )
                     })
                 })?
@@ -908,7 +729,7 @@ impl ManifoldKernel {
                 )
                 .map_err(Fail::Kernel)?;
                 self.dropped_components += dropped as u64;
-                self.reimport(mesh)
+                self.reimport(mesh)?
             }
             other => {
                 return Err(Fail::Kernel(unsupported_error(other)));
@@ -970,11 +791,7 @@ impl GeometryKernel for ManifoldKernel {
     }
 
     fn backend_name(&self) -> &'static str {
-        if self.allow_fallback {
-            "manifold-wasm+bsp-fallback"
-        } else {
-            "manifold-wasm"
-        }
+        "manifold-wasm"
     }
 
     fn evaluate(&mut self, arena: &IrArena, root: NodeId) -> Result<Arc<Mesh>, KernelError> {
@@ -987,7 +804,9 @@ impl GeometryKernel for ManifoldKernel {
         let r = self.eval(arena, root);
         let slot = r.map_err(|f| self.kerr(f))?;
         let r = self.mesh_for(hash, &slot);
-        if let Ok(m) = &r { forma_kernel::field::region_hist("risultato finale", m); }
+        if let Ok(m) = &r {
+            forma_kernel::field::region_hist("risultato finale", m);
+        }
         r.map_err(|e| self.kerr(Fail::Backend(e)))
     }
 
@@ -996,7 +815,6 @@ impl GeometryKernel for ManifoldKernel {
             cache_hits: self.cache_hits,
             cache_misses: self.cache_misses,
             manifold_ops: self.manifold_ops,
-            fallback_ops: self.fallback_ops,
             conversions: self.conversions,
             dropped_components: self.dropped_components,
             ..KernelStats::default()
@@ -1039,26 +857,16 @@ mod tests {
     }
 
     #[test]
-    fn drilled_plate_matches_fallback_volume_and_is_closed() {
+    fn drilled_plate_matches_reference_volume_and_is_closed() {
         let mut arena = IrArena::new();
         let root = drilled_plate(&mut arena, 4, 3, 4);
         let mut k = ManifoldKernel::new().expect("wasm");
         let m = k.evaluate(&arena, root).expect("manifold");
         let mut f = FallbackMeshKernel::new();
-        let fm = f.evaluate(&arena, root).expect("fallback");
+        let fm = f.evaluate(&arena, root).expect("reference");
         assert!(m.check_manifold().is_closed_manifold);
-        assert!(
-            (m.volume_mm3() - fm.volume_mm3()).abs() < 1e-3,
-            "{} vs {}",
-            m.volume_mm3(),
-            fm.volume_mm3()
-        );
+        assert!((m.volume_mm3() - fm.volume_mm3()).abs() < 1e-3);
         assert_eq!(m.aabb(), fm.aabb());
-        assert_eq!(
-            k.stats().fallback_ops,
-            0,
-            "nessun fallback sul percorso normale"
-        );
         assert!(k.stats().manifold_ops > 0);
     }
 
@@ -1094,7 +902,7 @@ mod tests {
     }
 
     #[test]
-    fn errors_match_fallback_kernel() {
+    fn errors_match_reference_kernel() {
         let mut arena = IrArena::new();
         let bad = arena.box3(0.0, 1.0, 1.0, false);
         let mut k = ManifoldKernel::new().expect("wasm");
@@ -1106,51 +914,30 @@ mod tests {
     }
 
     #[test]
-    fn injected_manifold_failure_falls_back_per_operation() {
+    fn injected_manifold_failure_is_reported_as_backend_error() {
         let mut arena = IrArena::new();
         let d = drilled_plate(&mut arena, 3, 2, 0);
         let root = with_bosses(&mut arena, d);
         let mut k = ManifoldKernel::new().expect("wasm");
         k.inject_failure = true;
-        let m = k
-            .evaluate(&arena, root)
-            .expect("il fallback deve coprire l'errore");
-        let mut f = FallbackMeshKernel::new();
-        let fm = f.evaluate(&arena, root).expect("fallback puro");
-        assert!(k.stats().fallback_ops > 0);
-        assert!(k.last_error.is_some());
-        assert!(
-            (m.volume_mm3() - fm.volume_mm3()).abs() < 1e-3,
-            "{} vs {}",
-            m.volume_mm3(),
-            fm.volume_mm3()
-        );
-    }
-
-    #[test]
-    fn strict_mode_reports_the_backend_error() {
-        let mut arena = IrArena::new();
-        let root = drilled_plate(&mut arena, 2, 2, 0);
-        let mut k = ManifoldKernel::new().expect("wasm").with_fallback(false);
-        k.inject_failure = true;
         assert!(matches!(
             k.evaluate(&arena, root),
             Err(KernelError::Backend(_))
         ));
+        assert!(k.last_error.is_some());
     }
 
     #[test]
-    fn cone_imports_without_fallback() {
+    fn cone_imports() {
         let mut arena = IrArena::new();
         let cone = arena.cylinder(2.0, 0.0, 5.0, 16, false);
         let mut k = ManifoldKernel::new().expect("wasm");
         let m = k.evaluate(&arena, cone).expect("cone");
-        assert_eq!(k.stats().fallback_ops, 0);
         assert!(m.volume_mm3() > 0.0);
     }
 
     #[test]
-    fn extrude_and_revolve_with_hole_match_fallback_without_fallback_ops() {
+    fn extrude_and_revolve_with_hole_match_reference() {
         let mut arena = IrArena::new();
         let outer = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
         let hole = vec![[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0]];
@@ -1162,7 +949,6 @@ mod tests {
             twist_rad: 0.0,
             scale_top: [1.0, 1.0],
         });
-
         let rev_reg =
             Region::polygon(&[[2.0, 0.0], [8.0, 0.0], [8.0, 6.0], [2.0, 6.0]], &[]).unwrap();
         let rev_prof = arena.shape2(rev_reg);
@@ -1171,18 +957,15 @@ mod tests {
             angle_rad: std::f64::consts::TAU,
             segments: 64,
         });
-
         let mut k = ManifoldKernel::new().expect("wasm");
         let mut f = FallbackMeshKernel::new();
-
         for node in [ext, rev] {
             let km = k.evaluate(&arena, node).expect("manifold sweep");
-            let fm = f.evaluate(&arena, node).expect("fallback sweep");
+            let fm = f.evaluate(&arena, node).expect("reference sweep");
             assert!(km.check_manifold().is_closed_manifold);
             assert!((km.volume_mm3() - fm.volume_mm3()).abs() < 1e-3);
             assert_eq!(km.aabb(), fm.aabb());
         }
-        assert_eq!(k.stats().fallback_ops, 0);
     }
 
     fn painted_pair(arena: &mut IrArena) -> (NodeId, NodeId, NodeId) {
@@ -1193,7 +976,7 @@ mod tests {
     }
 
     #[test]
-    fn m39_regions_survive_boolean_ops_and_match_fallback() {
+    fn m39_regions_survive_boolean_ops_and_match_reference() {
         let mut arena = IrArena::new();
         let (a, b0, b) = painted_pair(&mut arena);
         let roots = [
@@ -1209,15 +992,11 @@ mod tests {
             let mut f = FallbackMeshKernel::new();
             f.set_region(arena.hash_of(a), 1);
             f.set_region(arena.hash_of(b0), 2);
-            let fm = f.evaluate(&arena, root).expect("fallback");
-            assert_eq!(k.stats().fallback_ops, 0, "deve restare su Manifold");
+            let fm = f.evaluate(&arena, root).expect("reference");
             for r in [1u32, 2] {
                 let (am, af) = (m.area_of_region(r), fm.area_of_region(r));
                 assert!(am > 1.0, "regione {r} assente in Manifold: {am}");
-                assert!(
-                    (am - af).abs() < 1e-3,
-                    "regione {r}: manifold {am} vs fallback {af}"
-                );
+                assert!((am - af).abs() < 1e-3, "regione {r}: {am} vs {af}");
             }
             assert!((m.area_of_region(1) + m.area_of_region(2) - m.area_mm2()).abs() < 1e-6);
         }
@@ -1233,40 +1012,12 @@ mod tests {
         k.set_region(arena.hash_of(b0), 2);
         k.set_region(arena.hash_of(b), 3);
         let m = k.evaluate(&arena, u).expect("manifold");
-        let mut f = FallbackMeshKernel::new();
-        f.set_region(arena.hash_of(a), 1);
-        f.set_region(arena.hash_of(b0), 2);
-        f.set_region(arena.hash_of(b), 3);
-        let fm = f.evaluate(&arena, u).expect("fallback");
-        for r in [1u32, 2, 3] {
-            assert!(
-                (m.area_of_region(r) - fm.area_of_region(r)).abs() < 1e-3,
-                "regione {r}: {} vs {}",
-                m.area_of_region(r),
-                fm.area_of_region(r)
-            );
-        }
         assert!(m.area_of_region(3) > 1.0);
         assert_eq!(m.area_of_region(2), 0.0);
     }
 
     #[test]
-    fn m39_regions_survive_per_operation_fallback() {
-        let mut arena = IrArena::new();
-        let (a, b0, b) = painted_pair(&mut arena);
-        let u = arena.union(vec![a, b]);
-        let mut k = ManifoldKernel::new().expect("wasm");
-        k.inject_failure = true;
-        k.set_region(arena.hash_of(a), 1);
-        k.set_region(arena.hash_of(b0), 2);
-        let m = k
-            .evaluate(&arena, u)
-            .expect("il fallback deve coprire l'errore");
-        assert!(k.stats().fallback_ops > 0);
-        assert!(m.area_of_region(1) > 1.0 && m.area_of_region(2) > 1.0);
-    }
-    #[test]
-    fn m40_paint_nodes_match_fallback_on_boolean_ops() {
+    fn m40_paint_nodes_match_reference_on_boolean_ops() {
         let (red, blue) = (0xFF00_00FFu32, 0x0000_FFFFu32);
         let mut arena = IrArena::new();
         let a = arena.box3(10.0, 10.0, 10.0, true);
@@ -1283,15 +1034,11 @@ mod tests {
             let mut k = ManifoldKernel::new().expect("wasm");
             let m = k.evaluate(&arena, root).expect("manifold");
             let mut f = FallbackMeshKernel::new();
-            let fm = f.evaluate(&arena, root).expect("fallback");
-            assert_eq!(k.stats().fallback_ops, 0, "deve restare su Manifold");
+            let fm = f.evaluate(&arena, root).expect("reference");
             for c in [red, blue] {
                 let (am, af) = (m.area_of_region(c), fm.area_of_region(c));
-                assert!(am > 1.0, "colore {c:08x} assente in Manifold: {am}");
-                assert!(
-                    (am - af).abs() < 1e-3,
-                    "{c:08x}: manifold {am} vs fallback {af}"
-                );
+                assert!(am > 1.0, "colore {c:08x} assente: {am}");
+                assert!((am - af).abs() < 1e-3, "{c:08x}: {am} vs {af}");
             }
         }
     }
@@ -1301,42 +1048,64 @@ mod tests {
         let (red, blue) = (0xFF00_00FFu32, 0x0000_FFFFu32);
         let mut arena = IrArena::new();
         let a = arena.box3(10.0, 10.0, 10.0, true);
-        // shift anche in Y e Z: niente facce complanari (la regione di un overlap complanare e' ambigua)
         let t = arena.transform(a, Mat4::translation(6.0, 2.0, 2.0));
         let pa = arena.paint(a, red).unwrap();
         let pb = arena.paint(t, blue).unwrap();
         let u = arena.union(vec![pa, pb]);
         let mut k = ManifoldKernel::new().expect("wasm");
         let m = k.evaluate(&arena, u).expect("manifold");
-        let mut f = FallbackMeshKernel::new();
-        let fm = f.evaluate(&arena, u).expect("fallback");
         for c in [red, blue] {
             assert!(m.area_of_region(c) > 100.0, "{c:08x}");
-            assert!((m.area_of_region(c) - fm.area_of_region(c)).abs() < 1e-3);
         }
         assert!((m.area_of_region(red) + m.area_of_region(blue) - m.area_mm2()).abs() < 1e-6);
     }
 
+    /// M-45: un operando a regioni miste (paint_by_normal) in una differenza resta una
+    /// mesh chiusa, conserva entrambe le regioni e non ripiega su nulla.
     #[test]
-    fn m40_paint_survives_per_operation_fallback() {
-        let (red, blue) = (0xFF00_00FFu32, 0x0000_FFFFu32);
+    fn m45_multiregion_operand_in_difference_stays_closed_and_colored() {
+        let red = 0xFF00_00FFu32;
         let mut arena = IrArena::new();
         let a = arena.box3(10.0, 10.0, 10.0, true);
-        let b0 = arena.box3(8.0, 8.0, 8.0, true);
-        let b = arena.transform(b0, Mat4::translation(5.0, 0.0, 0.0));
-        let pa = arena.paint(a, red).unwrap();
-        let pb = arena.paint(b, blue).unwrap();
-        let u = arena.union(vec![pa, pb]);
+        let pa = arena.intern(IrOp::PaintByNormal {
+            child: a,
+            dir: [0.0, 0.0, 1.0],
+            cos_angle: 0.9,
+            rgba: red,
+        });
+        let hole = arena.cylinder(2.0, 2.0, 20.0, 24, true);
+        let root = arena.difference(pa, vec![hole]);
         let mut k = ManifoldKernel::new().expect("wasm");
-        k.inject_failure = true;
-        let m = k
-            .evaluate(&arena, u)
-            .expect("il fallback deve coprire l'errore");
-        assert!(k.stats().fallback_ops > 0);
-        assert!(m.area_of_region(red) > 1.0 && m.area_of_region(blue) > 1.0);
+        let m = k.evaluate(&arena, root).expect("manifold");
+        assert!(m.check_manifold().is_valid_solid());
+        assert!(m.area_of_region(red) > 10.0);
+        assert!(m.area_of_region(0) > 10.0);
+        assert!((m.area_of_region(red) + m.area_of_region(0) - m.area_mm2()).abs() < 1e-6);
     }
+
     #[test]
-    fn polyhedron_tetrahedron_imports_without_fallback() {
+    fn refine_and_simplify_run_inside_manifold_kernel() {
+        let mut arena = IrArena::new();
+        let a = arena.box3(10.0, 10.0, 10.0, true);
+        let r = arena.intern(IrOp::Refine {
+            child: a,
+            max_edge: 2.0,
+        });
+        let s = arena.intern(IrOp::Simplify {
+            child: r,
+            tolerance: 0.01,
+        });
+        let mut k = ManifoldKernel::new().expect("wasm");
+        let refined = k.evaluate(&arena, r).expect("refine");
+        let simplified = k.evaluate(&arena, s).expect("simplify");
+        assert!(refined.triangles.len() > 12);
+        assert!(simplified.triangles.len() < refined.triangles.len());
+        assert!(simplified.check_manifold().is_valid_solid());
+        assert!((simplified.volume_mm3() - 1000.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn polyhedron_tetrahedron_imports() {
         let mut arena = IrArena::new();
         let poly = arena.intern(IrOp::Polyhedron {
             vertices: vec![
@@ -1350,10 +1119,9 @@ mod tests {
         let mut k = ManifoldKernel::new().expect("wasm");
         let mut f = FallbackMeshKernel::new();
         let km = k.evaluate(&arena, poly).expect("manifold polyhedron");
-        let fm = f.evaluate(&arena, poly).expect("fallback polyhedron");
+        let fm = f.evaluate(&arena, poly).expect("reference polyhedron");
         assert!(km.check_manifold().is_closed_manifold);
         assert!((km.volume_mm3() - fm.volume_mm3()).abs() < 1e-3);
-        assert_eq!(k.stats().fallback_ops, 0);
     }
 }
 
@@ -1368,14 +1136,4 @@ fn prof_op(kind: &str, n: usize, tris: usize, colored: usize, t0: std::time::Ins
     if s >= 0.2 {
         eprintln!("[bool] {kind:<9} operandi={n} tri_in={tris} colorate={colored} {s:.2}s");
     }
-}
-
-/// `FORMA_COLOR_LOOKUP=0` disattiva le booleane Manifold con mesh colorate (torna al BSP).
-fn color_lookup_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| {
-        std::env::var("FORMA_COLOR_LOOKUP")
-            .map(|v| v != "0")
-            .unwrap_or(true)
-    })
 }

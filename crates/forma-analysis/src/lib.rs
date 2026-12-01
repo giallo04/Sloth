@@ -6,6 +6,7 @@
 
 pub mod base;
 pub mod bvh;
+pub mod colors;
 pub mod geom;
 pub mod orient;
 pub mod overhang;
@@ -81,6 +82,8 @@ pub struct DfamParams {
     pub supports_forbid: bool,
     /// `bodies: "single"`.
     pub bodies_single: bool,
+    /// Massimo numero di colori distinti (P0011); `None` = nessun limite.
+    pub max_colors: Option<u32>,
 }
 
 impl DfamParams {
@@ -94,6 +97,7 @@ impl DfamParams {
             min_gap: nozzle,
             supports_forbid: false,
             bodies_single: true,
+            max_colors: None,
         }
     }
 }
@@ -171,6 +175,22 @@ pub fn analyze(mesh: &Mesh, p: &DfamParams) -> DfamResult {
             tris.len() as f64,
             1_000_000.0,
         ));
+    }
+
+    // P0011 - numero di colori (cambi filamento/AMS)
+    if let Some(max) = p.max_colors {
+        let n = colors::color_count(mesh).count;
+        if n > max {
+            findings.push(Finding::new(
+                "P0011",
+                Level::Warning,
+                format!("part uses {n} colors (limit {max})"),
+                "merge similar colors or raise `max_colors`".to_string(),
+                whole,
+                f64::from(n),
+                f64::from(max),
+            ));
+        }
     }
 
     findings.sort_by(|a, b| a.code.cmp(b.code));

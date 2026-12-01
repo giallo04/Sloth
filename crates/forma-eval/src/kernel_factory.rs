@@ -1,6 +1,7 @@
 //! Fabbrica di kernel geometrici: un kernel nuovo per ogni artefatto.
 
-use forma_kernel::{FallbackMeshKernel, GeometryKernel};
+use forma_kernel::GeometryKernel;
+use forma_kernel_manifold::ManifoldKernel;
 use std::sync::Arc;
 
 /// Crea un kernel nuovo per ogni artefatto. È `Clone + Send + Sync`, quindi `EvalOptions`
@@ -19,9 +20,13 @@ impl KernelFactory {
 }
 
 impl Default for KernelFactory {
-    /// Kernel BSP puro Rust.
+    /// Kernel Manifold WASM predefinito.
     fn default() -> Self {
-        Self::new(|| Box::new(FallbackMeshKernel::new()))
+        Self::new(|| {
+            let kernel = ManifoldKernel::new()
+                .expect("failed to initialize default ManifoldKernel");
+            Box::new(kernel)
+        })
     }
 }
 

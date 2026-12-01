@@ -1,4 +1,4 @@
-//! Esportazione 3MF (M-41a): archivio ZIP stored con `3D/3dmodel.model`.
+﻿//! Esportazione 3MF (M-41a): archivio ZIP stored con `3D/3dmodel.model`.
 //! Il colore per triangolo (`Mesh::regions`, `0xRRGGBBAA`) diventa una `basematerials`
 //! con i valori distinti in ordine crescente; i triangoli senza colore (regione 0)
 //! non hanno `pid`. Una mesh senza colore non produce `basematerials`.
@@ -31,79 +31,172 @@ fn num(v: f64) -> String {
     format!("{v}")
 }
 
-/// Contenuto di `3D/3dmodel.model`.
-pub fn model_xml(mesh: &Mesh, part_name: &str) -> String {
-    let mut palette: BTreeMap<u32, usize> = BTreeMap::new();
-    for i in 0..mesh.triangles.len() {
-        let r = mesh.region_of(i);
-        if r != 0 {
-            palette.insert(r, 0);
+/// Una parte da esportare (M-41): nome, mesh e nome materiale opzionale.
+/// Il nome materiale e' usato per le regioni colore senza nome proprio (`Mesh::region_names`).
+#[derive(Debug, Clone, Copy)]
+pub struct ExportPart<'a> {
+    pub name: &'a str,
+    pub mesh: &'a Mesh,
+    pub material: Option<&'a str>,
+}
+
+/// Posizione di una parte sul piatto: traslazione (mm) e rotazione attorno a Z (gradi).
+/// `forma-core` la ricava da `forma_analysis::plate::Placement` (forma-export non dipende da analysis).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ExportPlacement {
+    pub translate: [f64; 3],
+    pub rot_z_deg: f64,
+}
+
+fn material_name(part: &ExportPart<'_>, rgba: u32, fallback_idx: usize) -> String {
+    if let Some(n) = part.mesh.name_of_region(rgba) {
+        return n.to_string();
+    }
+    if let Some(m) = part.material {
+        return m.to_string();
+    }
+    format!("color_{fallback_idx}")
+}
+
+/// Contenuto di `3D/3dmodel.model` per una o piu' parti: un `<object>` per parte
+/// (id 2, 3, ...), un'unica `basematerials` (id 1) con i colori distinti in ordine crescente,
+/// un `<item>` in `<build>` per parte (con `transform` se c'e' un posizionamento).
+pub fn model_xml_multi(parts: &[ExportPart<'_>], plate: Option<&[ExportPlacement]>) -> String {
+    let mut palette: BTreeMap<u32, (usize, String)> = BTreeMap::new();
+    for part in parts {
+        for i in 0..part.mesh.triangles.len() {
+            let r = part.mesh.region_of(i);
+            if r != 0 && !palette.contains_key(&r) {
+                palette.insert(r, (0, String::new()));
+            }
         }
     }
-    for (i, (_, idx)) in palette.iter_mut().enumerate() {
+    for (i, (rgba, (idx, name))) in palette.iter_mut().enumerate() {
         *idx = i;
+        // il primo nome trovato (ordine delle parti) vince: deterministico
+        *name = parts
+            .iter()
+            .find(|p| (0..p.mesh.triangles.len()).any(|t| p.mesh.region_of(t) == *rgba))
+            .map(|p| material_name(p, *rgba, i))
+            .unwrap_or_else(|| format!("color_{i}"));
     }
 
+    let title = if parts.len() == 1 { parts[0].name } else { "forma" };
     let mut s = String::new();
     s.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     s.push_str("<model unit=\"millimeter\" xml:lang=\"en-US\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n");
-    let _ = writeln!(
-        s,
-        " <metadata name=\"Title\">{}</metadata>",
-        xml_escape(part_name)
-    );
+    let _ = writeln!(s, " <metadata name=\"Title\">{}</metadata>", xml_escape(title));
     s.push_str(" <resources>\n");
     if !palette.is_empty() {
         s.push_str("  <basematerials id=\"1\">\n");
-        for (i, (rgba, _)) in palette.iter().enumerate() {
+        for (rgba, (_, name)) in palette.iter() {
             let _ = writeln!(
                 s,
-                "   <base name=\"color_{i}\" displaycolor=\"#{rgba:08X}\"/>"
+                "   <base name=\"{}\" displaycolor=\"#{rgba:08X}\"/>",
+                xml_escape(name)
             );
         }
         s.push_str("  </basematerials>\n");
     }
-    s.push_str("  <object id=\"2\" type=\"model\">\n   <mesh>\n    <vertices>\n");
-    for v in &mesh.vertices {
-        let _ = writeln!(
-            s,
-            "     <vertex x=\"{}\" y=\"{}\" z=\"{}\"/>",
-            num(v.x),
-            num(v.y),
-            num(v.z)
-        );
-    }
-    s.push_str("    </vertices>\n    <triangles>\n");
-    for (i, t) in mesh.triangles.iter().enumerate() {
-        let r = mesh.region_of(i);
-        if r == 0 {
-            let _ = writeln!(
-                s,
-                "     <triangle v1=\"{}\" v2=\"{}\" v3=\"{}\"/>",
-                t[0], t[1], t[2]
-            );
+    for (k, part) in parts.iter().enumerate() {
+        let id = k + 2;
+        if parts.len() == 1 {
+            let _ = write!(s, "  <object id=\"{id}\" type=\"model\">\n   <mesh>\n    <vertices>\n");
         } else {
-            let p = palette[&r];
-            let _ = writeln!(
+            let _ = write!(
                 s,
-                "     <triangle v1=\"{}\" v2=\"{}\" v3=\"{}\" pid=\"1\" p1=\"{p}\"/>",
-                t[0], t[1], t[2]
+                "  <object id=\"{id}\" type=\"model\" name=\"{}\">\n   <mesh>\n    <vertices>\n",
+                xml_escape(part.name)
             );
         }
+        for v in &part.mesh.vertices {
+            let _ = writeln!(
+                s,
+                "     <vertex x=\"{}\" y=\"{}\" z=\"{}\"/>",
+                num(v.x),
+                num(v.y),
+                num(v.z)
+            );
+        }
+        s.push_str("    </vertices>\n    <triangles>\n");
+        for (i, t) in part.mesh.triangles.iter().enumerate() {
+            let r = part.mesh.region_of(i);
+            if r == 0 {
+                let _ = writeln!(
+                    s,
+                    "     <triangle v1=\"{}\" v2=\"{}\" v3=\"{}\"/>",
+                    t[0], t[1], t[2]
+                );
+            } else {
+                let p = palette[&r].0;
+                let _ = writeln!(
+                    s,
+                    "     <triangle v1=\"{}\" v2=\"{}\" v3=\"{}\" pid=\"1\" p1=\"{p}\"/>",
+                    t[0], t[1], t[2]
+                );
+            }
+        }
+        s.push_str("    </triangles>\n   </mesh>\n  </object>\n");
     }
-    s.push_str("    </triangles>\n   </mesh>\n  </object>\n </resources>\n");
-    s.push_str(" <build>\n  <item objectid=\"2\"/>\n </build>\n</model>\n");
+    s.push_str(" </resources>\n <build>\n");
+    for k in 0..parts.len() {
+        let id = k + 2;
+        match plate.and_then(|p| p.get(k)) {
+            Some(pl) => {
+                let (sn, cs) = pl.rot_z_deg.to_radians().sin_cos();
+                let _ = writeln!(
+                    s,
+                    "  <item objectid=\"{id}\" transform=\"{} {} 0 {} {} 0 0 0 1 {} {} {}\"/>",
+                    num(cs),
+                    num(sn),
+                    num(-sn),
+                    num(cs),
+                    num(pl.translate[0]),
+                    num(pl.translate[1]),
+                    num(pl.translate[2])
+                );
+            }
+            None => {
+                let _ = writeln!(s, "  <item objectid=\"{id}\"/>");
+            }
+        }
+    }
+    s.push_str(" </build>\n</model>\n");
     s
 }
 
-/// Archivio 3MF completo (byte deterministici).
-pub fn encode_3mf(mesh: &Mesh, part_name: &str) -> Vec<u8> {
-    let model = model_xml(mesh, part_name);
+/// Contenuto di `3D/3dmodel.model` per una sola parte.
+pub fn model_xml(mesh: &Mesh, part_name: &str) -> String {
+    model_xml_multi(
+        &[ExportPart {
+            name: part_name,
+            mesh,
+            material: None,
+        }],
+        None,
+    )
+}
+
+/// Archivio 3MF con piu' parti e posizionamento opzionale sul piatto (byte deterministici).
+pub fn encode_3mf_multi(parts: &[ExportPart<'_>], plate: Option<&[ExportPlacement]>) -> Vec<u8> {
+    let model = model_xml_multi(parts, plate);
     write_zip_stored(&[
         ("[Content_Types].xml", CONTENT_TYPES.as_bytes()),
         ("_rels/.rels", RELS.as_bytes()),
         ("3D/3dmodel.model", model.as_bytes()),
     ])
+}
+
+/// Archivio 3MF completo di una sola parte (wrapper di [`encode_3mf_multi`]).
+pub fn encode_3mf(mesh: &Mesh, part_name: &str) -> Vec<u8> {
+    encode_3mf_multi(
+        &[ExportPart {
+            name: part_name,
+            mesh,
+            material: None,
+        }],
+        None,
+    )
 }
 
 #[cfg(test)]
@@ -162,6 +255,26 @@ mod tests {
             );
         }
         assert!(String::from_utf8_lossy(&a).contains("A&amp;B"));
+    }
+
+    #[test]
+    fn multi_part_has_one_object_and_item_per_part() {
+        let a = tetra(vec![0xFF00_00FF; 4]);
+        let b = tetra(vec![0x0000_FFFF; 4]);
+        let parts = [
+            ExportPart { name: "A", mesh: &a, material: Some("pla-red") },
+            ExportPart { name: "B", mesh: &b, material: None },
+        ];
+        let pl = [
+            ExportPlacement { translate: [10.0, 0.0, 0.0], rot_z_deg: 0.0 },
+            ExportPlacement { translate: [0.0, 20.0, 0.0], rot_z_deg: 90.0 },
+        ];
+        let xml = model_xml_multi(&parts, Some(&pl));
+        assert_eq!(xml.matches("<object ").count(), 2);
+        assert_eq!(xml.matches("<item ").count(), 2);
+        assert_eq!(xml.matches("basematerials").count(), 2); // apertura + chiusura
+        assert!(xml.contains("name=\"pla-red\""));
+        assert_eq!(encode_3mf_multi(&parts, Some(&pl)), encode_3mf_multi(&parts, Some(&pl)));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! Simboli della libreria standard v1.2 (§9).
+﻿//! Simboli della libreria standard v1.2 (Â§9).
 
 pub const PRELUDE_BUILTINS: &[&str] = &[
     // std::core
@@ -181,7 +181,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "revolve",
     "project",
     "trim",
-    // std::features & §9.5
+    // std::features & Â§9.5
     "hole",
     "slot",
     "pocket",
@@ -258,7 +258,7 @@ mod text_removed_tests {
 
     #[test]
     fn text_builtins_are_not_declared() {
-        for n in ["text", "text2d", "text_cut"] {
+        for n in ["text", "text_cut"] {
             assert!(!is_callable_builtin(n), "`{n}` must not be a builtin");
         }
         assert!(is_callable_builtin("mesh"));

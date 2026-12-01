@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+forma-kernel-manifold = { path = "../forma-kernel-manifold" }
 forma-diag.workspace = true
 forma-builtins.workspace = true
 forma-ir.workspace = true

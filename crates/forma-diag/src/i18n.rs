@@ -1,4 +1,4 @@
-//! i18n per i diagnostici: traduzioni italiane (§14, NFR-13).
+﻿//! i18n per i diagnostici: traduzioni italiane (Â§14, NFR-13).
 //!
 //! Solo resa testuale: il JSON resta in inglese (i consumer machine usano
 //! `code`, per ADR-08). Quando una traduzione manca, [`localize`] ricade sul
@@ -18,7 +18,7 @@ pub enum Lang {
 }
 
 impl Lang {
-    /// Parsa `"en"` / `"it"` (accetta anche `"en-US"`, `"it-IT"`, stringa vuota → En).
+    /// Parsa `"en"` / `"it"` (accetta anche `"en-US"`, `"it-IT"`, stringa vuota â†’ En).
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "" | "en" | "en-us" | "en_us" | "en-gb" | "en_gb" => Some(Lang::En),
@@ -44,7 +44,7 @@ impl Lang {
 }
 
 /// Restituisce `(message, help)` localizzati per `lang`; fallback all'inglese
-/// del diagnostico quando non c'è una traduzione registrata per il `code`.
+/// del diagnostico quando non c'Ã¨ una traduzione registrata per il `code`.
 pub fn localize(d: &Diagnostic, lang: Lang) -> (String, String) {
     if lang == Lang::En {
         return (d.message.clone(), d.help.clone());
@@ -84,7 +84,7 @@ fn lookup_it(code: &str) -> (Option<&'static str>, Option<&'static str>) {
         "FRM-E1001" => (Some("carattere NUL nel sorgente"), None),
         "FRM-E1002" => (Some("carattere UTF-8 non valido nel sorgente"), None),
         "FRM-E4012" => (
-            Some("numero senza unità; aggiungi `mm` (o `deg`, ecc.)"),
+            Some("numero senza unit\u{00e0}; aggiungi `mm` (o `deg`, ecc.)"),
             Some("esempio: `10mm` invece di `10`"),
         ),
         "FRM-E5001" => (Some("nessuna `part` esportabile trovata nel file"), None),
@@ -95,7 +95,7 @@ fn lookup_it(code: &str) -> (Option<&'static str>, Option<&'static str>) {
         ),
         "FRM-E9910" => (
             Some("funzione della libreria standard non ancora implementata nel runtime"),
-            Some("è un limite del compilatore, non del modello: vedi STATUS.md (M-25)"),
+            Some("Ã¨ un limite del compilatore, non del modello: vedi STATUS.md (M-25)"),
         ),
 
         "FRM-W5201" => (Some("precondizione `expect` non soddisfatta"), None),
@@ -104,7 +104,7 @@ fn lookup_it(code: &str) -> (Option<&'static str>, Option<&'static str>) {
     }
 }
 
-/// Tag di severità nella lingua scelta (in inglese resta l'identità).
+/// Tag di severitÃ  nella lingua scelta (in inglese resta l'identitÃ ).
 pub fn severity_str(lang: Lang, s: Severity) -> &'static str {
     match (lang, s) {
         (Lang::En, Severity::Error) => "error",
@@ -297,11 +297,6 @@ pub mod catalog {
             "FRM-E9003",
             "triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml)",
             "limite di triangoli superato per un pezzo o per il piatto: semplifica il modello, metti meno pezzi o alza `max_triangles` (`--limit`, `[limits]` in forma.toml)",
-        ),
-        e(
-            "FRM-I9901",
-            "some operations ran on the BSP fallback instead of Manifold: informational, the result is valid",
-            "alcune operazioni sono passate dal fallback BSP invece che da Manifold: informativo, il risultato \u{e8} valido",
         ),
         e(
             "FRM-E2002",
@@ -580,7 +575,7 @@ mod catalog_tests {
     /// Codici del lexer: il `help` e' impostato dal call site (fixture in `tests/diag`).
     const SELF_DOCUMENTED: &[&str] = &[
         "E1003", "E1004", "E1005", "E1006", "E1007", "E1008", "P0001", "P0002", "P0003", "P0004",
-        "P0005", "P0006", "P0007", "P0008", "P0009", "P0010",
+        "P0005", "P0006", "P0007", "P0008", "P0009", "P0010", "P0011",
     ];
 
     /// Codici usati nel sorgente e non ancora registrati (M-21): la lista deve solo accorciarsi.

@@ -521,10 +521,12 @@ impl FallbackMeshKernel {
                 iterations,
                 lambda,
                 taubin,
+                preserve_edges,
+                angle,
             } => {
                 let inner = self.eval_node(arena, *child)?;
                 let mut m = (*inner).clone();
-                m.smooth(*iterations, *lambda, *taubin != 0).map_err(|_| {
+                m.smooth(*iterations, *lambda, *taubin != 0, *preserve_edges != 0, *angle).map_err(|_| {
                     KernelError::InvalidDimensions("smooth: `lambda` must be in (0, 1]")
                 })?;
                 m

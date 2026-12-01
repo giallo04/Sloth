@@ -19,7 +19,7 @@ use forma_eval::{
 };
 use forma_export::{
     DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport, ProjectReport,
-    encode_3mf, encode_obj, encode_ply, encode_stl_binary,
+    ExportPart, encode_3mf, encode_glb, encode_obj, encode_ply, encode_stl_binary,
 };
 use forma_kernel::{Mesh, Vec3};
 use forma_resolve::resolve;
@@ -51,6 +51,8 @@ pub struct BuildOptions {
     pub export_obj: bool,
     /// Scrive anche <parte>.ply (colore per faccia, M-41c).
     pub export_ply: bool,
+    /// Scrive anche `<parte>.glb` (glTF binario, un materiale PBR per colore, M-41).
+    pub export_glb: bool,
     /// Anteprima PNG (griglia 2x2 di viste), file `<Parte>.png`.
     pub export_png: bool,
 }
@@ -539,11 +541,10 @@ fn build_single_target(
             let ks = single.kernel.stats();
             let kernel_note = if ks.csg.booleans > 0 {
                 format!(
-                    " [kernel={}, bsp_booleans={}, bsp_polygons={}, coplanar_hits={}]",
+                    " [kernel={}, booleans={}, triangles={}]",
                     single.kernel.backend_name(),
                     ks.csg.booleans,
-                    ks.csg.bsp_polygons,
-                    ks.csg.coplanar_hits
+                    p_rep.triangles
                 )
             } else {
                 String::new()
@@ -604,13 +605,23 @@ fn build_single_target(
                     ),
                 });
             }
+            if opts.export_glb {
+                extra.push(BuiltFile {
+                    file_name: format!("{}.glb", art.ir.name),
+                    bytes: encode_glb(&[ExportPart {
+                        name: &art.ir.name,
+                        mesh: &mesh,
+                        material: None,
+                    }]),
+                });
+            }
             if opts.export_ply {
                 extra.push(BuiltFile {
                     file_name: format!("{}.ply", art.ir.name),
                     bytes: encode_ply(&mesh, &art.ir.name),
                 });
             }
-            if has_color && !(opts.export_3mf || opts.export_obj || opts.export_ply) {
+            if has_color && !(opts.export_3mf || opts.export_obj || opts.export_ply || opts.export_glb) {
                 local_diags.push(Diagnostic::new(
                     "W5344",
                     format!(

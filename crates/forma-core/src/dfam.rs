@@ -1,12 +1,12 @@
-//! Collegamento tra `forma-analysis` e la pipeline: soglie di processo (§11.1), override
-//! `forma.toml [dfam]` (§12, §14.4) e conversione dei rilievi in `Diagnostic` `FRM-P*`.
+﻿//! Collegamento tra `forma-analysis` e la pipeline: soglie di processo (Â§11.1), override
+//! `forma.toml [dfam]` (Â§12, Â§14.4) e conversione dei rilievi in `Diagnostic` `FRM-P*`.
 
 use forma_analysis::{DfamParams, Finding, Level};
 use forma_diag::{Diagnostic, Severity, SourceFile};
 use serde_json::json;
 use std::collections::BTreeMap;
 
-/// Severità configurabile di una regola (`off|info|warning|error`).
+/// SeveritÃ  configurabile di una regola (`off|info|warning|error`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DfamSeverity {
     Off,
@@ -27,7 +27,7 @@ impl DfamSeverity {
     }
 }
 
-/// Sezione `[dfam]` di `forma.toml`: codice (`"P0004"`, anche `"FRM-P0004"`) → severità.
+/// Sezione `[dfam]` di `forma.toml`: codice (`"P0004"`, anche `"FRM-P0004"`) â†’ severitÃ .
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DfamConfig {
     overrides: BTreeMap<String, DfamSeverity>,
@@ -40,10 +40,10 @@ impl DfamConfig {
     }
 
     /// Imposta una regola. Ritorna `Err` con il messaggio da riportare come E8xxx se il codice
-    /// non è `P0001`–`P0010` o il valore non è valido.
+    /// non Ã¨ `P0001`â€“`P0011` o il valore non Ã¨ valido.
     pub fn set(&mut self, code: &str, value: &str) -> Result<(), String> {
         let code = code.strip_prefix("FRM-").unwrap_or(code);
-        let known = (1..=10).any(|n| code == format!("P{n:04}"));
+        let known = (1..=11).any(|n| code == format!("P{n:04}"));
         if !known {
             return Err(format!("unknown DFAM rule `{code}` in [dfam]"));
         }
@@ -69,7 +69,7 @@ impl DfamConfig {
     }
 }
 
-/// Stampanti built-in (§11.1): volume di stampa X×Y×Z in mm.
+/// Stampanti built-in (Â§11.1): volume di stampa XÃ—YÃ—Z in mm.
 fn build_volume(printer: &str) -> Option<[f64; 3]> {
     Some(match printer {
         "bambu-a1-mini" => [180.0, 180.0, 180.0],
@@ -81,7 +81,7 @@ fn build_volume(printer: &str) -> Option<[f64; 3]> {
     })
 }
 
-/// Materiali built-in (§11.1): `(overhang in gradi, max_bridge in mm)`.
+/// Materiali built-in (Â§11.1): `(overhang in gradi, max_bridge in mm)`.
 fn material_limits(material: &str) -> Option<(f64, f64)> {
     Some(match material {
         "pla" => (45.0, 10.0),
@@ -94,7 +94,7 @@ fn material_limits(material: &str) -> Option<(f64, f64)> {
 
 /// Soglie di analisi dal processo del sorgente. Profili sconosciuti ricadono su
 /// `generic-256` / `generic`: la loro validazione (E8xxx) spetta alla configurazione, non qui.
-/// Le impostazioni `print { … }` (§7.8) sovrascrivono poi i campi interessati.
+/// Le impostazioni `print { â€¦ }` (Â§7.8) sovrascrivono poi i campi interessati.
 pub fn params_for(printer: &str, material: &str, nozzle: f64) -> DfamParams {
     let bv = build_volume(printer).unwrap_or([256.0, 256.0, 256.0]);
     let (overhang, bridge) = material_limits(material).unwrap_or((45.0, 8.0));
@@ -178,7 +178,7 @@ fn findings_to_diagnostics_raw(
                 "measured": f.measured,
                 "threshold": f.threshold,
             }));
-        // `Diagnostic::new` deduce `Warning` da ogni codice `P`: la severità reale va impostata qui.
+        // `Diagnostic::new` deduce `Warning` da ogni codice `P`: la severitÃ  reale va impostata qui.
         d.severity = severity;
         out.push(d);
     }
@@ -233,7 +233,7 @@ mod tests {
         let mut c = DfamConfig::new();
         assert!(c.set("P0004", "error").is_ok());
         assert!(c.set("FRM-P0002", "OFF").is_ok());
-        assert!(c.set("P0011", "error").is_err());
+        assert!(c.set("P0012", "error").is_err());
         assert!(c.set("P0001", "fatal").is_err());
         assert_eq!(c.get("P0004"), Some(DfamSeverity::Error));
         assert_eq!(c.get("P0002"), Some(DfamSeverity::Off));

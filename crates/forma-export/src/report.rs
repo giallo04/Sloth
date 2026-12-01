@@ -73,6 +73,31 @@ pub struct DfamReport {
     pub overhang_area_mm2: f64,
 }
 
+/// Statistiche per colore (regione) di una parte (M-43).
+#[derive(Debug, Clone, Serialize)]
+pub struct ColorStat {
+    pub rgba: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub area_mm2: f64,
+    pub volume_mm3: f64,
+}
+
+/// Una voce per ogni regione colore distinta (regione 0 esclusa), in ordine di `rgba`.
+pub fn color_stats(mesh: &Mesh) -> Vec<ColorStat> {
+    let mut ids: Vec<u32> = mesh.regions.iter().copied().filter(|&r| r != 0).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.into_iter()
+        .map(|r| ColorStat {
+            rgba: r,
+            name: mesh.name_of_region(r).map(str::to_string),
+            area_mm2: mesh.area_of_region(r),
+            volume_mm3: mesh.volume_of_region(r),
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct PartReport {
     pub name: String,
@@ -88,6 +113,9 @@ pub struct PartReport {
     pub orientation: OrientationReport,
     pub tolerances: Vec<ToleranceRecord>,
     pub dfam: DfamReport,
+    /// Area e volume per colore; omesso se la parte non ha colori.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<ColorStat>,
     /// Nomi dei file extra scritti con --export (3mf, obj, mtl, ply); omesso se vuoto.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub extra_files: Vec<String>,
@@ -123,6 +151,7 @@ impl PartReport {
             orientation,
             tolerances,
             dfam,
+            colors: color_stats(mesh),
             extra_files: Vec::new(),
         }
     }

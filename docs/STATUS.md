@@ -2,7 +2,7 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 30/11/2026 (build OK; test mirati verdi; suite completa non rieseguita; aggiunto esempio showcase_reliquary non ancora verificato; registro builtin a 205 nomi)
+Ultimo aggiornamento: 01/12/2026 (applicato close_project.py: 3MF multi-oggetto, GLB, report colore, max_colors P0011, font legenda; suite completa da rieseguire)
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
 
@@ -95,3 +95,7 @@ Obiettivo architetturale: esprimere in codice la potenza espressiva e il livello
 - **CI**: il job `manifold` e' gia' attivo in `ci.yml`; restano da verificare i `[limits]` di `forma.toml` (file di progetto opzionale, non presente nel repo) e da aggiungere il job per `probe_builtins.forma` rigenerata dal registro.
 
 - **Stack, perf meshing e UI (30/11/2026)**: main esegue in un thread da 256 MB e il pool rayon ha 64 MB; rom_ir_cached ha limite di profondita' 4096 e stacker; griglia SDF e efine_mesh_adaptive sono parallele (normali per vertice, punti medi in parallelo, risultato identico); tetto MAX_REFINE_TRIS = 3M; orma build mostra avanzamento animato in un processo figlio (--no-ui, --timeout SEC, FORMA_UI_CHILD). Aperto: make_body_organic impiega 120 s con 1 fallback BSP e mesh non chiusa (M-45); test di regressione con stack da 1 MB da scrivere.
+
+## Registro close_project.py
+
+- M-41/M-43: `encode_3mf_multi`, `encode_glb`, `--export glb`, `PartReport.colors`, DFAM `max_colors` (P0011), `docs/slicer-check.md` da compilare. Pesi heat per `pose`: FUORI SCOPE.

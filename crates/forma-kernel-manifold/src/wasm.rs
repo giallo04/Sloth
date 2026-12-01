@@ -138,18 +138,64 @@ impl Wasm {
 
     /// Importa una mesh indicizzata (f64, nessuna perdita di precisione).
     /// Fallisce se non è una 2-varietà chiusa (lo `status` non è 0).
+    ///
+    /// Mesh colorata: la regione viaggia come quarta proprietà per vertice (`num_prop = 4`).
+    /// I vertici condivisi fra triangoli di regioni diverse vengono duplicati (una riga per
+    /// coppia vertice/regione) e Manifold li riunisce per posizione; le booleane propagano la
+    /// proprietà, quindi `export_mesh` ritrova la regione di ogni triangolo senza passare dal
+    /// BSP. Una mesh senza regioni usa `num_prop = 3` come prima.
     pub(crate) fn import_mesh(&mut self, m: &forma_kernel::Mesh) -> Result<Handle, String> {
-        let (nv, nt) = (m.vertices.len(), m.triangles.len());
-        let mut props = Vec::with_capacity(nv * 24);
-        for v in &m.vertices {
-            for c in [v.x, v.y, v.z] {
-                props.extend_from_slice(&c.to_le_bytes());
+        let colored = m.has_regions();
+        let np: usize = if colored { 4 } else { 3 };
+        let mut props: Vec<u8>;
+        let mut tris: Vec<u8>;
+        let (nv, nt);
+        if colored {
+            // riga = (vertice originale, regione); indici assegnati in ordine di triangolo
+            let mut index: HashMap<(u32, u32), u32> = HashMap::new();
+            let mut rows: Vec<(u32, u32)> = Vec::new();
+            let mut tri_idx: Vec<[u32; 3]> = Vec::with_capacity(m.triangles.len());
+            for (ti, t) in m.triangles.iter().enumerate() {
+                let r = m.region_of(ti);
+                let mut o = [0u32; 3];
+                for k in 0..3 {
+                    let key = (t[k], r);
+                    o[k] = *index.entry(key).or_insert_with(|| {
+                        rows.push(key);
+                        (rows.len() - 1) as u32
+                    });
+                }
+                tri_idx.push(o);
             }
-        }
-        let mut tris = Vec::with_capacity(nt * 24);
-        for t in &m.triangles {
-            for &i in t {
-                tris.extend_from_slice(&u64::from(i).to_le_bytes());
+            nv = rows.len();
+            nt = tri_idx.len();
+            props = Vec::with_capacity(nv * np * 8);
+            for &(vi, r) in &rows {
+                let v = m.vertices[vi as usize];
+                for c in [v.x, v.y, v.z, f64::from(r)] {
+                    props.extend_from_slice(&c.to_le_bytes());
+                }
+            }
+            tris = Vec::with_capacity(nt * 24);
+            for t in &tri_idx {
+                for &i in t {
+                    tris.extend_from_slice(&u64::from(i).to_le_bytes());
+                }
+            }
+        } else {
+            nv = m.vertices.len();
+            nt = m.triangles.len();
+            props = Vec::with_capacity(nv * 24);
+            for v in &m.vertices {
+                for c in [v.x, v.y, v.z] {
+                    props.extend_from_slice(&c.to_le_bytes());
+                }
+            }
+            tris = Vec::with_capacity(nt * 24);
+            for t in &m.triangles {
+                for &i in t {
+                    tris.extend_from_slice(&u64::from(i).to_le_bytes());
+                }
             }
         }
         let (pp, tp) = (
@@ -159,14 +205,32 @@ impl Wasm {
         self.write(pp, &props)?;
         self.write(tp, &tris)?;
         let gl_mem: i32 = self.call("manifold_alloc_meshgl64", ())?;
-        let gl: i32 = self.call(
+        let mut gl: i32 = self.call(
             "manifold_meshgl64",
-            (gl_mem, pp, nv as i32, 3i32, tp, nt as i32),
+            (gl_mem, pp, nv as i32, np as i32, tp, nt as i32),
         )?;
+        // Con le proprieta' i vertici ai confini di regione sono duplicati: se l'API espone
+        // `manifold_meshgl64_merge` la si usa per ricucirli per posizione (se manca, o fallisce,
+        // si procede con il MeshGL originale: Manifold fa comunque il merge in costruzione).
+        let mut merged: Option<i32> = None;
+        if colored {
+            if let Ok(mem2) = self.call::<(), i32>("manifold_alloc_meshgl64", ()) {
+                if let Ok(g2) = self.call::<(i32, i32), i32>("manifold_meshgl64_merge", (mem2, gl))
+                {
+                    merged = Some(g2);
+                }
+            }
+        }
+        let src = merged.unwrap_or(gl);
         let mem = self.alloc_manifold()?;
-        let h: Handle = self.call("manifold_of_meshgl64", (mem, gl))?;
+        let h: Handle = self.call("manifold_of_meshgl64", (mem, src))?;
         // MeshGL64 copia i buffer: si possono liberare subito.
+        if let Some(g2) = merged {
+            let _ = self.call::<i32, ()>("manifold_delete_meshgl64", g2);
+        }
         self.call::<i32, ()>("manifold_delete_meshgl64", gl)?;
+        gl = 0;
+        let _ = gl;
         self.free(pp);
         self.free(tp);
         let st = self.status(h)?;
@@ -229,6 +293,13 @@ impl Wasm {
     }
 
     /// Estrae la mesh (f64) di un solido.
+    ///
+    /// Regioni, in ordine di priorita': (1) quarta proprieta' per vertice (`num_prop >= 4`),
+    /// arrotondata all'intero piu' vicino; (2) per i triangoli ancora a 0, la tabella
+    /// `originalID -> regione` letta dai run (M-39b, usata da `paint`). Con `num_prop = 3` e
+    /// tabella vuota il percorso e' identico al precedente. Se i vertici sono duplicati per
+    /// via delle proprieta', in uscita vengono riuniti per posizione esatta, cosi' la mesh
+    /// resta una 2-varieta' chiusa.
     pub(crate) fn export_mesh(
         &mut self,
         h: Handle,
@@ -287,18 +358,8 @@ impl Wasm {
         let _ = self.call::<i32, ()>("manifold_delete_meshgl64", gl);
 
         let f = |b: &[u8]| f64::from_le_bytes(b.try_into().expect("8 byte"));
-        let vertices = (0..nv)
-            .map(|i| {
-                let o = i * np * 8;
-                forma_kernel::Vec3::new(
-                    f(&pbytes[o..o + 8]),
-                    f(&pbytes[o + 8..o + 16]),
-                    f(&pbytes[o + 16..o + 24]),
-                )
-            })
-            .collect();
         let u = |b: &[u8]| u64::from_le_bytes(b.try_into().expect("8 byte")) as u32;
-        let triangles = (0..nt)
+        let raw_tris: Vec<[u32; 3]> = (0..nt)
             .map(|i| {
                 let o = i * 24;
                 [
@@ -308,10 +369,67 @@ impl Wasm {
                 ]
             })
             .collect();
+
+        // (1) regione dalla quarta proprieta': valore del primo vertice del triangolo.
+        if np >= 4 {
+            let mut from_prop: Vec<u32> = Vec::with_capacity(nt);
+            let mut any = false;
+            for t in &raw_tris {
+                let o = (t[0] as usize * np + 3) * 8;
+                let v = f(&pbytes[o..o + 8]).round();
+                let r = if v.is_finite() && v >= 1.0 { v as u32 } else { 0 };
+                any |= r != 0;
+                from_prop.push(r);
+            }
+            if any {
+                if regions.is_empty() {
+                    regions = from_prop;
+                } else {
+                    for (slot, p) in regions.iter_mut().zip(from_prop) {
+                        if p != 0 {
+                            *slot = p;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Vertici: solo le prime tre proprieta'. Con np > 3 le righe duplicate per posizione
+        // (confini di regione) si riuniscono, in ordine di prima comparsa (deterministico).
+        let pos = |i: usize| {
+            let o = i * np * 8;
+            forma_kernel::Vec3::new(
+                f(&pbytes[o..o + 8]) + 0.0,
+                f(&pbytes[o + 8..o + 16]) + 0.0,
+                f(&pbytes[o + 16..o + 24]) + 0.0,
+            )
+        };
+        let (vertices, triangles) = if np > 3 {
+            let mut seen: HashMap<[u64; 3], u32> = HashMap::with_capacity(nv);
+            let mut remap: Vec<u32> = Vec::with_capacity(nv);
+            let mut verts: Vec<forma_kernel::Vec3> = Vec::with_capacity(nv);
+            for i in 0..nv {
+                let p = pos(i);
+                let key = [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()];
+                let idx = *seen.entry(key).or_insert_with(|| {
+                    verts.push(p);
+                    (verts.len() - 1) as u32
+                });
+                remap.push(idx);
+            }
+            let tris = raw_tris
+                .iter()
+                .map(|t| [remap[t[0] as usize], remap[t[1] as usize], remap[t[2] as usize]])
+                .collect();
+            (verts, tris)
+        } else {
+            ((0..nv).map(|i| pos(i)).collect(), raw_tris)
+        };
         Ok(forma_kernel::Mesh {
             vertices,
             triangles,
             regions,
+            region_names: Vec::new(),
         })
     }
 }

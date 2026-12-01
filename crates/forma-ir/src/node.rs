@@ -55,6 +55,20 @@ impl Mat4 {
     }
 }
 
+/// Osso di uno scheletro di posa (M-32): segmento `a`-`b` in mm e trasformazione `m` applicata
+/// ai punti che l'osso governa. Solo dati: la posa viene risolta in `forma-eval`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BoneData {
+    pub a: [f64; 3],
+    pub b: [f64; 3],
+    pub m: Mat4,
+}
+
+/// Angolo di default di `smooth` con `preserve_edges` (30 gradi, in rad).
+fn default_smooth_angle() -> f64 {
+    std::f64::consts::FRAC_PI_6
+}
+
 /// Operazione geometrica canonica (valori in `mm` e `rad`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum IrOp {
@@ -185,13 +199,19 @@ pub enum IrOp {
     },
     /// Smoothing dei vertici (M-31b): `iterations` passate con peso `lambda`; `taubin` 1 =
     /// passo di compensazione con `mu < 0` (non rimpicciolisce), 0 = Laplaciano puro.
+    /// Con `preserve_edges` = 1 i vertici su spigoli con angolo diedro > `angle` (rad) e sui
+    /// bordi aperti restano fermi. Nell'hash solo se `preserve_edges != 0`.
     Smooth {
         child: NodeId,
         iterations: u32,
         lambda: f64,
         taubin: u8,
+        #[serde(default)]
+        preserve_edges: u8,
+        #[serde(default = "default_smooth_angle")]
+        angle: f64,
     },
-    /// Semplificazione per clustering dei vertici su griglia di passo `tolerance` mm (M-31b).
+    /// Semplificazione per edge-collapse con quadriche, errore massimo `tolerance` mm (M-31b).
     Simplify {
         child: NodeId,
         tolerance: f64,
@@ -402,6 +422,24 @@ pub enum IrOp {
         axis2: u8,
         k: f64,
         c: f64,
+    },
+    /// Free-form deformation (M-32): reticolo `n[0] x n[1] x n[2]` di punti di controllo
+    /// sul box `[min, max]` (mm); `offsets` sono gli spostamenti dei punti di controllo, in
+    /// ordine x piu' lento, z piu' veloce (`len = n[0] * n[1] * n[2]`). Solo dati: le funzioni
+    /// utente (`warp`) sono campionate in `forma-eval`. Valore = `child(inverse(p))`.
+    FieldFfd {
+        child: NodeId,
+        min: [f64; 3],
+        max: [f64; 3],
+        n: [u32; 3],
+        offsets: Vec<[f64; 3]>,
+    },
+    /// Posa a scheletro (M-32): ogni osso trasforma i punti vicini con peso funzione della
+    /// distanza dal segmento `a`-`b`, entro `falloff` mm. Solo dati.
+    FieldSkin {
+        child: NodeId,
+        bones: Vec<BoneData>,
+        falloff: f64,
     },
     /// Specchio di un campo: tiene il semispazio `p[axis] >= offset` e lo riflette. M-48e.
     FMirror {
@@ -686,7 +724,9 @@ impl IrOp {
             | IrOp::FVarOffset { child, .. }
             | IrOp::FStamp { child, .. }
             | IrOp::FLatticeGrad { child, .. }
-            | IrOp::FWarp { child, .. } => f(*child),
+            | IrOp::FWarp { child, .. }
+            | IrOp::FieldFfd { child, .. }
+            | IrOp::FieldSkin { child, .. } => f(*child),
             IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
                 f(*child);
                 f(*mask);
@@ -813,7 +853,9 @@ impl IrOp {
             | IrOp::FVarOffset { child, .. }
             | IrOp::FStamp { child, .. }
             | IrOp::FLatticeGrad { child, .. }
-            | IrOp::FWarp { child, .. } => *child = f(*child),
+            | IrOp::FWarp { child, .. }
+            | IrOp::FieldFfd { child, .. }
+            | IrOp::FieldSkin { child, .. } => *child = f(*child),
             IrOp::FInflate { child, mask, .. } | IrOp::FCrease { child, mask, .. } => {
                 *child = f(*child);
                 *mask = f(*mask);
@@ -979,12 +1021,19 @@ impl IrOp {
                 iterations,
                 lambda,
                 taubin,
+                preserve_edges,
+                angle,
             } => {
                 let mut h = IrHasher::new("Smooth");
                 h.update_hash(&child_hash(*child));
                 h.update_u32(*iterations);
                 h.update_f64(*lambda);
                 h.update_u32(u32::from(*taubin));
+                // Solo se attivo: gli hash degli `smooth` esistenti restano invariati.
+                if *preserve_edges != 0 {
+                    h.update_u32(0x00ED_6E55);
+                    h.update_f64(*angle);
+                }
                 h.finalize()
             }
             IrOp::Simplify { child, tolerance } => {
@@ -1650,6 +1699,42 @@ impl IrOp {
                 h.update_u32(u32::from(*axis2));
                 h.update_f64(*k);
                 h.update_f64(*c);
+                h.finalize()
+            }
+            IrOp::FieldFfd {
+                child,
+                min,
+                max,
+                n,
+                offsets,
+            } => {
+                let mut h = IrHasher::new("FieldFfd");
+                h.update_hash(&child_hash(*child));
+                h.update_f64_slice(min);
+                h.update_f64_slice(max);
+                h.update_u32(n[0]);
+                h.update_u32(n[1]);
+                h.update_u32(n[2]);
+                h.update_u32(offsets.len() as u32);
+                for o in offsets {
+                    h.update_f64_slice(o);
+                }
+                h.finalize()
+            }
+            IrOp::FieldSkin {
+                child,
+                bones,
+                falloff,
+            } => {
+                let mut h = IrHasher::new("FieldSkin");
+                h.update_hash(&child_hash(*child));
+                h.update_u32(bones.len() as u32);
+                for b in bones {
+                    h.update_f64_slice(&b.a);
+                    h.update_f64_slice(&b.b);
+                    h.update_f64_slice(&b.m.0);
+                }
+                h.update_f64(*falloff);
                 h.finalize()
             }
             IrOp::Shape2(region) => {

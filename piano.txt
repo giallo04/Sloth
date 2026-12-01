@@ -1,0 +1,101 @@
+Forma - Piano di chiusura per file
+Istruzioni per un LLM: implementa tutto in un unico passaggio, senza chiedere conferme. Firme e percorsi allineati a builtins --json e all'API pubblica del repo; (nuovo) = file da creare. Regole: determinismo, manifold valido, un test per modulo, aggiornare docs/STATUS.md a ogni commit. Ogni nuovo builtin va registrato in 4 punti: forma-builtins/src/lib.rs (Sig, esempio in docs.rs), forma-resolve/src/builtins.rs (PRELUDE_BUILTINS), forma-eval (call_builtin in stdlib.rs, oppure solid_fns.rs/path_fns.rs), forma-ir (costruttore in lib.rs e IrOp in node.rs, con for_each_child, map_children, compute_hash); i nodi Field vanno anche in forma-kernel/src/field.rs (Sdf, from_ir). forma-eval/src/sync_test.rs verifica l'allineamento. Ancora da verificare sul codice: i campi di Mesh (come una regione mappa a un colore), m45_assembly.rs e m32_warp.rs, lo stato dei test. Finito: cargo build, suite completa verde, forma check su tutti gli examples/.
+0. Pulizia repo
+• Eliminare (se non servono): crates/forma-cli/src/main.rs.bak, crates/forma-core/src/lib.rs.bak, crates/forma-kernel/Cargo.toml.bak, crates/forma-kernel/src/field.rs.bak, crates/forma-kernel-manifold/src/lib.rs.bak, docs/STATUS.md.bak, step.py, patch.ps1, struttura.txt, __pycache__/, out/.
+• .gitignore: aggiungere out/, __pycache__/, *.bak.
+1. Kernel e booleane multi-regione (M-45, debito BSP)
+crates/forma-kernel-manifold/src/lib.rs (ManifoldKernel; wasm.rs espone gia' import_mesh, as_original, original_id, export_mesh)
+• Booleane colorate: per ogni operando separare la Mesh per regione, import_mesh + as_original per regione, tabella originalID -> regione; dopo la booleana export_mesh e riassegnare Mesh.regions dalla tabella. Eliminare il ripiego su FallbackMeshKernel (with_fallback) e E9900 per solidi e campi colorati; make_body_organic deve dare mesh chiusa.
+• refine, smooth, simplify (nodi IR in forma-ir/src/lib.rs, righe 1627-1693): eseguirli dentro ManifoldKernel chiamando direttamente Mesh::refine/smooth/simplify, senza passare dal BSP, cosi' funzionano con --kernel manifold.
+crates/forma-kernel/src/mesh.rs
+• Mesh::simplify(&mut self, tolerance: f64) (riga 1126): da clustering a edge-collapse con quadriche, conservando regions.
+• Mesh::smooth(&mut self, iterations: u32, lambda: f64, taubin: bool, preserve_edges: bool, angle: f64); nuovo Mesh::volume_of_region(&self, r: u32) -> f64 (serve al report, punto 4).
+• Builtin smooth: aggiungere preserve_edges?: Bool = false e angle?: Angle = 30deg (firma attuale: smooth(s; iterations?, lambda?, method?)).
+• Test: forma-core/tests/m45_multiregion.rs (nuovo); estendere m31b_mesh.rs.
+2. Assemblaggi (M-45)
+
+
+Esistono gia' anchor, attach(child, to, from, offset, spin), overlap_volume, no_overlap, min_distance, split(s, offset; axis, side). Mancano solo mate_* e check_interferences; non serve un tipo Assembly.
+crates/forma-eval/src/assembly_fns.rs (nuovo, dispatch da call_builtin; completare m45_assembly.rs se gia' parziale)
+• mate_coaxial(moving: Solid, fixed: Solid; moving_anchor?: Str = "bottom", fixed_anchor?: Str = "top") -> Solid: fa coincidere gli assi z delle due ancore (usa compute_attach_mat4, value.rs:565).
+• mate_coplanar(moving: Solid, fixed: Solid; moving_anchor?: Str, fixed_anchor?: Str, offset?: Length = 0mm) -> Solid: porta i piani delle ancore a distanza offset.
+• check_interferences(parts: List; tolerance?: Length = 0.01mm) -> List: record {i: Int, j: Int, volume: Volume, gap: Length} per ogni coppia con sovrapposizione oltre la tolleranza (usa forma-kernel/src/measure.rs; forma-spatial per la fase larga).
+• Builtin split (std::ops): aggiungere anchors?: Bool = true (oggi le ancore non vengono ricalcolate).
+• Test: m45_assembly.rs.
+3. Deformazioni e posa (M-32)
+Esistono field_warp (forma-ir/src/lib.rs:1169) e twist/taper/bend/shear/wave/draft; mancano ffd, warp, armature, pose. Una funzione utente non puo' girare nel kernel (determinismo, Send): si campiona in forma-eval e il nodo IR contiene solo dati.
+crates/forma-ir/src/node.rs + lib.rs
+• IrOp::FieldFfd { child, min: [f64;3], max: [f64;3], n: [u32;3], offsets: Vec<[f64;3]> }
+• IrOp::FieldSkin { child, bones: Vec<BoneData>, falloff: f64 } con BoneData { a: [f64;3], b: [f64;3], m: Mat4 }.
+crates/forma-kernel/src/deform.rs (nuovo) + field.rs (Sdf::Ffd, Sdf::Skin, from_ir)
+• Valore = child.eval(inverse(p)); inversa con 3 iterazioni di punto fisso p - d(p) (corretta nel segno, non nella distanza, come gli altri warp). Pesi ossa per distanza dal segmento a-b.
+crates/forma-eval/src/solid_fns.rs: builtin validi per Solid e Field, come twist.
+• ffd(s, grid: List, bounds: Any; quality?: Str, cell?: Length): grid = lista 3D di Vec3 (offset dei punti di controllo, indici x, y, z).
+• warp(s, f: Any; grid?: Vec3 = [5, 5, 5], bounds?: Any, quality?: Str, cell?: Length): f e' una fn |p| Vec3, campionata sul reticolo e convertita in ffd.
+• armature(bones: List) -> Record: bones = {name: Str, parent: Str, from: Vec3, to: Vec3}.
+• pose(s, arm: Record, pose: Record; falloff?: Length, quality?: Str, cell?: Length): pose mappa nome osso -> Frame o rotazione Vec3 di angoli. Pesi solo per distanza; i pesi heat vanno marcati FUORI SCOPE in docs/STATUS.md.
+• Test: m32c_ffd.rs, m32d_pose.rs.
+4. Export e report (M-41/M-43)
+API attuale in forma-export: encode_3mf(mesh, part_name), model_xml, encode_obj(mesh, part_name, mtl_file_name) -> ObjFiles, encode_ply, encode_stl_binary; Mesh ha regions, region_of, area_of_region.
+crates/forma-export/src/threemf.rs
+• pub struct ExportPart<'a> { name: &'a str, mesh: &'a Mesh, material: Option<&'a str> }
+• encode_3mf_multi(parts: &[ExportPart<'_>], plate: Option<&[Placement]>) -> Vec<u8>: un <object> per parte, <basematerials> per regione colore con il nome materiale, una <item> in <build> per parte. encode_3mf diventa un wrapper. Placement viene da forma-analysis/src/plate.rs; collegare in forma-core/src/lib.rs (build_source) usando ExportKind e PlateEntry di forma-eval/src/lib.rs.
+crates/forma-export/src/gltf.rs (nuovo, esporre in lib.rs)
+• encode_glb(parts: &[ExportPart<'_>]) -> Vec<u8>: una primitive per regione colore, baseColorFactor, metallicFactor: 0, roughnessFactor: 0.8, nome in materials[].name. Aggiungere ExportKind::Glb e il flag --format glb.
+Nome materiale (material(name:) oggi non e' usato dagli exporter)
+• Mesh.region_names: Vec<(u32, String)> in forma-kernel/src/mesh.rs, popolato dal builtin material in forma-eval e letto da 3MF, GLB e OBJ (.mtl).
+DFAM e report
+• forma-analysis/src/colors.rs (nuovo): pub fn color_count(mesh: &Mesh) -> ColorsOutcome; DfamParams.max_colors: Option<u32>; chiamata in analyze; nuovo codice W5345 (verificare che sia libero) in forma-diag/src/i18n.rs e in forma-core/src/dfam.rs (DfamConfig).
+• forma-export/src/report.rs: PartReport.colors: Vec<ColorStat> con ColorStat { rgba: u32, name: Option<String>, area_mm2: f64, volume_mm3: f64 } (usa area_of_region e volume_of_region).
+• Verifica manuale in Bambu Studio, OrcaSlicer, PrusaSlicer; esito in docs/slicer-check.md (nuovo).
+5. Anteprima PNG (M-16/M-55)
+forma-export/src/preview.rs ha gia' PreviewOptions, render_views, render_views_opts, render_png: estendere PreviewOptions, senza creare un tipo nuovo.
+• Nuovi campi: views: Vec<View>, size: (u32, u32), cell: u32, zoom: f32, part: Option<String>, cutaway: Option<(Axis, f64)>, turntable: Option<u32>; enum View { Ortho2x2, Angle { az_deg: f32, el_deg: f32 }, Bottom }.
+• forma-export/src/font.rs (nuovo): font bitmap 5x7 per la legenda (nome, hex, id); anteprima di plate (PlateLayout) e di assembly.
+• forma-cli/src/main.rs: forma preview --view az=30,el=20 --cutaway z=5mm --turntable 36 --part NAME --size 1024x1024.
+• Test: estendere forma-core/tests/m16b_preview.rs.
+6. CLI, stima, calibrate (M-62, M-17/18)
+crates/forma-cli/src/main.rs, progress_ui.rs
+• --stats: avanzamento, tempo e celle per parte (usa forma-core/src/estimate.rs).
+• Test di regressione con stack da 1 MB: forma-cli/tests/m62_stack.rs (nuovo).
+crates/forma-cli/src/calibrate.rs (nuovo)
+• forma calibrate [--printer NAME] [--out DIR]: modelli di test per fori, perni, ponti, sbalzi; aggiungere a USAGE.
+7. Server MCP (M-19)
+crates/forma-mcp/ (nuovo crate; aggiungerlo al workspace in Cargo.toml)
+• Tool: check(src) -> Diagnostics, build(src, opts) -> {files, report}, estimate(src), preview(src, opts) -> PNG, docs(topic).
+• Risorse: llms-min.txt, llms-full.txt. Ciclo errore -> fixes: applica i fix e riprova, max 3 volte.
+8. Type checker, stdlib, diagnostici (debito)
+crates/forma-typeck/src/lib.rs, types.rs (non forma-analysis, che contiene solo l'analisi geometrica)
+• Wiring dal registro per norm, distance, dot, abs/min/max/clamp/lerp/round_to, range/linspace, union/hull/intersection, vec2/vec3.
+• E4090 rispetta l'annotazione (let e: List<Length> = [];); .origin su Frame valido; test m27_for_body_vec2_literal_keeps_vec2.
+• Match: esaustivita' sui letterali; pattern su record e liste. E4014 anche con base Ty::Error.
+crates/forma-eval/src
+• shape2_fns.rs: ellipse([a, b]) = raggi. core_fns.rs: floor/ceil/round conservano l'unita'. 5mm == 5 coerente tra runtime e typeck (E4001).
+• lib.rs + forma-core/src/limits.rs: E9002 conta anche range() e for su liste.
+• forma-core/src/kernel.rs: W9903 per singola parte (test w9903_dropped.rs).
+crates/forma-core/src/dfam.rs, crates/forma-diag/src/i18n.rs
+• I diagnostici DFAM puntano alla riga della part; help dedicato per E2001.
+• Rimuovere i riferimenti §x nei commenti di forma-analysis, forma-cli, forma-core, forma-diag.
+9. Esempi e test (M-53)
+• crates/forma-core/tests/m53_character.rs: aggiungere character_chibi_v2.forma e v3.forma (check, build, mesh chiusa).
+• examples/character_chibi_v3.forma: usare project_path, paint_decal, paint_cavity, crease, inflate, ancore su Field, detail/adaptive_curvature, use.
+• examples/showcase_reliquary.forma non esiste nel repo: ricrearlo con le firme di forma builtins --json, oppure toglierlo da docs/STATUS.md.
+• crates/forma-core/tests/examples_gate.rs (nuovo): check + build di ogni examples/*.forma.
+10. Documentazione (M-37)
+docs/language-full.md (234 righe)
+• Aggiungere E5103 e i 49 codici di forma-diag/src/i18n.rs assenti nei docs; sintassi di param/const/meta/process; semantica di taper/twist/wave/bend, slot2d, paint_where, field_worley.
+• Nuove sezioni: Field, colore, scultura, ancore, assembly, ffd/pose.
+• Test: estendere forma-core/tests/m36_docs.rs (ogni codice emesso e' documentato).
+docs/cookbook/ (36 ricette, eseguite da forma-core/tests/cookbook.rs)
+• Aggiungerne 14 (assembly, ffd, pose, glb, paint_decal, paint_cavity, crease, inflate, skin_path, curve_deform, use, match, lambda, text2d) fino a 50, ognuna con .forma + .expect.
+crates/forma-cli/src/main.rs + forma-builtins/src/docs.rs
+• forma docs --bundle min|full genera llms-min.txt e llms-full.txt con budget di token; test forma-cli/tests/m37_bundle.rs (nuovo) fallisce se superato. scripts/gen-language-ref.ps1 lo richiama. Riscrivere README.md dal codice.
+11. CI e release (M-23/M-24/M-35)
+.github/workflows/ci.yml (32 righe)
+• Matrice ubuntu/macos/windows; confronto degli hash dei mesh (estendere m35_field_determinism.rs); job per probe_builtins.forma rigenerata dal registro e per il bundle docs.
+• forma.toml di esempio con [limits].
+tools/llm-eval/ (nuovo): benchmark con compile rate, pass@1, validita' DFAM, verifica PNG.
+12. Ultimo passo
+Aggiornare docs/STATUS.md: tutti i moduli DONE, debito vuoto, data odierna. Eseguire la suite completa e riportare l'esito.
+
+Ho aggiornato per ora mesh.rs wasm.rs ir/node.rs e ir/lib.rs.

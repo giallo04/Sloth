@@ -1986,7 +1986,7 @@ fn eval_check_interferences(
             }
             let inter = ctx.arena.intersection(vec![nodes[i], nodes[j]]);
             let m = mesh_of(ctx, inter)?;
-            let vol = measure::volume(&m);
+            let vol = m.volume_mm3();
             if vol > min_vol {
                 let mut rec = BTreeMap::new();
                 rec.insert("a".into(), Value::Int(i as i64));

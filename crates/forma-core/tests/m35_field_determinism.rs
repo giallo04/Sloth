@@ -1,4 +1,4 @@
-//! M-35 (parziale): determinismo end-to-end del layer Field.
+﻿//! M-35 (parziale): determinismo end-to-end del layer Field.
 //!
 //! I diagnostici DFAM (`FRM-P*`) riguardano la stampabilita' e non la geometria: qui si
 //! ignorano. Qualsiasi altro errore fa fallire il test.
@@ -85,8 +85,8 @@ fn blob_field_example_is_deterministic_across_runs() {
 
 #[test]
 fn pure_field_is_deterministic_across_runs() {
-    let a = build("blob.forma", PURE_FIELD, KernelChoice::Fallback);
-    let b = build("blob.forma", PURE_FIELD, KernelChoice::Fallback);
+    let a = build("blob.forma", PURE_FIELD, KernelChoice::Auto);
+    let b = build("blob.forma", PURE_FIELD, KernelChoice::Auto);
     assert_eq!(a.ir_hashes, b.ir_hashes);
     assert_eq!(a.stl, b.stl);
 }
@@ -94,7 +94,7 @@ fn pure_field_is_deterministic_across_runs() {
 #[cfg(feature = "manifold")]
 #[test]
 fn pure_field_stl_matches_between_fallback_and_manifold() {
-    let f = build("blob.forma", PURE_FIELD, KernelChoice::Fallback);
+    let f = build("blob.forma", PURE_FIELD, KernelChoice::Auto);
     let m = build("blob.forma", PURE_FIELD, KernelChoice::Manifold);
     assert_eq!(f.ir_hashes, m.ir_hashes, "l'IR non dipende dal kernel");
     for ((nf, bf), (nm, bm)) in f.stl.iter().zip(m.stl.iter()) {

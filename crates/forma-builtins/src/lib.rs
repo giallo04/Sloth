@@ -1423,6 +1423,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("offset", Length, 1),
             Param::named("axis", Str, "\"z\""),
             Param::named("side", Str, "\"above\""),
+            Param::named("anchors", Bool, "false"),
         ],
     ),
     m(
@@ -1484,6 +1485,38 @@ pub static REGISTRY: &[Sig] = &[
             Param::opt("from", Any, 2, "\"bottom\""),
             Param::opt("offset", Any, 3, "none"),
             Param::opt("spin", Angle, 4, "0deg"),
+        ],
+    ),
+    m(
+        "mate_coaxial",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("from", Frame, 1),
+            Param::req("to", Frame, 2),
+            Param::named("offset", Length, "0mm"),
+        ],
+    ),
+    m(
+        "mate_coplanar",
+        "std::ops",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("from", Frame, 1),
+            Param::req("to", Frame, 2),
+            Param::named("gap", Length, "0mm"),
+            Param::named("flip", Bool, "true"),
+        ],
+    ),
+    m(
+        "check_interferences",
+        "std::measure",
+        List,
+        &[
+            Param::req("solids", List, 0),
+            Param::named("tolerance", Length, "0.01mm"),
         ],
     ),
     m(
@@ -2591,6 +2624,8 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("iterations", Kind::Int, "10"),
             Param::named("lambda", Kind::Any, "0.5"),
             Param::named("method", Kind::Str, "\"taubin\""),
+            Param::named("preserve_edges", Kind::Bool, "false"),
+            Param::named("angle", Kind::Angle, "30deg"),
         ],
     ),
     m(

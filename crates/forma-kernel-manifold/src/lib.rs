@@ -234,7 +234,7 @@ impl ManifoldKernel {
             let r = if self.inject_failure {
                 Err("injected failure".to_string())
             } else {
-                manifold(&mut self.wasm, &hs).and_then(|h| self.check(h))
+                { let t0 = std::time::Instant::now(); let rr = manifold(&mut self.wasm, &hs).and_then(|h| self.check(h)); prof_op("manifold", hs.len(), 0, 0, t0); rr }
             };
             match r {
                 Ok(h) => {
@@ -252,8 +252,21 @@ impl ManifoldKernel {
                     .map_err(Fail::Backend)?,
             );
         }
+        {
+            let tris: usize = meshes.iter().map(|m| m.triangles.len()).sum();
+            let colored = meshes.iter().filter(|m| m.has_regions()).count();
+            forma_kernel::field::emit_phase(&format!("booleana BSP: {} mesh, {}k tri, {} colorate", meshes.len(), tris / 1000, colored));
+        }
         self.fallback_ops += 1;
-        Ok(self.reimport(fallback(&meshes)))
+        let prof_tris: usize = meshes.iter().map(|m| m.triangles.len()).sum();
+        let prof_col = meshes.iter().filter(|m| m.has_regions()).count();
+        let t_bsp = std::time::Instant::now();
+        let bsp_out = fallback(&meshes);
+        prof_op("bsp", meshes.len(), prof_tris, prof_col, t_bsp);
+        let t_re = std::time::Instant::now();
+        let re_slot = self.reimport(bsp_out);
+        prof_op("reimport", 1, prof_tris, 0, t_re);
+        Ok(re_slot)
     }
 
     /// Rende tracciabile un solido: una foglia appena importata ha gia' un `originalID`
@@ -1146,5 +1159,18 @@ mod tests {
         assert!(km.check_manifold().is_closed_manifold);
         assert!((km.volume_mm3() - fm.volume_mm3()).abs() < 1e-3);
         assert_eq!(k.stats().fallback_ops, 0);
+    }
+}
+
+/// Con `FORMA_PROFILE` stampa le operazioni che durano piu' di 0,2 s (diagnostica, nessun effetto).
+fn prof_op(kind: &str, n: usize, tris: usize, colored: usize, t0: std::time::Instant) {
+    use std::sync::OnceLock;
+    static ON: OnceLock<bool> = OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var_os("FORMA_PROFILE").is_some()) {
+        return;
+    }
+    let s = t0.elapsed().as_secs_f64();
+    if s >= 0.2 {
+        eprintln!("[bool] {kind:<9} operandi={n} tri_in={tris} colorate={colored} {s:.2}s");
     }
 }

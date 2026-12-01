@@ -169,7 +169,12 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
     })
 }
 
+mod progress_ui;
+
 fn main() -> ExitCode {
+    if let Some(code) = progress_ui::maybe_run() {
+        return code;
+    }
     // Windows da' solo 1 MB al thread principale: la pipeline gira in un thread dedicato.
     let handle = std::thread::Builder::new()
         .name("forma-main".into())

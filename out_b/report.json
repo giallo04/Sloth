@@ -1,0 +1,597 @@
+{
+  "forma_version": "1.2.0",
+  "meta": {
+    "intent": "Modello unico ad alta fedelta' scolpito in SDF con testa-bomba rifinita, corpo organico e base esplosiva",
+    "title": "Bomb Devil (Reze) - Funko Pop Unico"
+  },
+  "process": {
+    "printer": "bambu-a1",
+    "material": "pla",
+    "nozzle": 0.4,
+    "layer": 0.2,
+    "quality": "standard",
+    "density_g_cm3": 1.24
+  },
+  "params": [],
+  "assumptions": [],
+  "inspections": [],
+  "parts": [
+    {
+      "name": "BombDevil",
+      "file": "BombDevil.stl",
+      "ir_hash": "4acd090208769858d3a11ab2cf758382a076821d62a430e3ed9c040937ec509e",
+      "triangles": 725798,
+      "bbox": {
+        "min": [
+          -25.860883712768555,
+          -7.595276832580566,
+          0.0
+        ],
+        "max": [
+          25.860883712768555,
+          7.595276832580566,
+          47.599998474121094
+        ],
+        "size": [
+          51.72176742553711,
+          15.190553665161133,
+          47.599998474121094
+        ]
+      },
+      "volume_mm3": 4530.544226420577,
+      "surface_mm2": 2595.5860265644733,
+      "mass_g": 5.617874840761515,
+      "center_of_mass": [
+        0.0,
+        0.0,
+        23.799999237060547
+      ],
+      "is_closed_manifold": false,
+      "orientation": {
+        "mode": "as-modeled",
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "tolerances": [],
+      "dfam": {
+        "contact_area_mm2": 10.399999976158142,
+        "components": 5,
+        "min_wall_mm": 7.430518807252095e-8,
+        "overhang_area_mm2": 214.57487637297433
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "FRM-I9901",
+      "severity": "info",
+      "message": "`BombDevil`: 1 operation(s) fell back from Manifold to the BSP kernel (51 ran on Manifold)",
+      "span": {
+        "file": "examples\\_body.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "some operations ran on the BSP fallback instead of Manifold: informational, the result is valid",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    },
+    {
+      "code": "FRM-P0002",
+      "severity": "warning",
+      "message": "`BombDevil`: overhang of 63° exceeds the 45° limit over 11.1 mm² (and 10 more similar regions, 214.6 mm² in total)",
+      "span": {
+        "file": "examples\\_body.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "reorient with `print { orient: \"auto\" }`, add a `chamfer_box` at the base, or allow supports",
+      "fixes": [],
+      "data": {
+        "count": 11,
+        "measured": 62.9999992556988,
+        "part": "BombDevil",
+        "region": {
+          "area_mm2": 11.053815382559122,
+          "bbox_max": [
+            5.780619144439697,
+            0.13734707236289978,
+            0.5771006345748901
+          ],
+          "bbox_min": [
+            1.767376184463501,
+            -7.303530693054199,
+            0.06852087378501892
+          ]
+        },
+        "regions": [
+          {
+            "area_mm2": 11.053815382559122,
+            "bbox_max": [
+              5.780619144439697,
+              0.13734707236289978,
+              0.5771006345748901
+            ],
+            "bbox_min": [
+              1.767376184463501,
+              -7.303530693054199,
+              0.06852087378501892
+            ]
+          },
+          {
+            "area_mm2": 25.01273668505895,
+            "bbox_max": [
+              -2.3052966594696045,
+              -1.198508381843567,
+              6.153160095214844
+            ],
+            "bbox_min": [
+              -6.741590976715088,
+              -7.270230293273926,
+              2.6491827964782715
+            ]
+          },
+          {
+            "area_mm2": 39.23787107240191,
+            "bbox_max": [
+              3.976109504699707,
+              4.304723262786865,
+              18.508960723876953
+            ],
+            "bbox_min": [
+              -7.1050944328308105,
+              -3.5923240184783936,
+              14.0
+            ]
+          },
+          {
+            "area_mm2": 17.475766971900136,
+            "bbox_max": [
+              5.985462188720703,
+              6.80685567855835,
+              25.735923767089844
+            ],
+            "bbox_min": [
+              -6.108227729797363,
+              -5.269795894622803,
+              23.580547332763672
+            ]
+          },
+          {
+            "area_mm2": 7.177772445666633,
+            "bbox_max": [
+              5.69873046875,
+              -0.002080772537738085,
+              26.092639923095703
+            ],
+            "bbox_min": [
+              -6.056948661804199,
+              -5.236826419830322,
+              24.980546951293945
+            ]
+          },
+          {
+            "area_mm2": 6.386471845253027,
+            "bbox_max": [
+              5.573451519012451,
+              6.787242889404297,
+              27.135923385620117
+            ],
+            "bbox_min": [
+              -6.03423547744751,
+              1.962997317314148,
+              25.95296859741211
+            ]
+          },
+          {
+            "area_mm2": 6.487400231879482,
+            "bbox_max": [
+              5.856848239898682,
+              -1.0243264436721802,
+              27.38608169555664
+            ],
+            "bbox_min": [
+              -5.807926654815674,
+              -5.22048282623291,
+              26.38054847717285
+            ]
+          },
+          {
+            "area_mm2": 5.968005385166786,
+            "bbox_max": [
+              5.618986129760742,
+              6.777595043182373,
+              28.53592300415039
+            ],
+            "bbox_min": [
+              -5.586814880371094,
+              2.949557304382324,
+              27.70234489440918
+            ]
+          },
+          {
+            "area_mm2": 19.04519166760279,
+            "bbox_max": [
+              7.420881748199463,
+              4.304723262786865,
+              29.55462646484375
+            ],
+            "bbox_min": [
+              -7.445373058319092,
+              -5.231261730194092,
+              27.780548095703125
+            ]
+          },
+          {
+            "area_mm2": 38.86559163321295,
+            "bbox_max": [
+              -11.171401023864746,
+              1.1040321588516235,
+              32.719276428222656
+            ],
+            "bbox_min": [
+              -25.621641159057617,
+              -3.606212615966797,
+              30.95855140686035
+            ]
+          },
+          {
+            "area_mm2": 37.86425305227255,
+            "bbox_max": [
+              25.621641159057617,
+              1.3047232627868652,
+              32.93296813964844
+            ],
+            "bbox_min": [
+              11.180877685546875,
+              -3.0062074661254883,
+              31.558574676513672
+            ]
+          }
+        ],
+        "threshold": 45.0
+      },
+      "stack": []
+    },
+    {
+      "code": "FRM-P0005",
+      "severity": "warning",
+      "message": "`BombDevil`: gap of 0.00 mm between facing surfaces is below the 0.40 mm minimum over 1.4 mm² (and 2 more similar regions, 4.9 mm² in total)",
+      "span": {
+        "file": "examples\\_body.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "widen the gap to at least 0.4 mm or merge the surfaces",
+      "fixes": [],
+      "data": {
+        "count": 3,
+        "measured": 0.00028961169417274923,
+        "part": "BombDevil",
+        "region": {
+          "area_mm2": 1.4020256331766627,
+          "bbox_max": [
+            4.251382350921631,
+            -2.6338908672332764,
+            28.928096771240234
+          ],
+          "bbox_min": [
+            2.663026809692383,
+            -3.810831308364868,
+            28.088848114013672
+          ]
+        },
+        "regions": [
+          {
+            "area_mm2": 1.4020256331766627,
+            "bbox_max": [
+              4.251382350921631,
+              -2.6338908672332764,
+              28.928096771240234
+            ],
+            "bbox_min": [
+              2.663026809692383,
+              -3.810831308364868,
+              28.088848114013672
+            ]
+          },
+          {
+            "area_mm2": 2.3524183756991257,
+            "bbox_max": [
+              3.913031578063965,
+              6.239239692687988,
+              29.12761878967285
+            ],
+            "bbox_min": [
+              -4.461874485015869,
+              4.140830039978027,
+              28.511545181274414
+            ]
+          },
+          {
+            "area_mm2": 1.1748053740226723,
+            "bbox_max": [
+              3.5,
+              5.95439338684082,
+              29.421689987182617
+            ],
+            "bbox_min": [
+              -2.0,
+              4.915665149688721,
+              28.847131729125977
+            ]
+          }
+        ],
+        "threshold": 0.4
+      },
+      "stack": []
+    },
+    {
+      "code": "FRM-P0006",
+      "severity": "warning",
+      "message": "`BombDevil`: first-layer contact area 10.4 mm² is below 25 mm²",
+      "span": {
+        "file": "examples\\_body.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "enlarge the base or add a brim-friendly flat face",
+      "fixes": [],
+      "data": {
+        "measured": 10.399999976158142,
+        "part": "BombDevil",
+        "region": {
+          "area_mm2": 10.399999976158142,
+          "bbox_max": [
+            4.900000095367432,
+            -0.9952767491340637,
+            0.0
+          ],
+          "bbox_min": [
+            2.9000000953674316,
+            -6.195276737213135,
+            0.0
+          ]
+        },
+        "threshold": 25.0
+      },
+      "stack": []
+    },
+    {
+      "code": "FRM-P0007",
+      "severity": "warning",
+      "message": "`BombDevil`: part may tip over while printing: centre of mass lies outside the contact footprint",
+      "span": {
+        "file": "examples\\_body.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "widen the base, lower the part, or reorient it with `print { orient: \"auto\" }`",
+      "fixes": [],
+      "data": {
+        "measured": 14.760132959879545,
+        "part": "BombDevil",
+        "region": {
+          "area_mm2": 2595.5860265644733,
+          "bbox_max": [
+            25.860883712768555,
+            7.595276832580566,
+            47.599998474121094
+          ],
+          "bbox_min": [
+            -25.860883712768555,
+            -7.595276832580566,
+            0.0
+          ]
+        },
+        "threshold": 4.0
+      },
+      "stack": []
+    },
+    {
+      "code": "FRM-P0008",
+      "severity": "warning",
+      "message": "`BombDevil`: body floats 28.54 mm above the print bed (and 3 more similar regions, 0.0 mm² in total)",
+      "span": {
+        "file": "examples\\_body.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "connect it to the part below or lower it to z = 0",
+      "fixes": [],
+      "data": {
+        "count": 4,
+        "measured": 28.53767967224121,
+        "part": "BombDevil",
+        "region": {
+          "area_mm2": 1.8319358052113846e-10,
+          "bbox_max": [
+            0.5024493336677551,
+            -3.716737985610962,
+            28.5377140045166
+          ],
+          "bbox_min": [
+            0.5021923780441284,
+            -3.716740608215332,
+            28.53767967224121
+          ]
+        },
+        "regions": [
+          {
+            "area_mm2": 1.8319358052113846e-10,
+            "bbox_max": [
+              0.5024493336677551,
+              -3.716737985610962,
+              28.5377140045166
+            ],
+            "bbox_min": [
+              0.5021923780441284,
+              -3.716740608215332,
+              28.53767967224121
+            ]
+          },
+          {
+            "area_mm2": 1.0428801663516963e-10,
+            "bbox_max": [
+              9.959527969360352,
+              1.3046711683273315,
+              33.00010681152344
+            ],
+            "bbox_min": [
+              9.959521293640137,
+              1.3045912981033325,
+              33.000038146972656
+            ]
+          },
+          {
+            "area_mm2": 9.021715262123327e-10,
+            "bbox_max": [
+              9.5,
+              -1.7021727561950684,
+              33.5
+            ],
+            "bbox_min": [
+              9.49995231628418,
+              -1.7021805047988892,
+              33.49995422363281
+            ]
+          },
+          {
+            "area_mm2": 6.757424464032945e-9,
+            "bbox_max": [
+              -9.283801078796387,
+              1.9451953172683716,
+              35.908836364746094
+            ],
+            "bbox_min": [
+              -9.283902168273926,
+              1.9447435140609741,
+              35.908775329589844
+            ]
+          }
+        ],
+        "threshold": 0.05
+      },
+      "stack": []
+    },
+    {
+      "code": "FRM-W5344",
+      "severity": "warning",
+      "message": "`BombDevil` has colors but STL cannot store them; the colors are not exported (use `--export 3mf`)",
+      "span": {
+        "file": "examples\\_body.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "the part has colors but STL cannot store them: export with `--export 3mf` to keep them",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    },
+    {
+      "code": "FRM-W9902",
+      "severity": "warning",
+      "message": "mesh for `BombDevil` is not a closed 2-manifold but is exported anyway (triangles=725798, boundary_edges=33532, non_manifold_edges=0); fine for rendering, not for slicing",
+      "span": {
+        "file": "examples\\_body.forma",
+        "start": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "col": 1,
+          "offset": 0
+        }
+      },
+      "labels": [],
+      "help": "open mesh exported because of `--allow-open-mesh`: fine for rendering (Blender), not for slicing; remove the flag to make it an error again",
+      "fixes": [],
+      "data": {},
+      "stack": []
+    }
+  ],
+  "limits": {
+    "max_steps_used": 832,
+    "peak_triangles": 725798
+  }
+}

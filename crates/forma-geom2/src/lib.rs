@@ -25,6 +25,7 @@ pub const MAX_COORD_MM: f64 = 1.0e6;
 pub type IPoint = [i64; 2];
 
 pub mod boolean;
+pub mod font2d;
 pub mod offset;
 pub mod ops2d;
 pub mod triangulate;

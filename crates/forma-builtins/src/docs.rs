@@ -1060,6 +1060,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"svg_path("M 0 0 L 10 0 L 10 10 Z")"#,
     ),
     (
+        "text2d",
+        "Deterministic vector stroke font rendering of `text` into a 2D Shape2 for extrude, emboss, or engrave.",
+        r#"text2d("FORMA", size: 8mm, align: "center")"#,
+    ),
+    (
         "extrude",
         "Extrude a profile along +Z by h, optionally with twist and scale.",
         r#"extrude(rect([10mm, 10mm]), 5mm)"#,

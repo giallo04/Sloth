@@ -176,6 +176,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "voronoi2d",
     "hatch",
     "svg_path",
+    "text2d",
     "extrude",
     "revolve",
     "project",

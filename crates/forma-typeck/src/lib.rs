@@ -1035,7 +1035,7 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             "rect" | "ellipse" | "polygon" | "slot2d" | "round2" | "fillet2d" | "chamfer2d"
-            | "minkowski2d" | "voronoi2d" | "hatch" | "project" => Ty::Shape2,
+            | "minkowski2d" | "voronoi2d" | "hatch" | "text2d" | "project" => Ty::Shape2,
             "svg_path" => Ty::Path2,
             "slice" => {
                 // overload: lista (l, from, to) oppure solido (s, z | plane)

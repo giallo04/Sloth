@@ -409,6 +409,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("loft", "interp", &["linear", "smooth"]),
     ("grid_pattern", "align", &["corner", "center"]),
     ("hex_pattern", "align", &["corner", "center"]),
+    ("text2d", "align", &["left", "center"]),
 ];
 
 /// Verifica un valore testuale enumerato. `Ok` anche se la coppia non e' in tabella.
@@ -1557,6 +1558,18 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("scale", Any, "1"),
             Param::named("flip_y", Any, "true"),
             Param::named("segments", Int, "12"),
+        ],
+    ),
+    m(
+        "text2d",
+        "std::geom2",
+        Shape2,
+        &[
+            Param::req("text", Str, 0),
+            Param::named("size", Length, "10mm"),
+            Param::named("stroke", Length, "14% of size"),
+            Param::named("spacing", Any, "1.0"),
+            Param::named("align", Str, "\"left\""),
         ],
     ),
     m(

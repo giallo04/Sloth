@@ -116,6 +116,7 @@ pub fn call_shape2(
         "voronoi2d" => eval_voronoi2d(args, ctx),
         "hatch" => eval_hatch(args, ctx),
         "svg_path" => eval_svg_path(args, ctx),
+        "text2d" => eval_text2d(args, ctx),
         "extrude" => eval_extrude(args, ctx),
         "revolve" => eval_revolve(args, ctx),
         "path" => crate::path_fns::eval_path(args, ctx),
@@ -842,6 +843,32 @@ fn parse_svg_path_d(
         .map(|p| [p[0] * scale, p[1] * scale * y_sign, 0.0])
         .collect();
     Ok((out, closed))
+}
+
+fn eval_text2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let text = get_arg(args, 0, "text")
+        .and_then(Value::as_str)
+        .ok_or("E4010: `text2d` expects a string `text`")?;
+    let size = get_arg(args, usize::MAX, "size")
+        .and_then(Value::as_f64)
+        .unwrap_or(10.0);
+    let stroke = get_arg(args, usize::MAX, "stroke")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.14 * size);
+    let spacing = get_arg(args, usize::MAX, "spacing")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0);
+    let align = get_arg(args, usize::MAX, "align")
+        .and_then(Value::as_str)
+        .unwrap_or("left");
+    if align != "left" && align != "center" {
+        return Err(format!(
+            "E4013: `text2d` `align` must be \"left\" or \"center\", got `{align}`"
+        ));
+    }
+    let reg = forma_geom2::font2d::text_region(text, size, stroke, spacing, align == "center")
+        .map_err(|e| format!("{}: {e}", e.code()))?;
+    Ok(Value::Shape2(ctx.arena.shape2(reg)))
 }
 
 #[cfg(test)]

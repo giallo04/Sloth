@@ -1750,6 +1750,65 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("cell", Length, "(from quality)"),
         ],
     ),
+    m(
+        "separate_components",
+        "std::features",
+        List,
+        &[Param::req("s", Solid, 0)],
+    ),
+    m(
+        "fill_hole",
+        "std::features",
+        Solid,
+        &[Param::req("s", Solid, 0)],
+    ),
+    m(
+        "cap",
+        "std::features",
+        Solid,
+        &[Param::req("s", Solid, 0)],
+    ),
+    m(
+        "repair_mesh",
+        "std::features",
+        Solid,
+        &[Param::req("s", Solid, 0)],
+    ),
+    m(
+        "bridge",
+        "std::features",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::req("face_a", Any, 1),
+            Param::req("face_b", Any, 2),
+            Param::named("r", Length, "2.5mm"),
+            Param::named("steps", Int, "8"),
+            Param::named("segments", Int, "20"),
+        ],
+    ),
+    m(
+        "wrap",
+        "std::features",
+        Solid,
+        &[
+            Param::req("s", Solid, 0),
+            Param::named("offset", Length, "0mm"),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "minkowski",
+        "std::features",
+        Solid,
+        &[
+            Param::req("a", Solid, 0),
+            Param::req("b", Solid, 1),
+            Param::named("quality", Str, "\"normal\""),
+            Param::named("cell", Length, "(from quality)"),
+        ],
+    ),
     // colore (M-40)
     m(
         "rgb",

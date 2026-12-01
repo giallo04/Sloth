@@ -1145,6 +1145,41 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         "Hollow out a solid with the given wall; open selects an open face (bbox method, prismatic shapes). method: \"offset\" gives a uniform wall for any shape (open is not supported); quality or cell set the grid.",
         r#"hollow(box(20mm), 2mm, open: "top")"#,
     ),
+    (
+        "separate_components",
+        "Splits a Solid into a List<Solid> of its disconnected mesh components, sorted deterministically.",
+        r#"separate_components(union([box(6mm), move(box(6mm), by: [12mm, 0mm, 0mm])]))"#,
+    ),
+    (
+        "fill_hole",
+        "Caps every boundary edge loop of a Solid mesh.",
+        r#"fill_hole(box(10mm))"#,
+    ),
+    (
+        "cap",
+        "Alias of `fill_hole`: caps open boundary loops of a Solid mesh.",
+        r#"cap(box(10mm))"#,
+    ),
+    (
+        "repair_mesh",
+        "Welds near-duplicate vertices, removes degenerate/duplicate triangles, caps holes, and fixes winding.",
+        r#"repair_mesh(box(10mm))"#,
+    ),
+    (
+        "bridge",
+        "Connects two face selections or 3D points (`face_a`, `face_b`) on a Solid with a smooth continuous tube bridge.",
+        r#"bridge(union([box([6mm, 6mm, 6mm]), move(box([6mm, 6mm, 6mm]), by: [14mm, 0mm, 0mm])]), [3mm, 0mm, 3mm], [11mm, 0mm, 3mm], r: 2mm)"#,
+    ),
+    (
+        "wrap",
+        "Watertight SDF shrinkwrap around a Solid with optional `offset`.",
+        r#"wrap(box(10mm), offset: 0.5mm, cell: 0.6mm)"#,
+    ),
+    (
+        "minkowski",
+        "3D Minkowski sum of two Solids via SDF dilation.",
+        r#"minkowski(box(8mm), sphere(d: 3mm), cell: 0.6mm)"#,
+    ),
     // std::pattern
     (
         "linear_pattern",

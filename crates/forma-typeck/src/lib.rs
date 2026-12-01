@@ -1158,9 +1158,11 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             "field_to_solid" | "blend" | "refine" | "smooth" | "simplify" | "remesh"
-            | "thicken" | "fillet" | "variable_fillet" | "patch" | "thread" | "heightmap" | "lattice"
+            | "thicken" | "fillet" | "variable_fillet" | "patch" | "thread" | "heightmap"
+            | "fill_hole" | "cap" | "repair_mesh" | "bridge" | "wrap" | "minkowski" | "lattice"
             | "displace" | "chamfer"
             | "draft" => Ty::Solid(SolidRole::Body),
+            "separate_components" => Ty::List(Box::new(Ty::Solid(SolidRole::Body))),
             "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink"
             | "panel_cut" | "groove_along" | "emboss" | "engrave" | "stamp"
             | "hex_pattern" | "spherical_pattern" => {

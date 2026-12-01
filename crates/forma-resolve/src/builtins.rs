@@ -194,6 +194,13 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "rounded_box",
     "chamfer_box",
     "hollow",
+    "separate_components",
+    "fill_hole",
+    "cap",
+    "repair_mesh",
+    "bridge",
+    "wrap",
+    "minkowski",
     // std::pattern
     "linear_pattern",
     "grid_pattern",

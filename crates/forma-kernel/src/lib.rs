@@ -12,6 +12,7 @@ pub mod primitives;
 pub mod region;
 pub mod sweep;
 pub mod thread;
+pub mod topo;
 pub use forma_geom2 as shape2;
 pub mod trace;
 pub use bounds::{BoundsMemo, analytic_bounds};

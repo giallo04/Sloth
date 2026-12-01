@@ -52,6 +52,12 @@ pub(crate) fn call_solid_ext(
         "surface_pattern" => eval_surface_pattern(args, ctx),
         "hex_pattern" => eval_hex_pattern(args, ctx),
         "spherical_pattern" => eval_spherical_pattern(args, ctx),
+        "separate_components" => eval_separate_components(args, ctx),
+        "fill_hole" | "cap" => eval_fill_hole(args, ctx),
+        "repair_mesh" => eval_repair_mesh(args, ctx),
+        "bridge" => eval_bridge(args, ctx),
+        "wrap" => eval_wrap(args, ctx),
+        "minkowski" => eval_minkowski(args, ctx),
         _ => return None,
     };
     Some(r)
@@ -1556,6 +1562,271 @@ fn eval_spherical_pattern(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result
         frames.push(fr);
     }
     place_on_frames(ctx, target, &frames, k, "spherical_pattern")
+}
+
+// ---------------------------------------------------------------- M-45: topologia mesh, wrap, minkowski
+
+fn mesh_to_polyhedron_node(ctx: &mut EvalContext<'_>, m: &Mesh) -> NodeId {
+    let vertices: Vec<[f64; 3]> = m.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
+    ctx.arena.intern(IrOp::Polyhedron {
+        vertices,
+        triangles: m.triangles.clone(),
+    })
+}
+
+/// `separate_components(s) -> List<Solid>`: separa le componenti connesse in solidi distinti.
+fn eval_separate_components(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let m = mesh_of(ctx, s.node)?;
+    let parts = forma_kernel::topo::separate_components_mesh(&m);
+    let mut out = Vec::with_capacity(parts.len());
+    for part in parts {
+        let node = mesh_to_polyhedron_node(ctx, &part);
+        out.push(Value::Solid(SolidVal {
+            node,
+            role: s.role,
+            anchors: BTreeMap::new(),
+            print: None,
+        }));
+    }
+    Ok(Value::List(out))
+}
+
+/// `fill_hole(s)` / `cap(s) -> Solid`: tappa tutti i buchi di bordo della mesh.
+fn eval_fill_hole(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let m = mesh_of(ctx, s.node)?;
+    let filled = forma_kernel::topo::fill_holes_mesh(&m).map_err(|e| format!("E5310: {e}"))?;
+    let node = mesh_to_polyhedron_node(ctx, &filled);
+    Ok(Value::Solid(SolidVal {
+        node,
+        role: s.role,
+        anchors: s.anchors.clone(),
+        print: s.print.clone(),
+    }))
+}
+
+/// `repair_mesh(s) -> Solid`: salda vertici, pulisce degeneri/duplicati, tappa buchi e orienta.
+fn eval_repair_mesh(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let m = mesh_of(ctx, s.node)?;
+    let repaired = forma_kernel::topo::repair_mesh(&m).map_err(|e| format!("E5310: {e}"))?;
+    let node = mesh_to_polyhedron_node(ctx, &repaired);
+    Ok(Value::Solid(SolidVal {
+        node,
+        role: s.role,
+        anchors: s.anchors.clone(),
+        print: s.print.clone(),
+    }))
+}
+
+fn find_bridge_endpoint(
+    ctx: &mut EvalContext<'_>,
+    m: &Mesh,
+    sel: &Value,
+    default_r: f64,
+    who: &str,
+) -> Result<([f64; 3], [f64; 3], f64), String> {
+    match sel {
+        Value::Field(fid) => {
+            let k = &mut *ctx.kernel;
+            let sdf = forma_kernel::field::Sdf::from_ir(ctx.arena, *fid, &mut |n| {
+                k.evaluate(ctx.arena, n)
+            })
+            .map_err(|e| format!("E5332: {e}"))?;
+            let mut sum_p = [0.0; 3];
+            let mut sum_n = [0.0; 3];
+            let mut sum_a = 0.0;
+            for t in &m.triangles {
+                let a = m.vertices[t[0] as usize];
+                let b = m.vertices[t[1] as usize];
+                let c = m.vertices[t[2] as usize];
+                let mid = [(a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0, (a.z + b.z + c.z) / 3.0];
+                if sdf.eval(mid) <= 0.0 {
+                    let ab = [b.x - a.x, b.y - a.y, b.z - a.z];
+                    let ac = [c.x - a.x, c.y - a.y, c.z - a.z];
+                    let cr = [
+                        ab[1] * ac[2] - ab[2] * ac[1],
+                        ab[2] * ac[0] - ab[0] * ac[2],
+                        ab[0] * ac[1] - ab[1] * ac[0],
+                    ];
+                    let area = 0.5 * (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]).sqrt();
+                    sum_p[0] += mid[0] * area;
+                    sum_p[1] += mid[1] * area;
+                    sum_p[2] += mid[2] * area;
+                    sum_n[0] += cr[0];
+                    sum_n[1] += cr[1];
+                    sum_n[2] += cr[2];
+                    sum_a += area;
+                }
+            }
+            if sum_a <= 1e-9 {
+                return Err(format!("E5310: `{who}` face selection matched no triangles"));
+            }
+            let p = [sum_p[0] / sum_a, sum_p[1] / sum_a, sum_p[2] / sum_a];
+            let n = normalize3(sum_n).unwrap_or([0.0, 0.0, 1.0]);
+            let r = (sum_a / std::f64::consts::PI).sqrt().min(default_r);
+            Ok((p, n, r.max(0.5)))
+        }
+        other => {
+            let q = other
+                .as_vec3()
+                .ok_or_else(|| format!("E4010: `{who}` expects a `Vec3<Length>` or `Field`"))?;
+            let mut best_d2 = f64::INFINITY;
+            let mut best_p = q;
+            let mut best_n = [0.0, 0.0, 1.0];
+            for t in &m.triangles {
+                let a = m.vertices[t[0] as usize];
+                let b = m.vertices[t[1] as usize];
+                let c = m.vertices[t[2] as usize];
+                let mid = [(a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0, (a.z + b.z + c.z) / 3.0];
+                let dx = mid[0] - q[0];
+                let dy = mid[1] - q[1];
+                let dz = mid[2] - q[2];
+                let d2 = dx * dx + dy * dy + dz * dz;
+                if d2 < best_d2 {
+                    best_d2 = d2;
+                    best_p = mid;
+                    let ab = [b.x - a.x, b.y - a.y, b.z - a.z];
+                    let ac = [c.x - a.x, c.y - a.y, c.z - a.z];
+                    let cr = [
+                        ab[1] * ac[2] - ab[2] * ac[1],
+                        ab[2] * ac[0] - ab[0] * ac[2],
+                        ab[0] * ac[1] - ab[1] * ac[0],
+                    ];
+                    best_n = normalize3(cr).unwrap_or([0.0, 0.0, 1.0]);
+                }
+            }
+            Ok((best_p, best_n, default_r))
+        }
+    }
+}
+
+/// `bridge(s, face_a, face_b, r:, steps:, segments:) -> Solid`: collega due facce/punti con un ponte continuo.
+fn eval_bridge(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let fa = get_arg(args, 1, "face_a").ok_or("E5313: missing `face_a` in `bridge`")?;
+    let fb = get_arg(args, 2, "face_b").ok_or("E5313: missing `face_b` in `bridge`")?;
+    let r = get_arg(args, usize::MAX, "r")
+        .and_then(Value::as_f64)
+        .unwrap_or(2.5);
+    let steps = get_arg(args, usize::MAX, "steps")
+        .and_then(Value::as_i64)
+        .unwrap_or(8) as usize;
+    let segments = get_arg(args, usize::MAX, "segments")
+        .and_then(Value::as_i64)
+        .unwrap_or(20) as usize;
+
+    let m = mesh_of(ctx, s.node)?;
+    let (pa, na, ra) = find_bridge_endpoint(ctx, &m, fa, r, "bridge")?;
+    let (pb, nb, rb) = find_bridge_endpoint(ctx, &m, fb, r, "bridge")?;
+    // Estende leggermente dentro le facce così l'unione booleana fonde senza gap
+    let pa_in = [pa[0] - na[0] * 0.25, pa[1] - na[1] * 0.25, pa[2] - na[2] * 0.25];
+    let pb_in = [pb[0] - nb[0] * 0.25, pb[1] - nb[1] * 0.25, pb[2] - nb[2] * 0.25];
+    let tube = forma_kernel::topo::bridge_tube_mesh(pa_in, na, ra, pb_in, nb, rb, steps, segments)
+        .map_err(|e| format!("E5310: {e}"))?;
+    let tube_node = mesh_to_polyhedron_node(ctx, &tube);
+    Ok(Value::Solid(SolidVal {
+        node: ctx.arena.union(vec![s.node, tube_node]),
+        role: s.role,
+        anchors: s.anchors.clone(),
+        print: s.print.clone(),
+    }))
+}
+
+/// `wrap(s, offset:, quality:, cell:) -> Solid`: shrinkwrap SDF stagno attorno a `s`.
+fn eval_wrap(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let offset = get_arg(args, usize::MAX, "offset")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    if !offset.is_finite() {
+        return Err("E5310: `offset` in `wrap` must be finite".into());
+    }
+    let mut f = ctx
+        .arena
+        .field_from_solid(s.node)
+        .map_err(|e| format!("E5332: {e}"))?;
+    if offset.abs() > 1e-9 {
+        f = ctx
+            .arena
+            .field_offset(f, offset)
+            .map_err(|e| format!("E5332: {e}"))?;
+    }
+    let quality = get_arg(args, usize::MAX, "quality");
+    let explicit = get_arg(args, usize::MAX, "cell");
+    crate::stdlib::resolve_field_solid(ctx, f, quality, explicit)
+}
+
+/// `minkowski(a, b, quality:, cell:) -> Solid`: somma di Minkowski 3D approssimata via SDF.
+fn eval_minkowski(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let a = req_solid(args, 0, "a")?;
+    let b = req_solid(args, 1, "b")?;
+    let mb = mesh_of(ctx, b.node)?;
+    if mb.vertices.is_empty() {
+        return Err("E5310: `minkowski` second operand is empty".into());
+    }
+    // Campiona fino a 27 vertici distribuiti di `b` (estremi lungo 26 direzioni + centro)
+    let mut dirs: Vec<[f64; 3]> = Vec::with_capacity(26);
+    for dx in [-1.0, 0.0, 1.0] {
+        for dy in [-1.0, 0.0, 1.0] {
+            for dz in [-1.0, 0.0, 1.0] {
+                if dx != 0.0 || dy != 0.0 || dz != 0.0 {
+                    dirs.push([dx, dy, dz]);
+                }
+            }
+        }
+    }
+    let mut pts: Vec<[f64; 3]> = Vec::new();
+    for d in dirs {
+        let mut best = [0.0; 3];
+        let mut best_dot = f64::NEG_INFINITY;
+        for v in &mb.vertices {
+            let dot = v.x * d[0] + v.y * d[1] + v.z * d[2];
+            if dot > best_dot {
+                best_dot = dot;
+                best = [v.x, v.y, v.z];
+            }
+        }
+        if pts.iter().all(|p| {
+            let dx = p[0] - best[0];
+            let dy = p[1] - best[1];
+            let dz = p[2] - best[2];
+            dx * dx + dy * dy + dz * dz > 1e-6
+        }) {
+            pts.push(best);
+        }
+    }
+    let fa = ctx
+        .arena
+        .field_from_solid(a.node)
+        .map_err(|e| format!("E5332: {e}"))?;
+    let mut shifted = Vec::with_capacity(pts.len());
+    for p in pts {
+        shifted.push(
+            ctx.arena
+                .field_translate(fa, p)
+                .map_err(|e| format!("E5332: {e}"))?,
+        );
+    }
+    while shifted.len() > 1 {
+        let mut next = Vec::with_capacity(shifted.len().div_ceil(2));
+        for ch in shifted.chunks(2) {
+            if ch.len() == 2 {
+                next.push(
+                    ctx.arena
+                        .field_bool(ch[0], ch[1], 2)
+                        .map_err(|e| format!("E5332: {e}"))?,
+                );
+            } else {
+                next.push(ch[0]);
+            }
+        }
+        shifted = next;
+    }
+    let quality = get_arg(args, usize::MAX, "quality");
+    let explicit = get_arg(args, usize::MAX, "cell");
+    crate::stdlib::resolve_field_solid(ctx, shifted[0], quality, explicit)
 }
 #[cfg(test)]
 mod tests {

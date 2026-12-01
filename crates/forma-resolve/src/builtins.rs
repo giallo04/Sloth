@@ -197,6 +197,10 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "linear_pattern",
     "grid_pattern",
     "polar_pattern",
+    "hex_pattern",
+    "spherical_pattern",
+    "scatter_surface",
+    "surface_pattern",
     // std::measure
     "volume",
     "area",

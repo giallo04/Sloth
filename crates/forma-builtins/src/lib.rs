@@ -408,6 +408,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
     ("section", "axis", &["x", "y", "z"]),
     ("loft", "interp", &["linear", "smooth"]),
     ("grid_pattern", "align", &["corner", "center"]),
+    ("hex_pattern", "align", &["corner", "center"]),
 ];
 
 /// Verifica un valore testuale enumerato. `Ok` anche se la coppia non e' in tabella.
@@ -2628,6 +2629,57 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("dx", Length, 3),
             Param::req("dy", Length, 4),
             Param::opt("align", Str, 5, "\"corner\""),
+        ],
+    ),
+    m(
+        "hex_pattern",
+        "std::pattern",
+        Any,
+        &[
+            Param::req("target", Any, 0),
+            Param::req("nx", Int, 1),
+            Param::req("ny", Int, 2),
+            Param::req("spacing", Length, 3),
+            Param::named("align", Str, "\"corner\""),
+            Param::named("k", Length, "0.01mm"),
+        ],
+    ),
+    m(
+        "spherical_pattern",
+        "std::pattern",
+        Any,
+        &[
+            Param::req("target", Any, 0),
+            Param::req("count", Int, 1),
+            Param::named("r", Length, "10mm"),
+            Param::named("align_normal", Any, "true"),
+            Param::named("k", Length, "0.01mm"),
+        ],
+    ),
+    m(
+        "scatter_surface",
+        "std::pattern",
+        List,
+        &[
+            Param::req("target", Any, 0),
+            Param::req("count", Int, 1),
+            Param::named("seed", Int, "1"),
+            Param::named("align_normal", Any, "true"),
+            Param::named("min_dist", Length, "0mm"),
+        ],
+    ),
+    m(
+        "surface_pattern",
+        "std::pattern",
+        Any,
+        &[
+            Param::req("target", Any, 0),
+            Param::req("item", Any, 1),
+            Param::req("count", Int, 2),
+            Param::named("seed", Int, "1"),
+            Param::named("align_normal", Any, "true"),
+            Param::named("min_dist", Length, "0mm"),
+            Param::named("k", Length, "0.01mm"),
         ],
     ),
     m(

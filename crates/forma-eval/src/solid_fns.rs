@@ -48,6 +48,10 @@ pub(crate) fn call_solid_ext(
         "project_path" => eval_project_path(args, ctx),
         "inertia_tensor" => eval_inertia_tensor(args, ctx),
         "balance_check" => eval_balance_check(args, ctx),
+        "scatter_surface" => eval_scatter_surface(args, ctx),
+        "surface_pattern" => eval_surface_pattern(args, ctx),
+        "hex_pattern" => eval_hex_pattern(args, ctx),
+        "spherical_pattern" => eval_spherical_pattern(args, ctx),
         _ => return None,
     };
     Some(r)
@@ -1177,6 +1181,381 @@ fn eval_balance_check(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Val
         },
     );
     Ok(Value::Record(rec))
+}
+
+// ---------------------------------------------------------------- M-47: pattern superficiali e scatter
+
+fn splitmix64_next(st: &mut u64) -> f64 {
+    *st = st.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *st;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    ((z >> 11) as f64) / ((1u64 << 53) as f64)
+}
+
+fn frame_from_origin_z(origin: [f64; 3], z_raw: [f64; 3]) -> FrameVal {
+    let z = normalize3(z_raw).unwrap_or([0.0, 0.0, 1.0]);
+    let ref_x = if z[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    FrameVal::from_origin_xz(origin, ref_x, z).unwrap_or_else(|_| {
+        FrameVal::from_origin_xz(origin, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).unwrap()
+    })
+}
+
+fn place_on_frames(
+    ctx: &mut EvalContext<'_>,
+    target: &Value,
+    frames: &[FrameVal],
+    k: f64,
+    who: &str,
+) -> Result<Value, String> {
+    if frames.is_empty() {
+        return Err(format!("E5310: `{who}` generated 0 frames"));
+    }
+    match target {
+        Value::Field(fid) => {
+            let mut nodes = Vec::with_capacity(frames.len());
+            for fr in frames {
+                let mat = Mat4([
+                    fr.x[0],
+                    fr.y[0],
+                    fr.z[0],
+                    fr.origin[0],
+                    fr.x[1],
+                    fr.y[1],
+                    fr.z[1],
+                    fr.origin[1],
+                    fr.x[2],
+                    fr.y[2],
+                    fr.z[2],
+                    fr.origin[2],
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                ]);
+                nodes.push(crate::stdlib::apply_mat4_to_field(ctx, *fid, &mat)?);
+            }
+            while nodes.len() > 1 {
+                let mut next = Vec::with_capacity(nodes.len().div_ceil(2));
+                for ch in nodes.chunks(2) {
+                    if ch.len() == 2 {
+                        next.push(
+                            ctx.arena
+                                .field_smooth_union(ch[0], ch[1], k)
+                                .map_err(|e| format!("E5332: {e}"))?,
+                        );
+                    } else {
+                        next.push(ch[0]);
+                    }
+                }
+                nodes = next;
+            }
+            Ok(Value::Field(nodes[0]))
+        }
+        Value::Solid(s) => {
+            let mut copies = Vec::with_capacity(frames.len());
+            for fr in frames {
+                let mat = Mat4([
+                    fr.x[0],
+                    fr.y[0],
+                    fr.z[0],
+                    fr.origin[0],
+                    fr.x[1],
+                    fr.y[1],
+                    fr.z[1],
+                    fr.origin[1],
+                    fr.x[2],
+                    fr.y[2],
+                    fr.z[2],
+                    fr.origin[2],
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                ]);
+                copies.push(ctx.arena.transform(s.node, mat));
+            }
+            Ok(Value::Solid(SolidVal {
+                node: ctx.arena.union(copies),
+                role: s.role,
+                anchors: BTreeMap::new(),
+                print: None,
+            }))
+        }
+        _ => Err(format!("E4010: `{who}` expects a `Solid` or `Field`")),
+    }
+}
+
+fn sample_surface_frames(
+    ctx: &mut EvalContext<'_>,
+    target: &Value,
+    count: usize,
+    seed: i64,
+    align_normal: bool,
+    min_dist: f64,
+    who: &str,
+) -> Result<Vec<FrameVal>, String> {
+    let mesh = match target {
+        Value::Solid(s) => mesh_of(ctx, s.node)?,
+        Value::Field(fid) => {
+            let (lo, hi) = forma_kernel::field::field_extent(ctx.arena, *fid)
+                .map_err(|e| format!("E5332: {e}"))?;
+            let span = (hi[0] - lo[0]).max(hi[1] - lo[1]).max(hi[2] - lo[2]);
+            let cell = (span / 32.0).max(0.4);
+            let node = ctx
+                .arena
+                .field_to_solid(*fid, cell)
+                .map_err(|e| format!("E5332: {e}"))?;
+            mesh_of(ctx, node)?
+        }
+        _ => return Err(format!("E4010: `{who}` expects a `Solid` or `Field`")),
+    };
+    if mesh.triangles.is_empty() {
+        return Err(format!("E5310: `{who}` target mesh is empty"));
+    }
+
+    let mut cdf = Vec::with_capacity(mesh.triangles.len());
+    let mut normals = Vec::with_capacity(mesh.triangles.len());
+    let mut total_area = 0.0f64;
+    for t in &mesh.triangles {
+        let a = mesh.vertices[t[0] as usize];
+        let b = mesh.vertices[t[1] as usize];
+        let c = mesh.vertices[t[2] as usize];
+        let ab = [b.x - a.x, b.y - a.y, b.z - a.z];
+        let ac = [c.x - a.x, c.y - a.y, c.z - a.z];
+        let cr = [
+            ab[1] * ac[2] - ab[2] * ac[1],
+            ab[2] * ac[0] - ab[0] * ac[2],
+            ab[0] * ac[1] - ab[1] * ac[0],
+        ];
+        let area2 = (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]).sqrt();
+        total_area += 0.5 * area2;
+        cdf.push(total_area);
+        normals.push(if area2 > 1e-12 {
+            [cr[0] / area2, cr[1] / area2, cr[2] / area2]
+        } else {
+            [0.0, 0.0, 1.0]
+        });
+    }
+    if total_area <= 1e-12 {
+        return Err(format!("E5310: `{who}` target surface has zero area"));
+    }
+
+    let mut st = (seed as u64) ^ 0xA076_1D64_78BD_642F;
+    let max_tries = if min_dist > 0.0 {
+        (count * 24).max(256)
+    } else {
+        count
+    };
+    let min_d2 = min_dist * min_dist;
+    let mut accepted_pts: Vec<[f64; 3]> = Vec::with_capacity(count);
+    let mut frames = Vec::with_capacity(count);
+
+    for _ in 0..max_tries {
+        if frames.len() >= count {
+            break;
+        }
+        let u = splitmix64_next(&mut st) * total_area;
+        let idx = match cdf.binary_search_by(|a| a.partial_cmp(&u).unwrap()) {
+            Ok(i) => i.min(mesh.triangles.len() - 1),
+            Err(i) => i.min(mesh.triangles.len() - 1),
+        };
+        let t = mesh.triangles[idx];
+        let a = mesh.vertices[t[0] as usize];
+        let b = mesh.vertices[t[1] as usize];
+        let c = mesh.vertices[t[2] as usize];
+        let r1 = splitmix64_next(&mut st);
+        let r2 = splitmix64_next(&mut st);
+        let s1 = r1.sqrt();
+        let w0 = 1.0 - s1;
+        let w1 = s1 * (1.0 - r2);
+        let w2 = s1 * r2;
+        let p = [
+            w0 * a.x + w1 * b.x + w2 * c.x,
+            w0 * a.y + w1 * b.y + w2 * c.y,
+            w0 * a.z + w1 * b.z + w2 * c.z,
+        ];
+        if min_dist > 0.0
+            && accepted_pts.iter().any(|q| {
+                let dx = p[0] - q[0];
+                let dy = p[1] - q[1];
+                let dz = p[2] - q[2];
+                dx * dx + dy * dy + dz * dz < min_d2
+            })
+        {
+            continue;
+        }
+        accepted_pts.push(p);
+        let fr = if align_normal {
+            frame_from_origin_z(p, normals[idx])
+        } else {
+            FrameVal::from_origin_xz(p, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).unwrap()
+        };
+        frames.push(fr);
+    }
+    Ok(frames)
+}
+
+/// `scatter_surface(target, count, seed:, align_normal:, min_dist:) -> List<Frame>`.
+fn eval_scatter_surface(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let target = get_arg(args, 0, "target").ok_or("E5313: missing `target` in `scatter_surface`")?;
+    let count = get_arg(args, 1, "count")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: missing `count` in `scatter_surface`")?;
+    if !(1..=2000).contains(&count) {
+        return Err("E5310: `scatter_surface` count must be in 1..=2000".into());
+    }
+    let seed = get_arg(args, usize::MAX, "seed")
+        .and_then(Value::as_i64)
+        .unwrap_or(1);
+    let align_normal = get_arg(args, usize::MAX, "align_normal")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let min_dist = get_arg(args, usize::MAX, "min_dist")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    if !min_dist.is_finite() || min_dist < 0.0 {
+        return Err("E5310: `min_dist` in `scatter_surface` must be >= 0".into());
+    }
+    let frames = sample_surface_frames(
+        ctx,
+        target,
+        count as usize,
+        seed,
+        align_normal,
+        min_dist,
+        "scatter_surface",
+    )?;
+    Ok(Value::List(frames.into_iter().map(Value::Frame).collect()))
+}
+
+/// `surface_pattern(target, item, count, seed:, align_normal:, min_dist:, k:) -> Solid | Field`.
+fn eval_surface_pattern(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let target = get_arg(args, 0, "target").ok_or("E5313: missing `target` in `surface_pattern`")?;
+    let item = get_arg(args, 1, "item").ok_or("E5313: missing `item` in `surface_pattern`")?;
+    let count = get_arg(args, 2, "count")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: missing `count` in `surface_pattern`")?;
+    if !(1..=2000).contains(&count) {
+        return Err("E5310: `surface_pattern` count must be in 1..=2000".into());
+    }
+    let seed = get_arg(args, usize::MAX, "seed")
+        .and_then(Value::as_i64)
+        .unwrap_or(1);
+    let align_normal = get_arg(args, usize::MAX, "align_normal")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let min_dist = get_arg(args, usize::MAX, "min_dist")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let k = get_arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.01);
+    let frames = sample_surface_frames(
+        ctx,
+        target,
+        count as usize,
+        seed,
+        align_normal,
+        min_dist,
+        "surface_pattern",
+    )?;
+    place_on_frames(ctx, item, &frames, k, "surface_pattern")
+}
+
+/// `hex_pattern(target, nx, ny, spacing, align:, k:) -> Solid | Field`.
+fn eval_hex_pattern(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let target = get_arg(args, 0, "target").ok_or("E5313: missing `target` in `hex_pattern`")?;
+    let nx = get_arg(args, 1, "nx")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: missing `nx` in `hex_pattern`")?;
+    let ny = get_arg(args, 2, "ny")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: missing `ny` in `hex_pattern`")?;
+    if !(1..=200).contains(&nx) || !(1..=200).contains(&ny) {
+        return Err("E5310: `hex_pattern` nx/ny must be in 1..=200".into());
+    }
+    let spacing = req_f64(args, 3, "spacing")?;
+    if !spacing.is_finite() || spacing <= 0.0 {
+        return Err("E5310: `spacing` in `hex_pattern` must be > 0".into());
+    }
+    let align = get_arg(args, usize::MAX, "align")
+        .and_then(Value::as_str)
+        .unwrap_or("corner");
+    if align != "corner" && align != "center" {
+        return Err(format!(
+            "E4013: `hex_pattern` `align` must be \"corner\" or \"center\", got `{align}`"
+        ));
+    }
+    let k = get_arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.01);
+    let dx = spacing;
+    let dy = spacing * (3.0_f64).sqrt() * 0.5;
+    let (ox, oy) = if align == "center" {
+        (
+            -((nx - 1) as f64) * dx * 0.5 - if ny > 1 { 0.25 * dx } else { 0.0 },
+            -((ny - 1) as f64) * dy * 0.5,
+        )
+    } else {
+        (0.0, 0.0)
+    };
+    let mut frames = Vec::with_capacity((nx * ny) as usize);
+    for iy in 0..ny {
+        let row_shift = if iy % 2 == 1 { 0.5 * dx } else { 0.0 };
+        for ix in 0..nx {
+            let p = [ox + (ix as f64) * dx + row_shift, oy + (iy as f64) * dy, 0.0];
+            frames.push(FrameVal::from_origin_xz(p, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).unwrap());
+        }
+    }
+    place_on_frames(ctx, target, &frames, k, "hex_pattern")
+}
+
+/// `spherical_pattern(target, count, r:, align_normal:, k:) -> Solid | Field`.
+fn eval_spherical_pattern(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let target =
+        get_arg(args, 0, "target").ok_or("E5313: missing `target` in `spherical_pattern`")?;
+    let count = get_arg(args, 1, "count")
+        .and_then(Value::as_i64)
+        .ok_or("E5313: missing `count` in `spherical_pattern`")?;
+    if !(1..=1000).contains(&count) {
+        return Err("E5310: `spherical_pattern` count must be in 1..=1000".into());
+    }
+    let r = get_arg(args, usize::MAX, "r")
+        .and_then(Value::as_f64)
+        .unwrap_or(10.0);
+    if !r.is_finite() || r < 0.0 {
+        return Err("E5310: `r` in `spherical_pattern` must be >= 0".into());
+    }
+    let align_normal = get_arg(args, usize::MAX, "align_normal")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let k = get_arg(args, usize::MAX, "k")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.01);
+
+    let golden_angle = std::f64::consts::PI * (3.0 - (5.0_f64).sqrt());
+    let n = count as usize;
+    let mut frames = Vec::with_capacity(n);
+    for i in 0..n {
+        let y = 1.0 - 2.0 * ((i as f64) + 0.5) / (n as f64);
+        let rad = (1.0 - y * y).max(0.0).sqrt();
+        let theta = golden_angle * (i as f64);
+        let dir = [theta.cos() * rad, y, theta.sin() * rad];
+        let origin = [dir[0] * r, dir[1] * r, dir[2] * r];
+        let fr = if align_normal {
+            frame_from_origin_z(origin, dir)
+        } else {
+            FrameVal::from_origin_xz(origin, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).unwrap()
+        };
+        frames.push(fr);
+    }
+    place_on_frames(ctx, target, &frames, k, "spherical_pattern")
 }
 #[cfg(test)]
 mod tests {

@@ -1162,8 +1162,17 @@ impl<'a> TypeChecker<'a> {
             | "displace" | "chamfer"
             | "draft" => Ty::Solid(SolidRole::Body),
             "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink"
-            | "panel_cut" | "groove_along" | "emboss" | "engrave" | "stamp" => {
+            | "panel_cut" | "groove_along" | "emboss" | "engrave" | "stamp"
+            | "hex_pattern" | "spherical_pattern" => {
                 if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {
+                    Ty::Field
+                } else {
+                    Ty::Solid(SolidRole::Body)
+                }
+            }
+            "scatter_surface" => Ty::List(Box::new(Ty::Frame)),
+            "surface_pattern" => {
+                if matches!(arg_tys.get(1), Some((_, Ty::Field, _))) {
                     Ty::Field
                 } else {
                     Ty::Solid(SolidRole::Body)

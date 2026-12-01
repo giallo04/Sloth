@@ -1738,7 +1738,7 @@ fn mat4_to_euler_xyz_and_translation(m: &Mat4) -> ([f64; 3], [f64; 3]) {
     ([rx, ry, rz], t)
 }
 
-fn apply_mat4_to_field(
+pub(crate) fn apply_mat4_to_field(
     ctx: &mut EvalContext<'_>,
     id: NodeId,
     mat: &Mat4,

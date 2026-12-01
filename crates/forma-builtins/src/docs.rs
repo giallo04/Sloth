@@ -1152,6 +1152,26 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"grid_pattern(cylinder(h: 5mm, d: 3mm), 3, 2, 10mm, 10mm)"#,
     ),
     (
+        "hex_pattern",
+        "Repeat a Solid or Field on an nx by ny hexagonal honeycomb grid with spacing.",
+        r#"hex_pattern(cylinder(h: 5mm, d: 3mm), 3, 3, 6mm)"#,
+    ),
+    (
+        "spherical_pattern",
+        "Repeat a Solid or Field on a deterministic Fibonacci sphere of radius `r`.",
+        r#"spherical_pattern(sphere(d: 3mm), 12, r: 8mm)"#,
+    ),
+    (
+        "scatter_surface",
+        "Deterministic Poisson-disk surface sampling on a Solid or Field, returning a List<Frame>.",
+        r#"scatter_surface(box(12mm), 6, seed: 7, min_dist: 2mm)"#,
+    ),
+    (
+        "surface_pattern",
+        "Samples `count` frames on `target` surface and places `item` (Solid or Field) at each frame.",
+        r#"surface_pattern(box(12mm), sphere(d: 3mm), 6, seed: 7, min_dist: 2mm)"#,
+    ),
+    (
         "polar_pattern",
         "Repeat a solid count times around an axis.",
         r#"polar_pattern(move(cylinder(h: 5mm, d: 3mm), by: [10mm, 0mm, 0mm]), 6)"#,

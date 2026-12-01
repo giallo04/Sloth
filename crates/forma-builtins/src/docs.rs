@@ -1030,6 +1030,36 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"round2(rect([10mm, 10mm]), 2mm)"#,
     ),
     (
+        "fillet2d",
+        "Rounds every corner of a 2D Shape2 with radius `r` and `segments` arc segments.",
+        r#"fillet2d(rect([10mm, 10mm]), 2mm, segments: 8)"#,
+    ),
+    (
+        "chamfer2d",
+        "Chamfers every corner of a 2D Shape2 by distance `c`.",
+        r#"chamfer2d(rect([10mm, 10mm]), 2mm)"#,
+    ),
+    (
+        "minkowski2d",
+        "2D Minkowski sum of two Shape2 regions.",
+        r#"minkowski2d(rect([10mm, 10mm]), circle(d: 4mm))"#,
+    ),
+    (
+        "voronoi2d",
+        "2D Voronoi wall network (or cells when `cells: true`) clipped to `bounds`, from explicit `points` or deterministic `count`/`seed`.",
+        r#"voronoi2d(rect([20mm, 20mm]), count: 8, seed: 3, wall: 1.5mm)"#,
+    ),
+    (
+        "hatch",
+        "2D linear or cross-hatch pattern clipped to `shape`.",
+        r#"hatch(rect([20mm, 20mm]), spacing: 4mm, angle: 45deg, width: 1mm)"#,
+    ),
+    (
+        "svg_path",
+        "Parses an SVG path `d` string (M/L/H/V/C/S/Q/Z, relative & absolute) into a Path2.",
+        r#"svg_path("M 0 0 L 10 0 L 10 10 Z")"#,
+    ),
+    (
         "extrude",
         "Extrude a profile along +Z by h, optionally with twist and scale.",
         r#"extrude(rect([10mm, 10mm]), 5mm)"#,

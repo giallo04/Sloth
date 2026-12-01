@@ -110,6 +110,12 @@ pub fn call_shape2(
         "slot2d" => eval_slot2d(args, ctx),
         "offset" => eval_offset2(args, ctx),
         "round2" => eval_round2(args, ctx),
+        "fillet2d" => eval_fillet2d(args, ctx),
+        "chamfer2d" => eval_chamfer2d(args, ctx),
+        "minkowski2d" => eval_minkowski2d(args, ctx),
+        "voronoi2d" => eval_voronoi2d(args, ctx),
+        "hatch" => eval_hatch(args, ctx),
+        "svg_path" => eval_svg_path(args, ctx),
         "extrude" => eval_extrude(args, ctx),
         "revolve" => eval_revolve(args, ctx),
         "path" => crate::path_fns::eval_path(args, ctx),
@@ -256,7 +262,13 @@ fn eval_ngon(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Strin
 
 fn eval_polygon(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let pts_val = get_arg(args, 0, "points").ok_or("E4030: missing `points` in `polygon`")?;
-    let outer = parse_point_list(pts_val, "polygon")?;
+    let outer: Vec<[f64; 2]> = match pts_val {
+        Value::Path(id) => match &ctx.arena.get(*id).op {
+            IrOp::Path { points, .. } => points.iter().map(|p| [p[0], p[1]]).collect(),
+            _ => return Err("E4010: `polygon` expects a list of points or a `Path2`".into()),
+        },
+        other => parse_point_list(other, "polygon")?,
+    };
     let mut holes = Vec::new();
     if let Some(holes_val) = get_arg(args, 1, "holes") {
         let Value::List(hole_list) = holes_val else {
@@ -460,6 +472,376 @@ fn eval_revolve(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
         segments,
     });
     Ok(Value::Solid(SolidVal::body(node)))
+}
+
+fn eval_fillet2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let shape = req_shape2(args, 0, "shape")?;
+    let r = req_f64(args, 1, "r")?;
+    if !r.is_finite() || r <= 0.0 {
+        return Err("E5310: `fillet2d` radius `r` must be > 0".into());
+    }
+    let segments = match get_arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
+        None => 8usize,
+        Some(n) if (2..=64).contains(&n) => n as usize,
+        Some(_) => return Err("E5310: `segments` in `fillet2d` must be in 2..=64".into()),
+    };
+    let reg = forma_kernel::region::realize_region(ctx.arena, shape)
+        .map_err(|e| format!("E5310: {e}"))?;
+    let out = forma_geom2::ops2d::fillet_region(&reg, r, segments)
+        .map_err(|e| format!("{}: {e}", e.code()))?;
+    Ok(Value::Shape2(ctx.arena.shape2(out)))
+}
+
+fn eval_chamfer2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let shape = req_shape2(args, 0, "shape")?;
+    let c = req_f64(args, 1, "c")?;
+    if !c.is_finite() || c <= 0.0 {
+        return Err("E5310: `chamfer2d` distance `c` must be > 0".into());
+    }
+    let reg = forma_kernel::region::realize_region(ctx.arena, shape)
+        .map_err(|e| format!("E5310: {e}"))?;
+    let out = forma_geom2::ops2d::chamfer_region(&reg, c)
+        .map_err(|e| format!("{}: {e}", e.code()))?;
+    Ok(Value::Shape2(ctx.arena.shape2(out)))
+}
+
+fn eval_minkowski2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let a = req_shape2(args, 0, "a")?;
+    let b = req_shape2(args, 1, "b")?;
+    let ra = forma_kernel::region::realize_region(ctx.arena, a)
+        .map_err(|e| format!("E5310: {e}"))?;
+    let rb = forma_kernel::region::realize_region(ctx.arena, b)
+        .map_err(|e| format!("E5310: {e}"))?;
+    let out = forma_geom2::ops2d::minkowski_regions(&ra, &rb)
+        .map_err(|e| format!("{}: {e}", e.code()))?;
+    Ok(Value::Shape2(ctx.arena.shape2(out)))
+}
+
+fn eval_voronoi2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let bounds_node = req_shape2(args, 0, "bounds")?;
+    let bounds = forma_kernel::region::realize_region(ctx.arena, bounds_node)
+        .map_err(|e| format!("E5310: {e}"))?;
+    let wall = get_arg(args, usize::MAX, "wall")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.5);
+    let cells_only = get_arg(args, usize::MAX, "cells")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+
+    let sites: Vec<[f64; 2]> = if let Some(pv) = get_arg(args, usize::MAX, "points") {
+        parse_point_list(pv, "voronoi2d")?
+    } else {
+        let count = match get_arg(args, usize::MAX, "count").and_then(Value::as_i64) {
+            None => 12usize,
+            Some(n) if (2..=200).contains(&n) => n as usize,
+            Some(_) => return Err("E5310: `count` in `voronoi2d` must be in 2..=200".into()),
+        };
+        let seed = get_arg(args, usize::MAX, "seed")
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as u64;
+        let Some((bmin, bmax)) = bounds.bbox_mm() else {
+            return Ok(Value::Shape2(ctx.arena.shape2(Region::empty())));
+        };
+        let mut st = seed ^ 0x9E37_79B9_7F4A_7C15;
+        let mut next_u = || -> f64 {
+            st = st.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = st;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^= z >> 31;
+            ((z >> 11) as f64) / ((1u64 << 53) as f64)
+        };
+        let mut pts = Vec::with_capacity(count);
+        for _ in 0..count {
+            let x = bmin[0] + (bmax[0] - bmin[0]) * next_u();
+            let y = bmin[1] + (bmax[1] - bmin[1]) * next_u();
+            pts.push([x, y]);
+        }
+        pts
+    };
+
+    let out = forma_geom2::ops2d::voronoi_region(&sites, &bounds, wall, cells_only)
+        .map_err(|e| format!("{}: {e}", e.code()))?;
+    Ok(Value::Shape2(ctx.arena.shape2(out)))
+}
+
+fn eval_hatch(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let shape = req_shape2(args, 0, "shape")?;
+    let spacing = get_arg(args, usize::MAX, "spacing")
+        .and_then(Value::as_f64)
+        .unwrap_or(2.0);
+    let angle = get_arg(args, usize::MAX, "angle")
+        .and_then(Value::as_f64)
+        .unwrap_or(std::f64::consts::FRAC_PI_4);
+    let width = get_arg(args, usize::MAX, "width")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.8);
+    let cross = get_arg(args, usize::MAX, "cross")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let reg = forma_kernel::region::realize_region(ctx.arena, shape)
+        .map_err(|e| format!("E5310: {e}"))?;
+    let out = forma_geom2::ops2d::hatch_region(&reg, spacing, angle, width, cross)
+        .map_err(|e| format!("{}: {e}", e.code()))?;
+    Ok(Value::Shape2(ctx.arena.shape2(out)))
+}
+
+fn eval_svg_path(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let d = get_arg(args, 0, "d")
+        .and_then(Value::as_str)
+        .ok_or("E4010: `svg_path` expects a string `d`")?;
+    let scale = get_arg(args, usize::MAX, "scale")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0);
+    let flip_y = get_arg(args, usize::MAX, "flip_y")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let segments = match get_arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
+        None => 12usize,
+        Some(n) if (2..=128).contains(&n) => n as usize,
+        Some(_) => return Err("E5310: `segments` in `svg_path` must be in 2..=128".into()),
+    };
+    let (pts, closed) = parse_svg_path_d(d, scale, flip_y, segments)?;
+    if pts.len() < 2 {
+        return Err("E5310: `svg_path` produced fewer than 2 points".into());
+    }
+    let node = ctx.arena.intern(IrOp::Path {
+        dim: 2,
+        closed,
+        points: pts,
+    });
+    Ok(Value::Path(node))
+}
+
+enum SvgTok {
+    Cmd(char),
+    Num(f64),
+}
+
+fn tokenize_svg(d: &str) -> Result<Vec<SvgTok>, String> {
+    let bytes = d.as_bytes();
+    let mut i = 0usize;
+    let mut out = Vec::new();
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b.is_ascii_whitespace() || b == b',' {
+            i += 1;
+            continue;
+        }
+        if b.is_ascii_alphabetic() {
+            out.push(SvgTok::Cmd(b as char));
+            i += 1;
+            continue;
+        }
+        let start = i;
+        if b == b'+' || b == b'-' {
+            i += 1;
+        }
+        let mut seen_dot = false;
+        while i < bytes.len() {
+            let c = bytes[i];
+            if c.is_ascii_digit() {
+                i += 1;
+            } else if c == b'.' && !seen_dot {
+                seen_dot = true;
+                i += 1;
+            } else if (c == b'e' || c == b'E') && i > start {
+                i += 1;
+                if i < bytes.len() && (bytes[i] == b'+' || bytes[i] == b'-') {
+                    i += 1;
+                }
+            } else {
+                break;
+            }
+        }
+        let s = &d[start..i];
+        let v: f64 = s
+            .parse()
+            .map_err(|_| format!("E5310: invalid number `{s}` in `svg_path`"))?;
+        out.push(SvgTok::Num(v));
+    }
+    Ok(out)
+}
+
+fn parse_svg_path_d(
+    d: &str,
+    scale: f64,
+    flip_y: bool,
+    segments: usize,
+) -> Result<(Vec<[f64; 3]>, bool), String> {
+    let toks = tokenize_svg(d)?;
+    let mut idx = 0usize;
+    let mut cur = [0.0f64; 2];
+    let mut start = [0.0f64; 2];
+    let mut last_ctrl: Option<[f64; 2]> = None;
+    let mut last_cmd = ' ';
+    let mut cmd = ' ';
+    let mut pts: Vec<[f64; 2]> = Vec::new();
+    let mut closed = false;
+
+    let next_num = |idx: &mut usize| -> Result<f64, String> {
+        match toks.get(*idx) {
+            Some(SvgTok::Num(v)) => {
+                *idx += 1;
+                Ok(*v)
+            }
+            _ => Err("E5310: unexpected end or token in `svg_path`".into()),
+        }
+    };
+
+    while idx < toks.len() {
+        if let Some(SvgTok::Cmd(c)) = toks.get(idx) {
+            cmd = *c;
+            idx += 1;
+        } else if cmd == ' ' {
+            return Err("E5310: `svg_path` must start with a command (e.g. 'M')".into());
+        } else if cmd == 'M' {
+            cmd = 'L';
+        } else if cmd == 'm' {
+            cmd = 'l';
+        }
+
+        match cmd {
+            'M' | 'm' => {
+                let x = next_num(&mut idx)?;
+                let y = next_num(&mut idx)?;
+                cur = if cmd == 'm' {
+                    [cur[0] + x, cur[1] + y]
+                } else {
+                    [x, y]
+                };
+                start = cur;
+                pts.push(cur);
+                last_ctrl = None;
+            }
+            'L' | 'l' => {
+                let x = next_num(&mut idx)?;
+                let y = next_num(&mut idx)?;
+                cur = if cmd == 'l' {
+                    [cur[0] + x, cur[1] + y]
+                } else {
+                    [x, y]
+                };
+                pts.push(cur);
+                last_ctrl = None;
+            }
+            'H' | 'h' => {
+                let x = next_num(&mut idx)?;
+                cur[0] = if cmd == 'h' { cur[0] + x } else { x };
+                pts.push(cur);
+                last_ctrl = None;
+            }
+            'V' | 'v' => {
+                let y = next_num(&mut idx)?;
+                cur[1] = if cmd == 'v' { cur[1] + y } else { y };
+                pts.push(cur);
+                last_ctrl = None;
+            }
+            'C' | 'c' => {
+                let x1 = next_num(&mut idx)?;
+                let y1 = next_num(&mut idx)?;
+                let x2 = next_num(&mut idx)?;
+                let y2 = next_num(&mut idx)?;
+                let x = next_num(&mut idx)?;
+                let y = next_num(&mut idx)?;
+                let (c1, c2, p) = if cmd == 'c' {
+                    (
+                        [cur[0] + x1, cur[1] + y1],
+                        [cur[0] + x2, cur[1] + y2],
+                        [cur[0] + x, cur[1] + y],
+                    )
+                } else {
+                    ([x1, y1], [x2, y2], [x, y])
+                };
+                for s in 1..=segments {
+                    let t = s as f64 / segments as f64;
+                    let mt = 1.0 - t;
+                    pts.push([
+                        mt * mt * mt * cur[0]
+                            + 3.0 * mt * mt * t * c1[0]
+                            + 3.0 * mt * t * t * c2[0]
+                            + t * t * t * p[0],
+                        mt * mt * mt * cur[1]
+                            + 3.0 * mt * mt * t * c1[1]
+                            + 3.0 * mt * t * t * c2[1]
+                            + t * t * t * p[1],
+                    ]);
+                }
+                last_ctrl = Some(c2);
+                cur = p;
+            }
+            'S' | 's' => {
+                let c1 = if matches!(last_cmd, 'C' | 'c' | 'S' | 's') {
+                    let lc = last_ctrl.unwrap_or(cur);
+                    [2.0 * cur[0] - lc[0], 2.0 * cur[1] - lc[1]]
+                } else {
+                    cur
+                };
+                let x2 = next_num(&mut idx)?;
+                let y2 = next_num(&mut idx)?;
+                let x = next_num(&mut idx)?;
+                let y = next_num(&mut idx)?;
+                let (c2, p) = if cmd == 's' {
+                    ([cur[0] + x2, cur[1] + y2], [cur[0] + x, cur[1] + y])
+                } else {
+                    ([x2, y2], [x, y])
+                };
+                for s in 1..=segments {
+                    let t = s as f64 / segments as f64;
+                    let mt = 1.0 - t;
+                    pts.push([
+                        mt * mt * mt * cur[0]
+                            + 3.0 * mt * mt * t * c1[0]
+                            + 3.0 * mt * t * t * c2[0]
+                            + t * t * t * p[0],
+                        mt * mt * mt * cur[1]
+                            + 3.0 * mt * mt * t * c1[1]
+                            + 3.0 * mt * t * t * c2[1]
+                            + t * t * t * p[1],
+                    ]);
+                }
+                last_ctrl = Some(c2);
+                cur = p;
+            }
+            'Q' | 'q' => {
+                let x1 = next_num(&mut idx)?;
+                let y1 = next_num(&mut idx)?;
+                let x = next_num(&mut idx)?;
+                let y = next_num(&mut idx)?;
+                let (c1, p) = if cmd == 'q' {
+                    ([cur[0] + x1, cur[1] + y1], [cur[0] + x, cur[1] + y])
+                } else {
+                    ([x1, y1], [x, y])
+                };
+                for s in 1..=segments {
+                    let t = s as f64 / segments as f64;
+                    let mt = 1.0 - t;
+                    pts.push([
+                        mt * mt * cur[0] + 2.0 * mt * t * c1[0] + t * t * p[0],
+                        mt * mt * cur[1] + 2.0 * mt * t * c1[1] + t * t * p[1],
+                    ]);
+                }
+                last_ctrl = Some(c1);
+                cur = p;
+            }
+            'Z' | 'z' => {
+                cur = start;
+                closed = true;
+                last_ctrl = None;
+            }
+            other => {
+                return Err(format!("E5310: unsupported SVG path command `{other}`"));
+            }
+        }
+        last_cmd = cmd;
+    }
+
+    let y_sign = if flip_y { -1.0 } else { 1.0 };
+    let out: Vec<[f64; 3]> = pts
+        .into_iter()
+        .map(|p| [p[0] * scale, p[1] * scale * y_sign, 0.0])
+        .collect();
+    Ok((out, closed))
 }
 
 #[cfg(test)]

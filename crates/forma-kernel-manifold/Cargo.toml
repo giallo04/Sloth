@@ -7,6 +7,7 @@ license.workspace = true
 description = "Backend GeometryKernel basato su Manifold (WASM, wasm32-wasi) eseguito con wasmtime"
 
 [dependencies]
+forma-spatial.workspace = true
 forma-ir.workspace = true
 forma-kernel.workspace = true
 # Usa solo l'API stabile (Engine/Module/Store/Linker/Memory/TypedFunc).

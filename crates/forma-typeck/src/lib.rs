@@ -1159,10 +1159,17 @@ impl<'a> TypeChecker<'a> {
             }
             "field_to_solid" | "blend" | "refine" | "smooth" | "simplify" | "remesh"
             | "thicken" | "fillet" | "variable_fillet" | "patch" | "thread" | "heightmap"
-            | "fill_hole" | "cap" | "repair_mesh" | "bridge" | "wrap" | "minkowski" | "lattice"
-            | "displace" | "chamfer"
+            | "fill_hole" | "cap" | "repair_mesh" | "bridge" | "wrap" | "minkowski"
+            | "mate_coaxial" | "mate_coplanar" | "lattice" | "displace" | "chamfer"
             | "draft" => Ty::Solid(SolidRole::Body),
             "separate_components" => Ty::List(Box::new(Ty::Solid(SolidRole::Body))),
+            "check_interferences" => {
+                let mut fields = std::collections::BTreeMap::new();
+                fields.insert("a".into(), Ty::Int);
+                fields.insert("b".into(), Ty::Int);
+                fields.insert("volume".into(), Ty::VOLUME);
+                Ty::List(Box::new(Ty::Record(fields)))
+            }
             "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink"
             | "panel_cut" | "groove_along" | "emboss" | "engrave" | "stamp"
             | "hex_pattern" | "spherical_pattern" => {

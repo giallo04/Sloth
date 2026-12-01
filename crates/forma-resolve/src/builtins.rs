@@ -201,6 +201,9 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "bridge",
     "wrap",
     "minkowski",
+    "mate_coaxial",
+    "mate_coplanar",
+    "check_interferences",
     // std::pattern
     "linear_pattern",
     "grid_pattern",

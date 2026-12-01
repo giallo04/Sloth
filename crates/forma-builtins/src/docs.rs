@@ -1180,6 +1180,21 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         "3D Minkowski sum of two Solids via SDF dilation.",
         r#"minkowski(box(8mm), sphere(d: 3mm), cell: 0.6mm)"#,
     ),
+    (
+        "mate_coaxial",
+        "Aligns a Solid coaxially from frame `from` to frame `to` with optional axial `offset`.",
+        r#"mate_coaxial(cylinder(d: 6mm, h: 10mm), frame([0mm, 0mm, 0mm]), frame([10mm, 0mm, 5mm]))"#,
+    ),
+    (
+        "mate_coplanar",
+        "Mates a Solid planarly from frame `from` onto frame `to` (flipped face-to-face by default) with optional `gap`.",
+        r#"mate_coplanar(box(10mm), frame([0mm, 0mm, 10mm]), frame([0mm, 0mm, 10mm]), gap: 0.2mm)"#,
+    ),
+    (
+        "check_interferences",
+        "Checks pairwise volumetric collisions among a list of Solids above `tolerance`, returning records `{ a, b, volume }`.",
+        r#"check_interferences([box(10mm), move(box(10mm), by: [5mm, 0mm, 0mm])])"#,
+    ),
     // std::pattern
     (
         "linear_pattern",

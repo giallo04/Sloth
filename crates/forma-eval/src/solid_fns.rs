@@ -58,6 +58,9 @@ pub(crate) fn call_solid_ext(
         "bridge" => eval_bridge(args, ctx),
         "wrap" => eval_wrap(args, ctx),
         "minkowski" => eval_minkowski(args, ctx),
+        "mate_coaxial" => eval_mate_coaxial(args, ctx),
+        "mate_coplanar" => eval_mate_coplanar(args, ctx),
+        "check_interferences" => eval_check_interferences(args, ctx),
         _ => return None,
     };
     Some(r)
@@ -1827,6 +1830,179 @@ fn eval_minkowski(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, 
     let quality = get_arg(args, usize::MAX, "quality");
     let explicit = get_arg(args, usize::MAX, "cell");
     crate::stdlib::resolve_field_solid(ctx, shifted[0], quality, explicit)
+}
+
+fn align_frames_mat(from: &FrameVal, to: &FrameVal, offset: f64, flip_z: bool) -> Mat4 {
+    let target_z = if flip_z {
+        [-to.z[0], -to.z[1], -to.z[2]]
+    } else {
+        to.z
+    };
+    let target_x = if flip_z {
+        [-to.x[0], -to.x[1], -to.x[2]]
+    } else {
+        to.x
+    };
+    let target_y = [
+        target_z[1] * target_x[2] - target_z[2] * target_x[1],
+        target_z[2] * target_x[0] - target_z[0] * target_x[2],
+        target_z[0] * target_x[1] - target_z[1] * target_x[0],
+    ];
+    let dst_orig = [
+        to.origin[0] + to.z[0] * offset,
+        to.origin[1] + to.z[1] * offset,
+        to.origin[2] + to.z[2] * offset,
+    ];
+    // R = [target_x target_y target_z] * [from.x from.y from.z]^T
+    let rx = [
+        target_x[0] * from.x[0] + target_y[0] * from.y[0] + target_z[0] * from.z[0],
+        target_x[0] * from.x[1] + target_y[0] * from.y[1] + target_z[0] * from.z[1],
+        target_x[0] * from.x[2] + target_y[0] * from.y[2] + target_z[0] * from.z[2],
+    ];
+    let ry = [
+        target_x[1] * from.x[0] + target_y[1] * from.y[0] + target_z[1] * from.z[0],
+        target_x[1] * from.x[1] + target_y[1] * from.y[1] + target_z[1] * from.z[1],
+        target_x[1] * from.x[2] + target_y[1] * from.y[2] + target_z[1] * from.z[2],
+    ];
+    let rz = [
+        target_x[2] * from.x[0] + target_y[2] * from.y[0] + target_z[2] * from.z[0],
+        target_x[2] * from.x[1] + target_y[2] * from.y[1] + target_z[2] * from.z[1],
+        target_x[2] * from.x[2] + target_y[2] * from.y[2] + target_z[2] * from.z[2],
+    ];
+    let tx = dst_orig[0] - (rx[0] * from.origin[0] + rx[1] * from.origin[1] + rx[2] * from.origin[2]);
+    let ty = dst_orig[1] - (ry[0] * from.origin[0] + ry[1] * from.origin[1] + ry[2] * from.origin[2]);
+    let tz = dst_orig[2] - (rz[0] * from.origin[0] + rz[1] * from.origin[1] + rz[2] * from.origin[2]);
+    Mat4([
+        rx[0], rx[1], rx[2], tx,
+        ry[0], ry[1], ry[2], ty,
+        rz[0], rz[1], rz[2], tz,
+        0.0, 0.0, 0.0, 1.0,
+    ])
+}
+
+/// `mate_coaxial(s, from, to, offset:) -> Solid`: allinea coassialmente `from` a `to`.
+fn eval_mate_coaxial(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let from = match get_arg(args, 1, "from") {
+        Some(Value::Frame(fr)) => *fr,
+        Some(_) => return Err("E4010: `from` in `mate_coaxial` expects a `Frame`".into()),
+        None => return Err("E5313: missing `from` in `mate_coaxial`".into()),
+    };
+    let to = match get_arg(args, 2, "to") {
+        Some(Value::Frame(fr)) => *fr,
+        Some(_) => return Err("E4010: `to` in `mate_coaxial` expects a `Frame`".into()),
+        None => return Err("E5313: missing `to` in `mate_coaxial`".into()),
+    };
+    let offset = get_arg(args, usize::MAX, "offset")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let mat = align_frames_mat(&from, &to, offset, false);
+    let mut anchors = BTreeMap::new();
+    for (k, v) in &s.anchors {
+        anchors.insert(k.clone(), v.transform(&mat));
+    }
+    Ok(Value::Solid(SolidVal {
+        node: ctx.arena.transform(s.node, mat),
+        role: s.role,
+        anchors,
+        print: s.print.clone(),
+    }))
+}
+
+/// `mate_coplanar(s, from, to, gap:, flip:) -> Solid`: accoppia planarmente `from` su `to`.
+fn eval_mate_coplanar(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let s = req_solid(args, 0, "s")?;
+    let from = match get_arg(args, 1, "from") {
+        Some(Value::Frame(fr)) => *fr,
+        Some(_) => return Err("E4010: `from` in `mate_coplanar` expects a `Frame`".into()),
+        None => return Err("E5313: missing `from` in `mate_coplanar`".into()),
+    };
+    let to = match get_arg(args, 2, "to") {
+        Some(Value::Frame(fr)) => *fr,
+        Some(_) => return Err("E4010: `to` in `mate_coplanar` expects a `Frame`".into()),
+        None => return Err("E5313: missing `to` in `mate_coplanar`".into()),
+    };
+    let gap = get_arg(args, usize::MAX, "gap")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let flip = get_arg(args, usize::MAX, "flip")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let mat = align_frames_mat(&from, &to, gap, flip);
+    let mut anchors = BTreeMap::new();
+    for (k, v) in &s.anchors {
+        anchors.insert(k.clone(), v.transform(&mat));
+    }
+    Ok(Value::Solid(SolidVal {
+        node: ctx.arena.transform(s.node, mat),
+        role: s.role,
+        anchors,
+        print: s.print.clone(),
+    }))
+}
+
+/// `check_interferences(solids, tolerance:) -> List<Record { a, b, volume }>`.
+fn eval_check_interferences(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+) -> Result<Value, String> {
+    let sv = get_arg(args, 0, "solids")
+        .ok_or("E5313: missing `solids` in `check_interferences`")?;
+    let Value::List(items) = sv else {
+        return Err("E4010: `check_interferences` expects a `List<Solid>`".into());
+    };
+    let tol = get_arg(args, usize::MAX, "tolerance")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.01);
+    if !tol.is_finite() || tol < 0.0 {
+        return Err("E5310: `tolerance` in `check_interferences` must be >= 0".into());
+    }
+    let min_vol = (tol * tol * tol).max(1e-4);
+
+    let mut nodes = Vec::with_capacity(items.len());
+    let mut aabbs = Vec::with_capacity(items.len());
+    for it in items {
+        let Value::Solid(s) = it else {
+            return Err("E4010: `check_interferences` elements must be `Solid`".into());
+        };
+        let m = mesh_of(ctx, s.node)?;
+        aabbs.push(m.aabb());
+        nodes.push(s.node);
+    }
+
+    let mut conflicts = Vec::new();
+    for i in 0..nodes.len() {
+        for j in (i + 1)..nodes.len() {
+            let a = &aabbs[i];
+            let b = &aabbs[j];
+            if a.max.x <= b.min.x + tol
+                || b.max.x <= a.min.x + tol
+                || a.max.y <= b.min.y + tol
+                || b.max.y <= a.min.y + tol
+                || a.max.z <= b.min.z + tol
+                || b.max.z <= a.min.z + tol
+            {
+                continue;
+            }
+            let inter = ctx.arena.intersection(vec![nodes[i], nodes[j]]);
+            let m = mesh_of(ctx, inter)?;
+            let vol = measure::volume(&m);
+            if vol > min_vol {
+                let mut rec = BTreeMap::new();
+                rec.insert("a".into(), Value::Int(i as i64));
+                rec.insert("b".into(), Value::Int(j as i64));
+                rec.insert(
+                    "volume".into(),
+                    Value::Qty {
+                        value: vol,
+                        dim: Dim::VOLUME,
+                    },
+                );
+                conflicts.push(Value::Record(rec));
+            }
+        }
+    }
+    Ok(Value::List(conflicts))
 }
 #[cfg(test)]
 mod tests {

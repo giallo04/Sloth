@@ -1,0 +1,6 @@
+forma 1.2;
+// warp: la lambda restituisce lo spostamento di ogni punto del reticolo (qui un taglio in x).
+part Sheared() {
+    let k = 0.15;
+    warp(box([10mm, 10mm, 24mm], align: "center"), |p| [p.z * k, 0mm, 0mm], grid: [2, 2, 6], cell: 0.6mm)
+}

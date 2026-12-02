@@ -1,0 +1,10 @@
+forma 1.2;
+// FFD: reticolo 2x2x2 di spostamenti (x piu' lento, z piu' veloce); i punti con z alta salgono.
+part Stretched() {
+    let z0 = [0mm, 0mm, 0mm];
+    let z1 = [0mm, 0mm, 6mm];
+    let col = [z0, z1];
+    let row = [col, col];
+    let grid = [row, row];
+    ffd(box([14mm, 14mm, 14mm]), grid: grid, cell: 0.6mm)
+}

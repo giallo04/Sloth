@@ -1,0 +1,7 @@
+forma 1.2;
+// text2d estruso come targhetta.
+part Label() {
+    let base = box([40mm, 14mm, 2mm]);
+    let letters = move(extrude(text2d("FORMA", size: 8mm, align: "center"), 1mm), by: [20mm, 7mm, 2mm]);
+    union([base, letters])
+}

@@ -32,6 +32,7 @@ impl DfamSeverity {
 pub struct DfamConfig {
     overrides: BTreeMap<String, DfamSeverity>,
     lenient: bool,
+    max_colors: Option<u32>,
 }
 
 impl DfamConfig {
@@ -42,6 +43,17 @@ impl DfamConfig {
     /// Imposta una regola. Ritorna `Err` con il messaggio da riportare come E8xxx se il codice
     /// non Ã¨ `P0001`â€“`P0011` o il valore non Ã¨ valido.
     pub fn set(&mut self, code: &str, value: &str) -> Result<(), String> {
+        let code = code.trim();
+        if code == "max_colors" {
+            let n: u32 = value.trim().parse().map_err(|_| {
+                format!("invalid value `{value}` for `max_colors` (expected an integer >= 1)")
+            })?;
+            if n == 0 {
+                return Err("invalid value `0` for `max_colors` (expected an integer >= 1)".into());
+            }
+            self.max_colors = Some(n);
+            return Ok(());
+        }
         let code = code.strip_prefix("FRM-").unwrap_or(code);
         let known = (1..=11).any(|n| code == format!("P{n:04}"));
         if !known {
@@ -52,6 +64,11 @@ impl DfamConfig {
         })?;
         self.overrides.insert(code.to_string(), sev);
         Ok(())
+    }
+
+    /// Soglia `max_colors` (P0011) impostata da `forma.toml [dfam]` o `--dfam max_colors=N`.
+    pub fn max_colors(&self) -> Option<u32> {
+        self.max_colors
     }
 
     pub fn get(&self, code: &str) -> Option<DfamSeverity> {
@@ -356,5 +373,16 @@ mod tests {
         );
         assert_eq!(d[0].severity, Severity::Error);
         assert_eq!(d[1].severity, Severity::Warning);
+    }
+
+    #[test]
+    fn max_colors_is_a_numeric_setting_not_a_severity() {
+        let mut cfg = DfamConfig::new();
+        assert_eq!(cfg.max_colors(), None);
+        cfg.set("max_colors", "4").unwrap();
+        assert_eq!(cfg.max_colors(), Some(4));
+        assert!(cfg.set("max_colors", "0").is_err());
+        assert!(cfg.set("max_colors", "many").is_err());
+        assert_eq!(cfg.max_colors(), Some(4));
     }
 }

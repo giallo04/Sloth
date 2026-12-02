@@ -1,0 +1,7 @@
+forma 1.2;
+// La posa lavora anche su un Field: poi si converte in solido.
+part Finger() {
+    let arm = armature([{a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 12mm], name: "base"}, {a: [0mm, 0mm, 12mm], b: [0mm, 0mm, 24mm], name: "tip"}]);
+    let f = field_capsule([0mm, 0mm, 3mm], [0mm, 0mm, 21mm], 3mm);
+    field_to_solid(pose(f, arm, {tip: {rotate: [0deg, 45deg, 0deg]}}, falloff: 6mm), cell: 0.6mm)
+}

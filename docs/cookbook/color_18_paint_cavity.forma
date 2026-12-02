@@ -1,0 +1,5 @@
+forma 1.2;
+// paint_cavity: colora le concavita' di un solido.
+part Cavity() {
+    paint_cavity(field_to_solid(field_sphere(r: 5mm), cell: 0.5mm), color: rgb(40, 30, 30))
+}

@@ -1,0 +1,5 @@
+forma 1.2;
+// inflate: rigonfiamento locale di una sfera dove la maschera e' negativa.
+part Bulged() {
+    field_to_solid(inflate(field_sphere(r: 6mm), move(field_sphere(r: 2mm), by: [5mm, 0mm, 0mm]), 1.5mm), cell: 0.5mm)
+}

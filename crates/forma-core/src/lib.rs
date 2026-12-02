@@ -19,7 +19,7 @@ use forma_eval::{
 };
 use forma_export::{
     DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport, ProjectReport,
-    ExportPart, encode_3mf, encode_glb, encode_obj, encode_ply, encode_stl_binary,
+    ExportPart, ExportPlacement, encode_3mf, encode_3mf_multi, encode_glb, encode_obj, encode_ply, encode_stl_binary,
 };
 use forma_kernel::{Mesh, Vec3};
 use forma_resolve::resolve;
@@ -55,6 +55,8 @@ pub struct BuildOptions {
     pub export_glb: bool,
     /// Anteprima PNG (griglia 2x2 di viste), file `<Parte>.png`.
     pub export_png: bool,
+    /// Parametri dell'anteprima PNG (viste, sezione, zoom, turntable, cella). `None` = default.
+    pub preview: Option<forma_export::preview::PreviewRequest>,
 }
 
 #[derive(Debug, Clone)]
@@ -75,6 +77,19 @@ pub struct BuildOutput {
     pub exit_code: u8,
     /// Tempi per fase (solo per `--stats`).
     pub stats: BuildStats,
+    /// Tempo e triangoli per singola parte/piatto (solo per `--stats`), nell'ordine di build.
+    pub part_stats: Vec<PartStat>,
+}
+
+/// Tempo di costruzione di un singolo target (`--stats`). Non finisce mai nei file prodotti.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PartStat {
+    /// Nome del file di output del target (es. `Base.stl`), o il nome del target se fallito.
+    pub name: String,
+    /// Tempo di meshing e analisi di questo target (ms, tempo reale del worker).
+    pub ms: f64,
+    /// Triangoli prodotti.
+    pub triangles: usize,
 }
 
 /// Tempi per fase di una build. Solo per `--stats`: non finiscono mai nei file prodotti.
@@ -220,6 +235,9 @@ fn dfam_params_for_part(
     if let Some(mw) = process_info.min_wall {
         params.min_wall = mw;
     }
+    if let Some(mc) = process_info.max_colors {
+        params.max_colors = Some(mc);
+    }
     if process_info.supports_forbid {
         params.supports_forbid = true;
     }
@@ -237,6 +255,9 @@ fn dfam_params_for_part(
         }
         if let Some(mw) = ps.min_wall {
             params.min_wall = mw;
+        }
+        if let Some(mc) = ps.max_colors {
+            params.max_colors = Some(mc);
         }
         if let Some(sf) = ps.supports_forbid {
             params.supports_forbid = sf;
@@ -262,6 +283,20 @@ struct ItemBuildResult {
     diagnostics: Vec<Diagnostic>,
     steps_used: usize,
     triangles: usize,
+}
+
+/// `build_single_target` con il tempo impiegato (ms).
+fn build_single_target_timed(
+    sf: &SourceFile,
+    module: &forma_syntax::ast::Module,
+    global_state: &GlobalEvalState,
+    target: &ArtifactTarget,
+    eval_opts: &EvalOptions,
+    opts: &BuildOptions,
+) -> (ItemBuildResult, f64) {
+    let t0 = std::time::Instant::now();
+    let r = build_single_target(sf, module, global_state, target, eval_opts, opts);
+    (r, t0.elapsed().as_secs_f64() * 1000.0)
 }
 
 fn build_single_target(
@@ -380,9 +415,13 @@ fn build_single_target(
 
         let mut vertices = Vec::new();
         let mut triangles = Vec::new();
+        let mut plate_regions: Vec<u32> = Vec::new();
         for placed in &pack_res.placements {
             if let Some(m) = item_meshes.get(&(placed.name.clone(), placed.copy)) {
                 let base_idx = vertices.len() as u32;
+                for i in 0..m.triangles.len() {
+                    plate_regions.push(m.region_of(i));
+                }
                 for v in &m.vertices {
                     vertices.push(Vec3::new(v.x + placed.x, v.y + placed.y, v.z));
                 }
@@ -392,6 +431,10 @@ fn build_single_target(
             }
         }
         let mut combined = Mesh::new(vertices, triangles);
+        let plate_has_color = plate_regions.iter().any(|r| *r != 0);
+        if plate_has_color && plate_regions.len() == combined.triangles.len() {
+            combined.regions = plate_regions;
+        }
         combined.canonicalize();
 
         if combined.triangles.len() > opts.limits.max_triangles {
@@ -426,7 +469,52 @@ fn build_single_target(
         );
         let tri_count = p_rep.triangles;
 
-        let extra: Vec<BuiltFile> = Vec::new();
+        let mut extra: Vec<BuiltFile> = Vec::new();
+        if opts.export_3mf {
+            // M-41: un solo 3MF per il piatto, un <object>/<item> per ogni copia, con la
+            // posizione calcolata dal packer (le mesh restano non traslate).
+            let mut names: Vec<String> = Vec::new();
+            let mut meshes: Vec<&Mesh> = Vec::new();
+            let mut places: Vec<ExportPlacement> = Vec::new();
+            for placed in &pack_res.placements {
+                if let Some(m) = item_meshes.get(&(placed.name.clone(), placed.copy)) {
+                    names.push(format!("{}_{}", placed.name, placed.copy));
+                    meshes.push(m);
+                    places.push(ExportPlacement {
+                        translate: [placed.x, placed.y, 0.0],
+                        rot_z_deg: 0.0,
+                    });
+                }
+            }
+            let parts: Vec<ExportPart<'_>> = names
+                .iter()
+                .zip(&meshes)
+                .map(|(n, m)| ExportPart {
+                    name: n.as_str(),
+                    mesh: m,
+                    material: None,
+                })
+                .collect();
+            extra.push(BuiltFile {
+                file_name: format!("{}.3mf", art.ir.name),
+                bytes: encode_3mf_multi(&parts, Some(&places)),
+            });
+        }
+        if opts.export_png {
+            let verts: Vec<[f64; 3]> = combined.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
+            let req = opts.preview.clone().unwrap_or_default();
+            for (suffix, bytes) in forma_export::preview::render_request(
+                &verts,
+                &combined.triangles,
+                &combined.regions,
+                &req,
+            ) {
+                extra.push(BuiltFile {
+                    file_name: format!("{}{suffix}.png", art.ir.name),
+                    bytes,
+                });
+            }
+        }
         return match encode_stl_binary(&combined, COMPILER_VERSION, &art.ir.name) {
             Ok(bytes) => ItemBuildResult {
                 extra,
@@ -484,8 +572,11 @@ fn build_single_target(
                 };
             }
 
-            let (part_params, orient_mode) =
+            let (mut part_params, orient_mode) =
                 dfam_params_for_part(&global_state.process_info, art.print.as_ref());
+            if part_params.max_colors.is_none() {
+                part_params.max_colors = opts.dfam.max_colors();
+            }
 
             let mut orientation_rep = OrientationReport::default();
             let mut dfam_rep = DfamReport::default();
@@ -595,15 +686,18 @@ fn build_single_target(
             }
             if opts.export_png {
                 let verts: Vec<[f64; 3]> = mesh.vertices.iter().map(|v| [v.x, v.y, v.z]).collect();
-                extra.push(BuiltFile {
-                    file_name: format!("{}.png", art.ir.name),
-                    bytes: forma_export::preview::render_png(
-                        &verts,
-                        &mesh.triangles,
-                        &mesh.regions,
-                        400,
-                    ),
-                });
+                let req = opts.preview.clone().unwrap_or_default();
+                for (suffix, bytes) in forma_export::preview::render_request(
+                    &verts,
+                    &mesh.triangles,
+                    &mesh.regions,
+                    &req,
+                ) {
+                    extra.push(BuiltFile {
+                        file_name: format!("{}{suffix}.png", art.ir.name),
+                        bytes,
+                    });
+                }
             }
             if opts.export_glb {
                 extra.push(BuiltFile {
@@ -755,6 +849,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             exit_code: 1,
             stats: BuildStats::default(),
             estimates: Vec::new(),
+            part_stats: Vec::new(),
         };
     }
 
@@ -818,15 +913,16 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             extra_files: Vec::new(),
             exit_code,
             stats: BuildStats::default(),
+            part_stats: Vec::new(),
             estimates,
         };
     }
 
-    let worker_results: Vec<ItemBuildResult> = match opts.jobs {
+    let worker_results: Vec<(ItemBuildResult, f64)> = match opts.jobs {
         Some(1) => selected
             .iter()
             .map(|t| {
-                build_single_target(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
+                build_single_target_timed(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
             })
             .collect(),
         Some(n) if n > 1 => match rayon::ThreadPoolBuilder::new().stack_size(64 * 1024 * 1024).num_threads(n).build() {
@@ -834,7 +930,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
                 selected
                     .par_iter()
                     .map(|t| {
-                        build_single_target(
+                        build_single_target_timed(
                             &sf,
                             &parse_out.module,
                             &global_state,
@@ -848,14 +944,14 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             Err(_) => selected
                 .par_iter()
                 .map(|t| {
-                    build_single_target(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
+                    build_single_target_timed(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
                 })
                 .collect(),
         },
         _ => selected
             .par_iter()
             .map(|t| {
-                build_single_target(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
+                build_single_target_timed(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
             })
             .collect(),
     };
@@ -868,7 +964,18 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     let mut max_steps_used = global_state.steps_used;
     let mut peak_triangles = 0usize;
 
-    for res in worker_results {
+    let mut part_stats: Vec<PartStat> = Vec::new();
+    for (res, ms) in worker_results {
+        part_stats.push(PartStat {
+            name: res
+                .stl
+                .as_ref()
+                .map(|f| f.file_name.clone())
+                .or_else(|| res.report.as_ref().map(|r| r.file.clone()))
+                .unwrap_or_else(|| format!("target_{}", part_stats.len() + 1)),
+            ms,
+            triangles: res.triangles,
+        });
         max_steps_used = max_steps_used.max(res.steps_used);
         peak_triangles = peak_triangles.max(res.triangles);
         inspections.extend(res.inspections);
@@ -925,6 +1032,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         extra_files,
         exit_code,
         stats,
+        part_stats,
         estimates: Vec::new(),
     }
 }
@@ -953,6 +1061,7 @@ fn import_error_output(diagnostics: Vec<Diagnostic>) -> BuildOutput {
         extra_files: Vec::new(),
         exit_code: 1,
         stats: BuildStats::default(),
+        part_stats: Vec::new(),
         estimates: Vec::new(),
     }
 }

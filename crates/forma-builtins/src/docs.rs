@@ -724,6 +724,26 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"shear(box([10mm, 10mm, 20mm]), angle: 20deg, quality: "draft")"#,
     ),
     (
+        "ffd",
+        "Free-form deformation: moves a grid of control points and deforms the solid (or field) with them. grid is a list [x][y][z] of Vec3 offsets, with 2 to 32 points per axis (x slowest, z fastest); the grid spans bounds (a BBox or [min, max]), by default the bounding box of s, and offsets are interpolated trilinearly and held constant outside it. All-zero offsets are the identity. Grid-limited on a solid: quality (draft|normal|fine) or cell, never both.",
+        r#"ffd(box([10mm, 10mm, 10mm]), grid: [[[[0mm, 0mm, 0mm], [0mm, 0mm, 2mm]], [[0mm, 0mm, 0mm], [0mm, 0mm, 2mm]]], [[[0mm, 0mm, 0mm], [0mm, 0mm, 0mm]], [[0mm, 0mm, 0mm], [0mm, 0mm, 0mm]]]], quality: "draft")"#,
+    ),
+    (
+        "warp",
+        "Deforms a solid (or field) with your own function: f takes a point (Vec3 in mm) and returns the displacement (Vec3 of lengths). f is sampled on a grid (default 5 points per axis, or an Int, or [nx, ny, nz], 2 to 32 each) over bounds (default: bounding box of s) and the displacements are interpolated trilinearly, so the result is deterministic and smooth but only as detailed as the grid. Grid-limited on a solid: quality (draft|normal|fine) or cell, never both.",
+        r#"warp(box([10mm, 10mm, 20mm]), |p| [0mm, 0mm, p.x * 0.1], grid: 4, quality: "draft")"#,
+    ),
+    (
+        "armature",
+        "Validates a skeleton and returns it as a record with a bones list. bones is a list of records {a: Vec3, b: Vec3, name?: Str} (rest segment of each bone) or a list of at least two points, which becomes a chain of bones between consecutive points. At most 256 bones; names must be unique. Use it as the arm argument of pose.",
+        r#"armature([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm], [0mm, 0mm, 20mm]])"#,
+    ),
+    (
+        "pose",
+        "Poses a solid (or field) with a skeleton. arm is an armature (or a bones list); pose is a list with one transform per bone, or a record keyed by bone name (bones not named stay at rest). A transform is a record {rotate?: Vec3 of angles, move?: Vec3, pivot?: Vec3}: rotation (Rz*Ry*Rx, as rotate) about pivot, default the start of the bone, then move. Each point follows the bones near it, weighted by distance from the bone segment within falloff (default: mean bone length). All-rest poses are the identity. Grid-limited on a solid: quality (draft|normal|fine) or cell, never both.",
+        r#"pose(box([6mm, 6mm, 30mm]), armature([[3mm, 3mm, 0mm], [3mm, 3mm, 15mm], [3mm, 3mm, 30mm]]), [{rotate: [0deg, 0deg, 0deg]}, {rotate: [0deg, 30deg, 0deg]}], falloff: 8mm, quality: "draft")"#,
+    ),
+    (
         "wave",
         "Ripples a solid: points move along the along axis by amp * sin(2 pi t / period), with t the coordinate along axis (default z, along x) measured from the centre. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.",
         r#"wave(box([6mm, 6mm, 30mm]), amp: 1mm, period: 10mm, quality: "draft")"#,

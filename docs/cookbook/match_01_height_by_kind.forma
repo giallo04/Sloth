@@ -1,0 +1,6 @@
+forma 1.2;
+// match con letterali, alternative e _: l'altezza dipende da un indice.
+part Steps() {
+    let h = |n| match n { 0 => 4mm, 1 | 2 => 8mm, _ => 12mm };
+    union(map(range(5), |i| move(box([8mm, 8mm, h(i)]), by: [i * 9mm, 0mm, 0mm])))
+}

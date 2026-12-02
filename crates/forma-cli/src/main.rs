@@ -20,10 +20,12 @@ USAGE:
     forma build <file.forma> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,png]
     forma check <file.forma> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     forma estimate <file.forma> [--set N=V] [--limit N=V]   (stima celle/triangoli, = build --dry-run)
+    forma preview <file.forma> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>] [--zoom <f>] [--size <px>] [--turntable <N>] [--set k=v]... [--out <dir>]
     forma fmt <file.forma> [--check] [--lang en|it]
     forma schema [diagnostic|report]
     forma builtins [--json]
-    forma docs [--topic <module>] [--format md|json]
+    forma docs [--topic <module>] [--format md|json] [--bundle min|full]
+    forma calibrate [--printer <id>] [--out <file.forma>]   (genera un file di calibrazione: fori, perni, ponti, sbalzi)
     forma version
 
 ENV:
@@ -202,10 +204,12 @@ fn real_main() -> ExitCode {
         "build" => cmd_build(&args[1..], default_json),
         "check" => cmd_check(&args[1..], default_json),
         "estimate" => cmd_estimate(&args[1..]),
+        "preview" => cmd_preview(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "schema" => cmd_schema(&args[1..]),
         "builtins" => cmd_builtins(&args[1..]),
         "docs" => cmd_docs(&args[1..]),
+        "calibrate" => cmd_calibrate(&args[1..]),
         "version" | "--version" | "-V" => {
             println!(
                 "{COMPILER_NAME} {COMPILER_VERSION} (kernel: {})",
@@ -252,10 +256,21 @@ fn print_stats(out: &forma_core::BuildOutput) {
         l.max_steps_used, l.peak_triangles
     );
     for p in &out.project_report.parts {
+        let ms = out
+            .part_stats
+            .iter()
+            .find(|ps| ps.name == p.file)
+            .map(|ps| format!("{:>9.1} ms, ", ps.ms))
+            .unwrap_or_default();
         eprintln!(
-            "  part {}: {} triangles, bbox {:.3} x {:.3} x {:.3} mm",
+            "  part {}: {ms}{} triangles, bbox {:.3} x {:.3} x {:.3} mm",
             p.file, p.triangles, p.bbox.size[0], p.bbox.size[1], p.bbox.size[2]
         );
+    }
+    for ps in &out.part_stats {
+        if !out.project_report.parts.iter().any(|p| p.file == ps.name) {
+            eprintln!("  target {}: {:>9.1} ms, {} triangles", ps.name, ps.ms, ps.triangles);
+        }
     }
 }
 
@@ -521,6 +536,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         jobs,
         kernel,
         allow_open_mesh,
+        preview: None,
     };
     let out = build_source(&file_name, &raw, &opts);
     if stats_flag {
@@ -602,6 +618,221 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         println!("{}/report.json", out_dir.display());
     }
 
+    ExitCode::SUCCESS
+}
+
+/// Opzioni di `forma preview` gia' validate.
+#[derive(Debug, Clone, PartialEq)]
+struct PreviewArgs {
+    input: Option<PathBuf>,
+    out_dir: PathBuf,
+    only: Option<BTreeSet<String>>,
+    set_overrides: Vec<(String, String)>,
+    request: forma_export::preview::PreviewRequest,
+}
+
+/// Valore in mm da `5`, `5mm`, `-2.5mm`.
+fn parse_mm(s: &str) -> Option<f64> {
+    let t = s.trim();
+    let t = t.strip_suffix("mm").unwrap_or(t).trim();
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// `x=5mm` | `y=-3` | `z=10mm`.
+fn parse_cutaway(s: &str) -> Result<forma_export::preview::Cutaway, String> {
+    let (axis, val) = s
+        .split_once('=')
+        .ok_or_else(|| format!("invalid cutaway `{s}` (expected x|y|z=<mm>)"))?;
+    let axis = match axis.trim().to_ascii_lowercase().as_str() {
+        "x" => 0,
+        "y" => 1,
+        "z" => 2,
+        other => return Err(format!("invalid cutaway axis `{other}` (expected x, y or z)")),
+    };
+    let offset = parse_mm(val).ok_or_else(|| format!("invalid cutaway offset `{val}`"))?;
+    Ok(forma_export::preview::Cutaway { axis, offset })
+}
+
+fn parse_preview_args(args: &[String]) -> Result<PreviewArgs, String> {
+    use forma_export::preview::{PreviewRequest, View};
+    let mut input: Option<PathBuf> = None;
+    let mut out_dir = PathBuf::from("out");
+    let mut only: Option<BTreeSet<String>> = None;
+    let mut set_overrides: Vec<(String, String)> = Vec::new();
+    let mut request = PreviewRequest::default();
+
+    let mut i = 0;
+    let next = |i: &mut usize, flag: &str| -> Result<String, String> {
+        *i += 1;
+        args.get(*i)
+            .cloned()
+            .ok_or_else(|| format!("missing value after `{flag}`"))
+    };
+    while i < args.len() {
+        let a = args[i].clone();
+        match a.as_str() {
+            "--out" | "-o" => out_dir = PathBuf::from(next(&mut i, &a)?),
+            "--part" => {
+                let v = next(&mut i, &a)?;
+                only = Some(
+                    v.split(',')
+                        .map(|x| x.trim().to_string())
+                        .filter(|x| !x.is_empty())
+                        .collect(),
+                );
+            }
+            "--view" => {
+                let v = next(&mut i, &a)?;
+                let mut views = Vec::new();
+                for item in v.split(',') {
+                    views.push(View::parse(item).ok_or_else(|| {
+                        format!(
+                            "unknown view `{}` (expected iso, front, back, left, right, top, bottom)",
+                            item.trim()
+                        )
+                    })?);
+                }
+                if views.is_empty() || views.len() > 12 {
+                    return Err("`--view` expects between 1 and 12 views".into());
+                }
+                request.options.views = views;
+            }
+            "--cutaway" => request.options.cutaway = Some(parse_cutaway(&next(&mut i, &a)?)?),
+            "--zoom" => {
+                let v = next(&mut i, &a)?;
+                let z: f64 = v
+                    .parse()
+                    .map_err(|_| format!("invalid zoom `{v}`"))?;
+                if !(z.is_finite() && z > 0.0) {
+                    return Err(format!("invalid zoom `{v}` (expected a number > 0)"));
+                }
+                request.options.zoom = z;
+            }
+            "--size" => {
+                let v = next(&mut i, &a)?;
+                let n: usize = v.parse().map_err(|_| format!("invalid size `{v}`"))?;
+                if !(16..=2048).contains(&n) {
+                    return Err(format!("invalid size `{v}` (expected 16..2048)"));
+                }
+                request.cell = n;
+            }
+            "--turntable" => {
+                let v = next(&mut i, &a)?;
+                let n: u32 = v.parse().map_err(|_| format!("invalid turntable `{v}`"))?;
+                if !(1..=360).contains(&n) {
+                    return Err(format!("invalid turntable `{v}` (expected 1..360)"));
+                }
+                request.turntable = n;
+            }
+            "--smooth" => {
+                let v = next(&mut i, &a)?;
+                let d: f64 = v.parse().map_err(|_| format!("invalid smooth `{v}`"))?;
+                if !(d.is_finite() && (0.0..=89.0).contains(&d)) {
+                    return Err(format!("invalid smooth `{v}` (expected 0..89)"));
+                }
+                request.options.smooth_deg = d;
+            }
+            "--no-legend" => request.options.legend = false,
+            "--set" => {
+                let v = next(&mut i, &a)?;
+                let (k, val) = v
+                    .split_once('=')
+                    .ok_or_else(|| format!("invalid `--set {v}` (expected NAME=VALUE)"))?;
+                set_overrides.push((k.trim().to_string(), val.trim().to_string()));
+            }
+            other if other.starts_with('-') => {
+                return Err(format!("unknown option `{other}` for `preview`"));
+            }
+            path => input = Some(PathBuf::from(path)),
+        }
+        i += 1;
+    }
+    Ok(PreviewArgs {
+        input,
+        out_dir,
+        only,
+        set_overrides,
+        request,
+    })
+}
+
+fn cmd_preview(args: &[String]) -> ExitCode {
+    let pa = match parse_preview_args(args) {
+        Ok(p) => p,
+        Err(msg) => {
+            eprintln!("{msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let Some(path) = pa.input else {
+        eprintln!("missing input `.forma` file");
+        return ExitCode::from(2);
+    };
+    let lang = resolve_lang(None);
+    let project_cfg = match load_project_config(&path) {
+        Ok(cfg) => cfg,
+        Err(msg) => {
+            eprintln!("error[FRM-E8001]: {msg}");
+            return ExitCode::from(3);
+        }
+    };
+    let ProjectConfig {
+        mut dfam,
+        limits,
+        kernel: cfg_kernel,
+        ..
+    } = project_cfg;
+    // l'anteprima serve a guardare: le regole DFAM non devono impedirla
+    dfam.set_lenient(true);
+    let raw = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            return ExitCode::from(4);
+        }
+    };
+    let file_name = path.display().to_string();
+    let opts = BuildOptions {
+        dry_run: false,
+        export_png: true,
+        set_overrides: pa.set_overrides.into_iter().collect(),
+        only: pa.only,
+        dfam,
+        limits,
+        kernel: cfg_kernel.unwrap_or_default(),
+        allow_open_mesh: true,
+        preview: Some(pa.request),
+        ..Default::default()
+    };
+    let out = build_source(&file_name, &raw, &opts);
+    if out.exit_code != 0 {
+        emit_diagnostics(&file_name, &raw, &out.diagnostic_report, false, lang);
+        return ExitCode::from(out.exit_code);
+    }
+    if let Err(e) = fs::create_dir_all(&pa.out_dir) {
+        eprintln!(
+            "error[FRM-E7001]: failed to create output directory `{}`: {e}",
+            pa.out_dir.display()
+        );
+        return ExitCode::from(4);
+    }
+    let mut written = 0usize;
+    for f in out.extra_files.iter().filter(|f| f.file_name.ends_with(".png")) {
+        let target = pa.out_dir.join(&f.file_name);
+        if let Err(e) = fs::write(&target, &f.bytes) {
+            eprintln!(
+                "error[FRM-E7001]: failed to write `{}`: {e}",
+                target.display()
+            );
+            return ExitCode::from(4);
+        }
+        println!("{}", target.display());
+        written += 1;
+    }
+    if written == 0 {
+        eprintln!("no preview produced (no part matched?)");
+        return ExitCode::from(1);
+    }
     ExitCode::SUCCESS
 }
 
@@ -903,8 +1134,9 @@ fn cmd_builtins(args: &[String]) -> ExitCode {
 }
 
 fn cmd_docs(args: &[String]) -> ExitCode {
-    let usage = "usage: forma docs [--topic <module>] [--format md|json]";
+    let usage = "usage: forma docs [--topic <module>] [--format md|json] [--bundle min|full]";
     let mut topic: Option<String> = None;
+    let mut bundle: Option<String> = None;
     let mut format = "md".to_string();
     let mut i = 0;
     while i < args.len() {
@@ -913,7 +1145,9 @@ fn cmd_docs(args: &[String]) -> ExitCode {
             topic = Some(v.to_string());
         } else if let Some(v) = arg.strip_prefix("--format=") {
             format = v.to_string();
-        } else if arg == "--topic" || arg == "--format" {
+        } else if let Some(v) = arg.strip_prefix("--bundle=") {
+            bundle = Some(v.to_string());
+        } else if arg == "--topic" || arg == "--format" || arg == "--bundle" {
             i += 1;
             let Some(v) = args.get(i) else {
                 eprintln!("`{arg}` needs a value ({usage})");
@@ -921,6 +1155,8 @@ fn cmd_docs(args: &[String]) -> ExitCode {
             };
             if arg == "--topic" {
                 topic = Some(v.clone());
+            } else if arg == "--bundle" {
+                bundle = Some(v.clone());
             } else {
                 format = v.clone();
             }
@@ -932,6 +1168,18 @@ fn cmd_docs(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
         i += 1;
+    }
+    if let Some(kind) = bundle.as_deref() {
+        return match docs_bundle(kind) {
+            Ok(s) => {
+                println!("{s}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::from(2)
+            }
+        };
     }
     let out = match format.as_str() {
         "md" => forma_builtins::docs::registry_markdown(topic.as_deref()),
@@ -952,17 +1200,152 @@ fn cmd_docs(args: &[String]) -> ExitCode {
     }
 }
 
+/// Bundle di documentazione per LLM (M-37): `min` = guida breve del linguaggio,
+/// `full` = guida completa + riferimento dei builtin generato dal registro.
+fn docs_bundle(kind: &str) -> Result<String, String> {
+    const LANG_MIN: &str = include_str!("../../../docs/language.md");
+    const LANG_FULL: &str = include_str!("../../../docs/language-full.md");
+    match kind {
+        "min" => Ok(LANG_MIN.replace("\r\n", "\n")),
+        "full" => {
+            let reg = forma_builtins::docs::registry_markdown(None)?;
+            Ok(format!(
+                "{}\n\n{}",
+                LANG_FULL.replace("\r\n", "\n"),
+                reg
+            ))
+        }
+        other => Err(format!(
+            "unknown bundle `{other}` (expected `min` or `full`)"
+        )),
+    }
+}
+
+/// Sorgente `.forma` di calibrazione: fori a diametro crescente, perni,
+/// ponti a luce crescente e sbalzi a angolo crescente (M-17).
+fn calibrate_source(printer: &str) -> String {
+    let mut o = String::new();
+    o.push_str("forma 1.2;\n\n");
+    o.push_str("meta {\n    title: \"Calibrazione stampante\",\n    intent: \"Fori, perni, ponti e sbalzi per tarare le tolleranze\",\n    author: \"forma calibrate\"\n};\n\n");
+    o.push_str(&format!(
+        "process {{\n    printer: \"{printer}\",\n    material: \"pla\",\n    quality: \"standard\"\n}};\n\n"
+    ));
+    // Fori: piastra con 6 fori da 3.0 a 4.0 mm (passo 0.2 mm).
+    o.push_str("part CalibHoles() {\n    let plate = box([66mm, 14mm, 4mm], align: \"bottom\");\n    let h0 = move(cylinder(h: 4mm, d: 3.0mm), [-25mm, 0mm, 0mm]);\n");
+    let mut expr = String::from("    plate - h0");
+    for k in 1..6 {
+        let d = 3.0 + 0.2 * k as f64;
+        let x = -25.0 + 10.0 * k as f64;
+        o.push_str(&format!(
+            "    let h{k} = move(cylinder(h: 4mm, d: {d:.1}mm), [{x:.0}mm, 0mm, 0mm]);\n"
+        ));
+        expr.push_str(&format!(" - h{k}"));
+    }
+    o.push_str(&expr);
+    o.push_str("\n}\n\n");
+    // Perni: 6 cilindri da 3.0 a 4.0 mm su base.
+    o.push_str("part CalibPegs() {\n    let base = box([66mm, 14mm, 2mm], align: \"bottom\");\n    let p0 = move(cylinder(h: 8mm, d: 3.0mm), [-25mm, 0mm, 2mm]);\n");
+    let mut expr = String::from("    base + p0");
+    for k in 1..6 {
+        let d = 3.0 + 0.2 * k as f64;
+        let x = -25.0 + 10.0 * k as f64;
+        o.push_str(&format!(
+            "    let p{k} = move(cylinder(h: 8mm, d: {d:.1}mm), [{x:.0}mm, 0mm, 2mm]);\n"
+        ));
+        expr.push_str(&format!(" + p{k}"));
+    }
+    o.push_str(&expr);
+    o.push_str("\n}\n\n");
+    // Ponti: due pilastri con luce crescente 2, 4, 6, 8, 10 mm.
+    o.push_str("part CalibBridges() {\n    let base = box([70mm, 10mm, 2mm], align: \"bottom\");\n");
+    let mut expr = String::from("    base");
+    let mut x = -32.0_f64;
+    for (k, gap) in [2.0_f64, 4.0, 6.0, 8.0, 10.0].iter().enumerate() {
+        let cx = x + 1.5 + gap / 2.0;
+        o.push_str(&format!(
+            "    let b{k}a = move(box([3mm, 8mm, 8mm], align: \"bottom\"), [{:.1}mm, 0mm, 2mm]);\n    let b{k}b = move(box([3mm, 8mm, 8mm], align: \"bottom\"), [{:.1}mm, 0mm, 2mm]);\n    let b{k}c = move(box([{:.1}mm, 8mm, 1mm], align: \"bottom\"), [{:.1}mm, 0mm, 9mm]);\n",
+            x, x + 3.0 + gap, gap + 6.0, cx
+        ));
+        expr.push_str(&format!(" + b{k}a + b{k}b + b{k}c"));
+        x += gap + 8.0;
+    }
+    o.push_str(&expr);
+    o.push_str("\n}\n\n");
+    // Sbalzi: lastre inclinate a 20, 30, 40, 50, 60 gradi rispetto alla verticale.
+    o.push_str("part CalibOverhangs() {\n    let base = box([70mm, 14mm, 2mm], align: \"bottom\");\n");
+    let mut expr = String::from("    base");
+    for (k, a) in [20.0_f64, 30.0, 40.0, 50.0, 60.0].iter().enumerate() {
+        let x = -28.0 + 14.0 * k as f64;
+        o.push_str(&format!(
+            "    let o{k} = move(rotate(box([10mm, 10mm, 2mm], align: \"bottom\"), by: [0deg, {a:.0}deg, 0deg]), [{x:.0}mm, 0mm, 2mm]);\n"
+        ));
+        expr.push_str(&format!(" + o{k}"));
+    }
+    o.push_str(&expr);
+    o.push_str("\n}\n");
+    o
+}
+
+fn cmd_calibrate(args: &[String]) -> ExitCode {
+    let usage = "usage: forma calibrate [--printer <id>] [--out <file.forma>]";
+    let mut printer = "bambu-a1".to_string();
+    let mut out = "calibrate.forma".to_string();
+    let mut i = 0;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        match arg {
+            "--printer" | "--out" | "-o" => {
+                i += 1;
+                let Some(v) = args.get(i) else {
+                    eprintln!("`{arg}` needs a value ({usage})");
+                    return ExitCode::from(2);
+                };
+                if arg == "--printer" {
+                    printer = v.clone();
+                } else {
+                    out = v.clone();
+                }
+            }
+            "-h" | "--help" => {
+                eprintln!("{usage}");
+                return ExitCode::SUCCESS;
+            }
+            _ => {
+                eprintln!("unknown argument `{arg}` ({usage})");
+                return ExitCode::from(2);
+            }
+        }
+        i += 1;
+    }
+    match std::fs::write(&out, calibrate_source(&printer)) {
+        Ok(()) => {
+            println!("wrote {out} (build it with `forma build {out}`)");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write `{out}`: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
 /// Testo di `forma <cmd> --help` (M-62 debito CLI).
 fn help_for(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
         "build" => {
             "forma build <file.forma> [options]\n\nCompila le parti del file ed esporta STL.\n\nOpzioni:\n  -o, --out <dir>        cartella di output (default: out)\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite (max_steps, max_triangles, max_cells, ...)\n  -j, --jobs <n>         numero di worker\n  --export <formati>     stl, 3mf, obj, ply\n  --lenient              export permissivo\n  --allow-open-mesh      esporta anche mesh non chiuse\n  --stats                tempi per fase e picco triangoli su stderr\n  --deny-warnings        i warning diventano errori\n  --dry-run              solo stima (come `forma estimate`)\n  -h, --help             mostra questo aiuto\n"
         }
+        "calibrate" => {
+            "forma calibrate [--printer <id>] [--out <file.forma>]\n\nGenera un file .forma di calibrazione (fori, perni, ponti, sbalzi).\n"
+        }
         "check" => {
             "forma check <file.forma> [options]\n\nControlla il file senza costruire la geometria.\n\nOpzioni:\n  --fix                  applica le correzioni automatiche\n  --deny-warnings        i warning diventano errori\n  --format text|json     formato dei diagnostici\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
         }
         "estimate" => {
             "forma estimate <file.forma> [options]\n\nStima bbox, celle e triangoli di ogni `field_to_solid` senza meshing\ne segnala i campi oltre `max_cells` (E5330).\n\nOpzioni:\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite\n  -h, --help             mostra questo aiuto\n"
+        }
+        "preview" => {
+            "forma preview <file.forma> [options]\n\nRende un'anteprima PNG deterministica di ogni parte (o piatto) senza scrivere STL.\n\nOpzioni:\n  --part A,B             solo queste parti\n  --view <lista>         viste: iso, front, back, left, right, top, bottom (default: iso,front,top,right)\n  --cutaway x|y|z=<mm>   sezione: tiene il lato <= quota\n  --zoom <f>             ingrandimento (default 1)\n  --size <px>            lato di ogni cella (default 400, 16..2048)\n  --turntable <N>        N fotogrammi di una rotazione completa invece della griglia\n  --smooth <gradi>       soglia normali lisce (default 40, 0 = piatto)\n  --no-legend            niente legenda colori\n  --set NAME=VALUE       sovrascrive un `param`\n  -o, --out <dir>        cartella di output (default: out)\n  -h, --help             mostra questo aiuto\n"
         }
         "fmt" => {
             "forma fmt <file.forma>\n\nFormatta il sorgente.\n\n  -h, --help             mostra questo aiuto\n"
@@ -1021,5 +1404,73 @@ mod m41c3_tests {
     fn m41c3_toml_unknown_export_option_is_an_error() {
         let e = cfg_in("opt", "[export]\nfoo = \"x\"\n").err().unwrap();
         assert!(e.contains("unknown export option `foo`"), "{e}");
+    }
+}
+#[cfg(test)]
+mod m16c_preview_tests {
+    use super::*;
+
+    fn v(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn preview_args_defaults() {
+        let p = parse_preview_args(&v(&["a.forma"])).unwrap();
+        assert_eq!(p.input, Some(PathBuf::from("a.forma")));
+        assert_eq!(p.out_dir, PathBuf::from("out"));
+        assert!(p.only.is_none());
+        assert_eq!(p.request.cell, 400);
+        assert_eq!(p.request.turntable, 0);
+    }
+
+    #[test]
+    fn preview_args_full() {
+        let p = parse_preview_args(&v(&[
+            "a.forma", "--part", "A,B", "--view", "front,bottom", "--cutaway", "z=5mm", "--zoom",
+            "2", "--size", "256", "--turntable", "8", "--smooth", "0", "--no-legend", "--set",
+            "w=3", "-o", "pv",
+        ]))
+        .unwrap();
+        assert_eq!(p.out_dir, PathBuf::from("pv"));
+        assert_eq!(p.only.unwrap().len(), 2);
+        assert_eq!(p.request.options.views.len(), 2);
+        assert_eq!(p.request.options.zoom, 2.0);
+        assert_eq!(p.request.cell, 256);
+        assert_eq!(p.request.turntable, 8);
+        assert!(!p.request.options.legend);
+        assert_eq!(p.request.options.smooth_deg, 0.0);
+        assert_eq!(p.set_overrides, vec![("w".to_string(), "3".to_string())]);
+        let c = p.request.options.cutaway.unwrap();
+        assert_eq!((c.axis, c.offset), (2, 5.0));
+    }
+
+    #[test]
+    fn preview_args_reject_bad_values() {
+        for bad in [
+            v(&["a.forma", "--view", "sideways"]),
+            v(&["a.forma", "--zoom", "0"]),
+            v(&["a.forma", "--zoom", "x"]),
+            v(&["a.forma", "--size", "4"]),
+            v(&["a.forma", "--size", "5000"]),
+            v(&["a.forma", "--turntable", "0"]),
+            v(&["a.forma", "--turntable", "999"]),
+            v(&["a.forma", "--cutaway", "w=1"]),
+            v(&["a.forma", "--cutaway", "z"]),
+            v(&["a.forma", "--smooth", "120"]),
+            v(&["a.forma", "--set", "novalue"]),
+            v(&["a.forma", "--bogus"]),
+            v(&["a.forma", "--out"]),
+        ] {
+            assert!(parse_preview_args(&bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn mm_values_parse() {
+        assert_eq!(parse_mm("5mm"), Some(5.0));
+        assert_eq!(parse_mm(" -2.5 "), Some(-2.5));
+        assert_eq!(parse_mm("abc"), None);
+        assert_eq!(parse_mm("inf"), None);
     }
 }

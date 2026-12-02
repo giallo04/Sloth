@@ -1170,7 +1170,12 @@ impl<'a> TypeChecker<'a> {
                 fields.insert("volume".into(), Ty::VOLUME);
                 Ty::List(Box::new(Ty::Record(fields)))
             }
+            "armature" => Ty::Record(std::collections::BTreeMap::from([(
+                "bones".into(),
+                Ty::List(Box::new(Ty::Error)),
+            )])),
             "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink"
+            | "ffd" | "warp" | "pose"
             | "panel_cut" | "groove_along" | "emboss" | "engrave" | "stamp"
             | "hex_pattern" | "spherical_pattern" => {
                 if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {

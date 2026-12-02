@@ -2,100 +2,164 @@
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 01/12/2026 (applicato close_project.py: 3MF multi-oggetto, GLB, report colore, max_colors P0011, font legenda; suite completa da rieseguire)
+Ultimo aggiornamento: 01/12/2026 (sessione 4: `forma docs --bundle`, `forma calibrate`, server MCP `forma-mcp`, matrice CI, `forma.toml`, cookbook a 57, pulizia radice; **nulla compilato ne' eseguito**, il codice puo' non compilare) - base HEAD `287ad79` piu' modifiche non committate.
 
-Regola di processo: ogni commit che modifica codice modifica anche questo file (stato dei moduli, debito, esperimenti).
+Regola di processo: ogni commit che modifica codice modifica anche questo file.
+
+**Come e' stato verificato.** Audit statico con ricerche mirate (registro `forma-builtins`, resolver, dispatch di `forma-eval`, IR, kernel, export, CLI, CI, docs, test per nome); nessun file letto per intero. `cargo` non era disponibile, quindi **la suite non e' stata eseguita**. Conteggio statico: 778 `#[test]`, 10 `#[ignore]` (tutti con motivazione). "DONE" significa: registrato, documentato, implementato nel dispatch e coperto da un test che esiste, non "test verde". Prima di chiudere una release va rieseguita `cargo test --workspace`.
+
+Obiettivo del progetto: tutte le operazioni di modellazione 3D disponibili come comandi testuali, deterministiche e con output manifold valido.
 
 ---
 
-## Moduli Completati (DONE)
+## 1. Completezza rispetto all'obiettivo
 
-| ID | Modulo | Note chiave |
+Registro `forma-builtins`: **234 builtin** (verificato contando le voci di `REGISTRY`). Ognuno e' noto al resolver: 229 in `PRELUDE_BUILTINS`, gli altri 5 (`fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`, `box_with_lid`) via `FASTENERS_EXPORTS` / `ENCLOSURE_EXPORTS`; `sync_test.rs` controlla l'allineamento col runtime.
+
+| Area | Operazioni disponibili come testo | Esito |
 | --- | --- | --- |
-| M-00..M-11 | Core Pipeline (WASM, Lexer, Parser, Resolver, Typeck, IR, Manifold, Eval, Profili, Features, STL) | Pipeline base completa, fuzzing CI attivo |
-| M-13..M-15 | DFAM, Orienter + Plate, Core + Host + CLI | Completo |
-| M-20..M-22 | Limiti/Isolamento, Catalogo Diagnostici (`help` en/it, `every_registered_code_is_emitted_somewhere`), Reference CLI (`forma docs`/`builtins --json`) | Completo (resta integrazione CI per bundle docs) |
-| M-25..M-31 | Stdlib runtime, Import STL/OBJ, Unita' fisiche Vec2/3, Curve/Percorsi, `sweep`/`loft`/`pipe`, Layer Field SDF, Mesh ops (`refine`/`smooth`/`simplify`/`remesh`) | Completo (vedi debito BSP per mesh ops) |
-| M-33..M-36 | Offset/Shell/Fillet 3D via campi, Limiti BSP documentati, Esempi organici, Registro unico `forma-builtins` (205 nomi al 30/11/2026) | Completo (vedi rifiniture typeck in Debito) |
-| M-38..M-40 | Export permissivo (`--lenient`, `--allow-open-mesh`), Spike colore per triangolo (`Mesh.regions`), Tipo `Color` (`rgb`, `hex`, `oklch`, `mix`, `palette`, `paint`, `material`) | Completo |
-| M-44 | Selettori (`edges`, `faces`), `chamfer`, `fillet(edges:/faces:)`, `draft` | Completo |
-| M-48 | Campi estesi (`field_box/cylinder/torus/capsule/plane`, booleane lisce, TPMS `gyroid`/`schwarz-p`/`diamond`, `field_noise`/`field_worley`, `lattice` graduato) | Completo |
-| M-51 | Spazi nomi separati (`fn` vs variabili) e polimorfismo `Field`/`Solid` (`move`, `rotate`, `scale`, `union`, `intersection`, `+`, `-`, `twist`, `taper`, `bend`, `shear`, `wave`, `linear_pattern`, `symmetric`) | Completo (vedi `symmetric` reale su Field in M-56) |
-| M-52 | Colore nel dominio del campo: `paint(Field, Color)`, regione per foglia dominante nel meshing, `paint_where(Field, region, color:)` | Completo (rifinitura confini in M-52d) |
+| Primitive 3D | `box`, `sphere`, `cylinder` (cono con `d2`/`r2`), `capsule`, `torus`, `rounded_box`, `chamfer_box`, `polyhedron`, `mesh` (import) | Completo |
+| Profili 2D | `rect`, `circle`, `ellipse`, `ngon`, `polygon`, `slot2d`, `arc`, `spline`, `svg_path`, `text2d`, `round2`, `offset`, `fillet2d`, `chamfer2d`, `minkowski2d`, `voronoi2d`, `hatch`, booleane 2D | Completo |
+| Da 2D a 3D | `extrude` (`twist`, `scale`), `revolve`, `sweep` (`guide:`), `loft` (`guide:`), `pipe` (sezione variabile/ellittica), `helix`, `patch` (Coons/Bezier), `thread` | Completo |
+| Booleane | `union`, `intersection`, `-`, `hull`, `smooth_union/intersection/difference`, `cutter`, `drill`, `hole`, `pocket`, `slot`, `counterbore`, `countersink` | Completo |
+| Trasformazioni | `move`, `rotate`, `rotate_about`, `scale`, `mirror`, `shift`, `to_frame`, `symmetric`, `pivot:`/`center:` | Completo |
+| Spigoli e facce | `edges`, `faces`, `chamfer`, `fillet`, `variable_fillet`, `draft` | Completo |
+| Gusci e offset | `hollow`, `thicken`, `offset`, `grow`, `shrink`, `rib`, `standoff` | Completo |
+| Pattern | `linear_pattern`, `polar_pattern`, `grid_pattern`, `hex_pattern`, `spherical_pattern`, `path_pattern`, `scatter`, `scatter_surface`, `surface_pattern`, `instances` | Completo |
+| Scultura (Field/SDF) | `field_*` (sfera, box, cilindro, toro, capsula, cono, ellissoide, piano, tubo, scheletro), `metaball`, `blend`, `crease`, `pinch`, `inflate`, `skin_path`, `lattice`, `field_noise`, `field_worley`, `field_from_solid`, `field_to_solid` | Completo |
+| Deformazioni | `twist`, `taper`, `bend`, `shear`, `wave`, `draft`, `curve_deform`, `displace` | Completo |
+| **FFD / warp generico / posa** | `ffd`, `warp`, `armature`, `pose` | **MANCANTE** (vedi M-32: nel registro non c'e' nessuno dei quattro) |
+| Mesh | `refine`, `smooth` (Taubin, `preserve_edges`), `simplify` (quadriche), `remesh`, `repair_mesh`, `fill_hole`, `cap`, `bridge`, `wrap`, `minkowski`, `separate_components`, `split`, `trim`, `section`, `project` | Completo |
+| Superfici, incisioni | `emboss`, `engrave`, `panel_cut`, `groove_along`, `heightmap`, `stamp` | Completo |
+| Colore | `rgb`, `hex`, `oklch`, `mix`, `palette`, `material`, `paint*` (`where`, `decal`, `noise`, `worley`, `cavity`, `curvature`, `by_normal`), `gradient` | Completo |
+| Percorsi | `path`, `spline`, `arc`, `helix`, `offset_path`, `resample`, `trim_path`, `split_path`, `point_at`, `tangent_at`, `path_length`, `reverse` | Completo |
+| Assemblaggi | `anchor`, `with_anchor`, `attach`, `mate_coaxial`, `mate_coplanar`, `check_interferences`, `no_overlap`, `overlap_volume`, `min_distance` | Completo (vedi M-45) |
+| Misura e analisi | `volume`, `area`, `mass`, `bbox`, `center_of_mass`, `inertia_tensor`, `min_wall`, `section_area`, `ray_cast`, `closest_point`, `intersects`, `balance_check` | Completo |
+| Stampa, tolleranze | `fit_gap`, `hole_comp`, `tol`, `fastener`, `screw_hole`, `heat_insert_hole`, `nut_trap`, `box_with_lid` | Completo |
+| Linguaggio | `fn`, `const`, `param`, `use`, liste, `map/filter/fold`, lambda, record con spread, `match` | Completo (vedi Debito) |
+
+**Verdetto:** il set di operazioni e' completo tranne **un solo blocco**: FFD, `warp` da funzione utente e posa scheletrica. Il kernel (`Sdf::Ffd`, `Sdf::Skin` in `field.rs`) e l'IR (`FieldFfd`, `FieldSkin`) sono pronti; manca solo lo strato di linguaggio. Il resto del lavoro e' di prodotto (anteprime, export negli slicer, documentazione, MCP, CI), non di modellazione.
 
 ---
 
-## Roadmap Attiva (TODO / WIP)
+## 2. Moduli completati (DONE)
 
-Obiettivo architetturale: esprimere in codice la potenza espressiva e il livello di dettaglio di un ambiente di modellazione 3D completo (scultura organica, modificatori non distruttivi, superfici NURBS/Coons, topologia mesh, shading procedurale, rigging/posa e CAD parametrico), mantenendo determinismo e validita' manifold.
-
-### Fase 1: Qualita' Superficiale, Colore e Shading Procedurale (P0 / P1)
-
-| ID | Modulo | Pri | Stato | Dipende da | Descrizione e Criteri di Accettazione |
-| --- | --- | --- | --- | --- | --- |
-| M-57 | Integrita' del colore e proiezione SDF (test `m57_color_survival.rs`; `field_from_solid` ora conserva le regioni via `Sdf::PaintedMesh`) | P0 | DONE | M-52 | 1. **Audit colore su tutti i nodi Field**: test sistematico che applica `scale`, `rotate`, `symmetric`, `linear_pattern`, `taper`, `twist`, `wave`, `bend`, `shear`, `field_from_solid` a un campo dipinto verificando che le regioni sopravvivano (fix di eventuali perdite nei nodi trasformazione/warp). 2. **Proiezione vertici su superficie (SDF gradient step)**: nel marching tetrahedra, proiettare i vertici sullo zero-set (`p - f(p) * normalize(grad(f, p))`) per ridurre i gradini della griglia e preservare dettagli sottili (denti, spigoli). |
-| M-58 | Risoluzione adattiva, curvatura e cache | P1 | DONE | M-57 | 1. **Risoluzione adattiva per regione e curvatura**: `field_to_solid(f, detail: [{ region:, cell: }, ...], adaptive_curvature: bool)` per infittire automaticamente o per zona i triangoli su spigoli, denti, punte e dettagli fini, diradando sulle superfici piatte. 2. **Cache dei sotto-campi**: memoizzazione deterministica per `ir_hash` di sotto-alberi `Field` valutati. |
-| M-52d | Confini di colore adattivi e `paint_decal` | P1 | DONE | M-57 | 1. **Profondita' adattiva**: affinare `split_by_region` fino a tolleranza geometrica per ridurre la scaletta sui confini di colore. 2. **`paint_decal(target, shape2, frame, color:, depth:)`**: proiezione di una `Shape2` lungo un `Frame` sulla superficie di un `Field` o `Solid` (iridi, pupille, sopracciglia, loghi, dettagli a filo). |
-| M-42 | Colore avanzato e shading procedurale | P1 | DONE | M-52d | 1. **Maschere geometriche**: `paint_where(solid, region, color:)` (box, campo o cono di normali), `gradient(target, from:, to:, axis:|p0:, p1:)`, `paint_by_normal(target, dir:, angle:, color:)`. 2. **Ambient Occlusion / Curvature Mask (`paint_cavity` / `paint_curvature`)**: colorazione automatica delle cavita' (pieghe dei vestiti, denti, fessure) e degli spigoli esposti (edge wear). 3. **Texture procedurali nel colore (`paint_noise` / `paint_worley`)**: mappatura deterministica di rumore/celle su Oklab per pelle, pietra, legno, ruggine e tessuti. |
-
-### Fase 2: Scultura Organica, Curve Avanzate e Modificatori (P1)
-
-| ID | Modulo | Pri | Stato | Dipende da | Descrizione e Criteri di Accettazione |
-| --- | --- | --- | --- | --- | --- |
-| M-54 | Primitive organiche, tubi a sezione variabile e guide rails | P1 | DONE | M-48 | Fatti: `field_ellipsoid`, `field_cone`, `pipe(r_end:)`, `quality:` e percorsi chiusi su `pipe(r_end:)`, sezione ellittica (`rx`, `ry`, `rx_end`, `ry_end`) su `pipe` e `field_tube`. Fatto anche: `sweep(guide:)` e `loft(guide:)` (test `m54d_guides.rs`). Fatto anche: `variable_fillet(s, r_start, r_end, from:, to:, axis:, edges:)` (test `m54e_variable_fillet.rs`, apertura morfologica a raggio variabile: erosione, rimeshing, dilatazione via `FVarOffset`). |
-| M-56 | Scultura su Field, Skin Modifier e Curve Deform | P1 | DONE | M-51 | `field_tube`, `path_pattern`, `scatter`, `symmetric(keep_side:)`, `clip`/`cut_plane`, `grow`/`shrink`/`polar_pattern` su Field, `crease`/`pinch`, `inflate`, `skin_path`, `field_skeleton`, `curve_deform`, `metaball`, `path_length`, `point_at`, `tangent_at`, `reverse`, `resample`, `trim_path`, `split_path`. |
-| M-59 | Ancore, Frame e Query su Field | P1 | DONE | M-50, M-56 | `anchor`/`with_anchor`/`attach` su `Field`, `rotate`/`scale` con `pivot:`/`center:` su `Field` e `Solid`, `instances(target, frames, k:)`, `path_pattern` controllabile (`step:`, `up:`, `scale_range:`, `jitter:`, `seed:`). |
-| M-49 | Superfici, timbri micro-superficiali, panel lines e filettature | P1 | DONE | M-31, M-48 | `patch` (Coons 4-curve e Bezier su griglia, spessorato manifold), `thread` (filettatura parametrica ISO/custom esterna/interna con `lead_in`), `panel_cut`/`groove_along` (incisione con smusso `bevel:` lungo `Path3`), `emboss`/`engrave` (rilievo/incisione di `Shape2` tramite `Frame`), `heightmap` e `stamp` (da PNG/PGM o matrice 2D con `tiling:` e `invert:`). |
-
-### Fase 3: Topologia, Proiezione Geodetica, Deformazioni e Assemblaggi (P1 / P2)
-
-| ID | Modulo | Pri | Stato | Dipende da | Descrizione e Criteri di Accettazione |
-| --- | --- | --- | --- | --- | --- |
-| M-47 | Pattern superficiali, tassellazioni e scatter | P2 | DONE | M-50, M-59 | `grid_pattern`, `hex_pattern` (Solid/Field), `spherical_pattern` (Fibonacci sphere su Solid/Field), `scatter_surface(target, count, seed:, align_normal:, min_dist:) -> List<Frame>` (Poisson-disk su superficie), `surface_pattern(target, item, count, ...)`. |
-| M-45 | Topologia Mesh, Booleane Multi-Regione e Assemblaggi | P2 | WIP | M-39, M-44 | Fatti: `split`, `section`, `hollow(open:)`, `mirror(offset:)`, `separate_components`, `fill_hole`/`cap`, `repair_mesh`, `bridge`, `wrap`, `minkowski`. Restano: 1. **Booleane multi-regione in Manifold**: importare `Mesh.regions` nei run/originalID di Manifold per evitare la caduta nel BSP (`E9900`). 2. **Ancore in `split`** e **vincoli di assemblaggio (`assembly`)**: `mate_coaxial`, `mate_coplanar`, `check_interferences(assembly, tolerance:)`. |
-| M-46 | Operazioni 2D avanzate e SVG | P2 | DONE | M-03, M-36 | `fillet2d`, `chamfer2d`, `minkowski2d`, `voronoi2d`, `hatch`, `svg_path("M ...")` (piu' `polygon(path2)`). |
-| M-32 | Deformazioni volumetriche (FFD) e Rigging / Posa Scheletrica | P2 | WIP | M-30, M-59 | Fatti: `twist`, `taper`, `bend`, `shear`, `wave`, `draft` (con `center:`). Restano: 1. **FFD (Free-Form Deformation)** su griglia di punti di controllo 3D (stile Lattice Modifier di Blender) e **`warp` generico** tramite funzione/campo vettoriale utente. 2. **Armature / Bone Deform (`skin_deform` / `pose`)**: gerarchia di `Frame`/ossa con pesi automatici (heat/distance weights) per mettere in posa personaggi modellati in T-pose/A-pose senza ricostruire gli arti. |
-
-### Fase 4: Ergonomia del Linguaggio ed Espressivita' (P1 / P2)
-
-| ID | Modulo | Pri | Stato | Dipende da | Descrizione e Criteri di Accettazione |
-| --- | --- | --- | --- | --- | --- |
-| M-60 | Modularita' e import utente (`use`) | P1 | DONE | M-04, M-08 | Supporto a `use "percorso/file.forma"` (con risoluzione relativa, rilevamento cicli e caching) per condividere palette, rig/ancore, helper anatomici e librerie di parti tra file. Fatto come include piatto: librerie con soli `fn`/`const`/`use`, percorsi relativi al file importante, cicli (`E3411`), file mancanti (`E3410`), elementi non ammessi (`E3412`); un file e' incluso una sola volta. Non supportati sui file: `as`, lista, `::*` (`E3413`). |
-| M-61 | Collezioni, record, pattern matching e trigonometria | P2 | DONE | M-05, M-08 | **Fatti (M-61a, test `m61a_lists.rs`)**: `concat`, `flatten`, `zip`, `enumerate`, `sort(desc:)`, `min(list)`, `max(list)`, `polar`, `cylindrical`; `sin`/`cos`/`tan`/`atan2` con unita' angolari erano gia' a posto. **Nota**: i letterali `[a, b]` / `[a, b, c]` numerici sono `Vec2`/`Vec3`; le funzioni su liste li accettano come sequenze, e `flatten` li espande. **Fatti (M-61b, test `m61b_hof.rs`)**: `map`, `filter`, `fold`; la funzione si passa per nome stringa (`map(xs, "f")`), come builtin o (se il resolver lo consente) come identificatore nudo; nessuna lambda, `filter` richiede un predicato `Bool`; gestiti nell'evaluator (`eval_hof`), stub in `stdlib.rs`. **Fatti (M-61c, test `m61c_lambda.rs`)**: lambda anonime `|x| expr`, `|x: T, y| { ... }`, `|| expr` (`ExprKind::Lambda`, token `Pipe`; ritorno inferito, tipo opaco `Ty::Error` nel typeck, snapshot dello stato locale in `UserFn.captured`); il `|` singolo non e' piu' un errore lessicale (resta errore come operatore binario); il resolver accetta come callee una variabile che contiene una funzione (`let f = |x| x * 2; f(3)`). **Fatti (M-61d, test `m61d_record_spread.rs`)**: spread dei record `{ ..base }` e `{ ..base, k: v }` (`ExprKind::RecordUpdate`, spread solo come primo elemento, i campi espliciti vincono, la base non viene modificata; base non-record: `E4014` nel typeck e a runtime). **Fatti (M-61e, test `m61e_match.rs`)**: `match scrut { pat => expr, ... }` (`Kw::Match`, token `FatArrow`, `ExprKind::Match`, `MatchArm`, `PatternKind::{Wild, Bind, Lit}`). Pattern: letterali (Int, Num, quantita', Str, Bool, anche negativi), `_`, nome che lega il valore, alternative `p1 | p2` (senza binding), guardia `if`. Un corpo che inizia con `{` e' un blocco (un record richiede le parentesi). `match` non e' piu' parola riservata. Match non esaustivo: `E4015` nel typeck (serve un braccio `_`/nome senza guardia, oppure `true` e `false`); `E4010` a runtime resta come rete. Non esistono enum nel linguaggio, quindi niente pattern su enum. Descrizione originale: 1. **Funzioni su liste**: `map`, `filter`, `fold`, `zip`, `enumerate`, `sort`, `concat`, `flatten`, `min(list)`, `max(list)`. 2. **Record**: sintassi di aggiornamento/spread (`{ ..base, r: 5mm }`) e costrutto `match` su valori/stringhe/enum. 3. **Trigonometria e helper polari**: allineare `sin`/`cos`/`tan` (unita' angolari esplicite), aggiungere `atan2`, `polar(r, angle)` e `cylindrical(r, angle, z)`. |
-| M-64 | Testo vettoriale e incisioni (ex M-12) | P2 | DONE | M-46, M-49 | Rendering deterministico di font vettoriale stroke in `Shape2` (`text2d(text, size:, stroke:, spacing:, align:)`) per `extrude`, `emboss` ed `engrave`. |
-
-### Fase 5: Strumenti, Diagnostica, Export Multi-Formato e Chiusura Release (P1 / P2 / P3)
-
-| ID | Modulo | Pri | Stato | Dipende da | Descrizione e Criteri di Accettazione |
-| --- | --- | --- | --- | --- | --- |
-| M-62 | CLI Diagnostics, Stima e Progress | P1 | WIP | M-15, M-58 | 1. **`forma estimate` / `build --dry-run`**: FATTO (test `m62_estimate.rs`; bbox, celle e triangoli stimati per ogni `field_to_solid` senza meshing, sovrastima ~1.3x, segnala i campi oltre `max_cells` che darebbero `E5330`). 2. **Output di progresso e `--stats`**: FATTO `--stats` (tempi per fase, passi, picco triangoli e bbox per parte su stderr). Restano: avanzamento per parte, tempi per singola parte, celle per parte. |
-| M-16 / M-55 | Anteprima PNG avanzata | P1 | WIP | M-43 | Fatti: render ortografico 2x2, normali lisce (`M-55a`), legenda colori base (`M-55b`). Restano: **testo nella legenda** (font bitmap con nome/hex/id), **viste configurabili** (angoli arbitrari, vista dal basso, zoom per singola parte, **sezione cutaway**, **turntable** multi-frame), **anteprima di plate e assembly**, dimensione cella/risoluzione configurabile. |
-| M-41 / M-43 | Export 3MF Multi-Oggetto, GLTF/GLB, Slicer check e Report Colore | P1 | WIP | M-45 | Fatti: encoder 3MF/OBJ/PLY (`M-41a..c3`). Restano: 1. **3MF multi-regione e multi-oggetto** (preservare i materiali nell'assemblaggio plate ed esportare parti separabili sullo stesso piatto slicer). 2. **Export GLTF/GLB** con colori per regione e materiali PBR per visualizzatori 3D/web. 3. Esportazione esplicita del **nome del materiale** (`material(name:)`). 4. **Verifica reale in slicer** (Bambu Studio / OrcaSlicer / PrusaSlicer). 5. **M-43**: regola DFAM `max_colors` e report `area`/`volume` per colore in `report.json`. |
-| M-53 | Personaggi target (`examples/character_*.forma`) | P1 | WIP | M-54..M-60 | Fatti: `character_chibi.forma` (v1) e `character_chibi_v2.forma`. `character_chibi_v3.forma` (M-53d) e' presente in `examples/`; resta da verificarne ed estenderne l'uso di proiezione SDF, cella adattiva, `paint_decal`, `paint_cavity`, `crease`/`inflate`, ancore su Field, tubo ellittico, `project_path` e `use` per raggiungere qualita' da produzione; test automatico nel gate. |
-| M-37 | Documentazione completa per LLM | P1 | WIP | M-60, M-61 | 1. Allineare `language-full.md`: aggiungere `E5103` in tabella diagnostici; documentare sintassi di `param`, `const`, `meta`, `process`; specificare semantica esatta di `taper`/`twist`/`wave`/`bend` (`axis`/`along`/`over`), `slot2d` (orientamento), `paint_where` (segno regione) e `field_worley`. 2. Completare cookbook (30-50 ricette testate in CI). 3. Generare bundle `llms-min.txt` e `llms-full.txt` in CI con budget token. 4. Riscrivere `README.md` dal codice. |
-| M-19 | Server MCP | P1 | TODO | M-16, M-37, M-62 | Strumenti `check`, `build`, `estimate`, `preview`, `docs`; risorse = bundle `llms-*.txt`; ciclo automatico errore -> `fixes`. |
-| M-17 / M-18 | Calibrate e Host JS / Distribuzione | P2 | TODO | M-15, M-64 | `forma calibrate` (test tolleranze stampante) e pacchettizzazione WASM/Host JS. |
-| M-23 / M-24 / M-35 | Valutazione LLM, Hardening e Cross-OS | P3 | TODO | Tutti | Benchmark LLM (compile rate, pass@1, validita' DFAM, verifica visiva PNG), test Determinismo cross-OS (Linux/macOS/Windows), hardening release. |
+| ID | Modulo | Note |
+| --- | --- | --- |
+| M-00..M-15 | Core pipeline, DFAM, Orienter + Plate, Core + Host + CLI | Pipeline completa, fuzzing CI |
+| M-20..M-22 | Limiti, catalogo diagnostici, reference CLI (`docs`, `builtins --json`) | Completo |
+| M-25..M-31 | Stdlib, import STL/OBJ, unita' fisiche, percorsi, `sweep`/`loft`/`pipe`, Field SDF, mesh ops | `smooth` e `simplify` gia' evoluti (quadriche, Taubin) |
+| M-33..M-36 | Offset/shell/fillet via campi, registro unico builtin | 234 nomi (erano 205) |
+| M-38..M-40 | Export permissivo, colore per triangolo, tipo `Color` | Completo |
+| M-42, M-52, M-52d, M-57, M-58 | Colore nel campo, decal, shading procedurale, integrita' colore, risoluzione adattiva e cache | Completo |
+| M-44, M-47, M-48, M-49, M-51 | Selettori, pattern, campi estesi, superfici/thread, polimorfismo Field/Solid | Completo |
+| M-46, M-54, M-56, M-59 | Ops 2D/SVG, primitive organiche e guide, scultura su Field, ancore/frame | Completo |
+| M-60, M-61, M-64 | `use`, collezioni/lambda/`match`, `text2d` | Completo |
+| M-45 | Topologia, assemblaggi, booleane multi-regione | **DONE, da confermare con la suite.** `mate_coaxial`, `mate_coplanar`, `check_interferences` registrati, documentati, implementati e testati (`forma-core/tests/m45_*.rs`, `forma-eval/tests/m45_assembly.rs`, `forma-eval/tests/m45_multiregion.rs`); Manifold propaga le regioni via `original_id`/`as_original`; `FallbackMeshKernel` resta solo in test e come kernel esplicito |
 
 ---
 
-## Debito Tecnico Aperto
-- **BSP Fallback vs Manifold**: il kernel BSP di fallback lascia boundary edge su mesh dense con facce quasi coplanari (`E9900` su `Pinion`, `Base`, `Pull`, `control_box_kit` con `--kernel fallback`). Il percorso supportato e' `--kernel auto` (Manifold); va risolto il passaggio multi-regione in Manifold (vedi M-45) per non ricadere nel BSP quando si combinano solidi e campi colorati.
-- **Mesh ops su Manifold (`M-31`)**: `refine`, `smooth` e `simplify` ripiegano sul BSP con `--kernel auto` (danno errore con `--kernel manifold`); inoltre `simplify` usa clustering su griglia allineata all'origine anziche' edge-collapse con quadriche e `smooth` non preserva gli spigoli vivi.
-- **Type checker (`M-36`)**: completare il wiring guidato dal registro per `norm`, `distance`, `dot`, `abs/min/max/clamp/lerp/round_to`, `range/linspace`, `union/hull/intersection`, `vec2/vec3`; `E4090` su lista vuota ignora l'annotazione di tipo (`let e: List<Length> = [];`); `.origin` su `Frame` emette `E4040`; regressione `m27_for_body_vec2_literal_keeps_vec2`.
-- **Match (`M-61e`)**: l'esaustivita' e' solo sintattica (nessuna analisi sui letterali, es. due `Bool` con guardia). Mancano pattern su record/liste.
-- **Spread record (`M-61d`)**: `E4014` non scatta se il tipo della base e' opaco (`Ty::Error`); resta il controllo a runtime.
-- **Incoerenze minori stdlib**: `ellipse([a, b])` usa dimensioni totali mentre `ellipse(rx, ry)` usa raggi; `floor/ceil/round` perdono l'unita' fisica; `5mm == 5` e' vero a runtime ma `E4001` nel typeck; `E9002` (`max_loop_iterations`) conta solo `a..b` e non `range()` o `for` su liste; `W9903` (`dropped_components`) e' cumulativo per kernel invece che per singola parte.
-- **Diagnostici e pulizia sorgente**: i diagnostici DFAM puntano tutti a `1:1` invece che alla riga della `part`; `E2001` su parola chiave usata come identificatore necessita di `help` dedicato; riferimenti `§x` alla specifica ancora presenti nei commenti di `forma-analysis`, `forma-cli`, `forma-core`, `forma-diag` (mojibake risolto).
-- **Allineamento codici diagnostici**: 49 codici emessi dai sorgenti (`forma-diag/src/i18n.rs`) non compaiono in nessun file di `docs/`; da documentare in `language-full.md` (M-37). Ogni codice citato nei docs risulta emesso dal codice (`E5330` incluso: lo emette `forma-eval/src/stdlib.rs`).
-- **CLI**: `USAGE` non documenta `calibrate` (non ancora implementato).
-- **Documentazione `language-full.md`**: nessuna sezione dedicata a Field (`field_*`, booleane lisce, TPMS), colore (`paint*`, `gradient`), scultura (`crease`, `inflate`, `skin_path`, `curve_deform`) e ancore su Field; i bundle `llms-min.txt` / `llms-full.txt` non esistono ancora (M-37).
-- **M-53**: `character_chibi_v2/v3.forma` passano `forma check`, ma solo v1 e' coperto da un test (`m53_character.rs`); v3 non usa ancora `project_path`, `paint_decal`, `paint_cavity`, `crease`, `inflate`, ancore, `adaptive_curvature` / `detail`.
-- **Esempio vetrina**: `examples/showcase_reliquary.forma` ricorretto con le firme reali di `builtins --json` (TPMS via `lattice`); da verificare con `forma check`/build e aggiungere al gate di test.
-- **CI**: il job `manifold` e' gia' attivo in `ci.yml`; restano da verificare i `[limits]` di `forma.toml` (file di progetto opzionale, non presente nel repo) e da aggiungere il job per `probe_builtins.forma` rigenerata dal registro.
+## 3. Roadmap attiva
 
-- **Stack, perf meshing e UI (30/11/2026)**: main esegue in un thread da 256 MB e il pool rayon ha 64 MB; rom_ir_cached ha limite di profondita' 4096 e stacker; griglia SDF e efine_mesh_adaptive sono parallele (normali per vertice, punti medi in parallelo, risultato identico); tetto MAX_REFINE_TRIS = 3M; orma build mostra avanzamento animato in un processo figlio (--no-ui, --timeout SEC, FORMA_UI_CHILD). Aperto: make_body_organic impiega 120 s con 1 fallback BSP e mesh non chiusa (M-45); test di regressione con stack da 1 MB da scrivere.
+| ID | Modulo | Pri | Stato | Cosa resta (verificato) |
+| --- | --- | --- | --- | --- |
+| **M-32** | FFD, `warp` generico, armature e posa | **P0** | **WIP** | **Fatto:** IR/kernel (`FieldFfd`/`FieldSkin`, `Sdf::Ffd`/`Sdf::Skin`); builtin `ffd`, `warp` (lambda campionata nell'interprete, `eval_warp` in `forma-eval/src/lib.rs`), `armature`, `pose` in `forma-eval/src/deform_fns.rs`, registrati in `REGISTRY`/`ALT_SIGS`/`OVERLOADS`/`DOCS`, `PRELUDE_BUILTINS`, typeck e dispatch (238 nomi attesi); test `forma-core/tests/m32c_ffd.rs` scritti, **non eseguiti**. `m32d_pose.rs` e ricette cookbook (`ffd_*`, `warp_08/09`, `pose_*`) scritti, non eseguiti. **Manca:** rigenerare `docs/reference.md` (script `gen-language-ref.ps1`), eseguire la suite. |
+| M-41 / M-43 | Export 3MF multi-oggetto, GLB, report colore | P1 | WIP | **Fatto:** `encode_3mf_multi`, `ExportPart`, `ExportPlacement`, `encode_glb` (collegato a `--export glb`), `Mesh.region_names`, `volume_of_region`, `PartReport.colors`, `color_count` e regola DFAM `max_colors` (P0011) in `forma-analysis`. **Resta:** `build_source` usa ancora `encode_3mf` per singola parte, **`encode_3mf_multi` non e' chiamato da nessuno** (niente 3MF multi-oggetto ne' posizionamento sul piatto); `max_colors` non e' esposto in `DfamConfig` (`forma-core/src/dfam.rs`), quindi non impostabile da `process`/`forma.toml`; verifica reale in Bambu Studio / OrcaSlicer / PrusaSlicer: `docs/slicer-check.md` e' ancora la tabella vuota (642 byte). |
+| M-16 / M-55 | Anteprima PNG avanzata | P1 | WIP | **Fatto:** 2x2 ortografico, normali lisce, legenda con colori, `font.rs`, `--export png`. **Resta:** `PreviewOptions` ha solo `smooth_deg` e `legend`; mancano viste/angoli, vista dal basso, zoom per parte, cutaway, turntable, dimensione cella, anteprima plate/assembly; **non esiste il sottocomando `forma preview`** ne' i flag `--view/--cutaway/--turntable/--part/--size`. |
+| M-62 | Diagnostica CLI, stima, progress | P1 | WIP | **Fatto:** `estimate`/`--dry-run` (stima per campo), `--stats`, `--help` per ogni sottocomando. **Resta:** avanzamento, tempi e celle per singola parte; test stack 1 MB (`m62_stack.rs` assente). |
+| M-53 | Personaggi target | P1 | WIP | `m53_character.rs` copre solo `character_chibi.forma` (v1: colori nel 3MF, determinismo). `character_chibi_v2`/`v3` esistono ma non sono nel gate; v3 non usa ancora `project_path`, `paint_decal`, `paint_cavity`, `crease`, `inflate`, ancore, `adaptive_curvature`. `examples_gate.rs` (check+build di ogni esempio) non esiste. |
+| M-37 | Documentazione per LLM | P1 | WIP | `language-full.md` (v1.7, 298 righe): nessuna sezione Field, colore, scultura, ancore, assembly, FFD/posa; sintassi `param`/`const`/`meta`/`process` e semantica `taper/twist/wave/bend`, `slot2d`, `paint_where`, `field_worley` da specificare; codici diagnostici non documentati (vedi sezione 5). Cookbook: 57 ricette (obiettivo 50 raggiunto; il conteggio precedente era datato). `forma docs --bundle min|full` implementato (min = `language.md`, full = `language-full.md` + registro; non eseguito), manca ancora il budget di token. `README.md` riscritto il 01/12 (sessione 4). |
+| M-19 | Server MCP | P1 | WIP | **Fatto (non eseguito):** crate `crates/forma-mcp` (JSON-RPC su stdio, nessuna dipendenza oltre `serde_json`): tool `check`, `build`, `estimate`, `preview` (PNG come immagini), `docs`; risorse `forma://llms-min.txt`/`llms-full.txt`; STOP dopo 3 check/build falliti consecutivi; usa il binario `forma` come sottoprocesso (`FORMA_BIN`); test in `forma-mcp/tests/m19_protocol.rs` + unit test. **Resta:** `Cargo.lock` aggiornato a mano (verificare); i `fixes` sono quelli del JSON di `forma check`; nessuna prova con un client MCP reale. |
+| M-17 / M-18 | `forma calibrate`, Host JS / distribuzione | P2 | WIP | **Fatto (non eseguito):** `forma calibrate [--printer] [--out]` genera `calibrate.forma` (fori 3.0-4.0 mm, perni, ponti 2-10 mm, sbalzi 20-60 gradi); test `forma-cli/tests/m37_bundle_calibrate.rs`. **Resta:** il file non e' ancora validato in stampa; nessun pacchetto WASM/Host JS. |
+| M-23 / M-24 / M-35 | Benchmark LLM, hardening, determinismo cross-OS | P3 | TODO | `ci.yml` gira solo su ubuntu (niente matrice macOS/Windows); `tools/llm-eval/` non esiste; `forma.toml` di esempio assente. |
 
-## Registro close_project.py
+---
 
-- M-41/M-43: `encode_3mf_multi`, `encode_glb`, `--export glb`, `PartReport.colors`, DFAM `max_colors` (P0011), `docs/slicer-check.md` da compilare. Pesi heat per `pose`: FUORI SCOPE.
+## 4. Cosa manca da fare
+
+Ordine consigliato; le dimensioni (S/M/L) sono stime di massima, non misurate.
+
+### Blocco A - Chiudere l'unico buco funzionale (P0, M-32)
+- [x] (scritto, non eseguito) Wrapper per `ffd` in `deform_fns.rs` (griglia 3D di offset Vec3 + bounds), validi per `Solid` e `Field` come `twist`. (M)
+- [x] (scritto, non eseguito) `warp(s, f: fn |p| Vec3; grid?, bounds?, quality?, cell?)`: campionare `f` sul reticolo in `forma-eval` e passare al nodo IR solo dati (determinismo, `Send`). (M)
+- [x] (scritto, non eseguito) `armature(bones)` e `pose(s, arm, pose; falloff?, ...)` su `field_skin`; pesi solo per distanza. (M)
+- [x] Registrati i 4 builtin nei 4 punti: `REGISTRY` + esempio in `docs.rs`, `PRELUDE_BUILTINS`, dispatch in `forma-eval`; aggiornare `OVERLOADS` se serve. Il totale passa da 234 a 238. (S)
+- [x] (scritti, non eseguiti) `m32c_ffd.rs` e `m32d_pose.rs`. Test `m32c_ffd.rs`, `m32d_pose.rs` (determinismo, mesh chiusa, identita' con offset nulli); `sync_test.rs` e `m36_docs.rs` devono restare verdi. (M)
+- [x] Ricette cookbook FFD/warp/posa (non eseguite). [ ] `docs/reference.md`: rigenerare con lo script. (S)
+- [ ] Nota: `piano.txt` prevedeva un nuovo `forma-kernel/src/deform.rs`: non serve, `Sdf::Ffd`/`Sdf::Skin` sono gia' in `field.rs`.
+
+### Blocco B - Rendere le operazioni scopribili e testate (P1, M-37 + M-53)
+- [x] (non eseguiti) `examples_gate.rs` e v2/v3 in `m53_character.rs`. (S)
+- [ ] Portare `character_chibi_v3` a usare `project_path`, `paint_decal`, `paint_cavity`, `crease`, `inflate`, ancore su Field, `adaptive_curvature`, `use`. (M)
+- [x] (non eseguito) Catalogo codici in `language-full.md` §8.1 e test `m36_diag_docs.rs`. (M)
+- [x] `language-full.md` (v1.8) copre gia' Field, colore, ancore/assembly, FFD/posa, `param`/`const`/`meta`/`process`; §9 CLI riallineata (estimate, preview, calibrate, docs --bundle, forma-mcp). (L)
+- [x] (non eseguito) Cookbook oltre 50 (57; aggiunte decal, cavity, crease, inflate, skin_path, curve_deform, worley, paint_where, slot2d, assembly). Voci non ancora coperte:  assembly, ffd, pose, glb, `paint_decal`, `paint_cavity`, `crease`, `inflate`, `skin_path`, `curve_deform`, `use`, `match`, lambda, `text2d`. (M)
+- [x] (non eseguito) `forma docs --bundle min|full` + test `m37_bundle_calibrate.rs`. [ ] Budget di token sul bundle; [x] `README.md` riscritto. (M)
+
+### Blocco C - Export e anteprima (P1, M-41/43 + M-16/55)
+- [x] (non eseguito) `encode_3mf_multi` collegato al piatto; test `m41d_plate_3mf.rs`. (M)
+- [x] (non eseguito) `max_colors` in `DfamConfig`, `process`, `print`, `forma.toml`; test `m43_max_colors.rs`. (S)
+- [ ] Compilare `docs/slicer-check.md` aprendo gli export in Bambu Studio, OrcaSlicer e PrusaSlicer: attivita' manuale, non automatizzabile. (S + tempo manuale)
+- [x] (non eseguito) `PreviewOptions` estesa, anteprima del piatto, `forma preview`; test `m16c_preview_options.rs`. Resta l'anteprima di `assembly`. (L)
+
+### Blocco D - Diagnostica e prestazioni (P1, M-62)
+- [x] (non eseguito) `--stats`: tempo e triangoli per parte. Restano avanzamento e celle. (S)
+- [x] (non eseguito) `forma-core/tests/m62_stack.rs`. (S)
+- [ ] Rimisurare `make_body_organic` (`examples/bomb_devil_funko.forma`) con Manifold: la nota del 30/11 parlava di ~120 s e mesh non chiusa. (S)
+
+### Blocco E - Server MCP (P1, M-19)
+- [x] (non eseguito) Crate `crates/forma-mcp` nel workspace, vedi M-19. [ ] Provarlo con un client MCP reale. (L)
+
+### Blocco F - Rifiniture e rilascio (P2/P3)
+- [x] (non eseguito) `forma calibrate [--printer] [--out]` e voce in `USAGE`. (M)
+- [ ] Host JS / pacchetto WASM (M-18). (L)
+- [x] CI: job `cross-os` (ubuntu/macos/windows) con smoke di bundle e calibrate; `forma.toml` di esempio in radice. [ ] Confronto hash mesh (estendere `m35_field_determinism.rs`), job per `probe_builtins.forma` rigenerata dal registro. (M)
+- [ ] `tools/llm-eval/`: compile rate, pass@1, validita' DFAM, verifica PNG. (L)
+
+### Da fare subito, a basso costo
+- [ ] Committare la cancellazione di `close_project.py` e di questo STATUS.
+- [x] `pot.forma` e `piano.txt` spostati in `docs/archive/` (fuori da `examples/` per non entrare in `examples_gate`); rimossa `scripts/patches/` vuota.
+- [ ] Togliere ogni riferimento a `examples/showcase_reliquary.forma` (resta solo in `piano.txt` e nella versione precedente di questo file) oppure ricreare l'esempio.
+- [ ] **Eseguire `cargo test --workspace`** (e con `--features manifold`) e riportare qui l'esito: finora nessun DONE e' stato confermato da una run.
+
+### Criterio di chiusura
+Tutti i moduli DONE, `cargo test --workspace` verde, `forma check` e build su ogni esempio, `docs/slicer-check.md` compilato, debito della sezione 5 vuoto.
+
+---
+
+## 5. Debito tecnico aperto
+
+**Gia' risolto (verificato nel codice):**
+- `Mesh::simplify` e' edge-collapse con quadriche; `Mesh::smooth` ha Taubin e `preserve_edges`; `refine`/`simplify` girano dentro `ManifoldKernel`.
+- Rimossi `.bak`, `step.py`, `patch.ps1`, gli esempi `_p_*`/`_s_*`/`_t_*` e `out_b/`; `.gitignore` copre `out/`, `__pycache__/`, `*.bak`; `close_project.py` cancellato (da committare).
+
+**Ancora aperto:**
+- **Manifold e regioni:** percorso implementato ma da confermare con la suite; `FallbackMeshKernel` resta solo nei test e come kernel esplicito.
+- **Type checker (M-36):** wiring dal registro per `norm`, `distance`, `dot`, `abs/min/max/clamp/lerp/round_to`, `range/linspace`, `union/hull/intersection`, `vec2/vec3`; `E4090` ignora l'annotazione su lista vuota; `.origin` su `Frame` emette `E4040`; regressione `m27_for_body_vec2_literal_keeps_vec2`.
+- **Match (M-61e):** esaustivita' solo sintattica; mancano pattern su record e liste. **Spread (M-61d):** `E4014` non scatta con base `Ty::Error`.
+- **Incoerenze stdlib (da riverificare):** `ellipse([a, b])` vs `ellipse(rx, ry)`; `floor/ceil/round` perdono l'unita'; `5mm == 5`; `E9002` non conta `range()` ne' `for` su liste; `W9903` cumulativo per kernel.
+- **Diagnostici:** i DFAM puntano a `1:1`; `E2001` senza help dedicato; riferimenti `§x` residui nei commenti.
+- **Codici non documentati:** in `i18n.rs` ci sono 97 codici, 52 non compaiono in `language*.md`/`reference.md` (misura per regex, da rifare con il test esteso): `E1001..E1008` (salvo E1003), `E2002..E2005`, `E2010`, `E2011`, `E2020`, `E2030`, `E2031`, `E2042`, `E2060`, `E3001`, `E3003..E3006`, `E3101`, `E3403`, `E4004`, `E4020`, `E4051`, `E4090`, `E4202`, `E4203`, `E5001`, `E5103`, `E5111`, `E5302`, `E5340..E5343`, `E5402`, `E5404`, `E6104..E6106`, `E7001`, `E9002`, `E9003`, `E9999`, `I9901`, `W2001`, `W5344`, `W9903`. In piu' `E4052`, `E7002`, `E8001` sono emessi dal codice ma **assenti dal catalogo** `i18n.rs`. `m36_docs.rs` controlla solo gli esempi dei builtin, non i codici.
+- **CLI:** `USAGE` non documenta `calibrate` (non esiste ancora) ne' `preview`.
+- **Igiene repo:** vedi "Da fare subito".
+- **CI:** aggiungere job per `probe_builtins.forma` rigenerata dal registro e per il bundle docs.
+- **Prestazioni (30/11):** main in thread da 256 MB, rayon 64 MB, `MAX_REFINE_TRIS` 3M; manca il test di regressione con stack da 1 MB.
+
+---
+
+## 6. Sessione 3 (01/12/2026): modifiche non verificate
+
+Scritto senza compilare ne' eseguire test. Prima cosa: `cargo build --workspace --all-targets`, correggere gli errori, poi `cargo test --workspace`.
+
+- Nuovi test in `forma-core/tests`: `m32d_pose`, `m43_max_colors`, `m41d_plate_3mf`, `m16c_preview_options`, `m62_part_stats`, `m62_stack`, `examples_gate`, `m36_diag_docs`; unit test in `preview.rs`, `dfam.rs`, `forma-cli/src/main.rs`; `m62_stats.rs` esteso.
+- 10 ricette cookbook nuove: `ffd_01/02`, `warp_08/09`, `pose_01/02/03`, `lambda_01`, `match_01`, `text2d_01`.
+- Ancora da fare: porting di `character_chibi_v3`, anteprima di `assembly`, `reference.md`, `language-full.md` (sezioni), cookbook 36->50, MCP, Host JS, slicer-check.
+
+## 7. Sessione 4 (01/12/2026): modifiche non verificate
+
+- `forma-cli/src/main.rs`: `docs --bundle min|full` (`docs_bundle`, `include_str!` di `docs/language*.md`), `calibrate` (`calibrate_source`, `cmd_calibrate`), `USAGE` e `--help`.
+- Nuovo test `forma-cli/tests/m37_bundle_calibrate.rs`; `.github/workflows/ci.yml` con job `cross-os`; `forma.toml` di esempio; `docs/archive/`.
+- `README.md` riscritto dal codice (tabella comandi, `glb`, `preview`, FFD/posa, `[kernel]`/`max_colors` in `forma.toml`).
+- Cookbook: `assembly_01_peg_on_base`, `assembly_02_interference_check` (sintassi copiata da `m45_assembly.rs`, non eseguite).
+- `forma-mcp` (nuovo crate, `Cargo.toml` workspace + `Cargo.lock` + job CI), `scripts/gen_language_ref.py`, test budget bundle, 9 ricette cookbook (esempi gia' testati in `docs.rs`).
+- Rischio noto: la sintassi di `calibrate_source` (`move(..., [..])`, `rotate(..., by:)`, `-`/`+` tra solidi) e' ricavata dagli esempi, non compilata.

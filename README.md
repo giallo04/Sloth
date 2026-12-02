@@ -1,6 +1,6 @@
 # Forma
 
-Forma e' un linguaggio per descrivere oggetti 3D stampabili. Dal sorgente `.forma` produce STL (e 3MF, OBJ, PLY, PNG), controlla la stampabilita' (DFAM) e segnala gli errori con codici e suggerimenti pensati anche per un LLM. Il risultato e' deterministico: stesso sorgente, stessi byte.
+Forma e' un linguaggio per descrivere oggetti 3D stampabili. Dal sorgente `.forma` produce STL (e 3MF, OBJ, PLY, GLB, PNG), controlla la stampabilita' (DFAM) e segnala gli errori con codici e suggerimenti pensati anche per un LLM. Il risultato e' deterministico: stesso sorgente, stessi byte.
 
 ![Explorer, personaggio a colori generato da Forma](docs/img/explorer.png)
 
@@ -17,8 +17,25 @@ Progetto in sviluppo, non ancora rilasciato. Lo stato dei moduli e il debito not
 - Tubi a raggio variabile: `pipe(path, r:, r_end:)`.
 - Raccordi e smussi selettivi: `fillet`, `chamfer`, `edges`, `faces`.
 - Colore: `paint`, `paint_where`, `material`, palette e miscele (`rgb`, `hex`, `oklch`, `mix`), anche sui campi.
-- Export: `stl`, `3mf`, `obj`, `ply`, `png`.
+- Deformazioni libere e posa: `ffd`, `warp` (da funzione utente), `armature`, `pose`.
+- Mesh e topologia: `refine`, `smooth`, `simplify`, `repair_mesh`, `fill_hole`, `bridge`, `wrap`, `minkowski`, `separate_components`.
+- Assemblaggi: `attach`, `mate_coaxial`, `mate_coplanar`, `check_interferences`, `no_overlap`.
+- Export: `stl`, `3mf` (anche multi-oggetto sul piatto), `obj`, `ply`, `glb`, `png`.
+- Anteprima: `forma preview` (viste, cutaway, zoom, turntable).
 - Controlli DFAM con severita' configurabile (`--dfam CODICE=severita`, `--lenient`).
+
+## Comandi
+
+| Comando | Scopo |
+| --- | --- |
+| `forma build` | compila ed esporta le parti |
+| `forma check [--fix]` | diagnostici senza geometria |
+| `forma estimate` | stima celle e triangoli (`build --dry-run`) |
+| `forma preview` | anteprime PNG (viste, cutaway, turntable) |
+| `forma fmt` | formatta il sorgente |
+| `forma calibrate` | genera un file di calibrazione (fori, perni, ponti, sbalzi) |
+| `forma docs [--bundle min\|full]` | documentazione per LLM dal registro |
+| `forma builtins --json`, `forma schema` | informazioni leggibili da macchina |
 
 ## Compilare
 
@@ -52,12 +69,12 @@ Questa ricetta e' `docs/cookbook/field_06_tapered_tube.forma` ed e' compilata da
 - [`docs/language.md`](docs/language.md): guida breve al linguaggio.
 - [`docs/language-full.md`](docs/language-full.md): guida completa.
 - [`docs/reference.md`](docs/reference.md): reference dei builtin, generata dal registro.
-- `forma docs` e `forma builtins --json`: la stessa informazione dalla riga di comando.
+- `forma docs` e `forma builtins --json`: la stessa informazione dalla riga di comando; `forma docs --bundle min|full` per il contesto di un LLM.
 - `forma check --json` e `forma check --fix`: diagnostici leggibili da una macchina, con correzioni meccaniche.
 
 ## Configurazione
 
-`forma.toml` accetta le sezioni `[dfam]`, `[limits]` ed `[export]` (per esempio `formats = "3mf,obj"`). I flag della riga di comando hanno la precedenza.
+`forma.toml` accetta le sezioni `[dfam]` (anche `max_colors`), `[limits]`, `[kernel]` ed `[export]` (per esempio `formats = "3mf,obj"`); un esempio e' in [`forma.toml`](forma.toml). I flag della riga di comando hanno la precedenza.
 
 ## Test
 

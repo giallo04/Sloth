@@ -18,6 +18,27 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
+  # Determinismo cross-OS (M-35): stessa suite su ubuntu/macos/windows.
+  cross-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace
+      - name: Bundle docs e calibrate (smoke)
+        shell: bash
+        run: |
+          cargo run -q -p forma-cli -- docs --bundle min > target/llms-min.txt
+          cargo run -q -p forma-cli -- docs --bundle full > target/llms-full.txt
+          cargo run -q -p forma-cli -- calibrate --out target/calibrate.forma
+          cargo run -q -p forma-cli -- check target/calibrate.forma
+          cargo test -q -p forma-mcp
+
   manifold:
     runs-on: ubuntu-latest
     steps:

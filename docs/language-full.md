@@ -1,6 +1,7 @@
-# Forma: guida completa (v1.7)
+# Forma: guida completa (v1.8)
 
-> Complemento di language.md: stessa numerazione (sezioni 4, 5, 7, 8, 9, 11). Reference dei builtin in eference.md.
+> Complemento di language.md: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11). Reference dei builtin in 
+eference.md.
 
 ## 4. Istruzioni
 
@@ -228,6 +229,115 @@ part Coil {
 
 `text`, `text2d`, `text_cut` non esistono (fuori scope: nome non definito).
 
+## 6. Dichiarazioni di primo livello
+
+| Forma | Effetto |
+| --- | --- |
+| `forma 1.2;` | versione del linguaggio (obbligatoria, prima riga utile) |
+| `use std::modulo::*;` / `use "file.forma";` | importa i builtin di un modulo / le `fn` e `const` di un file (percorso relativo al file che contiene lo `use`) |
+| `meta { title: "...", intent: "...", author: "...", version: "..." };` | metadati testuali, finiscono nel report |
+| `process { printer: "bambu-a1", material: "pla", quality: "standard", nozzle: 0.4mm, layer: 0.2mm, ... };` | profilo di stampa globale |
+| `param nome: Tipo = default in min..=max step s;` | parametro modificabile con `--set nome=valore`; `in` e `step` sono facoltativi |
+| `const nome: Tipo = espr;` | costante di primo livello, anche derivata da `param` |
+| `fn nome(a: T, b: T) -> R { ... }` | funzione pura; **la ricorsione non e' ammessa** (E-ricorsione), usare `for` o `map` |
+| `part Nome(params) { ... }` | oggetto esportato come `Nome.stl`; l'ultima espressione e' il solido |
+| `assembly Nome { instance x = ...; }` | assieme di istanze con `assert`/`inspect` |
+| `plate Nome { place Parte(), copies: N; }` | piatto di stampa: il packer dispone le copie sul letto |
+
+Campi di `process`: `printer`, `material`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume`, `overhang`, `max_bridge`, `min_wall`, `max_colors`, `supports`, `bodies`. `max_colors: N` attiva la regola DFAM `P0011` (piu' di `N` colori distinti = troppi cambi filamento/AMS); lo stesso campo vale in `print { max_colors: N }` per una singola parte, e in `forma.toml` come `[dfam] max_colors = N`. Il valore del sorgente vince su `forma.toml`.
+
+Campi di `param` utili: il tipo (`Length`, `Angle`, `Int`, `Num`, `Bool`, `Str`) decide quali valori `--set` accetta; un numero nudo e' letto come mm o gradi.
+
+## 6b. Campi (Field, SDF)
+
+Un `Field` e' una funzione di distanza con segno: la superficie e' dove vale 0, l'interno e' negativo. Si costruisce, si combina e si trasforma come un solido, poi si estrae con `field_to_solid`.
+
+| Gruppo | Builtin |
+| --- | --- |
+| Primitive | `field_sphere(r:)` (o `d:`), `field_box(size:, round:)`, `field_cylinder`, `field_torus(major:, minor:, axis:)`, `field_capsule(a:, b:, r:)`, `field_cone(a:, b:, r1:, r2:)`, `field_ellipsoid(radii:)`, `field_plane`, `field_tube`, `field_skeleton`, `metaball`, `skin_path` |
+| Rumore | `field_noise(scale:, amp:, bias:, seed:)`, `field_worley(scale:, r:, seed:)`: **illimitati**, vanno intersecati o sottratti con un campo limitato |
+| Booleane | `union`, `intersection`, `-` e le versioni morbide `smooth_union(a, b, k:)`, `smooth_intersection`, `smooth_difference`; `blend(a, b, r:)` per due solidi |
+| Trasformazioni | `move`, `rotate`, `scale`, `mirror`, `symmetric(f, axis:, offset:)`, e le deformazioni `twist`, `taper`, `bend`, `shear`, `wave`, `curve_deform`, `ffd`, `warp`, `pose` |
+| Scultura | `inflate(f, mask:, amount:, falloff:)`, `crease(f, mask:, depth:, width:)` (`pinch` e' un alias), `displace(s, amp:, scale:, seed:)`, `lattice(s, kind:, period:, thickness:)` |
+| Conversione | `field_from_solid(s)`, `field_to_solid(f, quality: "draft"|"normal"|"fine")` oppure `cell: 0.5mm` (mai tutti e due) |
+
+Regole da ricordare:
+- `quality` e `cell` fissano la griglia di estrazione: la superficie e' accurata a circa una cella; sotto la cella i dettagli spariscono (`W`/`E5330` se la griglia supera `max_cells`).
+- Molte operazioni sono polimorfe: accettano `Solid` o `Field` e restituiscono lo stesso tipo (un `Solid` viene riestratto con `quality`/`cell`).
+- `smooth_*` ha raggio di raccordo `k`; con `k` troppo grande i pezzi si fondono in una massa.
+- `field_cone(a, b, r1, r2)` richiede `a != b` e `|a-b| > |r1-r2|` (altrimenti `E5332`).
+- Un campo ha la stessa orientazione di un solido: davanti `-y`, alto `+z` per convenzione dei personaggi di esempio.
+
+```forma
+part Blob() {
+    let a = field_sphere(r: 8mm);
+    let b = move(field_sphere(r: 6mm), by: [8mm, 0mm, 0mm]);
+    field_to_solid(smooth_union(a, b, k: 3mm), quality: "normal")
+}
+```
+
+### Deformazioni: `twist`, `taper`, `bend`, `shear`, `wave`
+
+Tutte accettano `Solid` o `Field`, con asse (`axis:`) e centro (`center:`/`pivot:`) opzionali.
+
+- `twist(s, angle:, axis:)`: ruota ogni sezione proporzionalmente alla quota; `angle` e' la torsione totale sull'estensione del campo.
+- `taper(s, factor:, axis:)`: scala le sezioni linearmente lungo l'asse (`factor` < 1 restringe in cima).
+- `bend(s, angle:, axis:)`: piega l'asse su un arco con l'angolo totale dato.
+- `shear(s, ...)`: taglio lungo un asse proporzionale alla quota di un altro.
+- `wave(s, amp:, period:, axis:)`: ondulazione sinusoidale della superficie.
+
+I parametri esatti e le unita' sono nel registro (`forma docs --topic std::ops`); la quantita' senza unita' e' un errore `E4012`.
+
+### FFD, `warp` e posa a scheletro (M-32)
+
+Tre deformazioni generali, valide per `Solid` e `Field` (un solido viene riestratto con `quality:`/`cell:`).
+
+- `ffd(s, grid:, bounds:)`: `grid` e' una lista annidata `[x][y][z]` di `Vec3` (spostamento di ogni punto di controllo, 2..32 punti per asse, x piu' lento, z piu' veloce); `bounds` e' un `BBox` o `[min, max]` (default: il bbox di `s`). Interpolazione trilineare, costante fuori dal box; spostamenti tutti nulli = identita'.
+- `warp(s, f, grid:, bounds:)`: `f` e' una lambda `|p| -> Vec3` che riceve il punto (mm) e restituisce lo **spostamento** (lunghezze). Viene campionata su un reticolo (`grid` intero, o `[nx, ny, nz]`, default 5 per asse) e interpolata: il risultato e' deterministico ma dettagliato solo quanto il reticolo.
+- `armature(bones)` + `pose(s, arm, pose, falloff:)`: `bones` e' una lista di record `{a: Vec3, b: Vec3, name?: Str}` oppure una catena di almeno due punti; al massimo 256 ossa, nomi unici. `pose` e' una lista con una trasformazione per osso oppure un record `nome -> trasformazione` (le ossa non nominate restano a riposo). Una trasformazione e' `{rotate?: Vec3 di angoli, move?: Vec3, pivot?: Vec3}`: rotazione `Rz*Ry*Rx` attorno a `pivot` (default: l'inizio dell'osso), poi traslazione. Ogni punto segue le ossa vicine con peso funzione della **sola distanza** dal segmento; `falloff` e' il raggio di influenza (default: lunghezza media delle ossa).
+
+```forma
+part Arm() {
+    let arm = armature([
+        {a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 20mm], name: "upper"},
+        {a: [0mm, 0mm, 20mm], b: [0mm, 0mm, 40mm], name: "lower"},
+    ]);
+    pose(cylinder(h: 40mm, d: 8mm), arm, {lower: {rotate: [0deg, 60deg, 0deg]}}, falloff: 8mm, cell: 0.8mm)
+}
+```
+
+Errori: `E4010` tipo errato, `E4012` numero senza unita', `E5311` campo sconosciuto, `E5312` nome d'osso duplicato, `E5313` argomento mancante, `E5332` valore non valido (griglia fuori da 2..32, `falloff <= 0`, lista di pose di lunghezza errata, osso inesistente).
+
+## 6c. Colore
+
+Il colore e' un attributo della superficie: non cambia la geometria ne' lo STL. Si esporta con `--export 3mf|obj|ply|glb`; con il solo STL esce `W5344`.
+
+- Costruttori: `rgb(r, g, b, a?)` (0-255), `hex("#RRGGBB")` / `hex("#RRGGBBAA")`, `oklch(l:, c:, h:)`, `mix(a, b, t, space: "srgb"|"oklab")`, `palette([...])`.
+- `paint(s, color:)` e `material(s, color:, name:)` colorano un `Solid` o un `Field`; l'ultimo `paint` vince. Su un campo, ogni triangolo prende il colore della foglia dominante.
+- Procedurali: `gradient(s, from:, to:, axis:)`, `paint_noise`, `paint_worley` (con `scale` e `seed`), `paint_by_normal(s, dir:, angle:)`, `paint_curvature(s, convex:, threshold:)`, `paint_cavity(s, threshold:)`.
+- Regionali: `paint_where(f, region:, color:)` colora dove il campo `region <= 0` (occhi, bocca, guance); `paint_decal(s, shape:, frame:, depth:, color:)` proietta un `Shape2` lungo un `Frame`.
+- Il report elenca i colori (`PartReport.colors`); la regola `P0011` limita il numero di colori distinti (vedi `max_colors`).
+
+## 6d. Frame, ancore e assemblaggi
+
+- `anchor(s, "top")` restituisce un `Frame` per una faccia o un punto nominato; `with_anchor(s, "nome", frame)` ne aggiunge uno.
+- `attach(parent, child, at:, from:)` posiziona un figlio su un frame del genitore; `mate_coaxial(s, from, to, offset:)` allinea gli assi, `mate_coplanar(s, from, to, gap:)` appoggia due facce (affacciate di default).
+- Verifiche: `no_overlap(a, b)`, `overlap_volume(a, b)`, `min_distance(a, b)`, `check_interferences([..], tolerance:)` (restituisce record `{a, b, volume}`).
+- In un `assembly`, `instance x = espr;` include `x` nell'assieme; `assert`/`inspect` documentano i vincoli. Un `plate` serve per la stampa, un `assembly` per il controllo.
+- Con piu' regioni (colori o nomi) il kernel Manifold propaga le regioni attraverso le booleane; `volume_of_region` le misura.
+
+```forma
+part Plug() {
+    let base = box([30mm, 30mm, 6mm]);
+    let peg = cylinder(h: 10mm, d: 8mm);
+    union([base, mate_coaxial(peg, anchor(peg, "bottom"), anchor(base, "top"), offset: 0mm)])
+}
+```
+
+## 6e. Percorso di una build e export
+
+`forma build` produce `Nome.stl` per ogni `part`, `report.json` e, con `--export`, `3mf` (colore per triangolo, un solo file per piatto con un oggetto per copia e le posizioni del packer), `obj`/`mtl`, `ply`, `glb` (glTF binario con un materiale per colore) e `png` (anteprima 2x2). `forma preview` rende solo le anteprime con viste (`--view`), sezione (`--cutaway z=5mm`), `--zoom`, `--size` e `--turntable N`.
+
 ## 8. Diagnostici
 
 Ogni diagnostico ha un codice stabile `FRM-Exxxx` (`W` avvisi, `I` info). Con `--format json`:
@@ -273,16 +383,133 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E9910` | builtin dichiarato ma non implementato (oggi nessuno) |
 | `P0001`–`P0010` | rilievi DFAM, con `help` proprio e i valori misurati |
 
+### 8.1 Catalogo dei codici
+
+Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag_docs.rs` fallisce se un codice del catalogo non compare in questa guida.
+
+| Codice | Guida |
+| --- | --- |
+| `E1001` | carattere non valido nel sorgente |
+| `E1002` | letterale numerico non valido |
+| `E1004` | unità di misura sconosciuta |
+| `E1005` | commento a blocco non terminato |
+| `E1006` | sequenza di escape non valida in una stringa |
+| `E1007` | carattere di controllo o di fine riga non ammesso |
+| `E1008` | identificatore non valido |
+| `E2001` | a keyword or reserved word cannot be used as a name: rename it; also check the `forma 1.2;` header and the `, "msg"` / `-> Type` parts |
+| `E2002` | expected `;`: terminate the statement with a semicolon |
+| `E2003` | unclosed delimiter: add the matching closing `)`, `]` or `}` |
+| `E2004` | reserved keyword used as a name: rename the identifier |
+| `E2005` | identifier longer than 64 characters: shorten it |
+| `E2010` | non-associative operators (e.g. comparisons) cannot be chained: add parentheses |
+| `E2011` | wrap a record literal used in an `if`/`for`/`where` condition in parentheses: `({ ... })` |
+| `E2020` | value discarded by `;`: bind it with `let` or return it as the last expression without `;` |
+| `E2030` | this block must end with a value expression, without `;` |
+| `E2031` | `assembly` and `plate` blocks end with statements (`instance`, `place`, `assert`...), not with a value: remove the final expression |
+| `E2040` | `print { ... }` is allowed only directly in the body of a `part` |
+| `E2041` | at most one `print { ... }` per `part`: merge the fields |
+| `E2042` | `instance` is only allowed inside `assembly`; in a `plate` use `place` |
+| `E2060` | nesting depth limit (64) exceeded: split the expression into `let` bindings or functions |
+| `E3001` | undefined name: check the spelling, or declare it with `let`, `const` or `param`, or import it with `use std::...::*;` |
+| `E3002` | function not defined: check the name and the `use std::...::*;` lines |
+| `E3003` | duplicate top-level name: rename one of the two items |
+| `E3004` | duplicate name in the same scope: rename it or remove the repeated `let` |
+| `E3005` | this name belongs to the standard library prelude: choose another name |
+| `E3006` | two exportable items differ only in letter case: use clearly different names |
+| `E3101` | recursion is not allowed in Forma: rewrite with `for` or a non-recursive function |
+| `E3403` | unknown standard library module: check the name in `use std::<module>::*;` |
+| `E3410` | check the path in `use "..."`: it is relative to the file that contains the `use`, and the file must exist and be readable |
+| `E3411` | the imported files include each other: remove one `use "..."` so that no file imports itself, directly or through other files |
+| `E3412` | an imported library may only contain `fn`, `const` and `use`: move `part`, `assembly`, `plate`, `param`, `meta`, `process` and statements into the main file |
+| `E3413` | write `use "path.forma";`: every `fn` and `const` of the file becomes available; `as`, name lists and `::*` are not supported for files |
+| `E4001` | incompatible operand types or dimensions (e.g. Length + Angle, 5mm == 5): add the unit or convert |
+| `E4003` | dimension exponent out of range after the operation |
+| `E4004` | `sqrt` needs even dimension exponents (e.g. an Area gives a Length); `sqrt` of a Length is not allowed |
+| `E4010` | wrong argument or operand type: check the signature of the function |
+| `E4013` | invalid value for an enumerated argument (e.g. align, join, orient) |
+| `E4014` | `{ ..base }` needs a record as the base: bind a record first (`let base = { a: 1mm };`) and spread that |
+| `E4015` | the `match` may not cover every value: add a final arm `_ => ...` (or a name without guard); for booleans, handle both `true` and `false` |
+| `E4020` | unknown fastener size: use one of the sizes listed in the message, e.g. "M3" |
+| `E4030` | required argument missing (e.g. size, or `d`/`r`) |
+| `E4040` | unknown field: Frame has no accessible fields, BBox has min/max/size/center |
+| `E4051` | `tol` takes either `pm` or `plus`/`minus`, not both |
+| `E4090` | an empty list needs a type annotation, e.g. `let xs: List<Length> = [];` |
+| `E4201` | `+` needs the same role (body+body or void+void): subtract voids with `-` |
+| `E4202` | a `part` must return a body: do not return a void cutter, subtract it from a body instead |
+| `E4203` | `union`/`hull` cannot mix `body` and `void` solids: subtract voids with `-` or make them all the same role |
+| `E5102` | division or remainder by zero |
+| `E5103` | `sqrt` of a negative number |
+| `E5110` | index out of range in `slice(list, a, b)` |
+| `E5111` | `sum` of an empty list: make sure the list has at least one element |
+| `E5120` | `range` step must not be zero |
+| `E5201` | an `assert` failed: fix the model or the condition |
+| `E5302` | this `process` field expects a string: put the value in quotes, e.g. `material: "pla"` |
+| `E5310` | builtin error: read the message; check values (> 0, ranges) and the signature |
+| `E5311` | unknown named argument (it used to be ignored silently): use the names from the guide, e.g. `head:` not `kind:` |
+| `E5312` | duplicate named argument: pass each name once |
+| `E5313` | missing required argument: check the signature |
+| `E5314` | invalid argument value or combination: read the message (for example `wall` too large for `hollow(open:)`, or `join` on a solid) |
+| `E5315` | too many positional arguments: pass the extra ones by name or remove them |
+| `E5320` | mesh file not readable or path not allowed: use a path relative to the .forma file, without `..` |
+| `E5321` | unrecognized mesh format: `mesh` reads binary STL, ASCII STL and OBJ |
+| `E5322` | invalid mesh: it must be a closed solid with consistent face orientation; repair it in the modelling tool |
+| `E5323` | mesh too large: reduce the triangles or raise the limit with `--limit max_triangles=N` |
+| `E5330` | field grid too large: use `quality: "draft"` or a larger `cell`, or raise the limit with `--limit max_cells=N` (`[limits]` in forma.toml) |
+| `E5332` | invalid field parameter: radii, `k`, `cell`, `by`, `wall`, `period` and `thickness` must be finite and greater than 0 (`amp` may be 0); `move` takes a `Vec3` of lengths |
+| `E5340` | invalid color value: `rgb` channels must be integers in 0..=255, and `paint` needs a solid and a color with alpha > 0 |
+| `E5341` | invalid hex color: use "#RRGGBB" or "#RRGGBBAA" (hex digits only, with the leading #) |
+| `E5342` | invalid `mix` or `palette` argument: `t` must be in 0..=1, and a palette needs a non-empty list of colors |
+| `E5343` | invalid `oklch` argument: `l` must be in 0..=1 and `c` must be finite and >= 0 |
+| `E5402` | parameter value out of its declared range: pick a value inside `in lo..=hi` |
+| `E5404` | invalid `--set` value: use `--set name=value`, with a unit for quantities (e.g. `wall=2.4mm`) |
+| `E6104` | self-intersecting polygon: reorder the points so edges do not cross |
+| `E6105` | the geometry kernel failed on this part: build it alone with `--only <part>` and try the other `--kernel` (manifold/fallback); the message carries the kernel error |
+| `E6106` | geometry kernel unavailable: use `--kernel auto`, `manifold` or `fallback` |
+| `E7001` | STL encoding failed for this part: build it alone with `--only <part>` and check its geometry; the message carries the encoder error |
+| `E9001` | evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in forma.toml) |
+| `E9002` | loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in forma.toml) |
+| `E9003` | triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml) |
+| `E9004` | evaluation time limit exceeded: simplify the model or raise `timeout_ms` (`--limit`, `[limits]` in forma.toml) |
+| `E9900` | mesh not closed; try `--kernel manifold` (the `fallback` BSP leaves open edges on dense meshes) |
+| `E9901` | the mesh is closed but its normals point inward (negative signed volume): typical of a mirrored or hand-built solid; if it comes from a plain builtin call it is a compiler bug, please report it with the source |
+| `I5001` | assumption recorded in the report: nothing to fix |
+| `P0001` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0002` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0003` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0004` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0005` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0006` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0007` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0008` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0009` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0010` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `P0011` | rilievo DFAM (guida e valori misurati nel diagnostico) |
+| `W5201` | an `expect` failed: evaluation continues; fix the model or the condition |
+| `W5301` | unknown field in `process`/`print`: ignored; check the allowed field names |
+| `W5344` | the part has colors but STL cannot store them: export with `--export 3mf` to keep them |
+| `W9900` | open boundary edges in the mesh; try `--kernel manifold` |
+| `W9902` | open mesh exported because of `--allow-open-mesh`: fine for rendering (Blender), not for slicing; remove the flag to make it an error again |
+| `W9903` | disconnected fragments smaller than one grid cell (volume < cell^3) were dropped from a field solid; use a finer `cell` or `quality` if they were intended |
+
 ## 9. Riga di comando
 
 ```
 forma build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|manifold|fallback]
                    [--jobs N] [--limit k=v] [--format text|json] [--lang it|en] [--deny-warnings]
-                   [--dfam P0008=warning]... [--lenient] [--allow-open-mesh]
+                   [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,glb,png]
+                   [--stats] [--dry-run]
 forma check <file> [--fix] [--format text|json] [--lang it|en] [--deny-warnings]
+forma estimate <file> [--set N=V] [--limit N=V]          (= build --dry-run)
+forma preview <file> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>]
+                     [--zoom f] [--size px] [--turntable N] [--set k=v]... [--out dir]
 forma fmt   <file> [--check] [--lang it|en]
-forma schema diagnostic|report · forma version · forma help
+forma calibrate [--printer id] [--out file.forma]        (fori, perni, ponti, sbalzi)
+forma docs [--topic modulo] [--format md|json] [--bundle min|full]
+forma builtins [--json] · forma schema diagnostic|report · forma version · forma help
+forma-mcp                                                 (server MCP su stdio)
 ```
+
+`forma-mcp` espone i tool `check`, `build`, `estimate`, `preview`, `docs` e le risorse `forma://llms-min.txt` / `forma://llms-full.txt`; dopo 3 `check`/`build` falliti consecutivi chiede di fermarsi e interpellare l'utente. Il binario `forma` si trova con `FORMA_BIN`, accanto a `forma-mcp` o nel PATH.
 
 `--limit` accetta `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`. `--kernel` si può impostare anche con `FORMA_KERNEL` o `[kernel]` in `forma.toml`. **Il kernel predefinito `auto` usa Manifold (compilato di default) con ripiego BSP per singola operazione, e costruisce senza errori anche `control_box_kit.forma`. Il kernel `fallback` (BSP) lascia spigoli aperti su mesh dense (`E9900`): usarlo solo per diagnosi.**
 

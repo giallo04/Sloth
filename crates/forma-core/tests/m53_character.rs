@@ -54,3 +54,57 @@ fn m53_chibi_is_deterministic() {
     assert_eq!(a.stl_files[0].bytes, b.stl_files[0].bytes);
     assert_eq!(a.extra_files[0].bytes, b.extra_files[0].bytes);
 }
+
+const V2: &str = include_str!("../../../examples/character_chibi_v2.forma");
+const V3: &str = include_str!("../../../examples/character_chibi_v3.forma");
+
+fn error_codes(out: &forma_core::BuildOutput) -> Vec<String> {
+    out.diagnostic_report
+        .diagnostics
+        .iter()
+        .map(|d| d.code.to_string())
+        .filter(|c| c.contains("-E"))
+        .collect()
+}
+
+fn assert_builds_closed(name: &str, src: &str) {
+    let out = build_source(name, src, &opts());
+    let errs = error_codes(&out);
+    assert!(errs.is_empty(), "{name}: {errs:?}");
+    assert!(!out.stl_files.is_empty(), "{name}: nessuno STL");
+    for bad in ["E9900", "E9901"] {
+        assert!(
+            !out.diagnostic_report
+                .diagnostics
+                .iter()
+                .any(|d| d.code.contains(bad)),
+            "{name}: mesh non chiusa ({bad})"
+        );
+    }
+}
+
+#[test]
+fn m53_chibi_v2_checks_and_builds_closed() {
+    let chk = forma_core::check_source("examples/character_chibi_v2.forma", V2, false, false);
+    assert_eq!(chk.exit_code, 0);
+    assert_builds_closed("examples/character_chibi_v2.forma", V2);
+}
+
+#[test]
+fn m53_chibi_v3_checks_and_builds_closed() {
+    let chk = forma_core::check_source("examples/character_chibi_v3.forma", V3, false, false);
+    assert_eq!(chk.exit_code, 0);
+    assert_builds_closed("examples/character_chibi_v3.forma", V3);
+}
+
+#[test]
+fn m53_chibi_v2_v3_are_deterministic() {
+    for (n, s) in [("v2.forma", V2), ("v3.forma", V3)] {
+        let a = build_source(n, s, &opts());
+        let b = build_source(n, s, &opts());
+        assert_eq!(a.stl_files.len(), b.stl_files.len());
+        for (x, y) in a.stl_files.iter().zip(&b.stl_files) {
+            assert!(x.bytes == y.bytes, "{n}: STL non deterministico");
+        }
+    }
+}

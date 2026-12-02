@@ -4,6 +4,7 @@ mod color_space;
 #[cfg(test)]
 mod color_test;
 mod core_fns;
+mod deform_fns;
 pub mod features;
 pub mod kernel_factory;
 mod mesh_fn;
@@ -755,6 +756,19 @@ impl<'a> Evaluator<'a> {
                             self.process_info.min_wall = Some(v);
                         }
                     }
+                    "max_colors" => {
+                        if let Some(v) = self.process_num(e) {
+                            if v >= 1.0 && v.fract() == 0.0 && v <= f64::from(u32::MAX) {
+                                self.process_info.max_colors = Some(v as u32);
+                            } else {
+                                self.err(
+                                    "E5302",
+                                    "`max_colors` expects an integer >= 1",
+                                    e.span,
+                                );
+                            }
+                        }
+                    }
                     "supports" => {
                         if let Some(s) = self.process_text(e) {
                             self.process_info.supports_forbid = s == "forbid";
@@ -912,6 +926,19 @@ impl<'a> Evaluator<'a> {
                         "max_bridge" => {
                             if let Some(n) = self.process_num(v) {
                                 ps.max_bridge = Some(n);
+                            }
+                        }
+                        "max_colors" => {
+                            if let Some(n) = self.process_num(v) {
+                                if n >= 1.0 && n.fract() == 0.0 && n <= f64::from(u32::MAX) {
+                                    ps.max_colors = Some(n as u32);
+                                } else {
+                                    self.err(
+                                        "E5302",
+                                        "`max_colors` expects an integer >= 1",
+                                        v.span,
+                                    );
+                                }
                             }
                         }
                         other => {
@@ -1412,6 +1439,92 @@ impl<'a> Evaluator<'a> {
             }
         }
     }
+    /// Costruisce un `EvalContext` temporaneo sui campi dell'interprete e riporta l'errore di un
+    /// builtin come diagnostico.
+    fn run_in_ctx<T>(
+        &mut self,
+        span: Span,
+        run: impl FnOnce(&mut EvalContext<'_>) -> Result<T, String>,
+    ) -> Result<T, ()> {
+        let res = {
+            let mut ctx = EvalContext {
+                arena: &mut self.arena,
+                kernel: &mut *self.kernel,
+                process: &self.process,
+                tolerances: &mut self.tolerances,
+                base_dir: self.opts.base_dir.as_deref(),
+                max_triangles: self.opts.max_triangles,
+                max_cells: self.opts.max_cells,
+                field_anchors: &mut self.field_anchors,
+            };
+            run(&mut ctx)
+        };
+        res.map_err(|msg| {
+            let (code, text) = split_error_code(&msg);
+            self.err(code, text, span);
+        })
+    }
+
+    /// M-32: `warp(s, f, grid?, bounds?, quality?, cell?)`. Campiona la funzione utente `f`
+    /// (`|p| Vec3`, `p` in mm) sui punti di un reticolo e passa all'IR solo gli spostamenti
+    /// (nodo FFD): niente chiusure nell'IR, quindi determinismo e `Send`.
+    fn eval_warp(&mut self, args: &[EvalArg], span: Span) -> Result<Value, ()> {
+        if let Err(msg) = stdlib::enforce_bind("warp", args) {
+            let (code, text) = split_error_code(&msg);
+            self.err(code, text, span);
+            return Err(());
+        }
+        let fv = args
+            .iter()
+            .find(|a| a.name.as_deref() == Some("f"))
+            .or_else(|| args.iter().filter(|a| a.name.is_none()).nth(1))
+            .map(|a| a.value.clone());
+        let f = match fv {
+            Some(v @ (Value::Fn(_) | Value::Builtin(_))) => v,
+            Some(Value::Str(n)) => match self.lookup_callee(&n) {
+                Some(c) => c,
+                None => return self.hof_err("E3002", format!("undefined function `{n}`"), span),
+            },
+            Some(other) => {
+                return self.hof_err("E4010", format!("value `{other}` is not callable"), span);
+            }
+            None => {
+                return self.hof_err(
+                    "E5313",
+                    "missing required argument `f` in `warp`".to_string(),
+                    span,
+                );
+            }
+        };
+        let lat = self.run_in_ctx(span, |ctx| deform_fns::warp_lattice(args, ctx))?;
+        let total = lat.n.iter().map(|&c| c as usize).product::<usize>();
+        if total > self.opts.max_loop_iterations {
+            return self.hof_err(
+                "E9002",
+                "maximum loop iterations exceeded".to_string(),
+                span,
+            );
+        }
+        let mut offsets: Vec<[f64; 3]> = Vec::with_capacity(total);
+        for ix in 0..lat.n[0] {
+            for iy in 0..lat.n[1] {
+                for iz in 0..lat.n[2] {
+                    let p = [lat.coord(0, ix), lat.coord(1, iy), lat.coord(2, iz)];
+                    let r = self.call_value(&f, vec![Value::Vec3(p, Dim::LENGTH)], span)?;
+                    match deform_fns::offset_from_value(&r) {
+                        Ok(o) => offsets.push(o),
+                        Err(msg) => {
+                            let (code, text) = split_error_code(&msg);
+                            self.err(code, text, span);
+                            return Err(());
+                        }
+                    }
+                }
+            }
+        }
+        self.run_in_ctx(span, |ctx| deform_fns::apply_ffd(args, ctx, &lat, offsets))
+    }
+
     fn eval_call(&mut self, callee: &Expr, args: &[CallArg], span: Span) -> Result<Value, ()> {
         let mut eval_args = Vec::with_capacity(args.len() + 1);
         let callee_val = match &callee.kind {
@@ -1448,6 +1561,9 @@ impl<'a> Evaluator<'a> {
         {
             let b: &'static str = b;
             return self.eval_hof(b, &eval_args, span);
+        }
+        if matches!(&callee_val, Value::Builtin("warp")) {
+            return self.eval_warp(&eval_args, span);
         }
         match callee_val {
             Value::Builtin(name) => {

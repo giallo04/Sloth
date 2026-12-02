@@ -31,6 +31,7 @@ pub struct ProcessInfo {
     pub overhang_deg: Option<f64>,
     pub max_bridge: Option<f64>,
     pub min_wall: Option<f64>,
+    pub max_colors: Option<u32>,
     pub supports_forbid: bool,
     pub bodies_single: bool,
 }
@@ -48,6 +49,7 @@ impl Default for ProcessInfo {
             overhang_deg: None,
             max_bridge: None,
             min_wall: None,
+            max_colors: None,
             supports_forbid: false,
             bodies_single: true,
         }
@@ -513,7 +515,7 @@ fn check_arg_values(
     Ok(())
 }
 
-fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
+pub(crate) fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
     if std::env::var_os("FORMA_BIND_ENFORCE").is_some_and(|v| v == "0") {
         return Ok(());
     }
@@ -2705,6 +2707,14 @@ fn call_builtin_inner(
             resolve_field_solid_opts(ctx, f, quality, explicit, detail_arg, adaptive_arg)
         }
         "twist" | "taper" | "bend" | "draft" | "shear" | "wave" => warp_call(name, args, ctx),
+        // M-32: FFD, armature e posa (la funzione utente di `warp` vive nell'interprete).
+        "ffd" => crate::deform_fns::eval_ffd(args, ctx),
+        "armature" => crate::deform_fns::eval_armature(args),
+        "pose" => crate::deform_fns::eval_pose(args, ctx),
+        "warp" => Err(
+            "E5310: `warp` needs the evaluator and cannot be called through a function value"
+                .into(),
+        ),
         "grow" => {
             if let Some(Value::Field(f)) = get_arg(args, 0, "s") {
                 let by = req_f64(args, 1, "by")?;

@@ -192,6 +192,18 @@ pub static OVERLOADS: &[(&str, &str)] = &[
     ),
     ("wave", "Solid -> Solid | Field -> Field (stessi parametri)"),
     (
+        "ffd",
+        "Solid -> Solid | Field -> Field (grid: List<List<List<Vec3>>>, bounds?: BBox | [Vec3, Vec3])",
+    ),
+    (
+        "warp",
+        "Solid -> Solid | Field -> Field (f: fn(Vec3) -> Vec3, grid?: Int | [Int, Int, Int], bounds?)",
+    ),
+    (
+        "pose",
+        "Solid -> Solid | Field -> Field (arm: armature, pose: List | Record, falloff?: Length)",
+    ),
+    (
         "symmetric",
         "Solid: unione con lo specchio | Field: keep_side=true semispazio >= offset, keep_side=false unione min(f(p), f(mirror(p)))",
     ),
@@ -855,6 +867,38 @@ pub static ALT_SIGS: &[Sig] = &[
             Param::req("target", Kind::Field, 0),
             Param::req("frames", List, 1),
             Param::named("k", Length, "0.01mm"),
+        ],
+    ),
+    m(
+        "ffd",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::req("grid", Kind::List, 1),
+            Param::named("bounds", Kind::Any, "(extent of s)"),
+        ],
+    ),
+    m(
+        "warp",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::req("f", Kind::Any, 1),
+            Param::named("grid", Kind::Any, "[5, 5, 5]"),
+            Param::named("bounds", Kind::Any, "(extent of s)"),
+        ],
+    ),
+    m(
+        "pose",
+        "std::ops",
+        Kind::Field,
+        &[
+            Param::req("s", Kind::Field, 0),
+            Param::req("arm", Kind::Any, 1),
+            Param::req("pose", Kind::Any, 2),
+            Param::named("falloff", Kind::Length, "(mean bone length)"),
         ],
     ),
 ];
@@ -3008,6 +3052,51 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("s", Solid, 0),
             Param::named("support_plane", Length, "bbox(s).min.z"),
+        ],
+    ),
+    // std::ops: FFD, warp da funzione e posa a scheletro (M-32)
+    m(
+        "ffd",
+        "std::ops",
+        Kind::Solid,
+        &[
+            Param::req("s", Kind::Solid, 0),
+            Param::req("grid", Kind::List, 1),
+            Param::named("bounds", Kind::Any, "(bbox of s)"),
+            Param::named("quality", Kind::Str, "\"normal\""),
+            Param::named("cell", Kind::Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "warp",
+        "std::ops",
+        Kind::Solid,
+        &[
+            Param::req("s", Kind::Solid, 0),
+            Param::req("f", Kind::Any, 1),
+            Param::named("grid", Kind::Any, "[5, 5, 5]"),
+            Param::named("bounds", Kind::Any, "(bbox of s)"),
+            Param::named("quality", Kind::Str, "\"normal\""),
+            Param::named("cell", Kind::Length, "(from quality)"),
+        ],
+    ),
+    m(
+        "armature",
+        "std::ops",
+        Kind::Record,
+        &[Param::req("bones", Kind::List, 0)],
+    ),
+    m(
+        "pose",
+        "std::ops",
+        Kind::Solid,
+        &[
+            Param::req("s", Kind::Solid, 0),
+            Param::req("arm", Kind::Any, 1),
+            Param::req("pose", Kind::Any, 2),
+            Param::named("falloff", Kind::Length, "(mean bone length)"),
+            Param::named("quality", Kind::Str, "\"normal\""),
+            Param::named("cell", Kind::Length, "(from quality)"),
         ],
     ),
 ];

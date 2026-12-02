@@ -43,3 +43,27 @@ fn without_the_flag_nothing_is_printed() {
     assert!(out.status.success());
     assert!(!String::from_utf8_lossy(&out.stderr).contains("stats:"));
 }
+
+#[test]
+fn stats_flag_prints_time_per_part() {
+    let d = tmp("perpart");
+    let src = d.join("two.forma");
+    std::fs::write(
+        &src,
+        "forma 1.2;\npart A() { box(size: 20mm) }\npart B() { cylinder(h: 10mm, d: 8mm) }\n",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_forma"))
+        .arg("build")
+        .arg(&src)
+        .arg("--out")
+        .arg(d.join("out"))
+        .arg("--stats")
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{err}");
+    let lines: Vec<&str> = err.lines().filter(|l| l.trim_start().starts_with("part ")).collect();
+    assert_eq!(lines.len(), 2, "{err}");
+    assert!(lines.iter().all(|l| l.contains(" ms, ")), "{err}");
+}

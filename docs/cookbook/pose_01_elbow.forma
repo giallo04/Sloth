@@ -1,0 +1,9 @@
+forma 1.2;
+// Posa a scheletro: braccio a due ossa, l'avambraccio ruota di 60 gradi attorno al gomito.
+part Arm() {
+    let arm = armature([
+        {a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 20mm], name: "upper"},
+        {a: [0mm, 0mm, 20mm], b: [0mm, 0mm, 40mm], name: "lower"},
+    ]);
+    pose(cylinder(h: 40mm, d: 8mm), arm, {lower: {rotate: [0deg, 60deg, 0deg]}}, falloff: 8mm, cell: 0.8mm)
+}

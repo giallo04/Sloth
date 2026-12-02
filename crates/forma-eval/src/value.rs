@@ -35,6 +35,7 @@ pub struct PrintSettings {
     pub min_wall: Option<f64>,
     pub overhang_deg: Option<f64>,
     pub max_bridge: Option<f64>,
+    pub max_colors: Option<u32>,
 }
 
 impl Default for PrintSettings {
@@ -48,6 +49,7 @@ impl Default for PrintSettings {
             min_wall: None,
             overhang_deg: None,
             max_bridge: None,
+            max_colors: None,
         }
     }
 }

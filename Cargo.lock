@@ -533,6 +533,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "forma-mcp"
+version = "1.2.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "forma-resolve"
 version = "1.2.0"
 dependencies = [

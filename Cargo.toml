@@ -17,6 +17,7 @@ members = [
     "crates/forma-kernel-manifold",
     "crates/forma-geom2",
     "crates/forma-builtins",
+    "crates/forma-mcp",
 ]
 
 [workspace.package]

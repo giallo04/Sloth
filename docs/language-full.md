@@ -1,4 +1,4 @@
-﻿# Forma: guida completa (v1.9)
+# Forma: guida completa (v1.9)
 
 > Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
 > Firme esatte e tipi di tutti i **238 builtin** in `docs/reference.md` (`forma docs` oppure `forma builtins --json`).
@@ -488,6 +488,7 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E4030` | required argument missing (e.g. size, or `d`/`r`) |
 | `E4040` | unknown field: Frame has no accessible fields, BBox has min/max/size/center |
 | `E4051` | `tol` takes either `pm` or `plus`/`minus`, not both |
+| `E4052` | `tol` tolerances (`pm`, `plus`, `minus`) must not be negative |
 | `E4090` | an empty list needs a type annotation, e.g. `let xs: List<Length> = [];` |
 | `E4201` | `+` needs the same role (body+body or void+void): subtract voids with `-` |
 | `E4202` | a `part` must return a body: do not return a void cutter, subtract it from a body instead |
@@ -521,6 +522,8 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E6105` | the geometry kernel failed on this part: build it alone with `--only <part>` and try the other `--kernel` (manifold/fallback); the message carries the kernel error |
 | `E6106` | geometry kernel unavailable: use `--kernel auto`, `manifold` or `fallback` |
 | `E7001` | STL encoding failed for this part: build it alone with `--only <part>` and check its geometry; the message carries the encoder error |
+| `E7002` | the source file could not be read (missing, not a file, or not readable) |
+| `E8001` | invalid command-line option or environment value (e.g. `FORMA_KERNEL` must be `auto` or `manifold`) |
 | `E9001` | evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in forma.toml) |
 | `E9002` | loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in forma.toml) |
 | `E9003` | triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml) |

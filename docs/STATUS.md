@@ -12,3 +12,10 @@
 
 - `docs/language.md`: aggiunti **indice per intento** (G-3) e **tabella delle trappole** (G-4), in inglese, con firme ed esempi dal registro. Le righe sulle trappole non ricavate dal JSON sono da confermare con `forma check`.
 - Corretti `volume_of_region` (righe 191 e 331 della guida) e l'esempio `assembly` con `shell().lid`.
+
+### 10d. Prove sulla tabella trappole (sessione 7, `forma check`/`build`)
+
+- Confermati: `E4012` (niente unita'), `E4010` (`smooth_union` su solidi), `E4001` (`solido * numero`, **help senza suggerimento `scale`**), `E5313` (`quality` + `cell`), `cylinder(10mm, 5mm)` = `d: 5`, `r:` nominato = raggio, `intersection` funziona su `Shape2` (1c riga 27: solo documentare).
+- **Errore della tabella corretto:** `screw_hole` senza `use` non da `E3002`/`E4202` per `use` mancante; `E4202` e' «`part` non puo' restituire un cutter».
+- **Non provati:** perdita delle ancore con `+`/`union` (il test iniziale era mal posto), `align` di default `"bottom"` (il bbox stampato non da lo z minimo), `+` con ruoli diversi, `print` fuori dal corpo diretto, ordine di rotazione.
+- Da fare in G-9: `E4001` per `solido * numero` deve suggerire `scale(s, by:)`.

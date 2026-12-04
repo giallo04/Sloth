@@ -55,7 +55,7 @@ Full list: `forma docs` or `forma builtins --json`. Always pass units (`10mm`, `
 | `offset_path` has no `join:` | sharp corners only; a path that doubles back gives `E5310` | `join:` exists only on `offset(shape2, d, join: "round")` |
 | `paint` does not change geometry | STL has no colour (`W5344`) | export `3mf` for colour |
 | `print { ... }` only works in the direct body of a `part` | ignored elsewhere | put it at the top of the part body |
-| `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`, `box_with_lid` need `use std::...` | `E3002` | add the `use` line |
+| `screw_hole`, `nut_trap`, `heat_insert_hole` are cutters (void) | `E4202` if a `part` returns one | subtract them from a body: `body - screw_hole("M3", depth: 3mm)` |
 | `+` joins solids with the same role | wrong result mixing solid and cutter | use `cutter(...)` and `-` for holes |
 | `+`, `union`, `hull` drop anchors | `anchor(a + b, "top")` fails | take anchors from the parts before joining |
 | `rotate` takes three angles `[x, y, z]`, applied as Rz*Ry*Rx | unexpected orientation | for one axis use `rotate_about` |

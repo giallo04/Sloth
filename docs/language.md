@@ -41,7 +41,7 @@ Full list: `forma docs` or `forma builtins --json`. Always pass units (`10mm`, `
 
 | Trap | What happens | Do this |
 | --- | --- | --- |
-| `box` default `align` is `"bottom"`, `rect` is `"center"` | the part sits above z = 0 instead of centred | pass `align: "center"` when you need it |
+| `box`, `cylinder`, `sphere` default `align` is `"bottom"`: centred in X/Y, resting on z = 0; `rect` is centred | a box is not centred in Z | pass `align: "center"` to centre it on the origin in Z too |
 | `cylinder`, `sphere`, `capsule`: `d` is positional, `r` only by name | `cylinder(10mm, 5mm)` means h = 10, **d** = 5 | write `r: 5mm` explicitly; give `d` or `r`, never both |
 | `ellipse([a, b])` takes total sizes, `ellipse(rx, ry)` takes radii | ellipse twice the intended size | use one form consistently |
 | numbers without units | `E4012` | always `mm`, `deg`, etc. |
@@ -57,7 +57,7 @@ Full list: `forma docs` or `forma builtins --json`. Always pass units (`10mm`, `
 | `print { ... }` only works in the direct body of a `part` | ignored elsewhere | put it at the top of the part body |
 | `screw_hole`, `nut_trap`, `heat_insert_hole` are cutters (void) | `E4202` if a `part` returns one | subtract them from a body: `body - screw_hole("M3", depth: 3mm)` |
 | `+` joins solids with the same role | wrong result mixing solid and cutter | use `cutter(...)` and `-` for holes |
-| `+`, `union`, `hull` drop anchors | `anchor(a + b, "top")` fails | take anchors from the parts before joining |
+| `+`, `union`, `hull` may drop custom anchors added with `with_anchor` (token anchors like `"top"` are recomputed from the bbox and work) | `anchor(a + b, "tip")` may fail | read the custom anchor from the part before joining |
 | `rotate` takes three angles `[x, y, z]`, applied as Rz*Ry*Rx | unexpected orientation | for one axis use `rotate_about` |
 | bridges over 10 mm and floating bodies | `P0003`, `P0008` | reorient with `print { orient: "auto" }`, lower to z = 0, add support |
 

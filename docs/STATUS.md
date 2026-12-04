@@ -19,3 +19,11 @@
 - **Errore della tabella corretto:** `screw_hole` senza `use` non da `E3002`/`E4202` per `use` mancante; `E4202` e' «`part` non puo' restituire un cutter».
 - **Non provati:** perdita delle ancore con `+`/`union` (il test iniziale era mal posto), `align` di default `"bottom"` (il bbox stampato non da lo z minimo), `+` con ruoli diversi, `print` fuori dal corpo diretto, ordine di rotazione.
 - Da fare in G-9: `E4001` per `solido * numero` deve suggerire `scale(s, by:)`.
+
+### 10e. Chiusura prove trappole (sessione 7)
+
+- `align` di default di `box`: confermato `"bottom"` = centrato in X/Y, appoggiato a z = 0 (`report.json`: min [-5,-5,0], max [5,5,10]).
+- `anchor(u, "top")` dopo `+`: **funziona** (bbox 18 mm; ancora ricalcolata dal bbox dell'unione).
+- Ancore con nome (`with_anchor`) dopo `+`: **perse**, `E5310 unknown anchor token`. Help generico, senza elenco delle ancore valide (G-6, 4H-1).
+- `screw_hole` si usa senza `use` quando sottratto da un corpo (prova con `check`).
+- Restano non provati: `+` con ruoli diversi, `print` fuori dal corpo diretto, ordine di rotazione Rz*Ry*Rx.

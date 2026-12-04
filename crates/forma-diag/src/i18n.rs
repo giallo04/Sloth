@@ -1,4 +1,4 @@
-//! i18n per i diagnostici: traduzioni italiane (Â§14, NFR-13).
+//! i18n per i diagnostici: traduzioni italiane (§14, NFR-13).
 //!
 //! Solo resa testuale: il JSON resta in inglese (i consumer machine usano
 //! `code`, per ADR-08). Quando una traduzione manca, [`localize`] ricade sul

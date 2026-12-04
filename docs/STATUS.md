@@ -55,3 +55,17 @@
 ### 10j. Help di E4001 per solido / numero (sessione 7)
 
 - `forma-typeck`: `solido / numero` da `E4001` con help che suggerisce `scale(s, by: 0.5)`. Verificato con `forma check`. Chiude la riga s6 «solido * numero / solido / numero» della tabella dei comportamenti silenziosi.
+
+### 10k. Patch sessione 7 (help Div, riclassificazione 1c, G-14)
+
+- `forma-typeck`: `solido / numero` da `E4001` con help `scale(s, by: 0.5)`. Chiude la riga s6 «solido * numero» della tabella dei comportamenti silenziosi (`numero / solido` resta generico).
+- `i18n.rs`: corretto il segno di paragrafo corrotto nel commento iniziale.
+- **Riclassificazione di 1c dopo le prove sul registro (238 builtin):**
+  - riga 27 (`intersection` fra `Shape2`): **esiste e funziona** (build ok, bbox 14 x 20 x 5); solo documentare. `xor` e `hull2d` su `Shape2`: non provati.
+  - riga 12 (`offset_path`): resta da fare per `join:`; ma `offset(shape2, d, join: "miter"|"bevel"|"round")` **esiste** per i profili 2D, quindi il lavoro e' ridotto a estendere `join` a `offset_path` e a `Path3`.
+  - riga 9 (`offset` senza `open:`): invariata.
+  - `symmetric` ha gia' `keep_side` sui Field; `lattice` ha `gyroid`, `schwarz-p`, `diamond` e gradazione dello spessore; `scatter`, `surface_pattern`, `path_pattern` hanno `seed`; `pipe` e `field_tube` fanno gia' tubi rastremati (`r_end`, `radii`): in 4H-5 queste voci sono **solo da documentare**.
+  - `anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground`: **confermati assenti** dal registro (4H-1 resta TODO).
+- **G-14 (`E5311`-`E5313`):** osservato `E5313` per `quality` + `cell` insieme («give `quality` or `cell`, not both»), oltre ai significati su campi/ossa. Tre significati sullo stesso codice. **Non separati**: serve leggere i punti di emissione.
+- **Ancore con nome** (`with_anchor`) dopo `+`: perse con `E5310 unknown anchor token`, help generico senza l'elenco delle ancore valide (G-6).
+- **Non fatto:** helper `cli_error` per portare `E7002`/`E8001` nel JSON dei diagnostici.

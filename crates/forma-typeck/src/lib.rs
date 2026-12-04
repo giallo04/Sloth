@@ -951,6 +951,15 @@ impl<'a> TypeChecker<'a> {
                     );
                     Ty::Error
                 }
+                (Ty::Solid(_), Ty::Int | Ty::Num) => {
+                    self.err_help(
+                        "E4001",
+                        format!("cannot divide `{lt}` by `{rt}`"),
+                        "solids cannot be divided by a number: use `scale(s, by: 0.5)` to shrink",
+                        span,
+                    );
+                    Ty::Error
+                }
                 _ => {
                     self.err("E4001", format!("cannot divide `{lt}` by `{rt}`"), span);
                     Ty::Error

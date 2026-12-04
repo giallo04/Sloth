@@ -23,7 +23,7 @@
 ```forma
 assembly Closed {
     instance base = Base();
-    instance lid = shell().lid;
+    instance lid = Lid();
     assert no_overlap(base, lid), "il coperchio non deve compenetrare la base";
     inspect "massa base", mass(base);
 }
@@ -188,7 +188,7 @@ Il colore è un attributo della superficie: non cambia la geometria né lo STL. 
 - `attach(child, to: Frame, from:, offset:, spin:)` posiziona un figlio su un frame del genitore (`from` default `"bottom"`); `mate_coaxial(s, from, to, offset:)` allinea gli assi, `mate_coplanar(s, from, to, gap:, flip:)` appoggia due facce (affacciate di default).
 - Verifiche: `no_overlap(a, b)`, `overlap_volume(a, b)`, `min_distance(a, b)`, `distance_between(a, b)`, `intersects(a, b)`, `contains(outer, inner)`, `check_interferences([..], tolerance:)` (restituisce record `{a, b, volume}`).
 - In un `assembly`, `instance x = espr;` include `x` nell'assieme; `assert`/`inspect` documentano i vincoli. Un `plate` serve per la stampa, un `assembly` per il controllo.
-- Con più regioni (colori o nomi) il kernel Manifold propaga le regioni attraverso le booleane; `volume_of_region` le misura.
+- Con più regioni (colori o nomi) il kernel Manifold propaga le regioni attraverso le booleane.
 
 ```forma
 part Plug() {

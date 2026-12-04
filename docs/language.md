@@ -54,9 +54,9 @@ Full list: `forma docs` or `forma builtins --json`. Always pass units (`10mm`, `
 | `sweep` on a closed path | `twist` must be a multiple of 360deg and `scale` 1 | pick a valid twist |
 | `offset_path` has no `join:` | sharp corners only; a path that doubles back gives `E5310` | `join:` exists only on `offset(shape2, d, join: "round")` |
 | `paint` does not change geometry | STL has no colour (`W5344`) | export `3mf` for colour |
-| `print { ... }` only works in the direct body of a `part` | ignored elsewhere | put it at the top of the part body |
+| `print { ... }` is only allowed directly in a `part` body | `E2040` inside a `fn` or nested block | put it at the top level of the part body |
 | `screw_hole`, `nut_trap`, `heat_insert_hole` are cutters (void) | `E4202` if a `part` returns one | subtract them from a body: `body - screw_hole("M3", depth: 3mm)` |
-| `+` joins solids with the same role | wrong result mixing solid and cutter | use `cutter(...)` and `-` for holes |
+| `+` joins solids with the same role | `E4201` when adding a cutter to a body | use `cutter(...)` and `-` for holes |
 | `+`, `union`, `hull` may drop custom anchors added with `with_anchor` (token anchors like `"top"` are recomputed from the bbox and work) | `anchor(a + b, "tip")` may fail | read the custom anchor from the part before joining |
 | `rotate` takes three angles `[x, y, z]`, applied as Rz*Ry*Rx | unexpected orientation | for one axis use `rotate_about` |
 | bridges over 10 mm and floating bodies | `P0003`, `P0008` | reorient with `print { orient: "auto" }`, lower to z = 0, add support |

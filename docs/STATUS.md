@@ -33,3 +33,9 @@
 - `+` fra corpo e cutter: confermato, `E4201`.
 - Ordine di rotazione: `rotate(by: [x,y,z])` equivale a X poi Z (bbox identici con rotazioni in sequenza): Rz*Ry*Rx confermato.
 - `print` nel corpo diretto di una `part`: costruisce. `let s = { ... };` non e' sintassi valida (`E2030`), quindi il test sul `print` annidato va fatto con una `fn`.
+
+### 10g. Chiusura tabella trappole (sessione 7)
+
+- `print` in una `fn`: errore `E2040` ("only allowed directly inside a `part` body"), non ignorato in silenzio. Nel corpo diretto `orientation.mode` = `auto`.
+- Tutte le righe della tabella trappole sono ora provate o corrette, tranne la trappola `E5311`-`E5313` (G-14) e i comportamenti solo a runtime (sez. 5).
+- Prossimo: codici emessi ma assenti dal catalogo `i18n.rs` (`E4052`, `E7002`, `E8001`), `E5313` con doppio significato (visto con `quality` + `cell`).

@@ -27,3 +27,9 @@
 - Ancore con nome (`with_anchor`) dopo `+`: **perse**, `E5310 unknown anchor token`. Help generico, senza elenco delle ancore valide (G-6, 4H-1).
 - `screw_hole` si usa senza `use` quando sottratto da un corpo (prova con `check`).
 - Restano non provati: `+` con ruoli diversi, `print` fuori dal corpo diretto, ordine di rotazione Rz*Ry*Rx.
+
+### 10f. Ultime prove trappole (sessione 7)
+
+- `+` fra corpo e cutter: confermato, `E4201`.
+- Ordine di rotazione: `rotate(by: [x,y,z])` equivale a X poi Z (bbox identici con rotazioni in sequenza): Rz*Ry*Rx confermato.
+- `print` nel corpo diretto di una `part`: costruisce. `let s = { ... };` non e' sintassi valida (`E2030`), quindi il test sul `print` annidato va fatto con una `fn`.

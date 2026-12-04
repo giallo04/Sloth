@@ -51,3 +51,7 @@
 
 - `forma-typeck`: nuovo helper `err_help`; `solido * numero` (e `numero * solido`) da `E4001` con help che suggerisce `scale(s, by: 2)`. Verificato con `forma check` su `solid_times_number.forma`.
 - **Non fatto:** `solido / numero` (il `Div` non e' stato toccato: non ho visto il suo arm finale). Resta in G-9.
+
+### 10j. Help di E4001 per solido / numero (sessione 7)
+
+- `forma-typeck`: `solido / numero` da `E4001` con help che suggerisce `scale(s, by: 0.5)`. Verificato con `forma check`. Chiude la riga s6 «solido * numero / solido / numero» della tabella dei comportamenti silenziosi.

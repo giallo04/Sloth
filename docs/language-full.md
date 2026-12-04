@@ -1,7 +1,9 @@
-# Forma: guida completa (v1.8)
+# Forma: guida completa (v1.9)
 
-> Complemento di language.md: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11). Reference dei builtin in 
-eference.md.
+> Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
+> Firme esatte e tipi di tutti i **238 builtin** in `docs/reference.md` (`forma docs` oppure `forma builtins --json`).
+
+---
 
 ## 4. Istruzioni
 
@@ -34,13 +36,15 @@ plate Print {
 
 L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 
-**`print`** (solo direttamente nel corpo di una `part`, altrimenti `FRM-E2040`; al massimo uno per `part`, altrimenti `FRM-E2041`). Campi: `orient` (`auto`, `as-modeled`, oppure un `Vec3` = direzione «su»; altro → `FRM-E4010`/`FRM-E4013`), `supports` (`"allow"`|`"forbid"`), `bodies` (`"single"`|`"multiple"`), `material` (testo), `layer`, `min_wall`, `max_bridge` (lunghezze), `overhang` (angolo). Un campo sconosciuto è ignorato con avviso `FRM-W5301`.
+**`print`** (solo direttamente nel corpo di una `part`, altrimenti `FRM-E2040`; al massimo uno per `part`, altrimenti `FRM-E2041`). Campi: `orient` (`auto`, `as-modeled`, oppure un `Vec3` = direzione «su»; altro → `FRM-E4010`/`FRM-E4013`), `supports` (`"allow"`|`"forbid"`), `bodies` (`"single"`|`"multiple"`), `material` (testo), `layer`, `min_wall`, `max_bridge` (lunghezze), `overhang` (angolo), `max_colors` (intero). Un campo sconosciuto è ignorato con avviso `FRM-W5301`.
 
-**`process { … }`** (blocco di file). Campi letti: `material`, `printer`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume` (`Vec3`), `overhang` (angolo), `max_bridge`, `min_wall`, `supports` (`"forbid"` o altro), `bodies` (`"multiple"` o altro). Un campo sconosciuto → `FRM-W5301`, ignorato.
+**`process { … }`** (blocco di file). Campi letti: `material`, `printer`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume` (`Vec3`), `overhang` (angolo), `max_bridge`, `min_wall`, `max_colors` (intero), `supports` (`"forbid"` o altro), `bodies` (`"multiple"` o altro). Un campo sconosciuto → `FRM-W5301`, ignorato.
 - `material` (senza maiuscole): `pla`, `petg`, `abs`, `asa`, `tpu`, `generic`; uno sconosciuto → `FRM-W5301` e ripiego su `pla`.
 - Stampanti con volume noto: `bambu-a1-mini` 180³; `bambu-a1`, `bambu-p1p`, `bambu-p1s`, `bambu-p2s`, `bambu-x1c`, `bambu-x1e`, `generic-256` 256³; `bambu-h2d`, `bambu-h2c` 300×320×325; `generic-220` 220×220×250 mm. **Una stampante sconosciuta ricade su 256³ con avviso `W5301`.**
 
-**`meta { … }`:** `title`, `intent`, `author` sono campi liberi, mai letti dal codice.
+**`meta { … }`:** `title`, `intent`, `author`, `version` sono campi testuali salvati nel report.
+
+---
 
 ## 5. Espressioni
 
@@ -48,8 +52,8 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 - Chiamate con argomenti posizionali e/o **con nome**. Sintassi a metodo: `post.move([0mm, 0mm, 1mm])` passa `post` come primo argomento.
 - **Solidi:** `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, suggerisce `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` si perdono le ancore, con `-` si conservano quelle di `a`. Non esistono `*` e `/` tra solidi.
 - **`if cond { … } else { … }`** (anche `else if`): la condizione deve essere `Bool` (`FRM-E4010`); senza `else` il valore è `Unit`.
-- **`match valore { pat => espr, ... }`**: i pattern sono letterali (`Int`, `Num`, quantita', testo, `Bool`, anche negativi), `_`, un nome che lega il valore, alternative `p1 | p2` (senza nomi) e una guardia `if cond`. I bracci si provano in ordine; il valore e' quello del primo che combacia. Un corpo che inizia con `{` e' un blocco: per un record scrivi `=> ({ a: 1 })`. Serve un braccio finale `_` (o un nome senza guardia), oppure sia `true` sia `false`, altrimenti `FRM-E4015`. `match` non e' piu' parola riservata.
-- **Spread di record** `{ ..base }` e `{ ..base, k: v }`: copia i campi di `base` (che deve essere un record, altrimenti `FRM-E4014`); i campi espliciti vincono e `base` non cambia. Lo spread puo' stare solo come primo elemento.
+- **`match valore { pat => espr, ... }`**: i pattern sono letterali (`Int`, `Num`, quantità, testo, `Bool`, anche negativi), `_`, un nome che lega il valore, alternative `p1 | p2` (senza nomi) e una guardia `if cond`. I bracci si provano in ordine; il valore è quello del primo che combacia. Un corpo che inizia con `{` è un blocco: per un record scrivi `=> ({ a: 1 })`. Serve un braccio finale `_` (o un nome senza guardia), oppure sia `true` sia `false`, altrimenti `FRM-E4015`. `match` non è più parola riservata.
+- **Spread di record** `{ ..base }` e `{ ..base, k: v }`: copia i campi di `base` (che deve essere un record, altrimenti `FRM-E4014`); i campi espliciti vincono e `base` non cambia. Lo spread può stare solo come primo elemento.
 - **Lambda** `|x| espr`, `|x: T, y| { ... }`, `|| espr`: catturano le variabili locali; si passano a `map`, `filter`, `fold` o si legano con `let`.
 - **`for x in lista { … }`** itera una lista, un intervallo o un `Vec2`/`Vec3` (altro → `FRM-E4010`), con filtro opzionale `where cond` (un filtro non booleano vale «falso», senza errore). **Il valore del `for` è la lista dei valori del corpo**, uno per iterazione non filtrata; ogni iterazione ha il proprio ambito. Gli elementi di un `for` su un vettore portano la dimensione del vettore. Intervalli `a..b` e `a..=b` (estremi `Int`). Anche un blocco `{ … }` è un'espressione.
 
@@ -81,6 +85,127 @@ part Demo {
 - Operandi incompatibili → `FRM-E4001`; esponente di dimensione fuori intervallo → `FRM-E4003`.
 - `Vec + Vec` e `Vec - Vec` con dimensioni diverse danno `FRM-E4001` anche a runtime (un vettore adimensionale come `[0, 0]` cede all'altro); stesso controllo per `+` e `-` fra grandezze.
 
+---
+
+## 6. Dichiarazioni di primo livello
+
+| Forma | Effetto |
+| --- | --- |
+| `forma 1.2;` | versione del linguaggio (obbligatoria, prima riga utile) |
+| `use std::modulo::*;` / `use "file.forma";` | importa i builtin di un modulo / le `fn` e `const` di un file (percorso relativo al file che contiene lo `use`) |
+| `meta { title: "...", intent: "...", author: "...", version: "..." };` | metadati testuali, finiscono nel report |
+| `process { printer: "bambu-a1", material: "pla", quality: "standard", nozzle: 0.4mm, layer: 0.2mm, ... };` | profilo di stampa globale |
+| `param nome: Tipo = default in min..=max step s;` | parametro modificabile con `--set nome=valore`; `in` e `step` sono facoltativi |
+| `const nome: Tipo = espr;` | costante di primo livello, anche derivata da `param` |
+| `fn nome(a: T, b: T) -> R { ... }` | funzione pura; **la ricorsione non è ammessa** (`E3101`), usare `for` o `map` |
+| `part Nome(params) { ... }` | oggetto esportato come `Nome.stl`; l'ultima espressione è il solido |
+| `assembly Nome { instance x = ...; }` | assieme di istanze con `assert`/`inspect` |
+| `plate Nome { place Parte(), copies: N; }` | piatto di stampa: il packer dispone le copie sul letto |
+
+Campi di `process`: `printer`, `material`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume`, `overhang`, `max_bridge`, `min_wall`, `max_colors`, `supports`, `bodies`. `max_colors: N` attiva la regola DFAM `P0011` (più di `N` colori distinti = troppi cambi filamento/AMS); lo stesso campo vale in `print { max_colors: N }` per una singola parte, e in `forma.toml` come `[dfam] max_colors = N`. Il valore del sorgente vince su `forma.toml`.
+
+Campi di `param` utili: il tipo (`Length`, `Angle`, `Int`, `Num`, `Bool`, `Str`) decide quali valori `--set` accetta; un numero nudo è letto come mm o gradi.
+
+---
+
+## 6b. Campi (Field, SDF)
+
+Un `Field` è una funzione di distanza con segno: la superficie è dove vale 0, l'interno è negativo. Si costruisce, si combina e si trasforma come un solido, poi si estrae con `field_to_solid`.
+
+| Gruppo | Builtin |
+| --- | --- |
+| Primitive | `field_sphere(r:)` (o `d:`), `field_box(size:, round:)`, `field_cylinder`, `field_torus(major:, minor:, axis:)`, `field_capsule(a:, b:, r:)`, `field_cone(a:, b:, r1:, r2:)`, `field_ellipsoid(radii:)`, `field_plane`, `field_tube`, `field_skeleton`, `metaball`, `skin_path` |
+| Rumore | `field_noise(scale:, amp:, bias:, seed:)`, `field_worley(scale:, r:, seed:)`: **illimitati**, vanno intersecati o sottratti con un campo limitato |
+| Booleane e tagli | `union`, `intersection`, `-`, `clip` / `cut_plane(target, normal:, offset:, keep:)`, e le versioni morbide `smooth_union(a, b, k:)`, `smooth_intersection`, `smooth_difference`; `blend(a, b, r:)` per due solidi |
+| Trasformazioni | `move`, `rotate`, `scale`, `mirror`, `symmetric(f, axis:, offset:)`, e le deformazioni `twist`, `taper`, `bend`, `shear`, `wave`, `curve_deform`, `ffd`, `warp`, `pose` |
+| Scultura | `inflate(f, mask:, amount:, falloff:)`, `crease(f, mask:, depth:, width:)` (`pinch` è un alias), `displace(s, amp:, scale:, seed:)`, `lattice(s, kind:, period:, thickness:)` |
+| Conversione | `field_from_solid(s)`, `field_to_solid(f, quality: "draft"\|"normal"\|"fine", detail:, adaptive_curvature:)` oppure `cell: 0.5mm` (mai `quality` e `cell` insieme) |
+
+Regole da ricordare:
+- `quality` e `cell` fissano la griglia di estrazione: la superficie è accurata a circa una cella; sotto la cella i dettagli spariscono (`W`/`E5330` se la griglia supera `max_cells`).
+- Molte operazioni sono polimorfe: accettano `Solid` o `Field` e restituiscono lo stesso tipo (un `Solid` viene riestratto con `quality`/`cell`).
+- `smooth_*` ha raggio di raccordo `k`; con `k` troppo grande i pezzi si fondono in una massa.
+- `field_cone(a, b, r1, r2)` richiede `a != b` e `|a-b| > |r1-r2|` (altrimenti `E5332`).
+- Un campo ha la stessa orientazione di un solido: davanti `-y`, alto `+z` per convenzione dei personaggi di esempio.
+
+```forma
+part Blob() {
+    let a = field_sphere(r: 8mm);
+    let b = move(field_sphere(r: 6mm), by: [8mm, 0mm, 0mm]);
+    field_to_solid(smooth_union(a, b, k: 3mm), quality: "normal")
+}
+```
+
+### Deformazioni: `twist`, `taper`, `bend`, `shear`, `wave`
+
+Tutte accettano `Solid` o `Field`, con asse (`axis:`) e centro (`center:`) opzionali.
+
+- `twist(s, angle:, over:, axis:, center:)`: ruota ogni sezione di `angle` per ogni `over` di lunghezza lungo `axis`.
+- `taper(s, scale_end:, over:, axis:, center:)`: scala le sezioni linearmente lungo l'asse (`scale_end` < 1 restringe in cima).
+- `bend(s, angle:, over:, axis:, toward:, center:)`: piega l'asse su un arco di `angle` su lunghezza `over` verso `toward`.
+- `shear(s, angle:, axis:, along:, center:)`: taglio lungo `along` proporzionale alla quota di `axis`.
+- `wave(s, amp:, period:, axis:, along:, center:)`: ondulazione sinusoidale della superficie.
+
+I parametri esatti e le unità sono nel registro (`forma docs --topic ops`); una quantità senza unità è un errore `E4012`.
+
+### FFD, `warp` e posa a scheletro (M-32)
+
+Tre deformazioni generali, valide per `Solid` e `Field` (un solido viene riestratto con `quality:`/`cell:`).
+
+- `ffd(s, grid:, bounds:)`: `grid` è una lista annidata `[x][y][z]` di `Vec3` (spostamento di ogni punto di controllo, 2..32 punti per asse, x più lento, z più veloce); `bounds` è un `BBox` o `[min, max]` (default: il bbox di `s`). Interpolazione trilineare, costante fuori dal box; spostamenti tutti nulli = identità.
+- `warp(s, f, grid:, bounds:)`: `f` è una lambda `|p| -> Vec3` che riceve il punto (mm) e restituisce lo **spostamento** (lunghezze). Viene campionata su un reticolo (`grid` intero, o `[nx, ny, nz]`, default 5 per asse) e interpolata: il risultato è deterministico ma dettagliato solo quanto il reticolo.
+- `armature(bones)` + `pose(s, arm, pose, falloff:)`: `bones` è una lista di record `{a: Vec3, b: Vec3, name?: Str}` oppure una catena di almeno due punti; al massimo 256 ossa, nomi unici. `pose` è una lista con una trasformazione per osso oppure un record `nome -> trasformazione` (le ossa non nominate restano a riposo). Una trasformazione è `{rotate?: Vec3 di angoli, move?: Vec3, pivot?: Vec3}`: rotazione `Rz*Ry*Rx` attorno a `pivot` (default: l'inizio dell'osso), poi traslazione. Ogni punto segue le ossa vicine con peso funzione della **sola distanza** dal segmento; `falloff` è il raggio di influenza (default: lunghezza media delle ossa).
+
+```forma
+part Arm() {
+    let arm = armature([
+        {a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 20mm], name: "upper"},
+        {a: [0mm, 0mm, 20mm], b: [0mm, 0mm, 40mm], name: "lower"},
+    ]);
+    pose(cylinder(h: 40mm, d: 8mm), arm, {lower: {rotate: [0deg, 60deg, 0deg]}}, falloff: 8mm, cell: 0.8mm)
+}
+```
+
+Errori: `E4010` tipo errato, `E4012` numero senza unità, `E5311` campo sconosciuto, `E5312` nome d'osso duplicato, `E5313` argomento mancante, `E5332` valore non valido (griglia fuori da 2..32, `falloff <= 0`, lista di pose di lunghezza errata, osso inesistente).
+
+---
+
+## 6c. Colore
+
+Il colore è un attributo della superficie: non cambia la geometria né lo STL. Si esporta con `--export 3mf|obj|ply|glb`; con il solo STL esce `W5344`.
+
+- Costruttori: `rgb(r, g, b, a?)` (0-255), `hex("#RRGGBB")` / `hex("#RRGGBBAA")`, `oklch(l:, c:, h:)`, `mix(a, b, t, space: "srgb"|"oklab")`, `palette([...])`.
+- `paint(s, color:)` e `material(s, color:, name:)` colorano un `Solid` o un `Field`; l'ultimo `paint` vince. Su un campo, ogni triangolo prende il colore della foglia dominante.
+- Procedurali: `gradient(s, from:, to:, axis:)`, `paint_noise`, `paint_worley` (con `scale` e `seed`), `paint_by_normal(s, dir:, angle:)`, `paint_curvature(s, convex:, threshold:)`, `paint_cavity(s, threshold:)`.
+- Regionali: `paint_where(f, region:, color:)` colora dove il campo `region <= 0` (occhi, bocca, guance); `paint_decal(s, shape:, frame:, depth:, color:)` proietta un `Shape2` lungo un `Frame`.
+- Il report elenca i colori (`PartReport.colors`); la regola `P0011` limita il numero di colori distinti (vedi `max_colors`).
+
+---
+
+## 6d. Frame, ancore e assemblaggi
+
+- `anchor(s, "top")` restituisce un `Frame` per una faccia o un punto nominato; `with_anchor(s, "nome", frame)` ne aggiunge uno.
+- `attach(child, to: Frame, from:, offset:, spin:)` posiziona un figlio su un frame del genitore (`from` default `"bottom"`); `mate_coaxial(s, from, to, offset:)` allinea gli assi, `mate_coplanar(s, from, to, gap:, flip:)` appoggia due facce (affacciate di default).
+- Verifiche: `no_overlap(a, b)`, `overlap_volume(a, b)`, `min_distance(a, b)`, `distance_between(a, b)`, `intersects(a, b)`, `contains(outer, inner)`, `check_interferences([..], tolerance:)` (restituisce record `{a, b, volume}`).
+- In un `assembly`, `instance x = espr;` include `x` nell'assieme; `assert`/`inspect` documentano i vincoli. Un `plate` serve per la stampa, un `assembly` per il controllo.
+- Con più regioni (colori o nomi) il kernel Manifold propaga le regioni attraverso le booleane; `volume_of_region` le misura.
+
+```forma
+part Plug() {
+    let base = box([30mm, 30mm, 6mm]);
+    let peg = cylinder(h: 10mm, d: 8mm);
+    union([base, mate_coaxial(peg, anchor(peg, "bottom"), anchor(base, "top"), offset: 0mm)])
+}
+```
+
+---
+
+## 6e. Percorso di una build e export
+
+`forma build` produce `Nome.stl` per ogni `part`, `report.json` e, con `--export`, `3mf` (colore per triangolo, un solo file per piatto con un oggetto per copia e le posizioni del packer), `obj`/`mtl`, `ply`, `glb` (glTF binario con un materiale per colore) e `png` (anteprima 2x2). `forma preview` rende solo le anteprime con viste (`--view`), sezione (`--cutaway z=5mm`), `--zoom`, `--size` e `--turntable N`.
+
+---
+
 ## 7. Funzioni di libreria
 
 ### Come si legge un argomento (valido per ogni builtin)
@@ -96,7 +221,7 @@ part Demo {
 3. **Posizionali:** si contano in ordine fra i soli posizionali, ignorando i nominati: `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. In caso di dubbio usare i nomi.
 4. **Errori durante l'esecuzione** (valori fuori intervallo, ecc.): stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) quello è il codice; senza codice: `FRM-E5313` se inizia con «missing», `FRM-E5314` per argomento non numerico o non valido, altrimenti `FRM-E5310`. **Leggere sempre il messaggio.**
 
-Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, generata dal registro: `forma docs [--topic core|shapes|ops|features|pattern|measure|tolerance|fasteners|enclosure]` oppure `forma builtins --json`.
+> **Nota sul registro:** il linguaggio espone **238 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `forma docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `forma builtins --json`.
 
 **Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
 
@@ -104,9 +229,9 @@ Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, ge
 
 ### Matematica, liste, vettori
 
-- **Matematica:** `abs sign min max clamp sqrt pow sin cos tan asin acos atan atan2 floor ceil round round_to lerp`, costanti `PI`, `TAU`. Avvertenze: `floor`, `ceil`, `round` perdono l'unità (`floor(2.5mm)` dà `2`); `min`/`max` non controllano che `a` e `b` abbiano la stessa dimensione; `pow(x, n)` richiede `n` intero; `sin`/`cos`/`tan` leggono un numero grezzo.
-- **Liste:** `range(stop)`, `range(start, stop)`, `range(start, stop, step)` (`start = 0` e `step = 1` di default solo senza unita' ; con unita' `step` e' obbligatorio, `E5120`), `linspace`, `len`, `sum`, `reverse`, `slice(l, from, to)` (nomi dei parametri dal registro) (indici fuori intervallo → `E5110`). **Altro:** `str`, `rand(seed, indice)` (deterministico, in [0, 1)).
-- **Vettori:** `vec2 vec3 dot cross norm normalize distance angle_between`. `dot` dà il prodotto delle dimensioni (due `Vec3<Length>` → `Area`), `norm` e `distance` la dimensione del vettore (`Length`), `normalize` è adimensionale. `vec2`/`vec3` con soli numeri puri danno vettori adimensionali. `cross` dà sempre `Vec3<Length>`, qualunque sia l'ingresso.
+- **Matematica:** `abs`, `sign`, `min`, `max`, `clamp`, `sqrt`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `floor`, `ceil`, `round`, `round_to`, `lerp`, costanti `PI`, `TAU`. Avvertenze: `floor`, `ceil`, `round` perdono l'unità (`floor(2.5mm)` dà `2`); `min`/`max` non controllano che `a` e `b` abbiano la stessa dimensione; `pow(x, n)` richiede `n` intero; `sin`/`cos`/`tan` leggono un numero grezzo.
+- **Liste e trasformazioni funzionali:** `range(stop)` / `range(start, stop, step)` (`start = 0` e `step = 1` di default solo senza unità; con unità `step` è obbligatorio, `E5120`), `linspace`, `len`, `sum`, `reverse`, `slice(l, from, to)` (indici fuori intervallo → `E5110`), `map(l, f)`, `filter(l, f)`, `fold(l, init, f)`, `enumerate(l)`, `flatten(l)`, `concat(a, b)`, `sort(l, desc:)`, `zip(a, b)`. **Altro:** `str`, `rand(seed, index)` (deterministico, in `[0, 1)`).
+- **Vettori e coordinate:** `vec2`, `vec3`, `polar(r, angle)`, `cylindrical(r, angle, z)`, `dot`, `cross`, `norm`, `normalize`, `distance`, `angle_between`. `dot` dà il prodotto delle dimensioni (due `Vec3<Length>` → `Area`), `norm` e `distance` la dimensione del vettore (`Length`), `normalize` è adimensionale. `vec2`/`vec3` con soli numeri puri danno vettori adimensionali. `cross` dà sempre `Vec3<Length>`, qualunque sia l'ingresso.
 - **Campi:** `Vec2`/`Vec3` hanno `.x`, `.y` (e `.z`) con la dimensione del vettore.
 
 ### Solidi
@@ -117,7 +242,7 @@ Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, ge
 
 **`align`.** Token separati da `-`: `center`; asse X `left`|`right`; asse Y `front`|`back`; asse Z `bottom`|`top`. Token ripetuto sullo stesso asse o sconosciuto → errore. Default per i solidi **`"bottom"`** (base a z = 0, centrato in XY). Posizionale in `box` (posizione 1) e `torus` (posizione 2); negli altri solo col nome.
 
-### Profili 2D → 3D
+### Profili 2D, testo, SVG e conversione in 3D
 
 - `rect([w, h], align: "center", r:)`: `align` posizionale (posizione 1); per i profili 2D l'asse Y accetta anche `front`/`bottom` e `back`/`top` (`"left-front"` è valido).
 - `circle(d:)` o `circle(r:)`.
@@ -125,63 +250,99 @@ Usare solo i nomi elencati qui sotto. Reference completa e sempre aggiornata, ge
 - `ngon(n, d:)` o `ngon(n, r:)`: `n ≥ 3`, primo vertice sull'asse +X; posizionalmente il secondo argomento è il diametro. Con `circumscribed: true` il raggio indicato è quello del cerchio **inscritto** (default `false`: raggio dei vertici).
 - `polygon(punti, holes)`: `holes` è `List<List<Vec2<Length>>>`.
 - `slot2d(length, width, align: "center")`: il lato maggiore decide l'orientamento (`length ≥ width` → lungo X); uguali → cerchio.
-- `round2(profilo, r)`: arrotonda gli spigoli (`r > 0`; errore se troppo grande).
-- `offset(profilo, delta, join: "miter"|"bevel"|"round")`: **2D** (`Shape2`); su un `Solid` equivale a `grow` (delta > 0) o `shrink` (delta < 0), con `quality`/`cell` e senza `join` (`E5314`); su un `Path2` equivale a `offset_path` (`join` posizione 2, default `"miter"`; `miter_limit:` solo col nome, default 0.1; `join` sconosciuto → `E4013`; `delta = 0` restituisce il profilo).
-- `extrude(profilo, h:, twist:, scale:)`: `h > 0`; `twist` (angolo) e `scale` (`Num` o `Vec2` > 0, faccia superiore) solo col nome.
-- `revolve(forma)`: `angle` non numerico vale 360deg senza errore.
+- `text2d(text, size:, stroke:, spacing:, align:)`: renderizza testo con font vettoriale deterministico in un `Shape2` pronto per `extrude`, `emboss` o `engrave`.
+- `svg_path(d, scale:, flip_y:, segments:)`: analizza una stringa SVG path (`M/L/H/V/C/S/Q/Z`, assoluti e relativi) in un `Path2`.
+- **Modifiche e pattern 2D:** `round2(profilo, r)` e `fillet2d(shape, r, segments:)` (raccordi sugli angoli); `chamfer2d(shape, c)` (smussi sugli angoli); `minkowski2d(a, b)` (somma di Minkowski 2D); `hatch(shape, spacing:, angle:, width:, cross:)` (tratteggio lineare o incrociato ritagliato sul profilo); `voronoi2d(bounds, points:, count:, seed:, wall:, cells:)` (rete di Voronoi ritagliata su `bounds`).
+- `offset(profilo, delta, join: "miter"|"bevel"|"round")`: **2D** (`Shape2`); su un `Solid` equivale a `grow` (delta > 0) o `shrink` (delta < 0), con `quality`/`cell` e senza `join` (`E5314`); su un `Path2` equivale a `offset_path`.
+- **Da 2D a 3D:**
+  - `extrude(profilo, h:, twist:, scale:)`: `h > 0`; `twist` (angolo) e `scale` (`Num` o `Vec2` > 0, faccia superiore) solo col nome.
+  - `revolve(forma, angle:, segments:)`: rivoluzione attorno a Z (`angle` non numerico vale `360deg` senza errore).
+  - `patch(source, thickness:, u_steps:, v_steps:)`: costruisce un solido chiuso ispessito da 4 curve `Path3` di bordo (superficie di Coons) oppure da una griglia 2D di punti di controllo 3D (superficie di Bézier).
+  - `thread(d:, pitch:, length:, depth:, internal:, lead_in:, segments:)`: genera una filettatura elicoidale trapezoidale ISO parametrica (vite esterna o utensile interno con `internal: true`).
 
-### Operazioni e trasformazioni
+### Operazioni, spigoli, facce, superfici e mesh
 
-- `union(lista)`, `intersection(lista)`, `hull(lista)`: l'argomento è una **lista non vuota** di solidi (`union` e `intersection` anche di profili; `hull` di profili → `E4010`). Il risultato non conserva ancore né `print`.
-- `move(s, by:)` o `s.move([…])`; `rotate(s, by:)`: su un solido `by` è un `Vec3` di tre angoli attorno a x, y, z (matrice Rz·Ry·Rx: prima X, poi Y, poi Z). Su un profilo `move` accetta `Vec2` (o `Vec3`: x e y), `rotate` un `Angle` (o `Vec3`: z).
-- `rotate_about(s, angle, axis, pivot)`: `angle` e `axis` (`Vec3`) obbligatori, `pivot` default origine.
-- `scale(s, by)`: solido `Num` o `Vec3`; profilo `Num`, `Vec2` o `Vec3` (x e y); fattori > 0 (per riflettere: `mirror`).
-- `mirror(s, normal)`: solido: `normal` è un `Vec3`; profilo: vettore o `"x"`/`"y"` (altro → `E5310`); normale nulla → errore.
-- `symmetric(s, axis:)`, `axis` `"x"`|`"y"`|`"z"` (default `"x"`): unisce `s` con la copia specchiata. Le ancore di `s` **non** sono specchiate e `print` è azzerato.
-- `cutter(s)`: rende `s` un utensile `void`.
-- `trim(s, plane, keep: "above"|"below")` con `plane: Frame` (con `"above"`, default, si tiene il lato verso cui punta lo z del frame). In alternativa `trim(s, normal: Vec3, offset:)`: senza `keep` si **rimuove** il lato verso cui punta la normale; con `keep: "above"` esplicito si tiene il lato della normale. `trim(box, normal: [0, 0, 1])` tiene la metà inferiore.
-- `project(s, plane: Frame)`: ombra del solido come `Shape2` (default piano mondo).
-- `slice(s, z: quota)` o `slice(s, plane: Frame)`: sezione di un solido come `Shape2` (il secondo argomento può essere posizionale). Senza `z` né `plane` → `E4010`.
+- **Booleane e inviluppo:** `union(lista)`, `intersection(lista)`, `hull(lista)` (lista non vuota; il risultato non conserva ancore né `print`). `cutter(s)` rende `s` un utensile `void`.
+- **Trasformazioni:** `move(s, by:)`, `rotate(s, by:, pivot:, center:)` (`Rz·Ry·Rx`), `rotate_about(s, angle, axis, pivot:)`, `scale(s, by:, pivot:, center:)`, `mirror(s, normal, offset:)`, `symmetric(s, axis:, offset:)`.
+- **Selettori di spigoli e facce:**
+  - `edges(s, angle:, dir:, kind:, r:, above:, below:, pos_axis:, within_min:, within_max:)`: seleziona gli spigoli vivi (`angle` minimo tra normali) come `Field` di capsule di raggio `r`; filtrabile per direzione (`"any"|"x"|"y"|"z"`), tipo (`"any"|"convex"|"concave"`) e bounding box (`within_min`/`within_max`).
+  - `faces(s, dir:, angle:, r:)`: seleziona le facce la cui normale è entro `angle` da `dir` (`"x"|"y"|"z"|"-x"|"-y"|"-z"`) come `Field`.
+- **Raccordi, smussi e sformo:**
+  - `fillet(s, r:, kind: "convex"|"concave"|"both", edges:, faces:, quality:|cell:)`: raccorda gli spigoli di un solido (o solo quelli selezionati da `edges:`/`faces:`).
+  - `variable_fillet(s, r_start:, r_end:, from:, to:, axis:, edges:, quality:|cell:)`: raccordo a raggio variabile linearmente tra `from` e `to`.
+  - `chamfer(s, c:, edges:, faces:, quality:|cell:)`: smusso piatto sugli spigoli vivi.
+  - `draft(s, angle:, axis:, pivot:, quality:|cell:)`: applica angolo di sformo alle pareti lungo `axis` (`abs(angle) < 79deg`).
+- **Incisioni, rilievi e heightmap:**
+  - `emboss(target, shape, frame:, depth:, quality:|cell:)` e `engrave(target, shape, frame:, depth:, quality:|cell:)`: proiettano un `Shape2` lungo `frame` su un `Solid` o `Field` alzando un rilievo o scavando un'incisione.
+  - `panel_cut(target, path, width:, depth:, bevel:, quality:|cell:)` (alias `groove_along`): scava una scanalatura smussata lungo un `Path3`.
+  - `heightmap(source, width:, height:, depth:, base:, invert:)`: costruisce una piastra solida chiusa da un file PNG/PGM o da una matrice numerica 2D (`0..1`).
+  - `stamp(target, source, frame:, width:, height:, depth:, tiling:, invert:, quality:|cell:)`: proietta una heightmap su un `Solid` o `Field`.
+- **Tagli, sezioni e proiezioni:**
+  - `trim(s, plane, keep: "above"|"below")` oppure `trim(s, normal: Vec3, offset:)`: taglia un solido con un piano.
+  - `split(s, offset:, axis:, side: "above"|"below", anchors:)`: conserva una metà del solido tagliata dal piano `axis = offset`.
+  - `section(s, offset:, axis:)` / `slice(s, z:|plane:)`: sezione trasversale di un solido come `Shape2`.
+  - `project(s, plane: Frame)`: ombra del solido su un piano come `Shape2`.
+- **Operazioni su mesh e riparazione:**
+  - `refine(s, max_edge:)`: suddivide i triangoli con lati più lunghi di `max_edge` (prepara alle deformazioni).
+  - `smooth(s, iterations:, lambda:, method: "taubin"|"laplace", preserve_edges:, angle:)`: leviga la mesh senza restringerla (`taubin`).
+  - `simplify(s, tolerance:)`: riduce i triangoli fondendo i vertici entro celle di lato `tolerance`.
+  - `remesh(s, quality:|cell:)`: ricostruisce la superficie su griglia SDF uniforme.
+  - `repair_mesh(s)`, `fill_hole(s)` (alias `cap(s)`): salda vertici duplicati, chiude bordi aperti e corregge le normali.
+  - `bridge(s, face_a, face_b, r:, steps:, segments:)`: collega due selezioni di facce o punti 3D con un tubo continuo.
+  - `wrap(s, offset:, quality:|cell:)`: termoretrae (shrinkwrap SDF chiuso) attorno a un solido.
+  - `minkowski(a, b, quality:|cell:)`: somma di Minkowski 3D tra due solidi.
+  - `separate_components(s)`: divide un solido nella `List<Solid>` delle sue componenti disconnesse.
 
 ### Frame e ancore
 
 - `frame(origin, x, z)`: tutti opzionali (default origine, `[1,0,0]`, `[0,0,1]`); un valore non vettoriale è sostituito in silenzio dal default. `shift(f, by: Vec3)`.
 - `anchor(s, nome)`: `nome` usa i token di `align`; con **un solo** asse diverso da `center` dà una faccia (frame orientato), con due o tre assi un punto. Le ancore personalizzate hanno la precedenza; token sconosciuto → errore.
-- `with_anchor(s, name, at: Frame)` (errore se l'ancora esiste); `to_frame(s, at: Frame)`; `attach(child, to: Frame, from: Frame|"nome", offset)` (`from` default `"bottom"`).
+- `with_anchor(s, name, at: Frame)` (errore se l'ancora esiste); `to_frame(s, at: Frame)`; `attach(child, to: Frame, from: Frame|"nome", offset:, spin:)` (`from` default `"bottom"`).
 
-### Fori e parti
+### Fori, gusci e pattern
 
 - `hole(d, depth, fit:, comp:)`: `d` è `Length` o `Dim` (si usa il valore obiettivo); `comp` default `true`.
 - `slot(w:, l:, depth:, fit:, comp:)`: oblungo lungo X, `l ≥ w`.
 - `pocket(size: …, depth:)` o `pocket(profilo2d, depth:)`: centrata in XY, senza compensazione; `size` è `Vec2`, `Vec3`, `Length` (quadrata) o un profilo.
-- `counterbore(d, depth, head_d, head_depth, fit:, comp:)`; `countersink(d, depth, head_d, angle, fit:, comp:)` (`angle` posizione 3, default 90deg).
+- `counterbore(d, depth, head_d, head_depth, fit:, comp:)`; `countersink(d, depth, head_d, angle, fit:, comp:)` (`angle` posizione 3, default `90deg`).
 - **`fit`** (solo col nome; letto da `slot`, `counterbore`, `countersink`, `nut_trap`, `heat_insert_hole`): nome di accoppiamento (come in `fit_gap`) o `Length`; default 0; altro → errore `invalid fit argument`.
 - `screw_hole("M3", depth:, clearance: "normal", head: "none"|"counterbore"|"countersink")`: `size` e `depth` posizionali; `clearance` (`"close"|"normal"|"loose"`) e `head` solo col nome. **Non esiste `kind`.**
 - `nut_trap(size, depth, fit:, comp:)`, `heat_insert_hole(size, depth, fit:, comp:)`: `size` è la vite (`"M3"`); `depth` opzionale (dado + 0,4 mm; inserto + 1 mm); `nut_trap` esagonale con vertici su ±X.
 - `drill(target, at, d, depth, fit:, comp:)`: `at` è un `Frame` o una lista; il foro entra lungo **−z del frame** (lo z punta fuori dalla faccia, come `anchor(s, "top")`). `depth` è una lunghezza o `"through"`; **senza `depth` il foro è passante** (diagonale del bbox + 1 mm) senza avviso. `cut_at(target, cutter, at)`: `cutter` deve essere `void`; il risultato è un `body` che conserva le ancore di `target`.
 - `standoff(h, d, hole_d, hole_depth, fit:)`: `d` è il diametro esterno; `hole_d` (default 0 = nessun foro) e `hole_depth` (default `h`) se non numerici valgono il default.
 - `rib(length, height, thickness, taper = 0mm)`: nervatura lungo X, base a z = 0, centrata in XY; `0 ≤ taper < length / 2`.
-- `hollow(s, wall:, open: "none"|"top"|"bottom")`: scala rispetto al bbox; la parete è corretta solo per forme prismatiche.
-- `thicken(s, t:, side: "outer"|"inner"|"both", quality:|cell:)`: **solo la fascia** di spessore `t` lungo la superficie (default `"outer"`: lo strato aggiunto fuori, cioè `grow` meno il solido; `"inner"`: il guscio interno; `"both"`: la fascia centrata sulla superficie, mezzo spessore per lato). `quality` oppure `cell`, mai entrambi; `side` sconosciuto → `E4013`, `t <= 0` → `E5332`.
-- `grid_pattern(s, nx:, ny:, dx:, dy:, align:)`: `align` `"corner"` (default) o `"center"`, altro → `FRM-E4013`. `linear_pattern(s, count, step)` (`count ≥ 1`, `step` `Vec3` obbligatorio); `polar_pattern(s, count, angle)` (`angle` default giro completo).
+- `hollow(s, wall:, open: "none"|"top"|"bottom", method: "bbox"|"offset", quality:|cell:)`: il metodo predefinito (`"bbox"`) scala rispetto al bounding box (parete uniforme solo per forme prismatiche); `method: "offset"` usa una parete uniforme su qualunque forma (non supporta `open:`).
+- `thicken(s, t:, side: "outer"|"inner"|"both", quality:|cell:)`: **solo la fascia** di spessore `t` lungo la superficie (default `"outer"`: lo strato aggiunto fuori; `"inner"`: il guscio interno; `"both"`: fascia centrata sulla superficie). `quality` oppure `cell`, mai entrambi; `side` sconosciuto → `E4013`, `t <= 0` → `E5332`.
+- **Pattern:**
+  - `linear_pattern(s, count, step)` (`count ≥ 1`, `step` `Vec3` obbligatorio);
+  - `grid_pattern(s, nx:, ny:, dx:, dy:, align: "corner"|"center")`;
+  - `hex_pattern(target, nx:, ny:, spacing:, align:, k:)`: griglia esagonale a nido d'ape;
+  - `polar_pattern(s, count, angle:, axis:)` (`angle` default giro completo);
+  - `spherical_pattern(target, count, r:, align_normal:, k:)`: distribuzione su sfera di Fibonacci;
+  - `path_pattern(f, path, count:, step:, align:, up:, scale_range:, jitter:, seed:, k:)`: copie lungo un percorso;
+  - `scatter(f, count, min, max, seed, yaw:, k:)`: copie casuali deterministiche in un box;
+  - `scatter_surface(target, count, seed:, align_normal:, min_dist:)` → `List<Frame>` (campionamento Poisson-disk sulla superficie) e `surface_pattern(target, item, count, ...)` (posiziona `item` sui frame campionati);
+  - `instances(target, frames, k:)`: posiziona copie di `target` su una lista esplicita di `Frame`.
 - `fastener("M3")` → record con `.d`, `.tap_d`, …
 - `box_with_lid(inner:, wall: 2.4mm, lid_t: =wall, lip_h: 3mm, screw: "M3", insert: false)` → record `.base`, `.lid` (in posa di stampa), `.lid_closed` (capovolto, chiuso sulla base). `inner` e `wall` posizionali; `lid_t`, `lip_h`, `screw`, `insert` solo col nome. Validità: misure > 0; `inner.z > lip_h + 3.5mm`; `inner.x`, `inner.y` > `2 × (diametro foro + 3.2mm)` e abbastanza grandi per il labbro.
 
-### Misure e tolleranze
+### Misure, analisi spaziale e tolleranze
 
-- **Misure:** `volume area mass center_of_mass min_distance overlap_volume no_overlap contains component_count`. `volume` rifiuta i `Shape2`, `area` li accetta. `mass` = volume in cm³ × densità di `process`. Ogni chiamata valuta la mesh.
+- **Misure e verifica fisica:** `volume`, `area`, `mass` (volume in cm³ × densità di `process`), `center_of_mass`, `inertia_tensor(s, density:)`, `balance_check(s, support_plane:)`, `min_wall(s)`, `section_area(s, z:)`, `component_count(s)`, `volume_of_region(s, region)`. `volume` rifiuta i `Shape2`, `area` li accetta.
+- **Analisi spaziale e collisioni:** `min_distance(a, b)`, `distance_between(a, b)`, `overlap_volume(a, b)`, `no_overlap(a, b)`, `intersects(a, b)`, `contains(outer, inner)`, `check_interferences(solids, tolerance:)`, `closest_point(target, p)`, `ray_cast(target, origin, dir)`, `project_path(target, path2, frame)`.
 - **Campi:** `bbox(s)` → `.min`, `.max`, `.size`, `.center` (`Vec3`; altro → `FRM-E4040`). `Dim` → `.nominal`, `.plus`, `.minus`, `.lo`, `.hi`, `.target`. Un campo inesistente di un record → `FRM-E4040`. **Un `Frame` non ha campi accessibili** (`.origin` → `FRM-E4040`).
-- **Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) o `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (esce come `FRM-E5310`); `fit_gap(kind)` (lunghezza); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (`d` deve essere una `Dim`); `target(d)` (valore obiettivo, come `Length`).
+- **Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) o `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (esce come `FRM-E5310`); `fit_gap(kind)` (`"none"|"press"|"snug"|"slide"|"loose"|"free"`); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (`d` deve essere una `Dim`); `target(d)` (valore obiettivo, come `Length`).
 
 ### Percorsi (M-28)
 
-Un percorso e' una polilinea campionata (tipo `Path2` o `Path3`). Si trasforma in solido con `sweep` e `pipe` (sezione seguente, con `loft`).
+Un percorso è una polilinea campionata (tipo `Path2` o `Path3`). Si trasforma in solido con `sweep` e `pipe` (sezione seguente, con `loft`).
 
-- `path(points, closed:)`: `points` e' una lista di `Vec2<Length>` oppure di `Vec3<Length>` (non misti); almeno 2 punti (3 se `closed: true`), niente punti consecutivi coincidenti. Un numero senza unita' in un punto e' `FRM-E4012` gia' in `check` (con fix automatico `mm`).
+- `path(points, closed:)`: `points` è una lista di `Vec2<Length>` oppure di `Vec3<Length>` (non misti); almeno 2 punti (3 se `closed: true`), niente punti consecutivi coincidenti. Un numero senza unità in un punto è `FRM-E4012` già in `check` (con fix automatico `mm`).
 - `spline(points, closed:, segments:)`: Catmull-Rom uniforme che passa per i punti; `segments` = campioni per tratto (default 8, da 1 a 256).
 - `arc(r, angle, start:, segments:)`: arco di cerchio in 2D, `r > 0`, `angle` non nullo e al massimo un giro; di norma il numero di segmenti lo decide la tolleranza `sag`.
 - `helix(r, pitch, turns, segments:)`: elica in 3D attorno a Z, parte da `[r, 0, 0]`; `segments` = campioni per giro (da 3).
-- `offset_path(path, delta)`: solo `Path2`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). Giunzione a spigolo vivo; una svolta che torna indietro -> `FRM-E5310`.
+- `offset_path(path, delta)`: solo `Path2`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). Giunzione a spigolo vivo; una svolta che torna indietro → `FRM-E5310`.
+- **Manipolazione e campionamento percorsi:** `path_length(path)` (lunghezza totale), `point_at(path, t)` e `tangent_at(path, t)` (punto e tangente unitaria a parametro normalizzato `t` in `[0, 1]`), `resample(path, count)` (ricampiona in `count` punti equidistanti), `trim_path(path, start, end)` (estrae il sotto-percorso tra `start` e `end` in `[0, 1]`), `split_path(path, t)` (divide in due percorsi aperti al parametro `t`).
 
 ```forma
 forma 1.2;
@@ -195,11 +356,11 @@ part Spiral {
 }
 ```
 
-### Sweep e pipe (M-29)
+### Sweep, pipe e loft (M-29)
 
-- `sweep(profile, path, twist:, scale:)`: porta un profilo `Shape2` lungo un percorso (`Path2` o `Path3`), aperto o chiuso. Il profilo sta nel piano normale alla tangente iniziale: la sua x va sulla proiezione dell'asse X (dell'asse Y se il percorso parte quasi lungo X); un percorso rettilineo lungo +Z equivale a `extrude`. Il frame ruota il minimo indispensabile (nessuna torsione spuria). `twist` (angolo) e `scale` (`Num` o `Vec2`, > 0) valgono alla fine del percorso e crescono linearmente con la lunghezza.
-- `pipe(path, d:, segments:)` oppure `pipe(path, r:)`: `sweep` di un cerchio (`d` o `r`, mai insieme); accetta anche percorsi chiusi.
-- `loft(sections, h:, at:, interp:, samples:, steps:)`: raccorda sezioni `Shape2` (anche spostate nel piano XY) lungo +Z. Le quote si danno con `h` (altezza totale, sezioni equidistanti) **oppure** con `at` (una quota per sezione, strettamente crescenti), mai insieme. Le sezioni possono avere un numero di vertici diverso: il builtin le ricampiona (i vertici originali restano) e allinea i punti di partenza. Con i buchi, ogni sezione deve avere lo stesso numero di buchi (abbinati per area decrescente); piu' contorni esterni non sono ammessi. `interp`: `"linear"` (default) o `"smooth"` (Catmull-Rom fra le sezioni, `steps` strati per tratto, da 1 a 64, default 8); `samples` = punti per contorno (da 3 a 4096, non meno dei vertici delle sezioni; default automatico). Due sezioni uguali equivalgono a `extrude`.
+- `sweep(profile, path, twist:, scale:, guide:)`: porta un profilo `Shape2` lungo un percorso (`Path2` o `Path3`), aperto o chiuso. Il profilo sta nel piano normale alla tangente iniziale: la sua x va sulla proiezione dell'asse X (dell'asse Y se il percorso parte quasi lungo X); un percorso rettilineo lungo +Z equivale a `extrude`. Il frame ruota il minimo indispensabile (nessuna torsione spuria). `twist` (angolo) e `scale` (`Num` o `Vec2`, > 0) valgono alla fine del percorso e crescono linearmente con la lunghezza. Con `guide:` (percorso aperto) il profilo viene scalato per seguire la rotaia.
+- `pipe(path, d:, r:, rx:, ry:, segments:, r_end:, rx_end:, ry_end:, quality:, cell:)`: `sweep` di un cerchio o ellisse (`d` o `r` o `rx`/`ry`), con raggio opzionalmente rastremato fino a `r_end` (su percorsi aperti); accetta anche percorsi chiusi.
+- `loft(sections, h:, at:, interp:, samples:, steps:, guide:)`: raccorda sezioni `Shape2` (anche spostate nel piano XY) lungo +Z. Le quote si danno con `h` (altezza totale, sezioni equidistanti) **oppure** con `at` (una quota per sezione, strettamente crescenti), mai insieme. Le sezioni possono avere un numero di vertici diverso: il builtin le ricampiona (i vertici originali restano) e allinea i punti di partenza. Con i buchi, ogni sezione deve avere lo stesso numero di buchi (abbinati per area decrescente); più contorni esterni non sono ammessi. `interp`: `"linear"` (default) o `"smooth"` (Catmull-Rom fra le sezioni, `steps` strati per tratto, da 1 a 64, default 8); `samples` = punti per contorno (da 3 a 4096, non meno dei vertici delle sezioni; default automatico). Due sezioni uguali equivalgono a `extrude`.
 
 ```forma
 forma 1.2;
@@ -208,8 +369,9 @@ part Vase {
     loft([circle(d: 40mm), circle(d: 24mm), circle(d: 32mm)], h: 60mm, interp: "smooth")
 }
 ```
-- Percorso chiuso (`path(..., closed: true)`, `spline(..., closed: true)`): il risultato e' un anello senza tappi (toro); il punto finale non va duplicato. `twist` deve essere un multiplo di 360deg e `scale` deve valere 1, altrimenti `FRM-E5310`. Il frame e' corretto in modo che l'ultima sezione combaci con la prima.
-- Errori: curva troppo stretta per la dimensione del profilo (il risultato si auto-intersecherebbe) -> `FRM-E5310`; un argomento che non e' un percorso -> `FRM-E4010`.
+
+- Percorso chiuso (`path(..., closed: true)`, `spline(..., closed: true)`): il risultato è un anello senza tappi (toro); il punto finale non va duplicato. `twist` deve essere un multiplo di `360deg` e `scale` deve valere 1, altrimenti `FRM-E5310`. Il frame è corretto in modo che l'ultima sezione combaci con la prima.
+- Errori: curva troppo stretta per la dimensione del profilo (il risultato si auto-intersecherebbe) → `FRM-E5310`; un argomento che non è un percorso → `FRM-E4010`.
 
 ```forma
 forma 1.2;
@@ -227,116 +389,9 @@ part Coil {
 
 `mesh(path, scale: 1, unit: "mm")` importa un solido chiuso da STL (binario o ASCII) o OBJ (formato riconosciuto dal contenuto, `FRM-E5321`). `path` è relativo alla cartella del file `.forma`; percorsi assoluti, `..` e symlink che escono → `FRM-E5320`. `unit`: `"mm"|"um"|"cm"|"m"|"inch"`; `scale` numero > 0. La mesh deve essere chiusa e con facce coerenti (`FRM-E5322`); le normali capovolte sono raddrizzate; troppi triangoli → `FRM-E5323` (`--limit max_triangles=N`); file oltre 512 MiB rifiutato. I triangoli degeneri sono scartati senza avviso.
 
-`text`, `text2d`, `text_cut` non esistono (fuori scope: nome non definito).
+*(Nota: i formati CAD parametrici come STEP/IGES sono fuori scope; il kernel opera su mesh triangolari e campi SDF.)*
 
-## 6. Dichiarazioni di primo livello
-
-| Forma | Effetto |
-| --- | --- |
-| `forma 1.2;` | versione del linguaggio (obbligatoria, prima riga utile) |
-| `use std::modulo::*;` / `use "file.forma";` | importa i builtin di un modulo / le `fn` e `const` di un file (percorso relativo al file che contiene lo `use`) |
-| `meta { title: "...", intent: "...", author: "...", version: "..." };` | metadati testuali, finiscono nel report |
-| `process { printer: "bambu-a1", material: "pla", quality: "standard", nozzle: 0.4mm, layer: 0.2mm, ... };` | profilo di stampa globale |
-| `param nome: Tipo = default in min..=max step s;` | parametro modificabile con `--set nome=valore`; `in` e `step` sono facoltativi |
-| `const nome: Tipo = espr;` | costante di primo livello, anche derivata da `param` |
-| `fn nome(a: T, b: T) -> R { ... }` | funzione pura; **la ricorsione non e' ammessa** (E-ricorsione), usare `for` o `map` |
-| `part Nome(params) { ... }` | oggetto esportato come `Nome.stl`; l'ultima espressione e' il solido |
-| `assembly Nome { instance x = ...; }` | assieme di istanze con `assert`/`inspect` |
-| `plate Nome { place Parte(), copies: N; }` | piatto di stampa: il packer dispone le copie sul letto |
-
-Campi di `process`: `printer`, `material`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume`, `overhang`, `max_bridge`, `min_wall`, `max_colors`, `supports`, `bodies`. `max_colors: N` attiva la regola DFAM `P0011` (piu' di `N` colori distinti = troppi cambi filamento/AMS); lo stesso campo vale in `print { max_colors: N }` per una singola parte, e in `forma.toml` come `[dfam] max_colors = N`. Il valore del sorgente vince su `forma.toml`.
-
-Campi di `param` utili: il tipo (`Length`, `Angle`, `Int`, `Num`, `Bool`, `Str`) decide quali valori `--set` accetta; un numero nudo e' letto come mm o gradi.
-
-## 6b. Campi (Field, SDF)
-
-Un `Field` e' una funzione di distanza con segno: la superficie e' dove vale 0, l'interno e' negativo. Si costruisce, si combina e si trasforma come un solido, poi si estrae con `field_to_solid`.
-
-| Gruppo | Builtin |
-| --- | --- |
-| Primitive | `field_sphere(r:)` (o `d:`), `field_box(size:, round:)`, `field_cylinder`, `field_torus(major:, minor:, axis:)`, `field_capsule(a:, b:, r:)`, `field_cone(a:, b:, r1:, r2:)`, `field_ellipsoid(radii:)`, `field_plane`, `field_tube`, `field_skeleton`, `metaball`, `skin_path` |
-| Rumore | `field_noise(scale:, amp:, bias:, seed:)`, `field_worley(scale:, r:, seed:)`: **illimitati**, vanno intersecati o sottratti con un campo limitato |
-| Booleane | `union`, `intersection`, `-` e le versioni morbide `smooth_union(a, b, k:)`, `smooth_intersection`, `smooth_difference`; `blend(a, b, r:)` per due solidi |
-| Trasformazioni | `move`, `rotate`, `scale`, `mirror`, `symmetric(f, axis:, offset:)`, e le deformazioni `twist`, `taper`, `bend`, `shear`, `wave`, `curve_deform`, `ffd`, `warp`, `pose` |
-| Scultura | `inflate(f, mask:, amount:, falloff:)`, `crease(f, mask:, depth:, width:)` (`pinch` e' un alias), `displace(s, amp:, scale:, seed:)`, `lattice(s, kind:, period:, thickness:)` |
-| Conversione | `field_from_solid(s)`, `field_to_solid(f, quality: "draft"|"normal"|"fine")` oppure `cell: 0.5mm` (mai tutti e due) |
-
-Regole da ricordare:
-- `quality` e `cell` fissano la griglia di estrazione: la superficie e' accurata a circa una cella; sotto la cella i dettagli spariscono (`W`/`E5330` se la griglia supera `max_cells`).
-- Molte operazioni sono polimorfe: accettano `Solid` o `Field` e restituiscono lo stesso tipo (un `Solid` viene riestratto con `quality`/`cell`).
-- `smooth_*` ha raggio di raccordo `k`; con `k` troppo grande i pezzi si fondono in una massa.
-- `field_cone(a, b, r1, r2)` richiede `a != b` e `|a-b| > |r1-r2|` (altrimenti `E5332`).
-- Un campo ha la stessa orientazione di un solido: davanti `-y`, alto `+z` per convenzione dei personaggi di esempio.
-
-```forma
-part Blob() {
-    let a = field_sphere(r: 8mm);
-    let b = move(field_sphere(r: 6mm), by: [8mm, 0mm, 0mm]);
-    field_to_solid(smooth_union(a, b, k: 3mm), quality: "normal")
-}
-```
-
-### Deformazioni: `twist`, `taper`, `bend`, `shear`, `wave`
-
-Tutte accettano `Solid` o `Field`, con asse (`axis:`) e centro (`center:`/`pivot:`) opzionali.
-
-- `twist(s, angle:, axis:)`: ruota ogni sezione proporzionalmente alla quota; `angle` e' la torsione totale sull'estensione del campo.
-- `taper(s, factor:, axis:)`: scala le sezioni linearmente lungo l'asse (`factor` < 1 restringe in cima).
-- `bend(s, angle:, axis:)`: piega l'asse su un arco con l'angolo totale dato.
-- `shear(s, ...)`: taglio lungo un asse proporzionale alla quota di un altro.
-- `wave(s, amp:, period:, axis:)`: ondulazione sinusoidale della superficie.
-
-I parametri esatti e le unita' sono nel registro (`forma docs --topic std::ops`); la quantita' senza unita' e' un errore `E4012`.
-
-### FFD, `warp` e posa a scheletro (M-32)
-
-Tre deformazioni generali, valide per `Solid` e `Field` (un solido viene riestratto con `quality:`/`cell:`).
-
-- `ffd(s, grid:, bounds:)`: `grid` e' una lista annidata `[x][y][z]` di `Vec3` (spostamento di ogni punto di controllo, 2..32 punti per asse, x piu' lento, z piu' veloce); `bounds` e' un `BBox` o `[min, max]` (default: il bbox di `s`). Interpolazione trilineare, costante fuori dal box; spostamenti tutti nulli = identita'.
-- `warp(s, f, grid:, bounds:)`: `f` e' una lambda `|p| -> Vec3` che riceve il punto (mm) e restituisce lo **spostamento** (lunghezze). Viene campionata su un reticolo (`grid` intero, o `[nx, ny, nz]`, default 5 per asse) e interpolata: il risultato e' deterministico ma dettagliato solo quanto il reticolo.
-- `armature(bones)` + `pose(s, arm, pose, falloff:)`: `bones` e' una lista di record `{a: Vec3, b: Vec3, name?: Str}` oppure una catena di almeno due punti; al massimo 256 ossa, nomi unici. `pose` e' una lista con una trasformazione per osso oppure un record `nome -> trasformazione` (le ossa non nominate restano a riposo). Una trasformazione e' `{rotate?: Vec3 di angoli, move?: Vec3, pivot?: Vec3}`: rotazione `Rz*Ry*Rx` attorno a `pivot` (default: l'inizio dell'osso), poi traslazione. Ogni punto segue le ossa vicine con peso funzione della **sola distanza** dal segmento; `falloff` e' il raggio di influenza (default: lunghezza media delle ossa).
-
-```forma
-part Arm() {
-    let arm = armature([
-        {a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 20mm], name: "upper"},
-        {a: [0mm, 0mm, 20mm], b: [0mm, 0mm, 40mm], name: "lower"},
-    ]);
-    pose(cylinder(h: 40mm, d: 8mm), arm, {lower: {rotate: [0deg, 60deg, 0deg]}}, falloff: 8mm, cell: 0.8mm)
-}
-```
-
-Errori: `E4010` tipo errato, `E4012` numero senza unita', `E5311` campo sconosciuto, `E5312` nome d'osso duplicato, `E5313` argomento mancante, `E5332` valore non valido (griglia fuori da 2..32, `falloff <= 0`, lista di pose di lunghezza errata, osso inesistente).
-
-## 6c. Colore
-
-Il colore e' un attributo della superficie: non cambia la geometria ne' lo STL. Si esporta con `--export 3mf|obj|ply|glb`; con il solo STL esce `W5344`.
-
-- Costruttori: `rgb(r, g, b, a?)` (0-255), `hex("#RRGGBB")` / `hex("#RRGGBBAA")`, `oklch(l:, c:, h:)`, `mix(a, b, t, space: "srgb"|"oklab")`, `palette([...])`.
-- `paint(s, color:)` e `material(s, color:, name:)` colorano un `Solid` o un `Field`; l'ultimo `paint` vince. Su un campo, ogni triangolo prende il colore della foglia dominante.
-- Procedurali: `gradient(s, from:, to:, axis:)`, `paint_noise`, `paint_worley` (con `scale` e `seed`), `paint_by_normal(s, dir:, angle:)`, `paint_curvature(s, convex:, threshold:)`, `paint_cavity(s, threshold:)`.
-- Regionali: `paint_where(f, region:, color:)` colora dove il campo `region <= 0` (occhi, bocca, guance); `paint_decal(s, shape:, frame:, depth:, color:)` proietta un `Shape2` lungo un `Frame`.
-- Il report elenca i colori (`PartReport.colors`); la regola `P0011` limita il numero di colori distinti (vedi `max_colors`).
-
-## 6d. Frame, ancore e assemblaggi
-
-- `anchor(s, "top")` restituisce un `Frame` per una faccia o un punto nominato; `with_anchor(s, "nome", frame)` ne aggiunge uno.
-- `attach(parent, child, at:, from:)` posiziona un figlio su un frame del genitore; `mate_coaxial(s, from, to, offset:)` allinea gli assi, `mate_coplanar(s, from, to, gap:)` appoggia due facce (affacciate di default).
-- Verifiche: `no_overlap(a, b)`, `overlap_volume(a, b)`, `min_distance(a, b)`, `check_interferences([..], tolerance:)` (restituisce record `{a, b, volume}`).
-- In un `assembly`, `instance x = espr;` include `x` nell'assieme; `assert`/`inspect` documentano i vincoli. Un `plate` serve per la stampa, un `assembly` per il controllo.
-- Con piu' regioni (colori o nomi) il kernel Manifold propaga le regioni attraverso le booleane; `volume_of_region` le misura.
-
-```forma
-part Plug() {
-    let base = box([30mm, 30mm, 6mm]);
-    let peg = cylinder(h: 10mm, d: 8mm);
-    union([base, mate_coaxial(peg, anchor(peg, "bottom"), anchor(base, "top"), offset: 0mm)])
-}
-```
-
-## 6e. Percorso di una build e export
-
-`forma build` produce `Nome.stl` per ogni `part`, `report.json` e, con `--export`, `3mf` (colore per triangolo, un solo file per piatto con un oggetto per copia e le posizioni del packer), `obj`/`mtl`, `ply`, `glb` (glTF binario con un materiale per colore) e `png` (anteprima 2x2). `forma preview` rende solo le anteprime con viste (`--view`), sezione (`--cutaway z=5mm`), `--zoom`, `--size` e `--turntable N`.
+---
 
 ## 8. Diagnostici
 
@@ -361,7 +416,7 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E4001` | operandi o tipi incompatibili |
 | `E4003` | esponente di dimensione fuori intervallo |
 | `E4010` | tipo non valido per l'operazione o l'argomento |
-| `E4014` | `{ ..base }` con una base che non e' un record |
+| `E4014` | `{ ..base }` con una base che non è un record |
 | `E4015` | `match` non esaustivo: manca un braccio finale `_` |
 | `E4012` | numero senza unità |
 | `E4013` | valore enumerato non valido (`join`, `align`, `orient`, …) |
@@ -381,7 +436,7 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `W9902` | mesh non chiusa esportata per `--allow-open-mesh`: va bene per il render, non per lo slicing |
 | `E9901` | mesh chiusa ma con normali verso l'interno (oggi non raggiungibile da codice valido) |
 | `E9910` | builtin dichiarato ma non implementato (oggi nessuno) |
-| `P0001`–`P0010` | rilievi DFAM, con `help` proprio e i valori misurati |
+| `P0001`–`P0011` | rilievi DFAM, con `help` proprio e i valori misurati |
 
 ### 8.1 Catalogo dei codici
 
@@ -491,9 +546,11 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `W9902` | open mesh exported because of `--allow-open-mesh`: fine for rendering (Blender), not for slicing; remove the flag to make it an error again |
 | `W9903` | disconnected fragments smaller than one grid cell (volume < cell^3) were dropped from a field solid; use a finer `cell` or `quality` if they were intended |
 
+---
+
 ## 9. Riga di comando
 
-```
+```text
 forma build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|manifold|fallback]
                    [--jobs N] [--limit k=v] [--format text|json] [--lang it|en] [--deny-warnings]
                    [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,glb,png]
@@ -513,9 +570,11 @@ forma-mcp                                                 (server MCP su stdio)
 
 `--limit` accetta `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`. `--kernel` si può impostare anche con `FORMA_KERNEL` o `[kernel]` in `forma.toml`. **Il kernel predefinito `auto` usa Manifold (compilato di default) con ripiego BSP per singola operazione, e costruisce senza errori anche `control_box_kit.forma`. Il kernel `fallback` (BSP) lascia spigoli aperti su mesh dense (`E9900`): usarlo solo per diagnosi.**
 
+---
+
 ## 11. Limiti noti (comportamenti da conoscere)
 
-- `hollow` scala rispetto al bbox: parete uniforme solo per forme prismatiche.
+- `hollow` con `method: "bbox"` (default) scala rispetto al bbox: parete uniforme solo per forme prismatiche; usare `method: "offset"` per pareti uniformi su forme curve (senza `open:`).
 - `union`/`intersection`/`hull` perdono ancore e `print`; `a + b` sui solidi perde le ancore.
 - `drill` senza `depth` fora in modo passante senza avviso; `frame` ignora in silenzio i valori non vettoriali.
 - `ellipse([a, b])` usa dimensioni totali, `ellipse(rx, ry)` raggi.

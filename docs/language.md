@@ -1,4 +1,4 @@
-# Forma: guida sintetica (v1.9)
+﻿# Forma: guida sintetica (v1.9)
 
 > Guida rapida per iniziare. Approfondimenti, operandi, SDF, colore, assemblaggi e diagnostici in `docs/language-full.md`.
 > Reference completa dei 238 builtin in `docs/reference.md` (`forma docs` oppure `forma builtins --json`).

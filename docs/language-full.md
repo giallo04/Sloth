@@ -1,4 +1,4 @@
-# Forma: guida completa (v1.9)
+﻿# Forma: guida completa (v1.9)
 
 > Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
 > Firme esatte e tipi di tutti i **238 builtin** in `docs/reference.md` (`forma docs` oppure `forma builtins --json`).
@@ -328,7 +328,7 @@ part Plug() {
 
 ### Misure, analisi spaziale e tolleranze
 
-- **Misure e verifica fisica:** `volume`, `area`, `mass` (volume in cm³ × densità di `process`), `center_of_mass`, `inertia_tensor(s, density:)`, `balance_check(s, support_plane:)`, `min_wall(s)`, `section_area(s, z:)`, `component_count(s)`, `volume_of_region(s, region)`. `volume` rifiuta i `Shape2`, `area` li accetta.
+- **Misure e verifica fisica:** `volume`, `area`, `mass` (volume in cm³ × densità di `process`), `center_of_mass`, `inertia_tensor(s, density:)`, `balance_check(s, support_plane:)`, `min_wall(s)`, `section_area(s, z:)`, `component_count(s)`. `volume` rifiuta i `Shape2`, `area` li accetta.
 - **Analisi spaziale e collisioni:** `min_distance(a, b)`, `distance_between(a, b)`, `overlap_volume(a, b)`, `no_overlap(a, b)`, `intersects(a, b)`, `contains(outer, inner)`, `check_interferences(solids, tolerance:)`, `closest_point(target, p)`, `ray_cast(target, origin, dir)`, `project_path(target, path2, frame)`.
 - **Campi:** `bbox(s)` → `.min`, `.max`, `.size`, `.center` (`Vec3`; altro → `FRM-E4040`). `Dim` → `.nominal`, `.plus`, `.minus`, `.lo`, `.hi`, `.target`. Un campo inesistente di un record → `FRM-E4040`. **Un `Frame` non ha campi accessibili** (`.origin` → `FRM-E4040`).
 - **Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) o `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (esce come `FRM-E5310`); `fit_gap(kind)` (`"none"|"press"|"snug"|"slide"|"loose"|"free"`); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (`d` deve essere una `Dim`); `target(d)` (valore obiettivo, come `Length`).

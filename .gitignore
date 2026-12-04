@@ -31,3 +31,5 @@ __pycache__/
 docs/STATUS.md.bak*
 out/
 *.bak
+
+out_trappole/

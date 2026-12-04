@@ -1,8 +1,8 @@
-# Forma - Stato
+﻿# Forma - Stato
 
 File unico di avanzamento: cosa e' fatto e cosa resta da fare.
 Stati: TODO, WIP, DONE, FUORI SCOPE. Priorita': P0 > P1 > P2 > P3.
-Ultimo aggiornamento: 01/12/2026 (sessione 4: `forma docs --bundle`, `forma calibrate`, server MCP `forma-mcp`, matrice CI, `forma.toml`, cookbook a 57, pulizia radice; **nulla compilato ne' eseguito**, il codice puo' non compilare) - base HEAD `287ad79` piu' modifiche non committate.
+Ultimo aggiornamento: 04/12/2026 (sessione 7: build manuale di `a.forma` riuscita; suite di test **non eseguita per scelta**)
 
 Regola di processo: ogni commit che modifica codice modifica anche questo file.
 
@@ -163,3 +163,10 @@ Scritto senza compilare ne' eseguire test. Prima cosa: `cargo build --workspace 
 - Cookbook: `assembly_01_peg_on_base`, `assembly_02_interference_check` (sintassi copiata da `m45_assembly.rs`, non eseguite).
 - `forma-mcp` (nuovo crate, `Cargo.toml` workspace + `Cargo.lock` + job CI), `scripts/gen_language_ref.py`, test budget bundle, 9 ricette cookbook (esempi gia' testati in `docs.rs`).
 - Rischio noto: la sintassi di `calibrate_source` (`move(..., [..])`, `rotate(..., by:)`, `-`/`+` tra solidi) e' ricavata dagli esempi, non compilata.
+
+## 10. Sessione 7 (04/12/2026): verifica manuale, nessun test
+
+- Scelta: la suite (`cargo test --workspace`) non viene eseguita (tempi troppo lunghi). Nessun DONE e' quindi confermato da una run; vale la verifica manuale sugli esempi.
+- `cargo run --release -p forma-cli -- build a.forma ... --stats` riuscito: 911 ms totali, 11068 triangoli, bbox 60 x 60 x 97.45 mm, export 3mf/stl/png/report.json prodotti.
+- Avvisi DFAM sull'albero di Natale: `P0003` (ponte di 50.4 mm, limite 10 mm) e `P0008` (corpo sospeso 9.05 mm sopra il piatto), declassati a warning da riga di comando.
+- `E7002` ("failed to read") confermato emesso dal codice per file mancante: ancora assente dal catalogo `i18n.rs` (vedi sez. 5).

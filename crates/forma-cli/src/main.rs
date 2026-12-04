@@ -171,6 +171,9 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
 
 mod progress_ui;
 
+const CODE_READ_FAILED: &str = "E7002";
+const CODE_CLI_CONFIG: &str = "E8001";
+
 fn main() -> ExitCode {
     if let Some(code) = progress_ui::maybe_run() {
         return code;
@@ -453,7 +456,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let project_cfg = match load_project_config(&path) {
         Ok(cfg) => cfg,
         Err(msg) => {
-            eprintln!("error[FRM-E8001]: {msg}");
+            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
             return ExitCode::from(3);
         }
     };
@@ -484,7 +487,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
             Some(c) => Some(c),
             None => {
                 eprintln!(
-                    "error[FRM-E8001]: invalid FORMA_KERNEL `{s}` (expected auto|manifold)"
+                    "error[FRM-{CODE_CLI_CONFIG}]: invalid FORMA_KERNEL `{s}` (expected auto|manifold)"
                 );
                 return ExitCode::from(3);
             }
@@ -498,7 +501,7 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
 
     for (k, v) in &limit_overrides {
         if let Err(msg) = limits.set(k, v) {
-            eprintln!("error[FRM-E8001]: {msg}");
+            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
             return ExitCode::from(3);
         }
     }
@@ -508,14 +511,14 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     }
     for (k, v) in &dfam_overrides {
         if let Err(msg) = dfam.set(k, v) {
-            eprintln!("error[FRM-E8001]: {msg}");
+            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
             return ExitCode::from(3);
         }
     }
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
             return ExitCode::from(4);
         }
     };
@@ -772,7 +775,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     let project_cfg = match load_project_config(&path) {
         Ok(cfg) => cfg,
         Err(msg) => {
-            eprintln!("error[FRM-E8001]: {msg}");
+            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
             return ExitCode::from(3);
         }
     };
@@ -787,7 +790,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
             return ExitCode::from(4);
         }
     };
@@ -871,14 +874,14 @@ fn cmd_estimate(args: &[String]) -> ExitCode {
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
             return ExitCode::from(4);
         }
     };
     let cfg = match load_project_config(&path) {
         Ok(c) => c,
         Err(msg) => {
-            eprintln!("error[FRM-E8001]: {msg}");
+            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
             return ExitCode::from(3);
         }
     };
@@ -982,7 +985,7 @@ fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
             return ExitCode::from(4);
         }
     };
@@ -1046,7 +1049,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-E7002]: failed to read `{}`: {e}", path.display());
+            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
             return ExitCode::from(4);
         }
     };

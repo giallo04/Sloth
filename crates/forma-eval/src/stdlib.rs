@@ -3874,7 +3874,7 @@ fn call_builtin_inner(
             let pm = get_arg(args, usize::MAX, "pm").and_then(Value::as_f64);
             let (plus, minus) = if let Some(p) = pm {
                 if p < 0.0 {
-                    return Err("`pm` cannot be negative (E4052)".into());
+                    return Err(format!("`pm` cannot be negative ({CODE_TOL_NEGATIVE})").into());
                 }
                 (p, p)
             } else {
@@ -3885,7 +3885,7 @@ fn call_builtin_inner(
                     .and_then(Value::as_f64)
                     .unwrap_or(0.0);
                 if pl < 0.0 || mi < 0.0 {
-                    return Err("`plus` and `minus` cannot be negative (E4052)".into());
+                    return Err(format!("`plus` and `minus` cannot be negative ({CODE_TOL_NEGATIVE})").into());
                 }
                 (pl, mi)
             };
@@ -4260,3 +4260,6 @@ mod field_builtin_tests {
         assert!(e.contains("E5332") || e.contains("E5310"), "{e}");
     }
 }
+
+/// Codice del catalogo per tolleranze negative.
+const CODE_TOL_NEGATIVE: &str = "E4052";

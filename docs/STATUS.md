@@ -39,3 +39,10 @@
 - `print` in una `fn`: errore `E2040` ("only allowed directly inside a `part` body"), non ignorato in silenzio. Nel corpo diretto `orientation.mode` = `auto`.
 - Tutte le righe della tabella trappole sono ora provate o corrette, tranne la trappola `E5311`-`E5313` (G-14) e i comportamenti solo a runtime (sez. 5).
 - Prossimo: codici emessi ma assenti dal catalogo `i18n.rs` (`E4052`, `E7002`, `E8001`), `E5313` con doppio significato (visto con `quality` + `cell`).
+
+### 10h. Catalogo diagnostici (sessione 7)
+
+- Aggiunte al catalogo `i18n.rs` le voci `E4052` (tolleranze negative), `E7002` (file non leggibile), `E8001` (opzione/ambiente CLI non valido).
+- I tre codici sono ora emessi tramite costanti (`CODE_TOL_NEGATIVE`, `CODE_READ_FAILED`, `CODE_CLI_CONFIG`) per soddisfare `every_registered_code_is_emitted_somewhere`.
+- `E7002`/`E8001` restano stampati con `eprintln!` dal CLI, non come `Diagnostic`: non compaiono in `--json` (da fare: helper `cli_error`).
+- Verificato: `cargo test -p forma-diag`, `m36_diag_docs` (se presente) e build release di `forma-cli`. Suite completa non eseguita.

@@ -1,4 +1,4 @@
-﻿//! i18n per i diagnostici: traduzioni italiane (Â§14, NFR-13).
+//! i18n per i diagnostici: traduzioni italiane (Â§14, NFR-13).
 //!
 //! Solo resa testuale: il JSON resta in inglese (i consumer machine usano
 //! `code`, per ADR-08). Quando una traduzione manca, [`localize`] ricade sul
@@ -557,6 +557,21 @@ pub mod catalog {
             "FRM-W9903",
             "disconnected fragments smaller than one grid cell (volume < cell^3) were dropped from a field solid; use a finer `cell` or `quality` if they were intended",
             "frammenti disconnessi pi\u{f9} piccoli di una cella della griglia (volume < cell^3) scartati da un solido da campo; usa una `cell` o una `quality` pi\u{f9} fine se erano voluti",
+        ),
+        e(
+            "FRM-E4052",
+            "tolerances must not be negative: give `pm`, or `plus` and `minus`, as values >= 0",
+            "le tolleranze non possono essere negative: usa `pm`, oppure `plus` e `minus`, con valori >= 0",
+        ),
+        e(
+            "FRM-E7002",
+            "the source file could not be read: check that the path exists, is a file and is readable",
+            "il file sorgente non pu\u{f2} essere letto: controlla che il percorso esista, sia un file e sia leggibile",
+        ),
+        e(
+            "FRM-E8001",
+            "invalid command-line option or environment value (for example `FORMA_KERNEL` must be `auto` or `manifold`): read the message for the accepted values",
+            "opzione da riga di comando o valore d'ambiente non valido (per esempio `FORMA_KERNEL` deve essere `auto` o `manifold`): leggi il messaggio per i valori accettati",
         ),
     ];
 

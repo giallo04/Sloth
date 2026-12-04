@@ -54,6 +54,11 @@ impl<'a> TypeChecker<'a> {
             .push(Diagnostic::new(code, msg, self.diag_span(span)));
     }
 
+    fn err_help(&mut self, code: &str, msg: impl Into<String>, help: &str, span: Span) {
+        self.diags.push(
+            Diagnostic::new(code, msg, self.diag_span(span)).with_help(help),
+        );
+    }
     fn push_scope(&mut self) {
         self.scopes.push(HashMap::new());
     }
@@ -897,6 +902,15 @@ impl<'a> TypeChecker<'a> {
                 },
                 (Ty::Vec3(d), Ty::Int | Ty::Num) | (Ty::Int | Ty::Num, Ty::Vec3(d)) => Ty::Vec3(*d),
                 (Ty::Vec2(d), Ty::Int | Ty::Num) | (Ty::Int | Ty::Num, Ty::Vec2(d)) => Ty::Vec2(*d),
+                (Ty::Solid(_), Ty::Int | Ty::Num) | (Ty::Int | Ty::Num, Ty::Solid(_)) => {
+                    self.err_help(
+                        "E4001",
+                        format!("cannot multiply `{lt}` and `{rt}`"),
+                        "solids cannot be multiplied by a number: use `scale(s, by: 2)` to resize, or `move`/`rotate` to reposition",
+                        span,
+                    );
+                    Ty::Error
+                }
                 _ => {
                     self.err("E4001", format!("cannot multiply `{lt}` and `{rt}`"), span);
                     Ty::Error

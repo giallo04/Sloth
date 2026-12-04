@@ -46,3 +46,8 @@
 - I tre codici sono ora emessi tramite costanti (`CODE_TOL_NEGATIVE`, `CODE_READ_FAILED`, `CODE_CLI_CONFIG`) per soddisfare `every_registered_code_is_emitted_somewhere`.
 - `E7002`/`E8001` restano stampati con `eprintln!` dal CLI, non come `Diagnostic`: non compaiono in `--json` (da fare: helper `cli_error`).
 - Verificato: `cargo test -p forma-diag`, `m36_diag_docs` (se presente) e build release di `forma-cli`. Suite completa non eseguita.
+
+### 10i. Help di E4001 per solido * numero (sessione 7)
+
+- `forma-typeck`: nuovo helper `err_help`; `solido * numero` (e `numero * solido`) da `E4001` con help che suggerisce `scale(s, by: 2)`. Verificato con `forma check` su `solid_times_number.forma`.
+- **Non fatto:** `solido / numero` (il `Div` non e' stato toccato: non ho visto il suo arm finale). Resta in G-9.

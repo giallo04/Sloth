@@ -55,9 +55,8 @@ impl<'a> TypeChecker<'a> {
     }
 
     fn err_help(&mut self, code: &str, msg: impl Into<String>, help: &str, span: Span) {
-        self.diags.push(
-            Diagnostic::new(code, msg, self.diag_span(span)).with_help(help),
-        );
+        self.diags
+            .push(Diagnostic::new(code, msg, self.diag_span(span)).with_help(help));
     }
     fn push_scope(&mut self) {
         self.scopes.push(HashMap::new());
@@ -951,15 +950,6 @@ impl<'a> TypeChecker<'a> {
                     );
                     Ty::Error
                 }
-                (Ty::Solid(_), Ty::Int | Ty::Num) => {
-                    self.err_help(
-                        "E4001",
-                        format!("cannot divide `{lt}` by `{rt}`"),
-                        "solids cannot be divided by a number: use `scale(s, by: 0.5)` to shrink",
-                        span,
-                    );
-                    Ty::Error
-                }
                 _ => {
                     self.err("E4001", format!("cannot divide `{lt}` by `{rt}`"), span);
                     Ty::Error
@@ -1192,8 +1182,9 @@ impl<'a> TypeChecker<'a> {
             "field_to_solid" | "blend" | "refine" | "smooth" | "simplify" | "remesh"
             | "thicken" | "fillet" | "variable_fillet" | "patch" | "thread" | "heightmap"
             | "fill_hole" | "cap" | "repair_mesh" | "bridge" | "wrap" | "minkowski"
-            | "mate_coaxial" | "mate_coplanar" | "lattice" | "displace" | "chamfer"
-            | "draft" => Ty::Solid(SolidRole::Body),
+            | "mate_coaxial" | "mate_coplanar" | "lattice" | "displace" | "chamfer" | "draft" => {
+                Ty::Solid(SolidRole::Body)
+            }
             "separate_components" => Ty::List(Box::new(Ty::Solid(SolidRole::Body))),
             "check_interferences" => {
                 let mut fields = std::collections::BTreeMap::new();
@@ -1206,9 +1197,8 @@ impl<'a> TypeChecker<'a> {
                 "bones".into(),
                 Ty::List(Box::new(Ty::Error)),
             )])),
-            "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink"
-            | "ffd" | "warp" | "pose"
-            | "panel_cut" | "groove_along" | "emboss" | "engrave" | "stamp"
+            "twist" | "taper" | "bend" | "shear" | "wave" | "grow" | "shrink" | "ffd" | "warp"
+            | "pose" | "panel_cut" | "groove_along" | "emboss" | "engrave" | "stamp"
             | "hex_pattern" | "spherical_pattern" => {
                 if matches!(arg_tys.first(), Some((_, Ty::Field, _))) {
                     Ty::Field

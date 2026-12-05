@@ -3223,7 +3223,7 @@ fn call_builtin_inner(
                 return Ok(Value::Frame(*custom));
             }
             let bb = eval_bbox(ctx, s.node)?;
-            let (fr, _) = bbox_anchor_frame(&bb, aname)?;
+            let (fr, _) = bbox_anchor_frame(&bb, aname).map_err(|e| with_anchor_hint(e, &s.anchors))?;
             Ok(Value::Frame(fr))
         }
         "with_anchor" => {
@@ -3387,7 +3387,7 @@ fn call_builtin_inner(
                         (*custom, true)
                     } else {
                         let bb = eval_bbox(ctx, child.node)?;
-                        bbox_anchor_frame(&bb, aname)?
+                        bbox_anchor_frame(&bb, aname).map_err(|e| with_anchor_hint(e, &child.anchors))?
                     }
                 }
                 None => {
@@ -4270,3 +4270,55 @@ mod field_builtin_tests {
 
 /// Codice del catalogo per tolleranze negative.
 const CODE_TOL_NEGATIVE: &str = "E4052";
+
+/// Aggiunge a un errore `unknown anchor token` l'elenco dei token validi e delle
+/// ancore con nome del solido (ordinate: `anchors` e' una `BTreeMap`).
+pub(crate) fn with_anchor_hint(
+    err: String,
+    anchors: &std::collections::BTreeMap<String, FrameVal>,
+) -> String {
+    if !err.starts_with("unknown anchor token") {
+        return err;
+    }
+    let mut out = format!(
+        "{err}; valid tokens: back, bottom, center, front, left, right, top (combine with `-`, e.g. `top-left`)"
+    );
+    if anchors.is_empty() {
+        out.push_str(
+            "; this solid has no named anchors (`with_anchor` anchors are dropped by `+` / `union`)",
+        );
+    } else {
+        let names: Vec<&str> = anchors.keys().map(String::as_str).collect();
+        out.push_str(&format!("; named anchors: {}", names.join(", ")));
+    }
+    out
+}
+
+#[cfg(test)]
+mod anchor_hint_tests {
+    use super::*;
+
+    #[test]
+    fn hint_lists_tokens_and_no_named_anchors() {
+        let m = std::collections::BTreeMap::new();
+        let e = with_anchor_hint("unknown anchor token `tip`".into(), &m);
+        assert!(e.contains("valid tokens: back, bottom, center, front, left, right, top"), "{e}");
+        assert!(e.contains("no named anchors"), "{e}");
+    }
+
+    #[test]
+    fn hint_lists_named_anchors_sorted() {
+        let mut m = std::collections::BTreeMap::new();
+        m.insert("zeta".to_string(), FrameVal::WORLD);
+        m.insert("alpha".to_string(), FrameVal::WORLD);
+        let e = with_anchor_hint("unknown anchor token `x`".into(), &m);
+        assert!(e.ends_with("named anchors: alpha, zeta"), "{e}");
+    }
+
+    #[test]
+    fn other_errors_are_untouched() {
+        let m = std::collections::BTreeMap::new();
+        let e = with_anchor_hint("duplicate X axis in anchor".into(), &m);
+        assert_eq!(e, "duplicate X axis in anchor");
+    }
+}

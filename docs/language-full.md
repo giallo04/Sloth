@@ -213,7 +213,7 @@ part Plug() {
 1. **Verifica anticipata.** Ogni chiamata è confrontata con la firma del registro **prima di essere eseguita**; gli errori hanno la precedenza su quelli del builtin:
    - nome sconosciuto → `FRM-E5311` (con «did you mean»);
    - nome duplicato, anche un posizionale su un parametro già passato per nome → `FRM-E5312`;
-   - argomento obbligatorio mancante, oppure vincolo «uno fra» violato (`d` oppure `r`: né entrambi né nessuno) → `FRM-E5313`;
+   - argomento obbligatorio mancante, oppure vincolo «uno fra» senza nessun argomento (`d` oppure `r`: nessuno dei due) → `FRM-E5313`; con più di uno (entrambi) → `FRM-E5314`;
    - posizionali in eccesso → `FRM-E5315`.
 
    Il controllo riguarda nomi, numero e **tipo** degli argomenti (`FRM-E4010`); per `Length` e `Angle` si controlla anche la dimensione (`FRM-E4010`; numero nudo diverso da zero `FRM-E4012`). Si disattiva, solo per diagnosi, con `FORMA_BIND_ENFORCE=0`.
@@ -238,7 +238,7 @@ part Plug() {
 
 `box(size, align:)` con `size` = `Vec3` o `Length` (cubo) · `cylinder(h, d)` con `d` o `r` (`d2`/`r2` solo col nome per il cono; `r2 = 0` dà un cono; `h > 0`, `r > 0`) · `sphere(d)` o `sphere(r:)` · `torus(major_r, minor_r)` con `0 < minor_r < major_r` · `capsule(h, d)` con `h ≥ 2r` · `polyhedron(vertici, triangoli)` (≥ 4 vertici e ≥ 4 facce; facce con più di 3 indici triangolate a ventaglio; normali invertite raddrizzate) · `rounded_box(size, r, align, segments:)` · `chamfer_box(size, c:)`.
 
-**Diametro posizionale, raggio solo col nome.** `d` e `r` insieme, o nessuno dei due → `FRM-E5313`. `cylinder`, `sphere`, `capsule`, `ellipse` accettano `segments:` (solo col nome; di norma decide la tolleranza `sag`; minimo 3 per `cylinder`, 6 per `sphere` e `rounded_box`, 4 per `ellipse`). Dimensioni ≤ 0 → errore.
+**Diametro posizionale, raggio solo col nome.** `d` e `r` insieme → `FRM-E5314`; nessuno dei due → `FRM-E5313`. `cylinder`, `sphere`, `capsule`, `ellipse` accettano `segments:` (solo col nome; di norma decide la tolleranza `sag`; minimo 3 per `cylinder`, 6 per `sphere` e `rounded_box`, 4 per `ellipse`). Dimensioni ≤ 0 → errore.
 
 **`align`.** Token separati da `-`: `center`; asse X `left`|`right`; asse Y `front`|`back`; asse Z `bottom`|`top`. Token ripetuto sullo stesso asse o sconosciuto → errore. Default per i solidi **`"bottom"`** (base a z = 0, centrato in XY). Posizionale in `box` (posizione 1) e `torus` (posizione 2); negli altri solo col nome.
 
@@ -427,7 +427,7 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E5201` / `W5201` | `assert` fallita / `expect` fallita |
 | `W5301` | campo di `print`/`process` o materiale sconosciuto |
 | `E5310` | errore del builtin senza codice proprio: leggere il messaggio |
-| `E5311` · `E5312` · `E5313` · `E5314` · `E5315` | nome sconosciuto · duplicato · mancante o «uno fra» violato · valore non valido · posizionali in eccesso |
+| `E5311` · `E5312` · `E5313` · `E5314` · `E5315` | nome sconosciuto · duplicato · mancante (o nessuno di un «uno fra») · valore o combinazione non valida (anche più argomenti di un «uno fra») · posizionali in eccesso |
 | `E5320`–`E5323` | `mesh`: percorso, formato, mesh non valida, troppo grande |
 | `E9001`–`E9004` | limiti di valutazione superati (`--limit k=v`) |
 | `E5330` · `E5332` | campi (SDF): griglia oltre `max_cells` · parametro non valido (raggio, `k`, `cell`, `by`, `wall`, `period`, `thickness`, `amp`, `scale`) |

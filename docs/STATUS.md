@@ -1,4 +1,4 @@
-﻿
+
 - [ ] Nuova voce
 
 ### 10b. Copertura registro -> guida (sessione 7, senza test Rust)
@@ -15,7 +15,7 @@
 
 ### 10d. Prove sulla tabella trappole (sessione 7, `forma check`/`build`)
 
-- Confermati: `E4012` (niente unita'), `E4010` (`smooth_union` su solidi), `E4001` (`solido * numero`, **help senza suggerimento `scale`**), `E5313` (`quality` + `cell`), `cylinder(10mm, 5mm)` = `d: 5`, `r:` nominato = raggio, `intersection` funziona su `Shape2` (1c riga 27: solo documentare).
+- Confermati: `E4012` (niente unita'), `E4010` (`smooth_union` su solidi), `E4001` (`solido * numero`, **help senza suggerimento `scale`**), `E5314` (`quality` + `cell`; era `E5313`), `cylinder(10mm, 5mm)` = `d: 5`, `r:` nominato = raggio, `intersection` funziona su `Shape2` (1c riga 27: solo documentare).
 - **Errore della tabella corretto:** `screw_hole` senza `use` non da `E3002`/`E4202` per `use` mancante; `E4202` e' «`part` non puo' restituire un cutter».
 - **Non provati:** perdita delle ancore con `+`/`union` (il test iniziale era mal posto), `align` di default `"bottom"` (il bbox stampato non da lo z minimo), `+` con ruoli diversi, `print` fuori dal corpo diretto, ordine di rotazione.
 - Da fare in G-9: `E4001` per `solido * numero` deve suggerire `scale(s, by:)`.
@@ -69,3 +69,11 @@
 - **G-14 (`E5311`-`E5313`):** osservato `E5313` per `quality` + `cell` insieme («give `quality` or `cell`, not both»), oltre ai significati su campi/ossa. Tre significati sullo stesso codice. **Non separati**: serve leggere i punti di emissione.
 - **Ancore con nome** (`with_anchor`) dopo `+`: perse con `E5310 unknown anchor token`, help generico senza l'elenco delle ancore valide (G-6).
 - **Non fatto:** helper `cli_error` per portare `E7002`/`E8001` nel JSON dei diagnostici.
+
+### 10m. G-14 chiuso (sessione 7)
+
+- Regola: **`E5313` = argomento mancante** (o nessuno di un vincolo «uno fra»); **`E5314` = valore o combinazione non valida**, compresi i conflitti «non entrambi» (`quality` + `cell`, `d` + `r`, `edges` + `faces`, `h` + `at`, ...); **`E5312` = nome duplicato**.
+- Spostati a `E5314` 9 messaggi runtime «not both» più il binding `OneOf` con `given > 0`; `E5312` -> `E5314` per `axis` e `keep` con valore non valido (stdlib.rs); `specify either d or r` senza prefisso (stdlib.rs:196) ora `E5314`.
+- Nessun codice nuovo: `E5314` copriva gia' le combinazioni (catalogo i18n). `E5316`-`E5319` restano liberi.
+- Aggiornati `language-full.md` (righe 216, 241, 430) e il test `quality_and_cell_together_are_rejected`.
+- Verificato solo con test mirati; suite completa da lanciare prima del push.

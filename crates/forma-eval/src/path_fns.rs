@@ -400,7 +400,7 @@ pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
 
     if let (Some(rxv), Some(ryv)) = (rx, ry) {
         if d.is_some() || r.is_some() {
-            return Err("E5313: use either `d`/`r` or `rx`/`ry`, not both".into());
+            return Err("E5314: use either `d`/`r` or `rx`/`ry`, not both".into());
         }
         if !(rxv.is_finite() && rxv > 0.0 && ryv.is_finite() && ryv > 0.0) {
             return Err("E5310: `pipe` rx and ry must be > 0".into());
@@ -438,7 +438,7 @@ pub(crate) fn eval_pipe(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     }
 
     let radius = match (d, r) {
-        (Some(_), Some(_)) => return Err("E5313: specify either `d` or `r`, not both".into()),
+        (Some(_), Some(_)) => return Err("E5314: specify either `d` or `r`, not both".into()),
         (Some(dv), None) => dv * 0.5,
         (None, Some(rv)) => rv,
         (None, None) => {
@@ -759,7 +759,7 @@ pub(crate) fn eval_field_tube(
             || arg(args, usize::MAX, "r").is_some()
             || arg(args, usize::MAX, "r_end").is_some()
         {
-            return Err("E5313: use either `rx`/`ry` or `r`/`radii`, not both".into());
+            return Err("E5314: use either `rx`/`ry` or `r`/`radii`, not both".into());
         }
         let rx1 = arg(args, usize::MAX, "rx_end")
             .and_then(Value::as_f64)
@@ -789,7 +789,7 @@ pub(crate) fn eval_field_tube(
         return Err("E5313: `field_tube` needs both `rx` and `ry`".into());
     } else if let Some(rv) = arg(args, usize::MAX, "radii") {
         if arg(args, usize::MAX, "r").is_some() || arg(args, usize::MAX, "r_end").is_some() {
-            return Err("E5313: use either `radii` or `r`/`r_end`, not both".into());
+            return Err("E5314: use either `radii` or `r`/`r_end`, not both".into());
         }
         let vals: Vec<f64> = match rv {
             Value::List(items) => {
@@ -1125,7 +1125,7 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
         }
     }
     let zs: Vec<f64> = match (h, at) {
-        (Some(_), Some(_)) => return Err("E5313: specify either `h` or `at`, not both".into()),
+        (Some(_), Some(_)) => return Err("E5314: specify either `h` or `at`, not both".into()),
         (None, None) => {
             return Err(
                 "E5313: `loft` needs `h` (total height) or `at` (one height per section)".into(),

@@ -193,7 +193,7 @@ fn get_diam_or_radius(
     let d = get_arg(args, d_pos.unwrap_or(usize::MAX), "d").and_then(Value::as_f64);
     let r = get_arg(args, r_pos.unwrap_or(usize::MAX), "r").and_then(Value::as_f64);
     match (d, r) {
-        (Some(_), Some(_)) => Err("specify either `d` or `r`, not both".to_string()),
+        (Some(_), Some(_)) => Err("E5314: specify either `d` or `r`, not both".to_string()),
         (Some(dv), None) => Ok(dv * 0.5),
         (None, Some(rv)) => Ok(rv),
         (None, None) => Err("missing required diameter `d` or radius `r`".to_string()),
@@ -570,9 +570,9 @@ pub(crate) fn enforce_bind(name: &str, args: &[EvalArg]) -> Result<(), String> {
         let code = match &e {
             forma_builtins::BindError::UnknownName { .. } => "E5311",
             forma_builtins::BindError::Duplicate { .. } => "E5312",
-            forma_builtins::BindError::Missing { .. } | forma_builtins::BindError::OneOf { .. } => {
-                "E5313"
-            }
+            forma_builtins::BindError::Missing { .. }
+            | forma_builtins::BindError::OneOf { given: 0, .. } => "E5313",
+            forma_builtins::BindError::OneOf { .. } => "E5314",
             forma_builtins::BindError::TooManyPositional { .. } => "E5315",
         };
         return Err(format!("{code}: {e} in `{name}`"));
@@ -598,7 +598,7 @@ pub(crate) fn resolve_field_solid_opts(
     adaptive_arg: Option<&Value>,
 ) -> Result<Value, String> {
     if quality.is_some() && explicit.is_some() {
-        return Err("E5313: give `quality` or `cell`, not both".into());
+        return Err("E5314: give `quality` or `cell`, not both".into());
     }
     let (lo, hi) =
         forma_kernel::field::field_extent(ctx.arena, f).map_err(|e| format!("E5332: {e}"))?;
@@ -762,7 +762,7 @@ fn fillet_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
         Some(_) => return Err("E4010: `edges` expects the result of `edges(...)`".into()),
     };
     if edges_id.is_some() && sel.is_some() {
-        return Err("E5313: pass either `edges` or `faces`, not both".into());
+        return Err("E5314: pass either `edges` or `faces`, not both".into());
     }
     if edges_id.is_some() || sel.is_some() {
         return fillet_selective(args, ctx, r, &kind, edges_id, sel, quality, explicit);
@@ -1181,7 +1181,7 @@ fn chamfer_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
     };
     let sel = faces_selector(args)?;
     if sel.is_some() && get_arg(args, usize::MAX, "edges").is_some() {
-        return Err("E5313: pass either `edges` or `faces`, not both".into());
+        return Err("E5314: pass either `edges` or `faces`, not both".into());
     }
     let (esolid, cos, dir, pos, within) = match get_arg(args, usize::MAX, "edges") {
         Some(Value::Field(eid)) => {
@@ -2359,7 +2359,7 @@ fn call_builtin_inner(
                             "x" | "X" => 0u8,
                             "y" | "Y" => 1u8,
                             "z" | "Z" => 2u8,
-                            _ => return Err("E5312: `axis` must be \"x\", \"y\", or \"z\"".into()),
+                            _ => return Err("E5314: `axis` must be \"x\", \"y\", or \"z\"".into()),
                         },
                         Some(_) => return Err("E4010: `axis` expects a `Str`".into()),
                         None => 2u8,
@@ -3780,7 +3780,7 @@ fn call_builtin_inner(
                 Some(Value::Str(s)) => match s.as_str() {
                     "below" => false,
                     "above" => true,
-                    _ => return Err("E5312: `keep` must be \"below\" or \"above\"".into()),
+                    _ => return Err("E5314: `keep` must be \"below\" or \"above\"".into()),
                 },
                 Some(_) => return Err("E4010: `keep` expects a `Str`".into()),
                 None => false,
@@ -4239,7 +4239,7 @@ mod field_builtin_tests {
             ],
         )
         .unwrap_err();
-        assert!(e.starts_with("E5313:"), "{e}");
+        assert!(e.starts_with("E5314:"), "{e}");
     }
 
     #[test]
@@ -4302,7 +4302,10 @@ mod anchor_hint_tests {
     fn hint_lists_tokens_and_no_named_anchors() {
         let m = std::collections::BTreeMap::new();
         let e = with_anchor_hint("unknown anchor token `tip`".into(), &m);
-        assert!(e.contains("valid tokens: back, bottom, center, front, left, right, top"), "{e}");
+        assert!(
+            e.contains("valid tokens: back, bottom, center, front, left, right, top"),
+            "{e}"
+        );
         assert!(e.contains("no named anchors"), "{e}");
     }
 

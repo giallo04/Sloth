@@ -20,7 +20,7 @@ fn get_diam_or_radius_2d(
     let d = get_arg(args, d_pos.unwrap_or(usize::MAX), "d").and_then(Value::as_f64);
     let r = get_arg(args, r_pos.unwrap_or(usize::MAX), "r").and_then(Value::as_f64);
     match (d, r) {
-        (Some(_), Some(_)) => Err("E5313: specify either `d` or `r`, not both".to_string()),
+        (Some(_), Some(_)) => Err("E5314: specify either `d` or `r`, not both".to_string()),
         (Some(dv), None) => Ok(dv * 0.5),
         (None, Some(rv)) => Ok(rv),
         (None, None) => Err("E4030: missing required diameter `d` or radius `r`".to_string()),

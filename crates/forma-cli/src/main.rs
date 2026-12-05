@@ -4,7 +4,7 @@ use forma_core::branding::{COMPILER_NAME, COMPILER_VERSION};
 use forma_core::dfam::DfamConfig;
 use forma_core::limits::LimitsConfig;
 use forma_core::{BuildOptions, KernelChoice, build_source, check_source, format_source};
-use forma_diag::{Lang, Report, SourceFile};
+use forma_diag::{Diagnostic, Lang, Pos, Report, SourceFile, Span};
 use std::collections::{BTreeSet, HashMap};
 use std::env;
 use std::fs;
@@ -63,6 +63,37 @@ fn emit_diagnostics(file_name: &str, source: &str, report: &Report, json_format:
     }
 }
 
+fn env_json() -> bool {
+    env::var("FORMA_FORMAT").ok().as_deref() == Some("json")
+}
+
+/// Report con un solo errore della CLI (E7002, E8001): non ha una posizione nel
+/// sorgente, quindi lo span e' 1:1 sul file. Stesso schema di `check --json`.
+fn cli_error_report(code: &str, message: String, file: &str) -> Report {
+    let pos = || Pos {
+        line: 1,
+        col: 1,
+        offset: 0,
+    };
+    let span = Span {
+        file: file.to_string(),
+        start: pos(),
+        end: pos(),
+    };
+    Report::new(vec![Diagnostic::new(code, message, span)])
+}
+
+/// Errore della CLI: testo su stderr, oppure Report JSON su stdout con `--format json`.
+fn cli_error(code: &str, message: impl Into<String>, file: &str, json: bool) {
+    let message = message.into();
+    if !json {
+        eprintln!("error[FRM-{code}]: {message}");
+        return;
+    }
+    if let Ok(s) = serde_json::to_string_pretty(&cli_error_report(code, message, file)) {
+        println!("{s}");
+    }
+}
 struct ProjectConfig {
     dfam: DfamConfig,
     limits: LimitsConfig,
@@ -272,7 +303,10 @@ fn print_stats(out: &forma_core::BuildOutput) {
     }
     for ps in &out.part_stats {
         if !out.project_report.parts.iter().any(|p| p.file == ps.name) {
-            eprintln!("  target {}: {:>9.1} ms, {} triangles", ps.name, ps.ms, ps.triangles);
+            eprintln!(
+                "  target {}: {:>9.1} ms, {} triangles",
+                ps.name, ps.ms, ps.triangles
+            );
         }
     }
 }
@@ -456,7 +490,12 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     let project_cfg = match load_project_config(&path) {
         Ok(cfg) => cfg,
         Err(msg) => {
-            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
+            cli_error(
+                CODE_CLI_CONFIG,
+                msg,
+                &path.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(3);
         }
     };
@@ -486,8 +525,11 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         Ok(s) if !s.trim().is_empty() => match KernelChoice::parse(&s) {
             Some(c) => Some(c),
             None => {
-                eprintln!(
-                    "error[FRM-{CODE_CLI_CONFIG}]: invalid FORMA_KERNEL `{s}` (expected auto|manifold)"
+                cli_error(
+                    CODE_CLI_CONFIG,
+                    format!("invalid FORMA_KERNEL `{s}` (expected auto|manifold)"),
+                    &path.display().to_string(),
+                    json_format,
                 );
                 return ExitCode::from(3);
             }
@@ -501,7 +543,12 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
 
     for (k, v) in &limit_overrides {
         if let Err(msg) = limits.set(k, v) {
-            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
+            cli_error(
+                CODE_CLI_CONFIG,
+                msg,
+                &path.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(3);
         }
     }
@@ -511,14 +558,24 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     }
     for (k, v) in &dfam_overrides {
         if let Err(msg) = dfam.set(k, v) {
-            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
+            cli_error(
+                CODE_CLI_CONFIG,
+                msg,
+                &path.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(3);
         }
     }
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
+            cli_error(
+                CODE_READ_FAILED,
+                format!("failed to read `{}`: {e}", path.display()),
+                &path.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(4);
         }
     };
@@ -650,7 +707,11 @@ fn parse_cutaway(s: &str) -> Result<forma_export::preview::Cutaway, String> {
         "x" => 0,
         "y" => 1,
         "z" => 2,
-        other => return Err(format!("invalid cutaway axis `{other}` (expected x, y or z)")),
+        other => {
+            return Err(format!(
+                "invalid cutaway axis `{other}` (expected x, y or z)"
+            ));
+        }
     };
     let offset = parse_mm(val).ok_or_else(|| format!("invalid cutaway offset `{val}`"))?;
     Ok(forma_export::preview::Cutaway { axis, offset })
@@ -703,9 +764,7 @@ fn parse_preview_args(args: &[String]) -> Result<PreviewArgs, String> {
             "--cutaway" => request.options.cutaway = Some(parse_cutaway(&next(&mut i, &a)?)?),
             "--zoom" => {
                 let v = next(&mut i, &a)?;
-                let z: f64 = v
-                    .parse()
-                    .map_err(|_| format!("invalid zoom `{v}`"))?;
+                let z: f64 = v.parse().map_err(|_| format!("invalid zoom `{v}`"))?;
                 if !(z.is_finite() && z > 0.0) {
                     return Err(format!("invalid zoom `{v}` (expected a number > 0)"));
                 }
@@ -775,7 +834,12 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     let project_cfg = match load_project_config(&path) {
         Ok(cfg) => cfg,
         Err(msg) => {
-            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
+            cli_error(
+                CODE_CLI_CONFIG,
+                msg,
+                &path.display().to_string(),
+                env_json(),
+            );
             return ExitCode::from(3);
         }
     };
@@ -790,7 +854,12 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
+            cli_error(
+                CODE_READ_FAILED,
+                format!("failed to read `{}`: {e}", path.display()),
+                &path.display().to_string(),
+                env_json(),
+            );
             return ExitCode::from(4);
         }
     };
@@ -820,7 +889,11 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         return ExitCode::from(4);
     }
     let mut written = 0usize;
-    for f in out.extra_files.iter().filter(|f| f.file_name.ends_with(".png")) {
+    for f in out
+        .extra_files
+        .iter()
+        .filter(|f| f.file_name.ends_with(".png"))
+    {
         let target = pa.out_dir.join(&f.file_name);
         if let Err(e) = fs::write(&target, &f.bytes) {
             eprintln!(
@@ -874,14 +947,24 @@ fn cmd_estimate(args: &[String]) -> ExitCode {
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
+            cli_error(
+                CODE_READ_FAILED,
+                format!("failed to read `{}`: {e}", path.display()),
+                &path.display().to_string(),
+                env_json(),
+            );
             return ExitCode::from(4);
         }
     };
     let cfg = match load_project_config(&path) {
         Ok(c) => c,
         Err(msg) => {
-            eprintln!("error[FRM-{CODE_CLI_CONFIG}]: {msg}");
+            cli_error(
+                CODE_CLI_CONFIG,
+                msg,
+                &path.display().to_string(),
+                env_json(),
+            );
             return ExitCode::from(3);
         }
     };
@@ -985,7 +1068,12 @@ fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
+            cli_error(
+                CODE_READ_FAILED,
+                format!("failed to read `{}`: {e}", path.display()),
+                &path.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(4);
         }
     };
@@ -1049,7 +1137,12 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error[FRM-{CODE_READ_FAILED}]: failed to read `{}`: {e}", path.display());
+            cli_error(
+                CODE_READ_FAILED,
+                format!("failed to read `{}`: {e}", path.display()),
+                &path.display().to_string(),
+                env_json(),
+            );
             return ExitCode::from(4);
         }
     };
@@ -1212,11 +1305,7 @@ fn docs_bundle(kind: &str) -> Result<String, String> {
         "min" => Ok(LANG_MIN.replace("\r\n", "\n")),
         "full" => {
             let reg = forma_builtins::docs::registry_markdown(None)?;
-            Ok(format!(
-                "{}\n\n{}",
-                LANG_FULL.replace("\r\n", "\n"),
-                reg
-            ))
+            Ok(format!("{}\n\n{}", LANG_FULL.replace("\r\n", "\n"), reg))
         }
         other => Err(format!(
             "unknown bundle `{other}` (expected `min` or `full`)"
@@ -1234,8 +1323,8 @@ fn calibrate_source(printer: &str) -> String {
         "process {{\n    printer: \"{printer}\",\n    material: \"pla\",\n    quality: \"standard\"\n}};\n\n"
     ));
     // Fori: piastra con 6 fori da 3.0 a 4.0 mm (passo 0.2 mm).
-    o.push_str("part CalibHoles() {\n    let plate = box([66mm, 14mm, 4mm], align: \"bottom\");\n    let h0 = move(cylinder(h: 4mm, d: 3.0mm), [-25mm, 0mm, 0mm]);\n");
-    let mut expr = String::from("    plate - h0");
+    o.push_str("part CalibHoles() {\n    let base = box([66mm, 14mm, 4mm], align: \"bottom\");\n    let h0 = move(cylinder(h: 4mm, d: 3.0mm), [-25mm, 0mm, 0mm]);\n");
+    let mut expr = String::from("    base - h0");
     for k in 1..6 {
         let d = 3.0 + 0.2 * k as f64;
         let x = -25.0 + 10.0 * k as f64;
@@ -1260,7 +1349,9 @@ fn calibrate_source(printer: &str) -> String {
     o.push_str(&expr);
     o.push_str("\n}\n\n");
     // Ponti: due pilastri con luce crescente 2, 4, 6, 8, 10 mm.
-    o.push_str("part CalibBridges() {\n    let base = box([70mm, 10mm, 2mm], align: \"bottom\");\n");
+    o.push_str(
+        "part CalibBridges() {\n    let base = box([70mm, 10mm, 2mm], align: \"bottom\");\n",
+    );
     let mut expr = String::from("    base");
     let mut x = -32.0_f64;
     for (k, gap) in [2.0_f64, 4.0, 6.0, 8.0, 10.0].iter().enumerate() {
@@ -1275,7 +1366,9 @@ fn calibrate_source(printer: &str) -> String {
     o.push_str(&expr);
     o.push_str("\n}\n\n");
     // Sbalzi: lastre inclinate a 20, 30, 40, 50, 60 gradi rispetto alla verticale.
-    o.push_str("part CalibOverhangs() {\n    let base = box([70mm, 14mm, 2mm], align: \"bottom\");\n");
+    o.push_str(
+        "part CalibOverhangs() {\n    let base = box([70mm, 14mm, 2mm], align: \"bottom\");\n",
+    );
     let mut expr = String::from("    base");
     for (k, a) in [20.0_f64, 30.0, 40.0, 50.0, 60.0].iter().enumerate() {
         let x = -28.0 + 14.0 * k as f64;
@@ -1430,9 +1523,26 @@ mod m16c_preview_tests {
     #[test]
     fn preview_args_full() {
         let p = parse_preview_args(&v(&[
-            "a.forma", "--part", "A,B", "--view", "front,bottom", "--cutaway", "z=5mm", "--zoom",
-            "2", "--size", "256", "--turntable", "8", "--smooth", "0", "--no-legend", "--set",
-            "w=3", "-o", "pv",
+            "a.forma",
+            "--part",
+            "A,B",
+            "--view",
+            "front,bottom",
+            "--cutaway",
+            "z=5mm",
+            "--zoom",
+            "2",
+            "--size",
+            "256",
+            "--turntable",
+            "8",
+            "--smooth",
+            "0",
+            "--no-legend",
+            "--set",
+            "w=3",
+            "-o",
+            "pv",
         ]))
         .unwrap();
         assert_eq!(p.out_dir, PathBuf::from("pv"));
@@ -1475,5 +1585,36 @@ mod m16c_preview_tests {
         assert_eq!(parse_mm(" -2.5 "), Some(-2.5));
         assert_eq!(parse_mm("abc"), None);
         assert_eq!(parse_mm("inf"), None);
+    }
+}
+
+#[cfg(test)]
+mod cli_error_tests {
+    use super::*;
+
+    #[test]
+    fn cli_error_report_has_code_help_and_one_error() {
+        let r = cli_error_report(
+            CODE_READ_FAILED,
+            "failed to read `x.forma`".into(),
+            "x.forma",
+        );
+        assert_eq!(r.summary.errors, 1);
+        assert_eq!(r.diagnostics.len(), 1);
+        assert_eq!(r.diagnostics[0].code, "FRM-E7002");
+        assert!(!r.diagnostics[0].help.is_empty());
+        let json = serde_json::to_string(&r).unwrap();
+        assert!(json.contains("FRM-E7002"), "{json}");
+    }
+
+    #[test]
+    fn cli_error_report_config_code() {
+        let r = cli_error_report(
+            CODE_CLI_CONFIG,
+            "invalid FORMA_KERNEL `x`".into(),
+            "a.forma",
+        );
+        assert_eq!(r.diagnostics[0].code, "FRM-E8001");
+        assert!(!r.diagnostics[0].help.is_empty());
     }
 }

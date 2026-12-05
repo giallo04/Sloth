@@ -1,10 +1,7 @@
 <div align="center">
 
-<!-- Replace with your logo. Dark/light variants are picked automatically by GitHub. -->
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.svg">
-  <img src="docs/img/logo.svg" alt="Forma logo" width="160">
-</picture>
+<img src="docs/img/logo.svg#gh-light-mode-only" alt="Forma logo" width="160">
+<img src="docs/img/logo-dark.svg#gh-dark-mode-only" alt="Forma logo" width="160">
 
 # Forma
 

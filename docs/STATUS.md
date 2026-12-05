@@ -77,3 +77,19 @@
 - Nessun codice nuovo: `E5314` copriva gia' le combinazioni (catalogo i18n). `E5316`-`E5319` restano liberi.
 - Aggiornati `language-full.md` (righe 216, 241, 430) e il test `quality_and_cell_together_are_rejected`.
 - Verificato solo con test mirati; suite completa da lanciare prima del push.
+### 10n. Chiusura sessione (sessione 7, helper CLI, G-6, G-14)
+
+- **Fatto:** `cli_error` (10l), `calibrate` (variabile `plate` -> `base`), arm duplicata di typeck, G-6 per solidi (`with_anchor_hint`, 10l), G-14 (10m). Supera le righe «da fare» di 10h (helper `cli_error`), 10g («Prossimo») e 10k (G-14 «non separati»).
+- Il test `m36_one_of_group_is_enforced_for_every_member` era debole: accettava qualunque `E5313`, anche per un argomento obbligatorio diverso da `d`/`r` (`capsule` senza `h`, `ngon` senza `n`). Ora passa gli obbligatori e distingue `E5314` (entrambi) da `E5313` (nessuno).
+- Commit: `cli_error`, typeck, G-6, G-14 e due correzioni di test. Verifiche solo mirate: **la suite completa va lanciata prima del push**.
+- **Ancora aperto:**
+  - G-6 per i `Field`: `field_anchor_frame` non elenca le ancore valide.
+  - `E7001` (scrittura su disco): ancora `eprintln!` con codice letterale; nel catalogo il suo help parla di codifica STL, da decidere se riusarlo o aggiungere un codice.
+  - `estimate`, `fmt`, `preview` non hanno `--format`, leggono solo `FORMA_FORMAT`.
+  - G-9: `numero / solido` resta con `E4001` generico.
+  - 4H-1: `anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground` assenti dal registro.
+  - `offset_path` con `join:` e `Path3`; `xor` e `hull2d` su `Shape2` non provati.
+  - Test `m65_guide_coverage.rs` (registro -> guida) ancora da scrivere.
+  - Il test `calibrate_scrive_file_che_passa_check` stampa `stdout` ma i diagnostici di `check` vanno su `stderr`.
+  - README nuovo da copiare nella repo, con logo in `docs/img/` e `OWNER` da sostituire; licenza ancora `TBD`.
+  - `.gitattributes` con `* text=auto` per i fine riga (warning CRLF su `language-full.md`).

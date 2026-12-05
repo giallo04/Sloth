@@ -1275,9 +1275,22 @@ fn m36_area_overloads_accept_solid_and_shape2() {
 fn m36_one_of_group_is_enforced_for_every_member() {
     // test di fumo: nessun nome sconosciuto (E5311); entrambi gli argomenti
     // -> E5314 (combinazione non valida), nessuno -> E5313 (mancante)
-    for call in ["sphere", "capsule", "circle", "ngon"] {
+    // capsule e ngon hanno altri argomenti obbligatori: li passo, cosi' l'errore
+    // riguarda solo il gruppo d/r
+    for (call, extra) in [
+        ("sphere", ""),
+        ("capsule", "h: 10mm"),
+        ("circle", ""),
+        ("ngon", "n: 6"),
+    ] {
         for (args, expected) in [("d: 4mm, r: 2mm", "E5314"), ("", "E5313")] {
-            let codes = m36_expr_codes(&format!("{call}({args})"));
+            let all = [extra, args]
+                .iter()
+                .filter(|s| !s.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            let codes = m36_expr_codes(&format!("{call}({all})"));
             assert!(
                 codes.iter().any(|c| c.contains(expected)),
                 "{call}({args}): {codes:?}"

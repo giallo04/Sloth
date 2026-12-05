@@ -854,7 +854,7 @@ fn m36_diameter_and_radius_together_or_absent_is_e5313() {
         "m36_both.forma",
         "forma 1.2;\npart P() { cylinder(h: 10mm, d: 4mm, r: 2mm) }\n",
     );
-    assert!(both.iter().any(|c| c.contains("E5313")), "{both:?}");
+    assert!(both.iter().any(|c| c.contains("E5314")), "{both:?}");
     let none = m36_codes(
         "m36_none.forma",
         "forma 1.2;\npart P() { cylinder(h: 10mm) }\n",
@@ -1273,12 +1273,13 @@ fn m36_area_overloads_accept_solid_and_shape2() {
 
 #[test]
 fn m36_one_of_group_is_enforced_for_every_member() {
-    // test di fumo: nessun nome sconosciuto (E5311) e l'errore e' E5313
+    // test di fumo: nessun nome sconosciuto (E5311); entrambi gli argomenti
+    // -> E5314 (combinazione non valida), nessuno -> E5313 (mancante)
     for call in ["sphere", "capsule", "circle", "ngon"] {
-        for args in ["d: 4mm, r: 2mm", ""] {
+        for (args, expected) in [("d: 4mm, r: 2mm", "E5314"), ("", "E5313")] {
             let codes = m36_expr_codes(&format!("{call}({args})"));
             assert!(
-                codes.iter().any(|c| c.contains("E5313")),
+                codes.iter().any(|c| c.contains(expected)),
                 "{call}({args}): {codes:?}"
             );
             assert!(

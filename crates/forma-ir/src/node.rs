@@ -731,8 +731,7 @@ impl IrOp {
                 f(*child);
                 f(*mask);
             }
-            IrOp::FCurveDeform { child, path, .. }
-            | IrOp::FPanelCut { child, path, .. } => {
+            IrOp::FCurveDeform { child, path, .. } | IrOp::FPanelCut { child, path, .. } => {
                 f(*child);
                 f(*path);
             }
@@ -860,8 +859,7 @@ impl IrOp {
                 *child = f(*child);
                 *mask = f(*mask);
             }
-            IrOp::FCurveDeform { child, path, .. }
-            | IrOp::FPanelCut { child, path, .. } => {
+            IrOp::FCurveDeform { child, path, .. } | IrOp::FPanelCut { child, path, .. } => {
                 *child = f(*child);
                 *path = f(*path);
             }

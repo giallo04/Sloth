@@ -501,18 +501,18 @@ fn eval_chamfer2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, 
     }
     let reg = forma_kernel::region::realize_region(ctx.arena, shape)
         .map_err(|e| format!("E5310: {e}"))?;
-    let out = forma_geom2::ops2d::chamfer_region(&reg, c)
-        .map_err(|e| format!("{}: {e}", e.code()))?;
+    let out =
+        forma_geom2::ops2d::chamfer_region(&reg, c).map_err(|e| format!("{}: {e}", e.code()))?;
     Ok(Value::Shape2(ctx.arena.shape2(out)))
 }
 
 fn eval_minkowski2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let a = req_shape2(args, 0, "a")?;
     let b = req_shape2(args, 1, "b")?;
-    let ra = forma_kernel::region::realize_region(ctx.arena, a)
-        .map_err(|e| format!("E5310: {e}"))?;
-    let rb = forma_kernel::region::realize_region(ctx.arena, b)
-        .map_err(|e| format!("E5310: {e}"))?;
+    let ra =
+        forma_kernel::region::realize_region(ctx.arena, a).map_err(|e| format!("E5310: {e}"))?;
+    let rb =
+        forma_kernel::region::realize_region(ctx.arena, b).map_err(|e| format!("E5310: {e}"))?;
     let out = forma_geom2::ops2d::minkowski_regions(&ra, &rb)
         .map_err(|e| format!("{}: {e}", e.code()))?;
     Ok(Value::Shape2(ctx.arena.shape2(out)))

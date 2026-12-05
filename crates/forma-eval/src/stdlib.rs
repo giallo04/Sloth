@@ -1265,7 +1265,14 @@ fn smooth_solid(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
     }
     let node = ctx
         .arena
-        .smooth_ex(s.node, iterations as u32, lambda, taubin, u8::from(preserve_edges), angle)
+        .smooth_ex(
+            s.node,
+            iterations as u32,
+            lambda,
+            taubin,
+            u8::from(preserve_edges),
+            angle,
+        )
         .map_err(|m| format!("E5332: {m}"))?;
     Ok(Value::Solid(SolidVal {
         node,

@@ -23,8 +23,8 @@ impl Default for KernelFactory {
     /// Kernel Manifold WASM predefinito.
     fn default() -> Self {
         Self::new(|| {
-            let kernel = ManifoldKernel::new()
-                .expect("failed to initialize default ManifoldKernel");
+            let kernel =
+                ManifoldKernel::new().expect("failed to initialize default ManifoldKernel");
             Box::new(kernel)
         })
     }

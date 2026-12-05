@@ -46,7 +46,12 @@ fn draw(ui: &mut Ui, start: Instant, tick: usize) {
     if pos > W - SEG {
         pos = period - pos;
     }
-    let bar = format!("{}{}{}", " ".repeat(pos), "=".repeat(SEG), " ".repeat(W - SEG - pos));
+    let bar = format!(
+        "{}{}{}",
+        " ".repeat(pos),
+        "=".repeat(SEG),
+        " ".repeat(W - SEG - pos)
+    );
     let secs = start.elapsed().as_secs();
     let quiet = ui.phase_at.elapsed().as_secs();
     let mut line = format!("[{bar}] {:02}:{:02}  {}", secs / 60, secs % 60, ui.phase);
@@ -113,7 +118,9 @@ pub fn maybe_run() -> Option<ExitCode> {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         return None;
     }
-    let mut timeout: Option<u64> = std::env::var("FORMA_TIMEOUT").ok().and_then(|v| v.parse().ok());
+    let mut timeout: Option<u64> = std::env::var("FORMA_TIMEOUT")
+        .ok()
+        .and_then(|v| v.parse().ok());
     let mut no_ui = std::env::var_os("FORMA_NO_UI").is_some();
     let mut child_args: Vec<String> = Vec::new();
     let mut it = args.into_iter();
@@ -213,7 +220,10 @@ pub fn maybe_run() -> Option<ExitCode> {
         return Some(ExitCode::from(124));
     }
     if ui_on {
-        eprintln!("forma: build terminato in {:.1} s", start.elapsed().as_secs_f64());
+        eprintln!(
+            "forma: build terminato in {:.1} s",
+            start.elapsed().as_secs_f64()
+        );
     }
     match status.and_then(|s| s.code()) {
         Some(c) if (0..=255).contains(&c) => Some(ExitCode::from(c as u8)),
@@ -221,7 +231,11 @@ pub fn maybe_run() -> Option<ExitCode> {
             eprintln!(
                 "forma: il processo di build e' terminato in modo anomalo (codice 0x{:08X}){}",
                 c as u32,
-                if c as u32 == 0xC000_00FD { ": stack overflow" } else { "" }
+                if c as u32 == 0xC000_00FD {
+                    ": stack overflow"
+                } else {
+                    ""
+                }
             );
             Some(ExitCode::from(101))
         }

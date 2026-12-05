@@ -289,7 +289,10 @@ impl Server {
                     )));
                 }
                 if name == "preview" {
-                    for p in list_files(&dir, Some("png")).into_iter().take(MAX_PREVIEW_IMAGES) {
+                    for p in list_files(&dir, Some("png"))
+                        .into_iter()
+                        .take(MAX_PREVIEW_IMAGES)
+                    {
                         if let Ok(bytes) = std::fs::read(&p) {
                             content.push(
                                 json!({"type": "image", "data": base64(&bytes), "mimeType": "image/png"}),
@@ -374,7 +377,9 @@ fn main() {
         }
         let reply = match serde_json::from_str::<Value>(&line) {
             Ok(msg) => server.handle(&msg),
-            Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("parse error: {e}")}})),
+            Err(e) => Some(
+                json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("parse error: {e}")}}),
+            ),
         };
         if let Some(r) = reply {
             let mut out = stdout.lock();

@@ -39,10 +39,7 @@ fn finish_target(
 }
 
 /// `panel_cut(target, path, width:, depth:, bevel:, quality:, cell:)` (e alias `groove_along`).
-pub(crate) fn eval_panel_cut(
-    args: &[EvalArg],
-    ctx: &mut EvalContext<'_>,
-) -> Result<Value, String> {
+pub(crate) fn eval_panel_cut(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let tv = get_arg(args, 0, "target").ok_or("E5313: missing `target` in `panel_cut`")?;
     let (field_id, is_field) = target_to_field(tv, ctx, "panel_cut")?;
     let path_id = match get_arg(args, 1, "path") {
@@ -73,7 +70,8 @@ pub(crate) fn eval_emboss(
     engrave: bool,
 ) -> Result<Value, String> {
     let who = if engrave { "engrave" } else { "emboss" };
-    let tv = get_arg(args, 0, "target").ok_or_else(|| format!("E5313: missing `target` in `{who}`"))?;
+    let tv =
+        get_arg(args, 0, "target").ok_or_else(|| format!("E5313: missing `target` in `{who}`"))?;
     let (field_id, is_field) = target_to_field(tv, ctx, who)?;
     let shape = crate::shape2_fns::req_shape2(args, 1, "shape")?;
     let fr = match get_arg(args, 2, "frame") {
@@ -101,7 +99,9 @@ fn read_heightmap_source(
     let (w, h, mut px) = match v {
         Value::List(rows) => {
             if rows.len() < 2 {
-                return Err(format!("E5310: `{who}` heightmap matrix needs at least 2 rows"));
+                return Err(format!(
+                    "E5310: `{who}` heightmap matrix needs at least 2 rows"
+                ));
             }
             let h = rows.len() as u32;
             let mut w_opt: Option<usize> = None;
@@ -120,7 +120,11 @@ fn read_heightmap_source(
                     }
                     Value::Vec2(v, _) => v.to_vec(),
                     Value::Vec3(v, _) => v.to_vec(),
-                    _ => return Err(format!("E4010: `{who}` matrix rows must be lists of numbers")),
+                    _ => {
+                        return Err(format!(
+                            "E4010: `{who}` matrix rows must be lists of numbers"
+                        ));
+                    }
                 };
                 if row_vals.len() < 2 {
                     return Err(format!("E5310: `{who}` matrix needs at least 2 columns"));
@@ -169,10 +173,7 @@ fn read_heightmap_source(
 }
 
 /// `heightmap(source, width:, height:, depth:, base:, invert:) -> Solid`.
-pub(crate) fn eval_heightmap(
-    args: &[EvalArg],
-    ctx: &mut EvalContext<'_>,
-) -> Result<Value, String> {
+pub(crate) fn eval_heightmap(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let sv = get_arg(args, 0, "source").ok_or("E5313: missing `source` in `heightmap`")?;
     let invert = get_arg(args, usize::MAX, "invert")
         .and_then(Value::as_bool)
@@ -345,9 +346,7 @@ fn decode_png_grayscale(bytes: &[u8], who: &str) -> Result<(u32, u32, Vec<u8>), 
         pos = data_end + 4;
     }
     if w < 2 || h < 2 || bit_depth != 8 {
-        return Err(format!(
-            "E5310: `{who}` PNG must be 8-bit and at least 2x2"
-        ));
+        return Err(format!("E5310: `{who}` PNG must be 8-bit and at least 2x2"));
     }
     let bpp: usize = match color_type {
         0 => 1,
@@ -376,8 +375,16 @@ fn decode_png_grayscale(bytes: &[u8], who: &str) -> Result<(u32, u32, Vec<u8>), 
         let row = &raw[y * (1 + stride) + 1..y * (1 + stride) + 1 + stride];
         let out_off = y * stride;
         for x in 0..stride {
-            let a = if x >= bpp { recon[out_off + x - bpp] } else { 0 };
-            let b = if y > 0 { recon[out_off - stride + x] } else { 0 };
+            let a = if x >= bpp {
+                recon[out_off + x - bpp]
+            } else {
+                0
+            };
+            let b = if y > 0 {
+                recon[out_off - stride + x]
+            } else {
+                0
+            };
             let c = if y > 0 && x >= bpp {
                 recon[out_off - stride + x - bpp]
             } else {
@@ -400,10 +407,12 @@ fn decode_png_grayscale(bytes: &[u8], who: &str) -> Result<(u32, u32, Vec<u8>), 
             let idx = (y * (w as usize) + x) * bpp;
             let luma = match bpp {
                 1 | 2 => recon[idx],
-                3 | 4 => ((recon[idx] as u32 * 77
-                    + recon[idx + 1] as u32 * 150
-                    + recon[idx + 2] as u32 * 29)
-                    >> 8) as u8,
+                3 | 4 => {
+                    ((recon[idx] as u32 * 77
+                        + recon[idx + 1] as u32 * 150
+                        + recon[idx + 2] as u32 * 29)
+                        >> 8) as u8
+                }
                 _ => 0,
             };
             gray.push(luma);

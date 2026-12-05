@@ -16,7 +16,12 @@ fn session(input: &str) -> Vec<serde_json::Value> {
         .write_all(input.as_bytes())
         .unwrap();
     let mut out = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
     let _ = child.wait();
     out.lines()
         .map(|l| serde_json::from_str(l).expect("riga JSON"))

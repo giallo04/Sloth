@@ -35,18 +35,20 @@ fn m43_no_limit_means_no_p0011() {
 
 #[test]
 fn m43_process_max_colors_triggers_p0011() {
-    let src = format!(
-        "forma 1.2;\nprocess {{ max_colors: 2 }};\npart P() {{\n{THREE_COLORS}\n}}\n"
-    );
+    let src =
+        format!("forma 1.2;\nprocess {{ max_colors: 2 }};\npart P() {{\n{THREE_COLORS}\n}}\n");
     let o = build(&src, &lenient());
-    assert!(has_code(&o, "P0011"), "{:?}", o.diagnostic_report.diagnostics);
+    assert!(
+        has_code(&o, "P0011"),
+        "{:?}",
+        o.diagnostic_report.diagnostics
+    );
 }
 
 #[test]
 fn m43_process_max_colors_not_exceeded_is_quiet() {
-    let src = format!(
-        "forma 1.2;\nprocess {{ max_colors: 3 }};\npart P() {{\n{THREE_COLORS}\n}}\n"
-    );
+    let src =
+        format!("forma 1.2;\nprocess {{ max_colors: 3 }};\npart P() {{\n{THREE_COLORS}\n}}\n");
     let o = build(&src, &lenient());
     assert!(!has_code(&o, "P0011"));
 }
@@ -57,7 +59,11 @@ fn m43_print_max_colors_overrides_process() {
         "forma 1.2;\nprocess {{ max_colors: 8 }};\npart P() {{\n    print {{ max_colors: 2 }};\n{THREE_COLORS}\n}}\n"
     );
     let o = build(&src, &lenient());
-    assert!(has_code(&o, "P0011"), "{:?}", o.diagnostic_report.diagnostics);
+    assert!(
+        has_code(&o, "P0011"),
+        "{:?}",
+        o.diagnostic_report.diagnostics
+    );
 }
 
 #[test]
@@ -66,14 +72,17 @@ fn m43_dfam_config_max_colors_applies_when_the_source_is_silent() {
     let mut o = lenient();
     o.dfam.set("max_colors", "2").unwrap();
     let o = build(&src, &o);
-    assert!(has_code(&o, "P0011"), "{:?}", o.diagnostic_report.diagnostics);
+    assert!(
+        has_code(&o, "P0011"),
+        "{:?}",
+        o.diagnostic_report.diagnostics
+    );
 }
 
 #[test]
 fn m43_source_value_wins_over_dfam_config() {
-    let src = format!(
-        "forma 1.2;\nprocess {{ max_colors: 5 }};\npart P() {{\n{THREE_COLORS}\n}}\n"
-    );
+    let src =
+        format!("forma 1.2;\nprocess {{ max_colors: 5 }};\npart P() {{\n{THREE_COLORS}\n}}\n");
     let mut o = lenient();
     o.dfam.set("max_colors", "1").unwrap();
     let o = build(&src, &o);
@@ -82,9 +91,8 @@ fn m43_source_value_wins_over_dfam_config() {
 
 #[test]
 fn m43_p0011_severity_can_be_overridden() {
-    let src = format!(
-        "forma 1.2;\nprocess {{ max_colors: 1 }};\npart P() {{\n{THREE_COLORS}\n}}\n"
-    );
+    let src =
+        format!("forma 1.2;\nprocess {{ max_colors: 1 }};\npart P() {{\n{THREE_COLORS}\n}}\n");
     let mut o = lenient();
     o.dfam.set("P0011", "off").unwrap();
     let o = build(&src, &o);
@@ -93,9 +101,12 @@ fn m43_p0011_severity_can_be_overridden() {
 
 #[test]
 fn m43_invalid_max_colors_is_e5302() {
-    let src = format!(
-        "forma 1.2;\nprocess {{ max_colors: 0 }};\npart P() {{\n{THREE_COLORS}\n}}\n"
-    );
+    let src =
+        format!("forma 1.2;\nprocess {{ max_colors: 0 }};\npart P() {{\n{THREE_COLORS}\n}}\n");
     let o = build(&src, &lenient());
-    assert!(has_code(&o, "E5302"), "{:?}", o.diagnostic_report.diagnostics);
+    assert!(
+        has_code(&o, "E5302"),
+        "{:?}",
+        o.diagnostic_report.diagnostics
+    );
 }

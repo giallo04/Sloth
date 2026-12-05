@@ -1,4 +1,4 @@
-﻿//! Simboli della libreria standard v1.2 (Â§9).
+//! Simboli della libreria standard v1.2 (Â§9).
 
 pub const PRELUDE_BUILTINS: &[&str] = &[
     // std::core

@@ -18,8 +18,9 @@ use forma_eval::{
     ProcessInfo, Value, evaluate_artifact, evaluate_globals,
 };
 use forma_export::{
-    DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport, ProjectReport,
-    ExportPart, ExportPlacement, encode_3mf, encode_3mf_multi, encode_glb, encode_obj, encode_ply, encode_stl_binary,
+    DfamReport, ExportPart, ExportPlacement, LimitsReport, OrientationReport, PartReport,
+    ProcessReport, ProjectReport, encode_3mf, encode_3mf_multi, encode_glb, encode_obj, encode_ply,
+    encode_stl_binary,
 };
 use forma_kernel::{Mesh, Vec3};
 use forma_resolve::resolve;
@@ -715,7 +716,9 @@ fn build_single_target(
                     bytes: encode_ply(&mesh, &art.ir.name),
                 });
             }
-            if has_color && !(opts.export_3mf || opts.export_obj || opts.export_ply || opts.export_glb) {
+            if has_color
+                && !(opts.export_3mf || opts.export_obj || opts.export_ply || opts.export_glb)
+            {
                 local_diags.push(Diagnostic::new(
                     "W5344",
                     format!(
@@ -922,10 +925,21 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         Some(1) => selected
             .iter()
             .map(|t| {
-                build_single_target_timed(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
+                build_single_target_timed(
+                    &sf,
+                    &parse_out.module,
+                    &global_state,
+                    t,
+                    &eval_opts,
+                    opts,
+                )
             })
             .collect(),
-        Some(n) if n > 1 => match rayon::ThreadPoolBuilder::new().stack_size(64 * 1024 * 1024).num_threads(n).build() {
+        Some(n) if n > 1 => match rayon::ThreadPoolBuilder::new()
+            .stack_size(64 * 1024 * 1024)
+            .num_threads(n)
+            .build()
+        {
             Ok(pool) => pool.install(|| {
                 selected
                     .par_iter()
@@ -944,14 +958,28 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
             Err(_) => selected
                 .par_iter()
                 .map(|t| {
-                    build_single_target_timed(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
+                    build_single_target_timed(
+                        &sf,
+                        &parse_out.module,
+                        &global_state,
+                        t,
+                        &eval_opts,
+                        opts,
+                    )
                 })
                 .collect(),
         },
         _ => selected
             .par_iter()
             .map(|t| {
-                build_single_target_timed(&sf, &parse_out.module, &global_state, t, &eval_opts, opts)
+                build_single_target_timed(
+                    &sf,
+                    &parse_out.module,
+                    &global_state,
+                    t,
+                    &eval_opts,
+                    opts,
+                )
             })
             .collect(),
     };

@@ -29,7 +29,11 @@ mod tests {
     #[test]
     fn counts_distinct_nonzero_regions() {
         let mut m = Mesh::new(
-            vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)],
+            vec![
+                Vec3::new(0.0, 0.0, 0.0),
+                Vec3::new(1.0, 0.0, 0.0),
+                Vec3::new(0.0, 1.0, 0.0),
+            ],
             vec![[0, 1, 2], [0, 1, 2], [0, 1, 2]],
         );
         m.regions = vec![5, 5, 0];

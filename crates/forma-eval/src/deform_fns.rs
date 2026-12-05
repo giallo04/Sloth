@@ -84,7 +84,9 @@ fn target(
                 .map_err(|e| format!("E5332: {e}"))?;
             Ok((f, false))
         }
-        Some(_) => Err(format!("E4010: `s` of `{who}` expects a `Solid` or a `Field`")),
+        Some(_) => Err(format!(
+            "E4010: `s` of `{who}` expects a `Solid` or a `Field`"
+        )),
         None => Err(format!("E5313: missing `s` in `{who}`")),
     }
 }
@@ -125,8 +127,9 @@ fn bounds_or_extent(
 ) -> Result<([f64; 3], [f64; 3]), String> {
     match get_arg(args, usize::MAX, "bounds") {
         Some(v) => parse_bounds(v),
-        None => forma_kernel::field::field_extent(ctx.arena, field)
-            .map_err(|e| format!("E5332: {e}")),
+        None => {
+            forma_kernel::field::field_extent(ctx.arena, field).map_err(|e| format!("E5332: {e}"))
+        }
     }
 }
 
@@ -226,10 +229,7 @@ pub(crate) fn eval_ffd(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Va
 }
 
 /// Reticolo di campionamento di `warp` (box `bounds` o estensione della sorgente, `grid`).
-pub(crate) fn warp_lattice(
-    args: &[EvalArg],
-    ctx: &mut EvalContext<'_>,
-) -> Result<Lattice, String> {
+pub(crate) fn warp_lattice(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Lattice, String> {
     let (field, _) = target(args, ctx, "warp")?;
     let (min, max) = bounds_or_extent(args, ctx, field)?;
     let n = parse_grid_dims(get_arg(args, usize::MAX, "grid"))?;
@@ -238,7 +238,10 @@ pub(crate) fn warp_lattice(
 
 /// Spostamento restituito dalla funzione utente di `warp`: un `Vec3` di lunghezze.
 pub(crate) fn offset_from_value(v: &Value) -> Result<[f64; 3], String> {
-    len3(v, "the function passed to `warp` must return a Vec3 of lengths; the result")
+    len3(
+        v,
+        "the function passed to `warp` must return a Vec3 of lengths; the result",
+    )
 }
 
 fn bone_value(b: &Bone) -> Value {
@@ -445,7 +448,9 @@ fn read_pose(v: &Value, bones: &[Bone]) -> Result<Vec<Mat4>, String> {
                 })
                 .collect()
         }
-        _ => Err("E4010: `pose` expects a list of transforms or a record keyed by bone name".into()),
+        _ => {
+            Err("E4010: `pose` expects a list of transforms or a record keyed by bone name".into())
+        }
     }
 }
 
@@ -472,9 +477,7 @@ pub(crate) fn eval_pose(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     let falloff = match get_arg(args, usize::MAX, "falloff") {
         None => default_falloff(&bones),
         Some(v) => {
-            let f = v
-                .as_f64()
-                .ok_or("E4010: `falloff` expects a length")?;
+            let f = v.as_f64().ok_or("E4010: `falloff` expects a length")?;
             if !(f.is_finite() && f > 0.0) {
                 return Err("E5332: `falloff` must be finite and > 0".into());
             }
@@ -484,11 +487,7 @@ pub(crate) fn eval_pose(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
     let data: Vec<BoneData> = bones
         .iter()
         .zip(mats)
-        .map(|(b, m)| BoneData {
-            a: b.a,
-            b: b.b,
-            m,
-        })
+        .map(|(b, m)| BoneData { a: b.a, b: b.b, m })
         .collect();
     let id = ctx
         .arena

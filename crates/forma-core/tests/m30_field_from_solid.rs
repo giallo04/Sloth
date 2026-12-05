@@ -1,4 +1,4 @@
-﻿//! M-30: `field_from_solid` end-to-end (compila, deterministico, fallback vs manifold).
+//! M-30: `field_from_solid` end-to-end (compila, deterministico, fallback vs manifold).
 //! I diagnostici DFAM (`-P0`) non riguardano la geometria e si ignorano.
 
 use forma_core::{BuildOptions, KernelChoice, build_source};

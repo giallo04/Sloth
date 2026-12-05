@@ -1412,7 +1412,8 @@ fn sample_surface_frames(
 
 /// `scatter_surface(target, count, seed:, align_normal:, min_dist:) -> List<Frame>`.
 fn eval_scatter_surface(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
-    let target = get_arg(args, 0, "target").ok_or("E5313: missing `target` in `scatter_surface`")?;
+    let target =
+        get_arg(args, 0, "target").ok_or("E5313: missing `target` in `scatter_surface`")?;
     let count = get_arg(args, 1, "count")
         .and_then(Value::as_i64)
         .ok_or("E5313: missing `count` in `scatter_surface`")?;
@@ -1445,7 +1446,8 @@ fn eval_scatter_surface(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
 
 /// `surface_pattern(target, item, count, seed:, align_normal:, min_dist:, k:) -> Solid | Field`.
 fn eval_surface_pattern(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
-    let target = get_arg(args, 0, "target").ok_or("E5313: missing `target` in `surface_pattern`")?;
+    let target =
+        get_arg(args, 0, "target").ok_or("E5313: missing `target` in `surface_pattern`")?;
     let item = get_arg(args, 1, "item").ok_or("E5313: missing `item` in `surface_pattern`")?;
     let count = get_arg(args, 2, "count")
         .and_then(Value::as_i64)
@@ -1518,7 +1520,11 @@ fn eval_hex_pattern(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value
     for iy in 0..ny {
         let row_shift = if iy % 2 == 1 { 0.5 * dx } else { 0.0 };
         for ix in 0..nx {
-            let p = [ox + (ix as f64) * dx + row_shift, oy + (iy as f64) * dy, 0.0];
+            let p = [
+                ox + (ix as f64) * dx + row_shift,
+                oy + (iy as f64) * dy,
+                0.0,
+            ];
             frames.push(FrameVal::from_origin_xz(p, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).unwrap());
         }
     }
@@ -1644,7 +1650,11 @@ fn find_bridge_endpoint(
                 let a = m.vertices[t[0] as usize];
                 let b = m.vertices[t[1] as usize];
                 let c = m.vertices[t[2] as usize];
-                let mid = [(a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0, (a.z + b.z + c.z) / 3.0];
+                let mid = [
+                    (a.x + b.x + c.x) / 3.0,
+                    (a.y + b.y + c.y) / 3.0,
+                    (a.z + b.z + c.z) / 3.0,
+                ];
                 if sdf.eval(mid) <= 0.0 {
                     let ab = [b.x - a.x, b.y - a.y, b.z - a.z];
                     let ac = [c.x - a.x, c.y - a.y, c.z - a.z];
@@ -1664,7 +1674,9 @@ fn find_bridge_endpoint(
                 }
             }
             if sum_a <= 1e-9 {
-                return Err(format!("E5310: `{who}` face selection matched no triangles"));
+                return Err(format!(
+                    "E5310: `{who}` face selection matched no triangles"
+                ));
             }
             let p = [sum_p[0] / sum_a, sum_p[1] / sum_a, sum_p[2] / sum_a];
             let n = normalize3(sum_n).unwrap_or([0.0, 0.0, 1.0]);
@@ -1682,7 +1694,11 @@ fn find_bridge_endpoint(
                 let a = m.vertices[t[0] as usize];
                 let b = m.vertices[t[1] as usize];
                 let c = m.vertices[t[2] as usize];
-                let mid = [(a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0, (a.z + b.z + c.z) / 3.0];
+                let mid = [
+                    (a.x + b.x + c.x) / 3.0,
+                    (a.y + b.y + c.y) / 3.0,
+                    (a.z + b.z + c.z) / 3.0,
+                ];
                 let dx = mid[0] - q[0];
                 let dy = mid[1] - q[1];
                 let dz = mid[2] - q[2];
@@ -1724,8 +1740,16 @@ fn eval_bridge(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, Str
     let (pa, na, ra) = find_bridge_endpoint(ctx, &m, fa, r, "bridge")?;
     let (pb, nb, rb) = find_bridge_endpoint(ctx, &m, fb, r, "bridge")?;
     // Estende leggermente dentro le facce così l'unione booleana fonde senza gap
-    let pa_in = [pa[0] - na[0] * 0.25, pa[1] - na[1] * 0.25, pa[2] - na[2] * 0.25];
-    let pb_in = [pb[0] - nb[0] * 0.25, pb[1] - nb[1] * 0.25, pb[2] - nb[2] * 0.25];
+    let pa_in = [
+        pa[0] - na[0] * 0.25,
+        pa[1] - na[1] * 0.25,
+        pa[2] - na[2] * 0.25,
+    ];
+    let pb_in = [
+        pb[0] - nb[0] * 0.25,
+        pb[1] - nb[1] * 0.25,
+        pb[2] - nb[2] * 0.25,
+    ];
     let tube = forma_kernel::topo::bridge_tube_mesh(pa_in, na, ra, pb_in, nb, rb, steps, segments)
         .map_err(|e| format!("E5310: {e}"))?;
     let tube_node = mesh_to_polyhedron_node(ctx, &tube);
@@ -1869,14 +1893,15 @@ fn align_frames_mat(from: &FrameVal, to: &FrameVal, offset: f64, flip_z: bool) -
         target_x[2] * from.x[1] + target_y[2] * from.y[1] + target_z[2] * from.z[1],
         target_x[2] * from.x[2] + target_y[2] * from.y[2] + target_z[2] * from.z[2],
     ];
-    let tx = dst_orig[0] - (rx[0] * from.origin[0] + rx[1] * from.origin[1] + rx[2] * from.origin[2]);
-    let ty = dst_orig[1] - (ry[0] * from.origin[0] + ry[1] * from.origin[1] + ry[2] * from.origin[2]);
-    let tz = dst_orig[2] - (rz[0] * from.origin[0] + rz[1] * from.origin[1] + rz[2] * from.origin[2]);
+    let tx =
+        dst_orig[0] - (rx[0] * from.origin[0] + rx[1] * from.origin[1] + rx[2] * from.origin[2]);
+    let ty =
+        dst_orig[1] - (ry[0] * from.origin[0] + ry[1] * from.origin[1] + ry[2] * from.origin[2]);
+    let tz =
+        dst_orig[2] - (rz[0] * from.origin[0] + rz[1] * from.origin[1] + rz[2] * from.origin[2]);
     Mat4([
-        rx[0], rx[1], rx[2], tx,
-        ry[0], ry[1], ry[2], ty,
-        rz[0], rz[1], rz[2], tz,
-        0.0, 0.0, 0.0, 1.0,
+        rx[0], rx[1], rx[2], tx, ry[0], ry[1], ry[2], ty, rz[0], rz[1], rz[2], tz, 0.0, 0.0, 0.0,
+        1.0,
     ])
 }
 
@@ -1942,12 +1967,9 @@ fn eval_mate_coplanar(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Val
 }
 
 /// `check_interferences(solids, tolerance:) -> List<Record { a, b, volume }>`.
-fn eval_check_interferences(
-    args: &[EvalArg],
-    ctx: &mut EvalContext<'_>,
-) -> Result<Value, String> {
-    let sv = get_arg(args, 0, "solids")
-        .ok_or("E5313: missing `solids` in `check_interferences`")?;
+fn eval_check_interferences(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let sv =
+        get_arg(args, 0, "solids").ok_or("E5313: missing `solids` in `check_interferences`")?;
     let Value::List(items) = sv else {
         return Err("E4010: `check_interferences` expects a `List<Solid>`".into());
     };

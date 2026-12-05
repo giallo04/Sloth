@@ -1,7 +1,7 @@
 //! M-49: Filettatura parametrica elicoidale ISO/custom (`thread`).
 
-use crate::mesh::{Mesh, Vec3};
 use crate::KernelError;
+use crate::mesh::{Mesh, Vec3};
 use std::f64::consts::TAU;
 
 /// Profilo trapezoidale ISO simmetrico in [0, 1] rispetto alla fase `phi` in [0, 1).

@@ -29,12 +29,20 @@ fn f6(v: f64) -> String {
     let v = if v == 0.0 { 0.0 } else { v };
     let s = format!("{v:.6}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s.is_empty() || s == "-" { "0".to_string() } else { s.to_string() }
+    if s.is_empty() || s == "-" {
+        "0".to_string()
+    } else {
+        s.to_string()
+    }
 }
 
 fn srgb_to_linear(c: u8) -> f64 {
     let x = f64::from(c) / 255.0;
-    if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+    if x <= 0.04045 {
+        x / 12.92
+    } else {
+        ((x + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 struct Prim {
@@ -79,7 +87,10 @@ pub fn encode_glb(parts: &[ExportPart<'_>]) -> Vec<u8> {
         // triangoli per materiale, in ordine di indice
         let mut by_mat: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for t in 0..m.triangles.len() {
-            by_mat.entry(mat_index[&m.region_of(t)]).or_default().push(t);
+            by_mat
+                .entry(mat_index[&m.region_of(t)])
+                .or_default()
+                .push(t);
         }
         let mut prims: Vec<Prim> = Vec::new();
         for (mat, tris) in &by_mat {
@@ -140,8 +151,12 @@ pub fn encode_glb(parts: &[ExportPart<'_>]) -> Vec<u8> {
                 accs,
                 "{}{{\"bufferView\":{pos_view},\"componentType\":5126,\"count\":{count},\"type\":\"VEC3\",\"min\":[{},{},{}],\"max\":[{},{},{}]}}",
                 if n_accs > 0 { "," } else { "" },
-                f6(f64::from(mn[0])), f6(f64::from(mn[1])), f6(f64::from(mn[2])),
-                f6(f64::from(mx[0])), f6(f64::from(mx[1])), f6(f64::from(mx[2])),
+                f6(f64::from(mn[0])),
+                f6(f64::from(mn[1])),
+                f6(f64::from(mn[2])),
+                f6(f64::from(mx[0])),
+                f6(f64::from(mx[1])),
+                f6(f64::from(mx[2])),
             );
             n_accs += 1;
             let nrm_acc = n_accs;
@@ -150,7 +165,11 @@ pub fn encode_glb(parts: &[ExportPart<'_>]) -> Vec<u8> {
                 ",{{\"bufferView\":{nrm_view},\"componentType\":5126,\"count\":{count},\"type\":\"VEC3\"}}"
             );
             n_accs += 1;
-            prims.push(Prim { pos_acc, nrm_acc, material: *mat });
+            prims.push(Prim {
+                pos_acc,
+                nrm_acc,
+                material: *mat,
+            });
         }
         let mut ps = String::new();
         for (k, p) in prims.iter().enumerate() {
@@ -196,7 +215,11 @@ pub fn encode_glb(parts: &[ExportPart<'_>]) -> Vec<u8> {
             f6(srgb_to_linear(g)),
             f6(srgb_to_linear(b)),
             f6(f64::from(a) / 255.0),
-            if a < 255 { ",\"alphaMode\":\"BLEND\"" } else { "" }
+            if a < 255 {
+                ",\"alphaMode\":\"BLEND\""
+            } else {
+                ""
+            }
         );
     }
     let scene_nodes: Vec<String> = (0..parts.len()).map(|i| i.to_string()).collect();
@@ -254,12 +277,19 @@ mod tests {
     #[test]
     fn glb_header_and_primitives_per_color() {
         let m = tetra(vec![0xFF00_00FF, 0xFF00_00FF, 0x0000_FFFF, 0]);
-        let part = ExportPart { name: "T", mesh: &m, material: None };
+        let part = ExportPart {
+            name: "T",
+            mesh: &m,
+            material: None,
+        };
         let a = encode_glb(&[part]);
         let b = encode_glb(&[part]);
         assert_eq!(a, b);
         assert_eq!(&a[0..4], b"glTF");
-        assert_eq!(u32::from_le_bytes(a[8..12].try_into().unwrap()) as usize, a.len());
+        assert_eq!(
+            u32::from_le_bytes(a[8..12].try_into().unwrap()) as usize,
+            a.len()
+        );
         let json = String::from_utf8_lossy(&a);
         assert_eq!(json.matches("\"mode\":4").count(), 3);
         assert!(json.contains("\"roughnessFactor\":0.8"));

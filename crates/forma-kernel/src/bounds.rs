@@ -526,15 +526,7 @@ impl BoundsMemo {
                 v_steps,
             } => {
                 let m = crate::patch::patch_from_ir(
-                    arena,
-                    *kind,
-                    curves,
-                    grid,
-                    *rows,
-                    *cols,
-                    *thickness,
-                    *u_steps,
-                    *v_steps,
+                    arena, *kind, curves, grid, *rows, *cols, *thickness, *u_steps, *v_steps,
                 )?;
                 Some(m.aabb())
             }

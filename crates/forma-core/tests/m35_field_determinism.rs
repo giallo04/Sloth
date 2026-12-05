@@ -1,4 +1,4 @@
-﻿//! M-35 (parziale): determinismo end-to-end del layer Field.
+//! M-35 (parziale): determinismo end-to-end del layer Field.
 //!
 //! I diagnostici DFAM (`FRM-P*`) riguardano la stampabilita' e non la geometria: qui si
 //! ignorano. Qualsiasi altro errore fa fallire il test.

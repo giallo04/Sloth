@@ -761,11 +761,7 @@ impl<'a> Evaluator<'a> {
                             if v >= 1.0 && v.fract() == 0.0 && v <= f64::from(u32::MAX) {
                                 self.process_info.max_colors = Some(v as u32);
                             } else {
-                                self.err(
-                                    "E5302",
-                                    "`max_colors` expects an integer >= 1",
-                                    e.span,
-                                );
+                                self.err("E5302", "`max_colors` expects an integer >= 1", e.span);
                             }
                         }
                     }

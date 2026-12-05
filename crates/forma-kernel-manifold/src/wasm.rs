@@ -377,7 +377,11 @@ impl Wasm {
             for t in &raw_tris {
                 let o = (t[0] as usize * np + 3) * 8;
                 let v = f(&pbytes[o..o + 8]).round();
-                let r = if v.is_finite() && v >= 1.0 { v as u32 } else { 0 };
+                let r = if v.is_finite() && v >= 1.0 {
+                    v as u32
+                } else {
+                    0
+                };
                 any |= r != 0;
                 from_prop.push(r);
             }
@@ -419,7 +423,13 @@ impl Wasm {
             }
             let tris = raw_tris
                 .iter()
-                .map(|t| [remap[t[0] as usize], remap[t[1] as usize], remap[t[2] as usize]])
+                .map(|t| {
+                    [
+                        remap[t[0] as usize],
+                        remap[t[1] as usize],
+                        remap[t[2] as usize],
+                    ]
+                })
                 .collect();
             (verts, tris)
         } else {

@@ -1,7 +1,7 @@
 //! M-49: Superfici parametriche spessorate (`patch`: Coons da 4 curve o Bezier su griglia).
 
-use crate::mesh::{Mesh, Vec3};
 use crate::KernelError;
+use crate::mesh::{Mesh, Vec3};
 use forma_ir::{IrArena, IrOp, NodeId};
 
 type P3 = [f64; 3];
@@ -91,8 +91,9 @@ fn solidify_grid(grid: &[P3], nu: usize, nv: usize, thickness: f64) -> Result<Me
             let j1 = (j + 1).min(nv - 1);
             let du = sub3(at(i1, j), at(i0, j));
             let dv = sub3(at(i, j1), at(i, j0));
-            let n = norm3(cross3(du, dv))
-                .ok_or(KernelError::InvalidDimensions("degenerate patch surface normal"))?;
+            let n = norm3(cross3(du, dv)).ok_or(KernelError::InvalidDimensions(
+                "degenerate patch surface normal",
+            ))?;
             let p = at(i, j);
             let off = mul3(n, half);
             top.push(Vec3::new(p[0] + off[0], p[1] + off[1], p[2] + off[2]));
@@ -187,15 +188,27 @@ pub fn patch_from_ir(
                 _ => {
                     return Err(KernelError::InvalidDimensions(
                         "Coons patch boundary must be a Path with at least 2 points",
-                    ))
+                    ));
                 }
             }
         }
         let (u0, u1, v0, v1) = (cpts[0], cpts[1], cpts[2], cpts[3]);
-        let p00 = mul3(add3(sample_path_arc(u0, 0.0), sample_path_arc(v0, 0.0)), 0.5);
-        let p10 = mul3(add3(sample_path_arc(u0, 1.0), sample_path_arc(v1, 0.0)), 0.5);
-        let p01 = mul3(add3(sample_path_arc(u1, 0.0), sample_path_arc(v0, 1.0)), 0.5);
-        let p11 = mul3(add3(sample_path_arc(u1, 1.0), sample_path_arc(v1, 1.0)), 0.5);
+        let p00 = mul3(
+            add3(sample_path_arc(u0, 0.0), sample_path_arc(v0, 0.0)),
+            0.5,
+        );
+        let p10 = mul3(
+            add3(sample_path_arc(u0, 1.0), sample_path_arc(v1, 0.0)),
+            0.5,
+        );
+        let p01 = mul3(
+            add3(sample_path_arc(u1, 0.0), sample_path_arc(v0, 1.0)),
+            0.5,
+        );
+        let p11 = mul3(
+            add3(sample_path_arc(u1, 1.0), sample_path_arc(v1, 1.0)),
+            0.5,
+        );
 
         for i in 0..nu {
             let u = i as f64 / (nu - 1) as f64;

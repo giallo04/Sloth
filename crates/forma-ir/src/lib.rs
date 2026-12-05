@@ -1078,7 +1078,13 @@ impl IrArena {
         if !matches!(self.get(path).op, IrOp::Path { dim: 3, .. }) {
             return Err("panel_cut expects a Path3");
         }
-        if !width.is_finite() || width <= 0.0 || !depth.is_finite() || depth <= 0.0 || !bevel.is_finite() || bevel < 0.0 {
+        if !width.is_finite()
+            || width <= 0.0
+            || !depth.is_finite()
+            || depth <= 0.0
+            || !bevel.is_finite()
+            || bevel < 0.0
+        {
             return Err("panel_cut width/depth must be > 0 and bevel >= 0");
         }
         Ok(self.intern(IrOp::FPanelCut {
@@ -1147,7 +1153,12 @@ impl IrArena {
         if w < 2 || h < 2 || pixels.len() != (w as usize) * (h as usize) {
             return Err("stamp heightmap must be at least 2x2");
         }
-        if !width.is_finite() || width <= 0.0 || !height.is_finite() || height <= 0.0 || !depth.is_finite() {
+        if !width.is_finite()
+            || width <= 0.0
+            || !height.is_finite()
+            || height <= 0.0
+            || !depth.is_finite()
+        {
             return Err("stamp dimensions must be finite and > 0");
         }
         Ok(self.intern(IrOp::FStamp {
@@ -2248,8 +2259,14 @@ mod deform_ir_tests {
         a.get(f).op.for_each_child(|c| seen.push(c));
         assert_eq!(seen, vec![s]);
 
-        assert!(a.field_ffd(s, lo, hi, [2, 2, 2], vec![[0.0; 3]; 7]).is_err());
-        assert!(a.field_ffd(s, lo, hi, [1, 2, 2], vec![[0.0; 3]; 4]).is_err());
+        assert!(
+            a.field_ffd(s, lo, hi, [2, 2, 2], vec![[0.0; 3]; 7])
+                .is_err()
+        );
+        assert!(
+            a.field_ffd(s, lo, hi, [1, 2, 2], vec![[0.0; 3]; 4])
+                .is_err()
+        );
         assert!(a.field_ffd(s, hi, lo, [2, 2, 2], moved.clone()).is_err());
         let mut nan = moved;
         nan[0] = [f64::NAN, 0.0, 0.0];

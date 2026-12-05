@@ -1,4 +1,4 @@
-﻿mod common;
+mod common;
 use common::eval_source;
 
 #[test]
@@ -16,7 +16,8 @@ part AssemblyTest() {
     union([base, move(peg_seated, by: [0mm, 0mm, -0.2mm])])
 }
 "#;
-    let out = eval_source(src).expect("m45 assembly coaxial + coplanar + check_interferences must evaluate");
+    let out = eval_source(src)
+        .expect("m45 assembly coaxial + coplanar + check_interferences must evaluate");
     assert!(!out.solids.is_empty(), "expected exported assembly solid");
 }
 

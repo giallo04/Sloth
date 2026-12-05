@@ -1,4 +1,4 @@
-﻿//! Diagnostici strutturati JSON-first (spec §14.2, ADR-08).
+//! Diagnostici strutturati JSON-first (spec §14.2, ADR-08).
 //!
 //! Il tipo [`Diagnostic`] è la fonte unica: JSON, resa testuale e schema ne derivano.
 //! L'ordine dei campi è fisso (è l'ordine di dichiarazione dei campi `struct`).

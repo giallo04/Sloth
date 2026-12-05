@@ -39,7 +39,10 @@ fn m62_chain_of_unions_builds_in_a_1mb_stack() {
 fn m62_nested_booleans_build_in_a_1mb_stack() {
     let mut e = "box([20mm, 20mm, 20mm])".to_string();
     for i in 0..24 {
-        e = format!("({e} - move(sphere(r: 1mm), by: [{}mm, 10mm, 10mm]))", i % 18 + 1);
+        e = format!(
+            "({e} - move(sphere(r: 1mm), by: [{}mm, 10mm, 10mm]))",
+            i % 18 + 1
+        );
     }
     let (code, diags) = run_small_stack(format!("forma 1.2;\npart P() {{ {e} }}\n"));
     assert_eq!(code, 0, "{diags}");
@@ -58,7 +61,8 @@ fn m62_field_pipeline_builds_in_a_1mb_stack() {
 
 #[test]
 fn m62_recursive_user_function_is_rejected_not_a_stack_overflow() {
-    let src = "forma 1.2;\nfn f(n: Int) -> Int { f(n + 1) }\npart P() { let x = f(0); box(size: 5mm) }\n";
+    let src =
+        "forma 1.2;\nfn f(n: Int) -> Int { f(n + 1) }\npart P() { let x = f(0); box(size: 5mm) }\n";
     let (code, diags) = run_small_stack(src.to_string());
     assert_ne!(code, 0, "una ricorsione infinita deve fallire");
     assert!(!diags.is_empty(), "serve un diagnostico, non un crash");

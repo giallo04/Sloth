@@ -9,14 +9,14 @@ pub mod stl;
 pub mod threemf;
 pub mod zip;
 
+pub use gltf::encode_glb;
 pub use obj::{ObjFiles, encode_obj};
 pub use ply::encode_ply;
 pub use report::{
-    BBoxReport, ColorStat, color_stats, DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport,
-    ProjectReport,
+    BBoxReport, ColorStat, DfamReport, LimitsReport, OrientationReport, PartReport, ProcessReport,
+    ProjectReport, color_stats,
 };
 pub use stl::{encode_stl_binary, write_stl_binary};
-pub use gltf::encode_glb;
 pub use threemf::{ExportPart, ExportPlacement, encode_3mf, encode_3mf_multi};
 pub mod png;
 pub mod preview;

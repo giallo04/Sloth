@@ -1,4 +1,4 @@
-﻿//! Esportazione 3MF (M-41a): archivio ZIP stored con `3D/3dmodel.model`.
+//! Esportazione 3MF (M-41a): archivio ZIP stored con `3D/3dmodel.model`.
 //! Il colore per triangolo (`Mesh::regions`, `0xRRGGBBAA`) diventa una `basematerials`
 //! con i valori distinti in ordine crescente; i triangoli senza colore (regione 0)
 //! non hanno `pid`. Una mesh senza colore non produce `basematerials`.
@@ -81,11 +81,19 @@ pub fn model_xml_multi(parts: &[ExportPart<'_>], plate: Option<&[ExportPlacement
             .unwrap_or_else(|| format!("color_{i}"));
     }
 
-    let title = if parts.len() == 1 { parts[0].name } else { "forma" };
+    let title = if parts.len() == 1 {
+        parts[0].name
+    } else {
+        "forma"
+    };
     let mut s = String::new();
     s.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     s.push_str("<model unit=\"millimeter\" xml:lang=\"en-US\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n");
-    let _ = writeln!(s, " <metadata name=\"Title\">{}</metadata>", xml_escape(title));
+    let _ = writeln!(
+        s,
+        " <metadata name=\"Title\">{}</metadata>",
+        xml_escape(title)
+    );
     s.push_str(" <resources>\n");
     if !palette.is_empty() {
         s.push_str("  <basematerials id=\"1\">\n");
@@ -101,7 +109,10 @@ pub fn model_xml_multi(parts: &[ExportPart<'_>], plate: Option<&[ExportPlacement
     for (k, part) in parts.iter().enumerate() {
         let id = k + 2;
         if parts.len() == 1 {
-            let _ = write!(s, "  <object id=\"{id}\" type=\"model\">\n   <mesh>\n    <vertices>\n");
+            let _ = write!(
+                s,
+                "  <object id=\"{id}\" type=\"model\">\n   <mesh>\n    <vertices>\n"
+            );
         } else {
             let _ = write!(
                 s,
@@ -262,19 +273,36 @@ mod tests {
         let a = tetra(vec![0xFF00_00FF; 4]);
         let b = tetra(vec![0x0000_FFFF; 4]);
         let parts = [
-            ExportPart { name: "A", mesh: &a, material: Some("pla-red") },
-            ExportPart { name: "B", mesh: &b, material: None },
+            ExportPart {
+                name: "A",
+                mesh: &a,
+                material: Some("pla-red"),
+            },
+            ExportPart {
+                name: "B",
+                mesh: &b,
+                material: None,
+            },
         ];
         let pl = [
-            ExportPlacement { translate: [10.0, 0.0, 0.0], rot_z_deg: 0.0 },
-            ExportPlacement { translate: [0.0, 20.0, 0.0], rot_z_deg: 90.0 },
+            ExportPlacement {
+                translate: [10.0, 0.0, 0.0],
+                rot_z_deg: 0.0,
+            },
+            ExportPlacement {
+                translate: [0.0, 20.0, 0.0],
+                rot_z_deg: 90.0,
+            },
         ];
         let xml = model_xml_multi(&parts, Some(&pl));
         assert_eq!(xml.matches("<object ").count(), 2);
         assert_eq!(xml.matches("<item ").count(), 2);
         assert_eq!(xml.matches("basematerials").count(), 2); // apertura + chiusura
         assert!(xml.contains("name=\"pla-red\""));
-        assert_eq!(encode_3mf_multi(&parts, Some(&pl)), encode_3mf_multi(&parts, Some(&pl)));
+        assert_eq!(
+            encode_3mf_multi(&parts, Some(&pl)),
+            encode_3mf_multi(&parts, Some(&pl))
+        );
     }
 
     #[test]

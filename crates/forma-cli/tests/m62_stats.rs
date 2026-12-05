@@ -63,7 +63,10 @@ fn stats_flag_prints_time_per_part() {
         .unwrap();
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{err}");
-    let lines: Vec<&str> = err.lines().filter(|l| l.trim_start().starts_with("part ")).collect();
+    let lines: Vec<&str> = err
+        .lines()
+        .filter(|l| l.trim_start().starts_with("part "))
+        .collect();
     assert_eq!(lines.len(), 2, "{err}");
     assert!(lines.iter().all(|l| l.contains(" ms, ")), "{err}");
 }

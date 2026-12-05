@@ -199,7 +199,9 @@ fn m32c_warp_captures_variables_and_is_deterministic() {
 fn m32c_warp_bad_arguments_have_codes() {
     let b = r#"box([10mm, 10mm, 20mm])"#;
     // spostamento senza unita'
-    let o = build(&format!(r#"warp({b}, |p| [0, 0, 1], grid: 2, quality: "draft")"#));
+    let o = build(&format!(
+        r#"warp({b}, |p| [0, 0, 1], grid: 2, quality: "draft")"#
+    ));
     assert!(diags(&o).contains("E4012"), "{}", diags(&o));
     // la funzione non restituisce un Vec3
     let o = build(&format!(r#"warp({b}, |p| 1mm, grid: 2, quality: "draft")"#));

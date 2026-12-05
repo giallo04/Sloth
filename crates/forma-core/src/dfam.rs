@@ -1,4 +1,4 @@
-﻿//! Collegamento tra `forma-analysis` e la pipeline: soglie di processo (Â§11.1), override
+//! Collegamento tra `forma-analysis` e la pipeline: soglie di processo (Â§11.1), override
 //! `forma.toml [dfam]` (Â§12, Â§14.4) e conversione dei rilievi in `Diagnostic` `FRM-P*`.
 
 use forma_analysis::{DfamParams, Finding, Level};

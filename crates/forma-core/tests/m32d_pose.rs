@@ -163,7 +163,9 @@ fn m32d_armature_bad_arguments_have_codes() {
     assert!(diags(&o).contains("E5312"), "{}", diags(&o));
     let o = build(r#"armature([{a: [0mm, 0mm, 0mm]}]); box([1mm, 1mm, 1mm])"#);
     assert!(diags(&o).contains("E5313"), "{}", diags(&o));
-    let o = build(r#"armature([{a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 5mm], zz: 1}]); box([1mm, 1mm, 1mm])"#);
+    let o = build(
+        r#"armature([{a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 5mm], zz: 1}]); box([1mm, 1mm, 1mm])"#,
+    );
     assert!(diags(&o).contains("E5311"), "{}", diags(&o));
     let o = build(r#"armature([{a: [0, 0, 0], b: [0, 0, 5]}]); box([1mm, 1mm, 1mm])"#);
     assert!(diags(&o).contains("E4012"), "{}", diags(&o));
@@ -172,7 +174,9 @@ fn m32d_armature_bad_arguments_have_codes() {
 #[test]
 fn m32d_pose_bad_arguments_have_codes() {
     // lunghezza della lista diversa dal numero di ossa
-    let o = build(&format!(r#"{ARM} pose(limb, arm, [{{}}], quality: "draft")"#));
+    let o = build(&format!(
+        r#"{ARM} pose(limb, arm, [{{}}], quality: "draft")"#
+    ));
     assert!(diags(&o).contains("E5332"), "{}", diags(&o));
     // osso sconosciuto
     let o = build(&format!(

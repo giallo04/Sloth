@@ -15,7 +15,10 @@ fn m62_part_stats_has_one_entry_per_part() {
         assert!(ps.triangles > 0, "{}", ps.name);
     }
     let names: Vec<&str> = o.part_stats.iter().map(|p| p.name.as_str()).collect();
-    assert!(names.contains(&"A.stl") && names.contains(&"B.stl"), "{names:?}");
+    assert!(
+        names.contains(&"A.stl") && names.contains(&"B.stl"),
+        "{names:?}"
+    );
 }
 
 #[test]

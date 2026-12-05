@@ -38,7 +38,10 @@ fn m41d_plate_exports_one_3mf_with_one_object_per_copy() {
     let xml = model_text(&o);
     assert_eq!(xml.matches("<object ").count(), 3, "2 cubi + 1 pilastro");
     assert_eq!(xml.matches("<item ").count(), 3);
-    assert!(xml.contains("transform="), "le posizioni del piatto sono nel 3MF");
+    assert!(
+        xml.contains("transform="),
+        "le posizioni del piatto sono nel 3MF"
+    );
 }
 
 #[test]

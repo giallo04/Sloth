@@ -1,4 +1,4 @@
-﻿//! M-30: `blend` end-to-end (r cambia il risultato, determinismo, errori, fallback vs manifold).
+//! M-30: `blend` end-to-end (r cambia il risultato, determinismo, errori, fallback vs manifold).
 //! I diagnostici DFAM (`-P0`) non riguardano la geometria e si ignorano.
 
 use forma_core::{BuildOptions, KernelChoice, build_source};
@@ -47,10 +47,7 @@ fn stl(source: &str, kernel: KernelChoice) -> Vec<(String, Vec<u8>)> {
 #[test]
 fn blend_is_deterministic_across_runs() {
     let s = src("2mm");
-    assert_eq!(
-        stl(&s, KernelChoice::Auto),
-        stl(&s, KernelChoice::Auto)
-    );
+    assert_eq!(stl(&s, KernelChoice::Auto), stl(&s, KernelChoice::Auto));
 }
 
 #[test]

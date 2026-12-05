@@ -389,15 +389,7 @@ impl FallbackMeshKernel {
                 u_steps,
                 v_steps,
             } => patch::patch_from_ir(
-                arena,
-                *kind,
-                curves,
-                grid,
-                *rows,
-                *cols,
-                *thickness,
-                *u_steps,
-                *v_steps,
+                arena, *kind, curves, grid, *rows, *cols, *thickness, *u_steps, *v_steps,
             )?,
             IrOp::Thread {
                 d,
@@ -407,15 +399,7 @@ impl FallbackMeshKernel {
                 internal,
                 lead_in,
                 segments,
-            } => thread::thread_mesh(
-                *d,
-                *pitch,
-                *length,
-                *depth,
-                *internal,
-                *lead_in,
-                *segments,
-            )?,
+            } => thread::thread_mesh(*d, *pitch, *length, *depth, *internal, *lead_in, *segments)?,
             IrOp::Heightmap {
                 w,
                 h,
@@ -526,7 +510,14 @@ impl FallbackMeshKernel {
             } => {
                 let inner = self.eval_node(arena, *child)?;
                 let mut m = (*inner).clone();
-                m.smooth(*iterations, *lambda, *taubin != 0, *preserve_edges != 0, *angle).map_err(|_| {
+                m.smooth(
+                    *iterations,
+                    *lambda,
+                    *taubin != 0,
+                    *preserve_edges != 0,
+                    *angle,
+                )
+                .map_err(|_| {
                     KernelError::InvalidDimensions("smooth: `lambda` must be in (0, 1]")
                 })?;
                 m

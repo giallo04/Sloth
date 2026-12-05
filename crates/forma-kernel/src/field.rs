@@ -299,7 +299,13 @@ pub enum Sdf {
 }
 
 /// Spostamento trilineare FFD `d(q)` nello spazio di riposo `q`.
-fn ffd_disp(min: [f64; 3], max: [f64; 3], n: [u32; 3], offsets: &[[f64; 3]], q: [f64; 3]) -> [f64; 3] {
+fn ffd_disp(
+    min: [f64; 3],
+    max: [f64; 3],
+    n: [u32; 3],
+    offsets: &[[f64; 3]],
+    q: [f64; 3],
+) -> [f64; 3] {
     let mut u = [0.0f64; 3];
     let mut i0 = [0usize; 3];
     let mut i1 = [0usize; 3];
@@ -321,9 +327,7 @@ fn ffd_disp(min: [f64; 3], max: [f64; 3], n: [u32; 3], offsets: &[[f64; 3]], q: 
     }
     let ny = n[1] as usize;
     let nz = n[2] as usize;
-    let get = |ix: usize, iy: usize, iz: usize| -> [f64; 3] {
-        offsets[(ix * ny + iy) * nz + iz]
-    };
+    let get = |ix: usize, iy: usize, iz: usize| -> [f64; 3] { offsets[(ix * ny + iy) * nz + iz] };
     let lerp3 = |a: [f64; 3], b: [f64; 3], t: f64| -> [f64; 3] {
         [
             a[0] + (b[0] - a[0]) * t,
@@ -341,7 +345,13 @@ fn ffd_disp(min: [f64; 3], max: [f64; 3], n: [u32; 3], offsets: &[[f64; 3]], q: 
 }
 
 /// Inversione FFD con 3 iterazioni di punto fisso `q_{k+1} = p - d(q_k)`.
-fn ffd_inverse(min: [f64; 3], max: [f64; 3], n: [u32; 3], offsets: &[[f64; 3]], p: [f64; 3]) -> [f64; 3] {
+fn ffd_inverse(
+    min: [f64; 3],
+    max: [f64; 3],
+    n: [u32; 3],
+    offsets: &[[f64; 3]],
+    p: [f64; 3],
+) -> [f64; 3] {
     let mut q = p;
     for _ in 0..3 {
         let d = ffd_disp(min, max, n, offsets, q);
@@ -2604,7 +2614,12 @@ impl Sdf {
                     conv.push(SkinBone {
                         a: b.a,
                         b: b.b,
-                        m: [[b.m.0[0], b.m.0[1], b.m.0[2], b.m.0[3]], [b.m.0[4], b.m.0[5], b.m.0[6], b.m.0[7]], [b.m.0[8], b.m.0[9], b.m.0[10], b.m.0[11]], [b.m.0[12], b.m.0[13], b.m.0[14], b.m.0[15]]],
+                        m: [
+                            [b.m.0[0], b.m.0[1], b.m.0[2], b.m.0[3]],
+                            [b.m.0[4], b.m.0[5], b.m.0[6], b.m.0[7]],
+                            [b.m.0[8], b.m.0[9], b.m.0[10], b.m.0[11]],
+                            [b.m.0[12], b.m.0[13], b.m.0[14], b.m.0[15]],
+                        ],
                     });
                 }
                 Ok(Sdf::Skin {
@@ -2940,17 +2955,31 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
         IrOp::FPanelCut { child, depth, .. } => {
             let (lo, hi) = field_extent(arena, *child)?;
             let pad = depth.abs();
-            Ok(([lo[0] - pad, lo[1] - pad, lo[2] - pad], [hi[0] + pad, hi[1] + pad, hi[2] + pad]))
+            Ok((
+                [lo[0] - pad, lo[1] - pad, lo[2] - pad],
+                [hi[0] + pad, hi[1] + pad, hi[2] + pad],
+            ))
         }
-        IrOp::FEmboss { child, depth, engrave, .. } => {
+        IrOp::FEmboss {
+            child,
+            depth,
+            engrave,
+            ..
+        } => {
             let (lo, hi) = field_extent(arena, *child)?;
             let pad = if *engrave { 0.0 } else { depth.abs() + 0.5 };
-            Ok(([lo[0] - pad, lo[1] - pad, lo[2] - pad], [hi[0] + pad, hi[1] + pad, hi[2] + pad]))
+            Ok((
+                [lo[0] - pad, lo[1] - pad, lo[2] - pad],
+                [hi[0] + pad, hi[1] + pad, hi[2] + pad],
+            ))
         }
         IrOp::FStamp { child, depth, .. } => {
             let (lo, hi) = field_extent(arena, *child)?;
             let pad = depth.abs() + 0.5;
-            Ok(([lo[0] - pad, lo[1] - pad, lo[2] - pad], [hi[0] + pad, hi[1] + pad, hi[2] + pad]))
+            Ok((
+                [lo[0] - pad, lo[1] - pad, lo[2] - pad],
+                [hi[0] + pad, hi[1] + pad, hi[2] + pad],
+            ))
         }
         IrOp::FWarp {
             child,
@@ -2992,7 +3021,12 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
                         if m & 2 == 0 { lo[1] } else { hi[1] },
                         if m & 4 == 0 { lo[2] } else { hi[2] },
                     ];
-                    let bm = [[b.m.0[0], b.m.0[1], b.m.0[2], b.m.0[3]], [b.m.0[4], b.m.0[5], b.m.0[6], b.m.0[7]], [b.m.0[8], b.m.0[9], b.m.0[10], b.m.0[11]], [b.m.0[12], b.m.0[13], b.m.0[14], b.m.0[15]]];
+                    let bm = [
+                        [b.m.0[0], b.m.0[1], b.m.0[2], b.m.0[3]],
+                        [b.m.0[4], b.m.0[5], b.m.0[6], b.m.0[7]],
+                        [b.m.0[8], b.m.0[9], b.m.0[10], b.m.0[11]],
+                        [b.m.0[12], b.m.0[13], b.m.0[14], b.m.0[15]],
+                    ];
                     let tc = mat4_mul_pt(&bm, c);
                     for i in 0..3 {
                         nlo[i] = nlo[i].min(tc[i]);
@@ -3162,11 +3196,26 @@ fn refine_mesh_adaptive(
             emit_phase("mesh: raffinamento fermato (limite triangoli)");
             break;
         }
-        emit_phase(&format!("mesh: raffinamento {}/{} - {} triangoli", _pass + 1, max_passes, tris.len()));
-        if std::env::var_os("FORMA_PROFILE").is_some() { eprintln!("[refine] passata {} tris={} verts={}", _pass, tris.len(), verts.len()); }
+        emit_phase(&format!(
+            "mesh: raffinamento {}/{} - {} triangoli",
+            _pass + 1,
+            max_passes,
+            tris.len()
+        ));
+        if std::env::var_os("FORMA_PROFILE").is_some() {
+            eprintln!(
+                "[refine] passata {} tris={} verts={}",
+                _pass,
+                tris.len(),
+                verts.len()
+            );
+        }
         use rayon::prelude::*;
         let vnorm: Vec<Vec3> = if adaptive_curvature {
-            verts.par_iter().map(|&v| sdf_normal(f, v, grad_h)).collect()
+            verts
+                .par_iter()
+                .map(|&v| sdf_normal(f, v, grad_h))
+                .collect()
         } else {
             Vec::new()
         };
@@ -3577,7 +3626,14 @@ pub fn field_to_mesh_adaptive(
         });
     }
     if prof {
-        eprintln!("[mesh] grid {}x{}x{} = {} punti in {:.2}s", n[0] + 1, n[1] + 1, n[2] + 1, vals.len(), t_grid.elapsed().as_secs_f64());
+        eprintln!(
+            "[mesh] grid {}x{}x{} = {} punti in {:.2}s",
+            n[0] + 1,
+            n[1] + 1,
+            n[2] + 1,
+            vals.len(),
+            t_grid.elapsed().as_secs_f64()
+        );
     }
 
     // Offset dei 8 vertici di cella: bit 0 = x, bit 1 = y, bit 2 = z.
@@ -3637,8 +3693,18 @@ pub fn field_to_mesh_adaptive(
         adaptive_curvature,
     );
 
-    if prof { eprintln!("[mesh] dopo refine: tris={} verts={} (t={:.2}s dall'inizio griglia)", b.triangles.len(), b.vertices.len(), t_grid.elapsed().as_secs_f64()); }
-    emit_phase(&format!("mesh: colori e controllo manifold ({} triangoli)", b.triangles.len()));
+    if prof {
+        eprintln!(
+            "[mesh] dopo refine: tris={} verts={} (t={:.2}s dall'inizio griglia)",
+            b.triangles.len(),
+            b.vertices.len(),
+            t_grid.elapsed().as_secs_f64()
+        );
+    }
+    emit_phase(&format!(
+        "mesh: colori e controllo manifold ({} triangoli)",
+        b.triangles.len()
+    ));
     let mut mesh;
     if f.has_paint() {
         if f.contains_continuous_paint() {
@@ -3684,7 +3750,9 @@ pub fn field_to_mesh_adaptive(
     } else {
         mesh = Mesh::new(b.vertices, b.triangles);
     }
-    if prof { region_hist("field_to_solid", &mesh); }
+    if prof {
+        region_hist("field_to_solid", &mesh);
+    }
     let chk = mesh.check_manifold();
     if !chk.is_valid_solid() {
         return Err(KernelError::NonManifoldResult(chk));
@@ -4809,5 +4877,9 @@ pub fn region_hist(label: &str, m: &Mesh) {
         *h.entry(m.region_of(i)).or_default() += 1;
     }
     let s: Vec<String> = h.iter().map(|(k, v)| format!("{k:08x}={v}")).collect();
-    eprintln!("[regioni] {label}: {} tri; {}", m.triangles.len(), s.join(" "));
+    eprintln!(
+        "[regioni] {label}: {} tri; {}",
+        m.triangles.len(),
+        s.join(" ")
+    );
 }

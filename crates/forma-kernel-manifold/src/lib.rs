@@ -183,12 +183,7 @@ impl ManifoldKernel {
 
     /// Operazione n-aria. Tutti solidi: Manifold con regioni via `originalID`.
     /// Almeno una mesh a regioni miste: `combine_colored`.
-    fn combine<M>(
-        &mut self,
-        arena: &IrArena,
-        ids: &[NodeId],
-        manifold: M,
-    ) -> Result<Slot, Fail>
+    fn combine<M>(&mut self, arena: &IrArena, ids: &[NodeId], manifold: M) -> Result<Slot, Fail>
     where
         M: FnOnce(&mut Wasm, &[Handle]) -> Result<Handle, String>,
     {
@@ -525,15 +520,7 @@ impl ManifoldKernel {
                 v_steps,
             } => {
                 let mesh = forma_kernel::patch::patch_from_ir(
-                    arena,
-                    *kind,
-                    curves,
-                    grid,
-                    *rows,
-                    *cols,
-                    *thickness,
-                    *u_steps,
-                    *v_steps,
+                    arena, *kind, curves, grid, *rows, *cols, *thickness, *u_steps, *v_steps,
                 )?;
                 self.import(&mesh)?
             }

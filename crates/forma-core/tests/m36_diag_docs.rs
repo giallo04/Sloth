@@ -38,10 +38,7 @@ fn m36_lexer_and_dfam_codes_are_documented() {
     let text = docs();
     let mut want: Vec<String> = (1..=8).map(|n| format!("E100{n}")).collect();
     want.extend((1..=11).map(|n| format!("P{n:04}")));
-    let missing: Vec<&String> = want
-        .iter()
-        .filter(|c| !text.contains(c.as_str()))
-        .collect();
+    let missing: Vec<&String> = want.iter().filter(|c| !text.contains(c.as_str())).collect();
     assert!(missing.is_empty(), "{missing:?}");
 }
 
@@ -49,7 +46,11 @@ fn m36_lexer_and_dfam_codes_are_documented() {
 fn m36_catalog_codes_are_unique() {
     let mut seen = BTreeSet::new();
     for e in ENTRIES {
-        assert!(seen.insert(e.code), "codice duplicato nel catalogo: {}", e.code);
+        assert!(
+            seen.insert(e.code),
+            "codice duplicato nel catalogo: {}",
+            e.code
+        );
     }
 }
 

@@ -1839,12 +1839,7 @@ pub static REGISTRY: &[Sig] = &[
         Solid,
         &[Param::req("s", Solid, 0)],
     ),
-    m(
-        "cap",
-        "std::features",
-        Solid,
-        &[Param::req("s", Solid, 0)],
-    ),
+    m("cap", "std::features", Solid, &[Param::req("s", Solid, 0)]),
     m(
         "repair_mesh",
         "std::features",

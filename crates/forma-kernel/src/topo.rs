@@ -1,7 +1,7 @@
 //! M-45: Operazioni topologiche su `Mesh` (`separate_components`, `fill_hole`, `repair_mesh`, `bridge`).
 
-use crate::mesh::{Mesh, Vec3};
 use crate::KernelError;
+use crate::mesh::{Mesh, Vec3};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// Separa una `Mesh` nelle sue componenti connesse, ordinate deterministicamente per AABB `min`.
@@ -247,8 +247,7 @@ pub fn repair_mesh(m: &Mesh) -> Result<Mesh, KernelError> {
         let va = filled.vertices[a as usize];
         let vb = filled.vertices[b as usize];
         let vc = filled.vertices[c as usize];
-        vol6 += va.x * (vb.y * vc.z - vb.z * vc.y)
-            - va.y * (vb.x * vc.z - vb.z * vc.x)
+        vol6 += va.x * (vb.y * vc.z - vb.z * vc.y) - va.y * (vb.x * vc.z - vb.z * vc.x)
             + va.z * (vb.x * vc.y - vb.y * vc.x);
     }
     if vol6 < 0.0 {
@@ -305,27 +304,51 @@ pub fn bridge_tube_mesh(
 
     for i in 0..=st {
         let t = if i == 0 {
-            [centers[1][0] - centers[0][0], centers[1][1] - centers[0][1], centers[1][2] - centers[0][2]]
+            [
+                centers[1][0] - centers[0][0],
+                centers[1][1] - centers[0][1],
+                centers[1][2] - centers[0][2],
+            ]
         } else if i == st {
-            [centers[st][0] - centers[st - 1][0], centers[st][1] - centers[st - 1][1], centers[st][2] - centers[st - 1][2]]
+            [
+                centers[st][0] - centers[st - 1][0],
+                centers[st][1] - centers[st - 1][1],
+                centers[st][2] - centers[st - 1][2],
+            ]
         } else {
-            [centers[i + 1][0] - centers[i - 1][0], centers[i + 1][1] - centers[i - 1][1], centers[i + 1][2] - centers[i - 1][2]]
+            [
+                centers[i + 1][0] - centers[i - 1][0],
+                centers[i + 1][1] - centers[i - 1][1],
+                centers[i + 1][2] - centers[i - 1][2],
+            ]
         };
         let tl = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt().max(1e-12);
         let tan = [t[0] / tl, t[1] / tl, t[2] / tl];
         let u = if i == 0 {
-            let r = if tan[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+            let r = if tan[0].abs() < 0.9 {
+                [1.0, 0.0, 0.0]
+            } else {
+                [0.0, 1.0, 0.0]
+            };
             let cr = [
                 r[1] * tan[2] - r[2] * tan[1],
                 r[2] * tan[0] - r[0] * tan[2],
                 r[0] * tan[1] - r[1] * tan[0],
             ];
-            let cl = (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]).sqrt().max(1e-12);
+            let cl = (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2])
+                .sqrt()
+                .max(1e-12);
             [cr[0] / cl, cr[1] / cl, cr[2] / cl]
         } else {
             let d = prev_u[0] * tan[0] + prev_u[1] * tan[1] + prev_u[2] * tan[2];
-            let pr = [prev_u[0] - d * tan[0], prev_u[1] - d * tan[1], prev_u[2] - d * tan[2]];
-            let pl = (pr[0] * pr[0] + pr[1] * pr[1] + pr[2] * pr[2]).sqrt().max(1e-12);
+            let pr = [
+                prev_u[0] - d * tan[0],
+                prev_u[1] - d * tan[1],
+                prev_u[2] - d * tan[2],
+            ];
+            let pl = (pr[0] * pr[0] + pr[1] * pr[1] + pr[2] * pr[2])
+                .sqrt()
+                .max(1e-12);
             [pr[0] / pl, pr[1] / pl, pr[2] / pl]
         };
         let v = [

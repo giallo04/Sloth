@@ -519,8 +519,8 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E5402` | parameter value out of its declared range: pick a value inside `in lo..=hi` |
 | `E5404` | invalid `--set` value: use `--set name=value`, with a unit for quantities (e.g. `wall=2.4mm`) |
 | `E6104` | self-intersecting polygon: reorder the points so edges do not cross |
-| `E6105` | the geometry kernel failed on this part: build it alone with `--only <part>` and try the other `--kernel` (manifold/fallback); the message carries the kernel error |
-| `E6106` | geometry kernel unavailable: use `--kernel auto`, `manifold` or `fallback` |
+| `E6105` | the geometry kernel failed on this part: build it alone with `--only <part>` to isolate it; the message carries the kernel error |
+| `E6106` | geometry kernel unavailable: use `--kernel auto` or `manifold` (the build must include the `manifold` feature) |
 | `E7001` | STL encoding failed for this part: build it alone with `--only <part>` and check its geometry; the message carries the encoder error |
 | `E7002` | the source file could not be read (missing, not a file, or not readable) |
 | `E7003` | the output could not be written: check that the directory exists, is writable and has free space; the message carries the I/O error |
@@ -555,7 +555,7 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 ## 9. Riga di comando
 
 ```text
-forma build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|manifold|fallback]
+forma build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|manifold]
                    [--jobs N] [--limit k=v] [--format text|json] [--lang it|en] [--deny-warnings]
                    [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,glb,png]
                    [--stats] [--dry-run]
@@ -572,7 +572,7 @@ forma-mcp                                                 (server MCP su stdio)
 
 `forma-mcp` espone i tool `check`, `build`, `estimate`, `preview`, `docs` e le risorse `forma://llms-min.txt` / `forma://llms-full.txt`; dopo 3 `check`/`build` falliti consecutivi chiede di fermarsi e interpellare l'utente. Il binario `forma` si trova con `FORMA_BIN`, accanto a `forma-mcp` o nel PATH.
 
-`--limit` accetta `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`. `--kernel` si può impostare anche con `FORMA_KERNEL` o `[kernel]` in `forma.toml`. **Il kernel predefinito `auto` usa Manifold (compilato di default) con ripiego BSP per singola operazione, e costruisce senza errori anche `control_box_kit.forma`. Il kernel `fallback` (BSP) lascia spigoli aperti su mesh dense (`E9900`): usarlo solo per diagnosi.**
+`--limit` accetta `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`. `--kernel` si può impostare anche con `FORMA_KERNEL` o `[kernel]` in `forma.toml`. **Il kernel predefinito `auto` coincide con `manifold` (compilato di default); non c'è ripiego BSP: un errore del backend è `E6105`. Costruisce senza errori anche `control_box_kit.forma`.**
 
 ---
 

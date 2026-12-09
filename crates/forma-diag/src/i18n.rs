@@ -170,8 +170,8 @@ pub mod catalog {
         ),
         e(
             "FRM-E6105",
-            "the geometry kernel failed on this part: build it alone with `--only <part>` and try the other `--kernel` (manifold/fallback); the message carries the kernel error",
-            "il kernel geometrico \u{e8} fallito su questa parte: costruiscila da sola con `--only <parte>` e prova l'altro `--kernel` (manifold/fallback); il messaggio riporta l'errore del kernel",
+            "the geometry kernel failed on this part: build it alone with `--only <part>` to isolate it; the message carries the kernel error",
+            "il kernel geometrico \u{e8} fallito su questa parte: costruiscila da sola con `--only <parte>` per isolarla; il messaggio riporta l'errore del kernel",
         ),
         e(
             "FRM-E7001",
@@ -285,8 +285,8 @@ pub mod catalog {
         ),
         e(
             "FRM-E6106",
-            "geometry kernel unavailable: use `--kernel auto`, `manifold` or `fallback`",
-            "kernel geometrico non disponibile: usa `--kernel auto`, `manifold` o `fallback`",
+            "geometry kernel unavailable: use `--kernel auto` or `manifold` (the build must include the `manifold` feature)",
+            "kernel geometrico non disponibile: usa `--kernel auto` o `manifold` (la build deve includere la feature `manifold`)",
         ),
         e(
             "FRM-E9001",

@@ -141,3 +141,9 @@
 - `split_components` (forma-geom2) resta.
 - **Discrepanza trovata:** la CLI accetta solo `--kernel auto|manifold` (main.rs:397), la guida sez. 9 e `E6106` citano `fallback`. Da decidere: guida o CLI.
 - **Ancora aperto:** stessa divisione non applicata a `revolve`/`sweep`/`loft`; 4H-1; `offset_path` con `join:` e `Path3`; messaggio G-6 per i Field («this solid»); README e licenza; suite completa prima del push.
+### 10v. Kernel: `fallback` non esiste piu' come scelta (sessione 7)
+
+- `KernelChoice` ha solo `Auto` e `Manifold`, e il backend manifold non ha ripiego BSP (`forma-kernel-manifold/src/lib.rs:3`). Guida sez. 9, `E6105` e `E6106` (guida e `i18n.rs`) non citano piu' `--kernel fallback` ne' «prova l'altro kernel»; il paragrafo sul kernel predefinito e' riscritto. Test `kernel_docs.rs`.
+- Correzione di una mia ipotesi: avevo detto che il ripiego BSP per singola operazione sotto `auto` esisteva ancora; non risulta dal codice.
+- **Da verificare:** i testi di `E9900`/`W9900` («`fallback` BSP», «prova `--kernel manifold`») parlano ancora del BSP; `W9900` compare anche con `manifold`, quindi vanno riscritti dopo aver capito quando sono raggiungibili. `crates/forma-kernel/KERNEL.md` e' obsoleto (dice che Manifold non e' implementato). I test `*_matches_between_fallback_and_manifold` (m30_blend, m30_field_from_solid, m35_field_determinism) confrontano `Auto` con `Manifold`, cioe' lo stesso kernel: sono tautologici, vanno confrontati con `FallbackMeshKernel` o rinominati.
+- **Ancora aperto:** divisione in componenti non applicata a `revolve`/`sweep`/`loft`; 4H-1; `offset_path` con `join:` e `Path3`; messaggio G-6 per i Field («this solid»); README e licenza; suite completa prima del push.

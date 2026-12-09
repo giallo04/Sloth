@@ -559,10 +559,10 @@ forma build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|m
                    [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,glb,png]
                    [--stats] [--dry-run]
 forma check <file> [--fix] [--format text|json] [--lang it|en] [--deny-warnings]
-forma estimate <file> [--set N=V] [--limit N=V]          (= build --dry-run)
+forma estimate <file> [--set N=V] [--limit N=V] [--format text|json] [--lang it|en]   (= build --dry-run)
 forma preview <file> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>]
                      [--zoom f] [--size px] [--turntable N] [--set k=v]... [--out dir]
-forma fmt   <file> [--check] [--lang it|en]
+forma fmt   <file> [--check] [--format text|json] [--lang it|en]
 forma calibrate [--printer id] [--out file.forma]        (fori, perni, ponti, sbalzi)
 forma docs [--topic modulo] [--format md|json] [--bundle min|full]
 forma builtins [--json] · forma schema diagnostic|report · forma version · forma help

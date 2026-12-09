@@ -35,3 +35,11 @@ fn bad_format_value_is_rejected() {
         assert_eq!(o.status.code(), Some(2), "{cmd}: {}", all_output(&o));
     }
 }
+#[test]
+fn help_mentions_format_flag() {
+    for cmd in ["fmt", "estimate", "preview"] {
+        let o = forma(&[cmd, "--help"]);
+        let s = all_output(&o);
+        assert!(s.contains("--format"), "{cmd}: help senza --format: {s}");
+    }
+}

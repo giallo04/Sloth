@@ -103,3 +103,8 @@
 - `.gitattributes` gia' presente con `eol=lf`; il warning CRLF sparisce al prossimo commit del file.
 - **Da fare:** aggiornare l'help dei tre comandi (stringhe in `main.rs`, ~riga 1441) con `--format`/`--lang`, e la riga di `forma estimate`/`fmt`/`preview` nella sezione 9 della guida. Suite completa non eseguita: va lanciata prima del push.
 - **Ancora aperto:** `E7001` (`eprintln!` con codice letterale; help del catalogo sulla codifica STL); G-6 per i `Field`; G-9 `numero / solido`; 4H-1 (`anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground`); `offset_path` con `join:` e `Path3`; `xor`/`hull2d` su `Shape2`; README e licenza.
+### 10p. Help e guida per `--format` (sessione 7)
+
+- `main.rs`: l'help di `estimate`, `preview` e `fmt` elenca `--format text|json` e `--lang en|it`; `fmt` elenca anche `--check`. Test `help_mentions_format_flag` in `cli_format_flag.rs`.
+- `docs/language-full.md` sez. 9: aggiornate le righe di `estimate`, `preview`, `fmt`. Chiude le voci «da fare» di 10o.
+- **Ancora aperto:** `E7001` (`eprintln!` letterale, help del catalogo sulla codifica STL); G-6 per i `Field`; G-9 `numero / solido`; 4H-1; `offset_path` con `join:` e `Path3`; `xor`/`hull2d` su `Shape2`; README e licenza; suite completa prima del push.

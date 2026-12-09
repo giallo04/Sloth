@@ -819,7 +819,14 @@ fn parse_preview_args(args: &[String]) -> Result<PreviewArgs, String> {
 }
 
 fn cmd_preview(args: &[String]) -> ExitCode {
-    let pa = match parse_preview_args(args) {
+    let (rest, json_format, lang_flag) = match split_common_flags(args, env_json()) {
+        Ok(v) => v,
+        Err(msg) => {
+            eprintln!("{msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let pa = match parse_preview_args(&rest) {
         Ok(p) => p,
         Err(msg) => {
             eprintln!("{msg}");
@@ -830,7 +837,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         eprintln!("missing input `.forma` file");
         return ExitCode::from(2);
     };
-    let lang = resolve_lang(None);
+    let lang = resolve_lang(lang_flag.as_deref());
     let project_cfg = match load_project_config(&path) {
         Ok(cfg) => cfg,
         Err(msg) => {
@@ -838,7 +845,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
                 CODE_CLI_CONFIG,
                 msg,
                 &path.display().to_string(),
-                env_json(),
+                json_format,
             );
             return ExitCode::from(3);
         }
@@ -858,7 +865,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
                 CODE_READ_FAILED,
                 format!("failed to read `{}`: {e}", path.display()),
                 &path.display().to_string(),
-                env_json(),
+                json_format,
             );
             return ExitCode::from(4);
         }
@@ -878,7 +885,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     };
     let out = build_source(&file_name, &raw, &opts);
     if out.exit_code != 0 {
-        emit_diagnostics(&file_name, &raw, &out.diagnostic_report, false, lang);
+        emit_diagnostics(&file_name, &raw, &out.diagnostic_report, json_format, lang);
         return ExitCode::from(out.exit_code);
     }
     if let Err(e) = fs::create_dir_all(&pa.out_dir) {
@@ -912,7 +919,49 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Estrae `--format text|json` e `--lang en|it` da `args` e restituisce gli
+/// argomenti rimanenti. `default_json` viene da `FORMA_FORMAT`.
+fn split_common_flags(
+    args: &[String],
+    default_json: bool,
+) -> Result<(Vec<String>, bool, Option<String>), String> {
+    let mut rest = Vec::new();
+    let mut json = default_json;
+    let mut lang: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--format" => {
+                i += 1;
+                match args.get(i).map(String::as_str) {
+                    Some("json") => json = true,
+                    Some("text") => json = false,
+                    _ => return Err("`--format` expects `text` or `json`".to_string()),
+                }
+            }
+            "--lang" => {
+                i += 1;
+                match args.get(i) {
+                    Some(s) => lang = Some(s.clone()),
+                    None => return Err("missing `en|it` after `--lang`".to_string()),
+                }
+            }
+            _ => rest.push(args[i].clone()),
+        }
+        i += 1;
+    }
+    Ok((rest, json, lang))
+}
+
 fn cmd_estimate(args: &[String]) -> ExitCode {
+    let (rest, json_format, lang_flag) = match split_common_flags(args, env_json()) {
+        Ok(v) => v,
+        Err(msg) => {
+            eprintln!("{msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let args = &rest[..];
     let mut input: Option<PathBuf> = None;
     let mut set_overrides = HashMap::new();
     let mut limit_overrides: Vec<(String, String)> = Vec::new();
@@ -951,7 +1000,7 @@ fn cmd_estimate(args: &[String]) -> ExitCode {
                 CODE_READ_FAILED,
                 format!("failed to read `{}`: {e}", path.display()),
                 &path.display().to_string(),
-                env_json(),
+                json_format,
             );
             return ExitCode::from(4);
         }
@@ -963,7 +1012,7 @@ fn cmd_estimate(args: &[String]) -> ExitCode {
                 CODE_CLI_CONFIG,
                 msg,
                 &path.display().to_string(),
-                env_json(),
+                json_format,
             );
             return ExitCode::from(3);
         }
@@ -1008,8 +1057,13 @@ fn cmd_estimate(args: &[String]) -> ExitCode {
             );
         }
     }
-    for d in &out.diagnostic_report.diagnostics {
-        eprintln!("{}: {}", d.code, d.message);
+    if json_format {
+        let file_name = path.display().to_string();
+        emit_diagnostics(&file_name, &raw, &out.diagnostic_report, true, resolve_lang(lang_flag.as_deref()));
+    } else {
+        for d in &out.diagnostic_report.diagnostics {
+            eprintln!("{}: {}", d.code, d.message);
+        }
     }
     if over > 0 {
         eprintln!("{over} campo/i oltre `max_cells`: la build darebbe E5330");
@@ -1105,11 +1159,23 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut check_only = false;
     let mut lang_flag: Option<String> = None;
+    let mut json_format = env_json();
 
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--check" => check_only = true,
+            "--format" => {
+                i += 1;
+                match args.get(i).map(String::as_str) {
+                    Some("json") => json_format = true,
+                    Some("text") => json_format = false,
+                    _ => {
+                        eprintln!("`--format` expects `text` or `json`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
             "--lang" => {
                 i += 1;
                 let Some(s) = args.get(i) else {
@@ -1141,7 +1207,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
                 CODE_READ_FAILED,
                 format!("failed to read `{}`: {e}", path.display()),
                 &path.display().to_string(),
-                env_json(),
+                json_format,
             );
             return ExitCode::from(4);
         }
@@ -1168,7 +1234,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
             }
         }
         Err(report) => {
-            emit_diagnostics(&file_name, &raw, &report, false, lang);
+            emit_diagnostics(&file_name, &raw, &report, json_format, lang);
             ExitCode::from(1)
         }
     }

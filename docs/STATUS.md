@@ -93,3 +93,13 @@
   - Il test `calibrate_scrive_file_che_passa_check` stampa `stdout` ma i diagnostici di `check` vanno su `stderr`.
   - README nuovo da copiare nella repo, con logo in `docs/img/` e `OWNER` da sostituire; licenza ancora `TBD`.
   - `.gitattributes` con `* text=auto` per i fine riga (warning CRLF su `language-full.md`).
+### 10o. `--format` su estimate/fmt/preview, m65, calibrate (sessione 7)
+
+- `forma-cli`: `estimate`, `fmt` e `preview` accettano `--format text|json` (default da `FORMA_FORMAT`); `estimate` e `preview` accettano anche `--lang en|it`. Helper `split_common_flags`. Gli errori `E7002`/`E8001` escono come diagnostici JSON con `--format json`; `emit_diagnostics` riceve il flag reale invece di `false`. Chiude la riga «`estimate`, `fmt`, `preview` non hanno `--format`» di 10n.
+- Test `cli_format_flag.rs`: file mancante -> `E7002` in JSON (exit 4) e valore di `--format` non valido -> exit 2, per i tre comandi.
+- `m65_guide_coverage.rs`: scritto (registro -> guida, parola intera) piu' controllo che la guida dichiari il conteggio «N builtin» del registro e test unitario su `contains_word`. Chiude la riga «da scrivere» di 10n.
+- `docs/language-full.md`: corretta la frase sulle ancore dopo `+` (con nome perse, token di `align` ricalcolati dal bbox).
+- `m37_bundle_calibrate.rs`: il messaggio di fallimento stampa `stderr` oltre a `stdout`. Chiude la riga sul test `calibrate`.
+- `.gitattributes` gia' presente con `eol=lf`; il warning CRLF sparisce al prossimo commit del file.
+- **Da fare:** aggiornare l'help dei tre comandi (stringhe in `main.rs`, ~riga 1441) con `--format`/`--lang`, e la riga di `forma estimate`/`fmt`/`preview` nella sezione 9 della guida. Suite completa non eseguita: va lanciata prima del push.
+- **Ancora aperto:** `E7001` (`eprintln!` con codice letterale; help del catalogo sulla codifica STL); G-6 per i `Field`; G-9 `numero / solido`; 4H-1 (`anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground`); `offset_path` con `join:` e `Path3`; `xor`/`hull2d` su `Shape2`; README e licenza.

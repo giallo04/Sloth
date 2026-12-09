@@ -442,6 +442,28 @@ fn eval_extrude(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
     if scale_top[0] <= 0.0 || scale_top[1] <= 0.0 {
         return Err("E5310: `extrude` scale must be > 0".into());
     }
+    // Profilo le cui componenti si toccano in un punto: `validate` lo rifiuta nel complesso,
+    // ma ogni componente e' valida. Si estrude ogni pezzo e si uniscono i solidi in 3D
+    // (come `extrude(a - b) + extrude(b - a)`), invece di condividere vertici nella mesh.
+    if let Ok(reg) = forma_kernel::region::realize_region(ctx.arena, profile) {
+        if reg.validate().is_err() {
+            let parts = forma_geom2::ops2d::split_components(&reg);
+            if parts.len() > 1 && parts.iter().all(|p| p.validate().is_ok()) {
+                let mut nodes = Vec::with_capacity(parts.len());
+                for part in parts {
+                    let pn = ctx.arena.shape2(part);
+                    nodes.push(ctx.arena.intern(IrOp::Extrude {
+                        profile: pn,
+                        height,
+                        twist_rad,
+                        scale_top,
+                    }));
+                }
+                let u = ctx.arena.union(nodes);
+                return Ok(Value::Solid(SolidVal::body(u)));
+            }
+        }
+    }
     let node = ctx.arena.intern(IrOp::Extrude {
         profile,
         height,

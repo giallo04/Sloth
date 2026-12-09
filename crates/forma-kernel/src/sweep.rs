@@ -133,25 +133,6 @@ pub fn extrude_region(
         ));
     }
 
-    // Componenti che si toccano in un punto: `validate` rifiuta la regione nel complesso,
-    // ma ogni componente da sola e' valida. Si estrudono separatamente e si concatenano.
-    if region.validate().is_err() {
-        let parts = forma_geom2::ops2d::split_components(region);
-        if parts.len() > 1 && parts.iter().all(|p| p.validate().is_ok()) {
-            let mut acc: Option<Mesh> = None;
-            for p in &parts {
-                let m = extrude_region(p, height, twist_rad, scale_top)?;
-                match acc.as_mut() {
-                    Some(a) => a.append(&m),
-                    None => acc = Some(m),
-                }
-            }
-            if let Some(m) = acc {
-                return Ok(m);
-            }
-        }
-    }
-
     let indexed = index_region(region)?;
     let n_pts = indexed.points.len();
     let steps = extrude_steps(twist_rad, scale_top);

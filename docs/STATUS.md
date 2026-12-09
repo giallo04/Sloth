@@ -134,3 +134,10 @@
 - `forma-kernel` `extrude_region`: se la regione non e' valida ma si divide in componenti valide, le estrude separatamente e concatena le mesh (`Mesh::append`). Riattivato il test `union_of_touching_differences_is_valid` (volume ~231 mm3, nessun `E6105`/`E9900`).
 - `validate` invariato di proposito: un contatto in un punto resta non valido per `sweep`, `loft` e simili.
 - **Ancora aperto:** la stessa divisione non e' applicata a `revolve`, `sweep`, `loft`; 4H-1; `offset_path` con `join:` e `Path3`; messaggio G-6 per i Field («this solid»); README e licenza; suite completa prima del push.
+### 10u. Correzione di 10t: la divisione sta nell'eval, non nel kernel (sessione 7)
+
+- Il fallback in `forma-kernel::extrude_region` (concatenazione di mesh con `Mesh::append`) **e' stato tolto**: con kernel `manifold` dava 229,2 mm3 e `W9900` (spigolo verticale condiviso, non-manifold).
+- `forma-eval` `eval_extrude`: se il profilo non e' valido ma `split_components` da pezzi validi, crea un `Extrude` per pezzo e li unisce con `union` nell'IR (come `extrude(a - b) + extrude(b - a)`). Con `manifold`: 231,73 mm3, nessun `W9900`. Il test `union_of_touching_differences_is_valid` controlla ora anche l'assenza di `W9900`.
+- `split_components` (forma-geom2) resta.
+- **Discrepanza trovata:** la CLI accetta solo `--kernel auto|manifold` (main.rs:397), la guida sez. 9 e `E6106` citano `fallback`. Da decidere: guida o CLI.
+- **Ancora aperto:** stessa divisione non applicata a `revolve`/`sweep`/`loft`; 4H-1; `offset_path` con `join:` e `Path3`; messaggio G-6 per i Field («this solid»); README e licenza; suite completa prima del push.

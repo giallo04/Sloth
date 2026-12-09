@@ -47,5 +47,6 @@ fn union_of_touching_differences_is_valid() {
     );
     assert!(!s.contains("E6105"), "{s}");
     assert!(!s.contains("E9900"), "{s}");
+    assert!(!s.contains("W9900"), "{s}");
     assert!(s.contains("\"volume_mm3\": 231."), "volume inatteso: {s}");
 }

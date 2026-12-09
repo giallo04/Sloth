@@ -941,6 +941,15 @@ impl<'a> TypeChecker<'a> {
                 },
                 (Ty::Vec3(d), Ty::Int | Ty::Num) => Ty::Vec3(*d),
                 (Ty::Vec2(d), Ty::Int | Ty::Num) => Ty::Vec2(*d),
+                (Ty::Int | Ty::Num, Ty::Solid(_)) => {
+                    self.err_help(
+                        "E4001",
+                        format!("cannot divide `{lt}` by `{rt}`"),
+                        "a number cannot be divided by a solid: there is no such operation; use `scale(s, by: 2)` to resize a solid",
+                        span,
+                    );
+                    Ty::Error
+                }
                 (Ty::Solid(_), Ty::Int | Ty::Num) => {
                     self.err_help(
                         "E4001",

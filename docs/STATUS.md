@@ -114,3 +114,9 @@
 - `E7001` resta riservato alla codifica STL (emesso da `forma-core`); il suo help nel catalogo era corretto. Evitato un secondo significato sullo stesso codice (lezione di G-14).
 - Aggiunta la voce a `i18n.rs` e la riga a `language-full.md` sez. 8.1. Test `write_failure_is_e7003_json` in `cli_format_flag.rs`.
 - **Ancora aperto:** G-6 per i `Field`; G-9 `numero / solido`; 4H-1; `offset_path` con `join:` e `Path3`; `xor`/`hull2d` su `Shape2`; README e licenza; suite completa prima del push.
+### 10r. G-9 `numero / solido` e G-6 per i Field (sessione 7)
+
+- `forma-typeck`: `numero / solido` da `E4001` con help che rimanda a `scale(s, by: 2)`. Test `g9_number_div_solid.rs`. Chiude G-9.
+- `forma-eval`: `field_anchor_frame` passa le ancore del campo a `with_anchor_hint`: `anchor`/`attach` su un `Field` con token sconosciuto elencano token validi e ancore con nome. Test `g6_field_anchor_hint.rs` (usa `build`: `check` non esegue i builtin, quindi gli errori di ancora escono solo a runtime). Chiude G-6 per i Field.
+- Nota: per un `Field` il messaggio dice «this solid has no named anchors»; formulazione da rendere neutra («this value»).
+- **Ancora aperto:** 4H-1 (`anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground`); `offset_path` con `join:` e `Path3`; `xor`/`hull2d` su `Shape2`; README e licenza; suite completa prima del push.

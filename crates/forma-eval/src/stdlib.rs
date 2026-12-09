@@ -1821,7 +1821,14 @@ fn field_anchor_frame(
         size: std::array::from_fn(|i| hi[i] - lo[i]),
         center: std::array::from_fn(|i| 0.5 * (lo[i] + hi[i])),
     };
-    bbox_anchor_frame(&bb, aname)
+    bbox_anchor_frame(&bb, aname).map_err(|e| {
+        let named: std::collections::BTreeMap<String, FrameVal> = ctx
+            .field_anchors
+            .get(&id)
+            .map(|m| m.iter().map(|(k, v)| (k.clone(), *v)).collect())
+            .unwrap_or_default();
+        with_anchor_hint(e, &named)
+    })
 }
 
 pub fn call_builtin(

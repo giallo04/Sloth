@@ -269,6 +269,26 @@ pub fn minkowski_regions(a: &Region, b: &Region) -> Result<Region, Shape2Error> 
     union_balanced(parts)
 }
 
+/// Inviluppo convesso dei vertici di tutti gli anelli delle regioni.
+pub fn hull_regions(regs: &[Region]) -> Result<Region, Shape2Error> {
+    let mut pts: Vec<P2> = Vec::new();
+    for r in regs {
+        for ring in r.rings() {
+            for p in ring.points() {
+                pts.push([p[0] as f64 / GRID, p[1] as f64 / GRID]);
+            }
+        }
+    }
+    if pts.len() < 3 {
+        return Ok(Region::empty());
+    }
+    let hull = convex_hull_2d(pts);
+    if hull.len() < 3 {
+        return Ok(Region::empty());
+    }
+    Region::polygon(&hull, &[])
+}
+
 fn clip_poly_halfplane(poly: &[P2], m: P2, n: P2, offset: f64) -> Vec<P2> {
     // Mantiene dot(x - m, n) <= offset
     if poly.is_empty() {

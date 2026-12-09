@@ -2095,7 +2095,19 @@ fn call_builtin_inner(
             }
             if items[0].as_shape2().is_some() {
                 if name == "hull" {
-                    return Err("E4010: `hull` expects `List<Solid>`, not `List<Shape2>`".into());
+                    let mut regs = Vec::with_capacity(items.len());
+                    for item in items {
+                        let id = item
+                            .as_shape2()
+                            .ok_or("E4010: `hull` cannot mix `Shape2` with other types")?;
+                        regs.push(
+                            forma_kernel::region::realize_region(ctx.arena, id)
+                                .map_err(|e| format!("E5310: {e}"))?,
+                        );
+                    }
+                    let out = forma_geom2::ops2d::hull_regions(&regs)
+                        .map_err(|e| format!("{}: {e}", e.code()))?;
+                    return Ok(Value::Shape2(ctx.arena.shape2(out)));
                 }
                 let mut nodes = Vec::with_capacity(items.len());
                 for item in items {

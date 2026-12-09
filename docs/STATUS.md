@@ -120,3 +120,10 @@
 - `forma-eval`: `field_anchor_frame` passa le ancore del campo a `with_anchor_hint`: `anchor`/`attach` su un `Field` con token sconosciuto elencano token validi e ancore con nome. Test `g6_field_anchor_hint.rs` (usa `build`: `check` non esegue i builtin, quindi gli errori di ancora escono solo a runtime). Chiude G-6 per i Field.
 - Nota: per un `Field` il messaggio dice «this solid has no named anchors»; formulazione da rendere neutra («this value»).
 - **Ancora aperto:** 4H-1 (`anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground`); `offset_path` con `join:` e `Path3`; `xor`/`hull2d` su `Shape2`; README e licenza; suite completa prima del push.
+### 10s. `hull` su Shape2, `xor` (sessione 7)
+
+- Prove: `xor` e `hull2d` **assenti dal registro** (`E3002`); `hull` su `Shape2` dava `E4010`. Corregge la riga di 10k («non provati»).
+- `forma-geom2`: nuova `hull_regions`. `forma-eval`: `hull([Shape2...])` restituisce un `Shape2` (inviluppo convesso dei vertici); resta `E4010` per `Field`. Typeck invariato. Doc del registro e guida aggiornate; test `hull_shape2.rs`.
+- `xor`: nessun builtin. Idiom 3D documentato: `extrude(a - b) + extrude(b - a)`.
+- **Bug noto:** in 2D `(a - b) + (b - a)` e `(a + b) - intersection([a, b])` danno `E6105` (profilo che si tocca in un punto) quando cerchio e quadrato si incrociano in due punti. Test `#[ignore]` `union_of_touching_differences_is_valid`. `a - b` e `b - a` da soli vanno.
+- **Ancora aperto:** bug unione 2D; 4H-1; `offset_path` con `join:` e `Path3`; messaggio G-6 per i Field («this solid»); README e licenza; suite completa prima del push.

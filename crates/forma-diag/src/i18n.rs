@@ -569,6 +569,11 @@ pub mod catalog {
             "il file sorgente non pu\u{f2} essere letto: controlla che il percorso esista, sia un file e sia leggibile",
         ),
         e(
+            "FRM-E7003",
+            "the output could not be written: check that the directory exists, is writable and has free space; the message carries the I/O error",
+            "l'output non pu\u{f2} essere scritto: controlla che la cartella esista, sia scrivibile e abbia spazio libero; il messaggio riporta l'errore di I/O",
+        ),
+        e(
             "FRM-E8001",
             "invalid command-line option or environment value (for example `FORMA_KERNEL` must be `auto` or `manifold`): read the message for the accepted values",
             "opzione da riga di comando o valore d'ambiente non valido (per esempio `FORMA_KERNEL` deve essere `auto` o `manifold`): leggi il messaggio per i valori accettati",

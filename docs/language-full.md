@@ -523,6 +523,7 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E6106` | geometry kernel unavailable: use `--kernel auto`, `manifold` or `fallback` |
 | `E7001` | STL encoding failed for this part: build it alone with `--only <part>` and check its geometry; the message carries the encoder error |
 | `E7002` | the source file could not be read (missing, not a file, or not readable) |
+| `E7003` | the output could not be written: check that the directory exists, is writable and has free space; the message carries the I/O error |
 | `E8001` | invalid command-line option or environment value (e.g. `FORMA_KERNEL` must be `auto` or `manifold`) |
 | `E9001` | evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in forma.toml) |
 | `E9002` | loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in forma.toml) |

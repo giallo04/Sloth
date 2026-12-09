@@ -108,3 +108,9 @@
 - `main.rs`: l'help di `estimate`, `preview` e `fmt` elenca `--format text|json` e `--lang en|it`; `fmt` elenca anche `--check`. Test `help_mentions_format_flag` in `cli_format_flag.rs`.
 - `docs/language-full.md` sez. 9: aggiornate le righe di `estimate`, `preview`, `fmt`. Chiude le voci «da fare» di 10o.
 - **Ancora aperto:** `E7001` (`eprintln!` letterale, help del catalogo sulla codifica STL); G-6 per i `Field`; G-9 `numero / solido`; 4H-1; `offset_path` con `join:` e `Path3`; `xor`/`hull2d` su `Shape2`; README e licenza; suite completa prima del push.
+### 10q. E7003: scrittura dell'output (sessione 7)
+
+- Nuovo codice `E7003` («l'output non puo' essere scritto»), costante `CODE_WRITE_FAILED` nel CLI. Sostituisce gli 8 `eprintln!("error[FRM-E7001]: ...")` di `main.rs` (build ×4, preview ×2, `check --fix`, fmt) con `cli_error(..., json_format)`: ora compaiono come diagnostici con `--format json`.
+- `E7001` resta riservato alla codifica STL (emesso da `forma-core`); il suo help nel catalogo era corretto. Evitato un secondo significato sullo stesso codice (lezione di G-14).
+- Aggiunta la voce a `i18n.rs` e la riga a `language-full.md` sez. 8.1. Test `write_failure_is_e7003_json` in `cli_format_flag.rs`.
+- **Ancora aperto:** G-6 per i `Field`; G-9 `numero / solido`; 4H-1; `offset_path` con `join:` e `Path3`; `xor`/`hull2d` su `Shape2`; README e licenza; suite completa prima del push.

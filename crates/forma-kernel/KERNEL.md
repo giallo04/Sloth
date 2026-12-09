@@ -1,10 +1,11 @@
 forma-kernel — Riassunto del modulo (per LLM)
 Scopo di questo documento: permettere a un LLM di capire forma-kernel (M-07) senza rileggere ~2000 righe di codice. Basato su lib.rs, mesh.rs, csg.rs, primitives.rs, Cargo.toml. Non visti: bounds.rs e trace.rs (il loro contratto è dedotto dagli usi, vedi §9).
+AGGIORNAMENTO (sessione 7): questo documento descrive il solo backend BSP. Il kernel predefinito e' Manifold (orma-kernel-manifold); la CLI accetta solo uto|manifold e uto coincide con manifold, senza ripiego BSP. Il BSP di questo crate resta usato (a) da ield.rs::realize_field_solid_counted per valutare i solidi sorgente dei campi quando il backend non ha una cache propria e (b) nei test. La classificazione E9900/W9900/W9902 (orma-core::open_mesh_code) e' indipendente dal kernel. I paragrafi 9 e 10 sulle estensioni per un backend Manifold sono storici.
 1. Ruolo nel sistema
 • Trasforma un grafo IR (forma_ir::IrArena, nodi IrOp) in una mesh triangolare (Mesh).
 • È il backend geometrico «fallback nativo» (§20 della spec): CSG puro Rust con BSP, senza dipendenze C++.
 • Dipendenze: solo forma-ir e serde. Lints dal workspace.
-• Il trait GeometryKernel è già pensato per più backend (nome backend: "fallback-bsp-rust"). Il backend Manifold WASM (M-00) è previsto ma non implementato: KernelError::UnsupportedOp cita esplicitamente «full Manifold WASM backend (M-00)».
+• Il trait GeometryKernel copre piu' backend: questo ("fallback-bsp-rust") e il backend Manifold in orma-kernel-manifold (M-00, implementato, usato da --kernel auto|manifold).
 • Consumatori a valle (non in questo crate): forma-eval (istanzia FallbackMeshKernel per artefatto), forma-analysis (DFAM, richiede ordine fisso), forma-export (STL bit-per-bit deterministico), forma-core.
 File del crate: lib.rs (trait, kernel, cache, test), mesh.rs (Mesh e topologia), csg.rs (booleane, hull, contatori), primitives.rs (tassellazione), più bounds.rs e trace.rs.
 2. API pubblica (re-export in lib.rs)

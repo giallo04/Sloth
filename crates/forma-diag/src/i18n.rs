@@ -535,8 +535,8 @@ pub mod catalog {
         ),
         e(
             "FRM-E9900",
-            "mesh not closed; try `--kernel manifold` (the `fallback` BSP leaves open edges on dense meshes)",
-            "mesh non chiusa; prova `--kernel manifold` (il BSP `fallback` lascia spigoli aperti su mesh dense)",
+            "mesh not closed or not a valid 2-manifold (more than 32 open edges, non-manifold edges, or empty): the message gives boundary_edges and non_manifold_edges; build the part alone with `--only <part>` and check the geometry (faces or edges that only touch, zero-thickness walls); `--allow-open-mesh` exports it anyway for rendering",
+            "mesh non chiusa o non 2-manifold (piu' di 32 spigoli aperti, spigoli non-manifold o mesh vuota): il messaggio riporta boundary_edges e non_manifold_edges; costruisci la parte da sola con `--only <parte>` e controlla la geometria (facce o spigoli che si toccano soltanto, pareti di spessore nullo); `--allow-open-mesh` la esporta comunque per il render",
         ),
         e(
             "FRM-W5301",
@@ -545,8 +545,8 @@ pub mod catalog {
         ),
         e(
             "FRM-W9900",
-            "open boundary edges in the mesh; try `--kernel manifold`",
-            "spigoli di bordo aperti nella mesh; prova `--kernel manifold`",
+            "a few open boundary edges in the mesh (at most 32, none non-manifold): safe for slicing; check the geometry only if you need a watertight mesh",
+            "pochi spigoli di bordo aperti nella mesh (al massimo 32, nessuno non-manifold): sicura per lo slicing; controlla la geometria solo se serve una mesh a tenuta",
         ),
         e(
             "FRM-W9902",

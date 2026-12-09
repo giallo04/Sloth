@@ -152,3 +152,10 @@
 - `m30_blend`, `m30_field_from_solid`, `m35_field_determinism`: i test `*_matches_between_fallback_and_manifold` confrontavano `Auto` con `Manifold`, cioe' lo stesso kernel. Rinominati `*_auto_is_alias_of_manifold` (verificano che `auto` coincida con `manifold`); commenti e messaggi aggiornati. Un confronto reale BSP/Manifold richiederebbe di istanziare `FallbackMeshKernel` direttamente (`BuildOptions` non lo permette): non fatto.
 - `with_anchor_hint`: «this solid» -> «this value». Chiude la nota di 10r.
 - **Ancora aperto:** testi di `E9900`/`W9900` e `crates/forma-kernel/KERNEL.md` obsoleti; divisione in componenti non applicata a `revolve`/`sweep`/`loft`; 4H-1; `offset_path` con `join:` e `Path3`; README e licenza; suite completa prima del push.
+### 10x. Testi di E9900/W9900 e KERNEL.md (sessione 7)
+
+- `open_mesh_code` (`forma-core`) non dipende dal kernel: `W9900` = al massimo 32 spigoli di bordo e nessun non-manifold; `E9900` = oltre 32 spigoli aperti, spigoli non-manifold o mesh vuota; `W9902` = mesh aperta esportata con `--allow-open-mesh`.
+- Riscritti `E9900` e `W9900` in `i18n.rs` (EN e IT) e nella guida (sez. 8 e 8.1): niente piu' «prova `--kernel manifold`» ne' «BSP `fallback`» (`auto` coincide con `manifold`, non c'e' un altro kernel da provare). L'help di `E9900` indica `--only <parte>`, il controllo della geometria e `--allow-open-mesh`.
+- `crates/forma-kernel/KERNEL.md`: avviso di aggiornamento in testa e riga sul backend Manifold corretta (implementato). Il documento resta storico per il solo BSP; il BSP e' ancora usato da `field.rs::realize_field_solid_counted` (campi sotto manifold) e nei test.
+- Test `open_mesh_help_does_not_point_to_another_kernel` in `kernel_docs.rs`. `m36_diag_docs` e' in `forma-core`, non in `forma-cli`.
+- **Ancora aperto:** divisione in componenti non applicata a `revolve`/`sweep`/`loft`; 4H-1 (`anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground`); `offset_path` con `join:` e `Path3`; README e licenza; suite completa prima del push.

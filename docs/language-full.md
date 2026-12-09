@@ -50,7 +50,7 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 
 - Liste `[a, b, c]` (`[x, y, z]` di lunghezze è un `Vec3`), record `{ chiave: valore }`, percorsi `a::b`, indici `v[0]`, campi `v.x`, `m3.tap_d`.
 - Chiamate con argomenti posizionali e/o **con nome**. Sintassi a metodo: `post.move([0mm, 0mm, 1mm])` passa `post` come primo argomento.
-- **Solidi:** `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, suggerisce `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` si perdono le ancore, con `-` si conservano quelle di `a`. Non esistono `*` e `/` tra solidi.
+- **Solidi:** `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, suggerisce `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` le ancore con nome (`with_anchor`) si perdono (`FRM-E5310`, token sconosciuto), mentre i token di `align` (`anchor(u, "top")`) sono ricalcolati dal bbox dell'unione; con `-` si conservano quelle di `a`. Non esistono `*` e `/` tra solidi.
 - **`if cond { … } else { … }`** (anche `else if`): la condizione deve essere `Bool` (`FRM-E4010`); senza `else` il valore è `Unit`.
 - **`match valore { pat => espr, ... }`**: i pattern sono letterali (`Int`, `Num`, quantità, testo, `Bool`, anche negativi), `_`, un nome che lega il valore, alternative `p1 | p2` (senza nomi) e una guardia `if cond`. I bracci si provano in ordine; il valore è quello del primo che combacia. Un corpo che inizia con `{` è un blocco: per un record scrivi `=> ({ a: 1 })`. Serve un braccio finale `_` (o un nome senza guardia), oppure sia `true` sia `false`, altrimenti `FRM-E4015`. `match` non è più parola riservata.
 - **Spread di record** `{ ..base }` e `{ ..base, k: v }`: copia i campi di `base` (che deve essere un record, altrimenti `FRM-E4014`); i campi espliciti vincono e `base` non cambia. Lo spread può stare solo come primo elemento.
@@ -578,7 +578,7 @@ forma-mcp                                                 (server MCP su stdio)
 ## 11. Limiti noti (comportamenti da conoscere)
 
 - `hollow` con `method: "bbox"` (default) scala rispetto al bbox: parete uniforme solo per forme prismatiche; usare `method: "offset"` per pareti uniformi su forme curve (senza `open:`).
-- `union`/`intersection`/`hull` perdono ancore e `print`; `a + b` sui solidi perde le ancore.
+- `union`/`intersection`/`hull` perdono ancore e `print`; `a + b` sui solidi perde le ancore con nome (quelle di `align` sono ricalcolate dal bbox).
 - `drill` senza `depth` fora in modo passante senza avviso; `frame` ignora in silenzio i valori non vettoriali.
 - `ellipse([a, b])` usa dimensioni totali, `ellipse(rx, ry)` raggi.
 - Il type checker controlla solo alcuni argomenti dei builtin; il resto lo verifica l'evaluator a runtime.

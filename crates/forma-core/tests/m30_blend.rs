@@ -1,4 +1,4 @@
-//! M-30: `blend` end-to-end (r cambia il risultato, determinismo, errori, fallback vs manifold).
+//! M-30: `blend` end-to-end (r cambia il risultato, determinismo, errori, `auto` = `manifold`).
 //! I diagnostici DFAM (`-P0`) non riguardano la geometria e si ignorano.
 
 use forma_core::{BuildOptions, KernelChoice, build_source};
@@ -73,7 +73,7 @@ part Bad() {
 
 #[cfg(feature = "manifold")]
 #[test]
-fn blend_matches_between_fallback_and_manifold() {
+fn blend_auto_is_alias_of_manifold() {
     let s = src("2mm");
     assert!(stl(&s, KernelChoice::Auto) == stl(&s, KernelChoice::Manifold));
 }

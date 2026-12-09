@@ -4304,7 +4304,7 @@ pub(crate) fn with_anchor_hint(
     );
     if anchors.is_empty() {
         out.push_str(
-            "; this solid has no named anchors (`with_anchor` anchors are dropped by `+` / `union`)",
+            "; this value has no named anchors (`with_anchor` anchors on solids are dropped by `+` / `union`)",
         );
     } else {
         let names: Vec<&str> = anchors.keys().map(String::as_str).collect();

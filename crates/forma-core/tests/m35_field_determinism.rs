@@ -93,7 +93,7 @@ fn pure_field_is_deterministic_across_runs() {
 
 #[cfg(feature = "manifold")]
 #[test]
-fn pure_field_stl_matches_between_fallback_and_manifold() {
+fn pure_field_auto_is_alias_of_manifold() {
     let f = build("blob.forma", PURE_FIELD, KernelChoice::Auto);
     let m = build("blob.forma", PURE_FIELD, KernelChoice::Manifold);
     assert_eq!(f.ir_hashes, m.ir_hashes, "l'IR non dipende dal kernel");
@@ -101,7 +101,7 @@ fn pure_field_stl_matches_between_fallback_and_manifold() {
         assert_eq!(nf, nm);
         assert!(
             bf == bm,
-            "STL diverso fra fallback e manifold per {nf}: {} vs {} byte",
+            "STL diverso fra auto e manifold per {nf}: {} vs {} byte",
             bf.len(),
             bm.len()
         );

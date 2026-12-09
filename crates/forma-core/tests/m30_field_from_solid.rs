@@ -1,4 +1,4 @@
-//! M-30: `field_from_solid` end-to-end (compila, deterministico, fallback vs manifold).
+//! M-30: `field_from_solid` end-to-end (compila, deterministico, `auto` = `manifold`).
 //! I diagnostici DFAM (`-P0`) non riguardano la geometria e si ignorano.
 
 use forma_core::{BuildOptions, KernelChoice, build_source};
@@ -46,6 +46,6 @@ fn field_from_solid_is_deterministic_across_runs() {
 
 #[cfg(feature = "manifold")]
 #[test]
-fn field_from_solid_matches_between_fallback_and_manifold() {
+fn field_from_solid_auto_is_alias_of_manifold() {
     assert!(stl(KernelChoice::Auto) == stl(KernelChoice::Manifold));
 }

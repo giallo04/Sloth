@@ -257,6 +257,7 @@ part Plug() {
 - **Da 2D a 3D:**
   - `extrude(profilo, h:, twist:, scale:)`: `h > 0`; `twist` (angolo) e `scale` (`Num` o `Vec2` > 0, faccia superiore) solo col nome.
   - `revolve(forma, angle:, segments:)`: rivoluzione attorno a Z (`angle` non numerico vale `360deg` senza errore).
+  - **Profili con parti che si toccano in un punto** (per esempio `a + b` con due quadrati a contatto d'angolo): `extrude` estrude ogni parte e unisce i solidi. `revolve` e `sweep` ingrandiscono ogni parte di 0,005 mm (deviazione dal modello nominale, molto sotto `sag`) e uniscono i solidi; `loft` ingrandisce di 0,005 mm l'intero profilo di ogni sezione. Senza il margine il contatto darebbe uno spigolo non-manifold (`E9900`).
   - `patch(source, thickness:, u_steps:, v_steps:)`: costruisce un solido chiuso ispessito da 4 curve `Path3` di bordo (superficie di Coons) oppure da una griglia 2D di punti di controllo 3D (superficie di Bézier).
   - `thread(d:, pitch:, length:, depth:, internal:, lead_in:, segments:)`: genera una filettatura elicoidale trapezoidale ISO parametrica (vite esterna o utensile interno con `internal: true`).
 

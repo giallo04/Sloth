@@ -259,6 +259,7 @@ pub fn repair_mesh(m: &Mesh) -> Result<Mesh, KernelError> {
 }
 
 /// Genera un tubo ponte chiuso 2-manifold tra due punti/facce `(pa, na, ra)` e `(pb, nb, rb)`.
+#[allow(clippy::too_many_arguments)]
 pub fn bridge_tube_mesh(
     pa: [f64; 3],
     na: [f64; 3],

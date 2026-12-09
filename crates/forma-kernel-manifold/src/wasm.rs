@@ -433,7 +433,7 @@ impl Wasm {
                 .collect();
             (verts, tris)
         } else {
-            ((0..nv).map(|i| pos(i)).collect(), raw_tris)
+            ((0..nv).map(pos).collect(), raw_tris)
         };
         Ok(forma_kernel::Mesh {
             vertices,

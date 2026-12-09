@@ -336,6 +336,21 @@ fn build_sweep(
     if !scale[0].is_finite() || !scale[1].is_finite() || scale[0] <= 0.0 || scale[1] <= 0.0 {
         return Err("E5310: `scale` must be > 0".into());
     }
+    if let Some(pieces) = crate::shape2_fns::grown_touching_pieces(ctx, profile) {
+        let mut nodes = Vec::with_capacity(pieces.len());
+        for pn in pieces {
+            forma_kernel::sweep::sweep_from_ir(ctx.arena, pn, path, twist, scale)
+                .map_err(|e| format!("E5310: {e}"))?;
+            nodes.push(ctx.arena.intern(forma_ir::IrOp::Sweep {
+                profile: pn,
+                path,
+                twist_rad: twist,
+                scale_end: scale,
+            }));
+        }
+        let u = ctx.arena.union(nodes);
+        return Ok(Value::Solid(SolidVal::body(u)));
+    }
     let node = ctx.arena.intern(forma_ir::IrOp::Sweep {
         profile,
         path,
@@ -1083,6 +1098,11 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
             .as_shape2()
             .ok_or_else(|| format!("E4010: `loft` section {i} is not a `Shape2`"))?;
         sections.push(id);
+    }
+    for s in sections.iter_mut() {
+        if let Some(g) = crate::shape2_fns::grown_touching_profile(ctx, *s) {
+            *s = g;
+        }
     }
     let n = sections.len();
     let h = arg(args, 1, "h").and_then(Value::as_f64);

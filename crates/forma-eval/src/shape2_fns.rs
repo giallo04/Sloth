@@ -489,12 +489,78 @@ fn eval_revolve(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, St
             let full = auto_segments(20.0, ctx.process.sag);
             ((full as f64) * (angle_clamped / TAU)).ceil().max(3.0) as u32
         });
+    if let Some(pieces) = grown_touching_pieces(ctx, profile) {
+        let mut nodes = Vec::with_capacity(pieces.len());
+        for pn in pieces {
+            nodes.push(ctx.arena.intern(IrOp::Revolve {
+                profile: pn,
+                angle_rad: angle_clamped,
+                segments,
+            }));
+        }
+        let u = ctx.arena.union(nodes);
+        return Ok(Value::Solid(SolidVal::body(u)));
+    }
     let node = ctx.arena.intern(IrOp::Revolve {
         profile,
         angle_rad: angle_clamped,
         segments,
     });
     Ok(Value::Solid(SolidVal::body(node)))
+}
+
+/// Profilo valido solo come insieme di pezzi che si toccano in un punto, per `loft` (che non puo'
+/// dividerlo: dovrebbe abbinare i pezzi tra le sezioni): lo si ingrandisce tutto di
+/// `TOUCH_GROW_MM`, cosi' i pezzi si fondono in un unico contorno valido.
+pub(crate) fn grown_touching_profile(
+    ctx: &mut EvalContext<'_>,
+    profile: forma_ir::NodeId,
+) -> Option<forma_ir::NodeId> {
+    let reg = forma_kernel::region::realize_region(ctx.arena, profile).ok()?;
+    if reg.validate().is_ok() {
+        return None;
+    }
+    let parts = forma_geom2::ops2d::split_components(&reg);
+    if parts.len() < 2 || !parts.iter().all(|p| p.validate().is_ok()) {
+        return None;
+    }
+    Some(ctx.arena.intern(IrOp::Offset2 {
+        child: profile,
+        delta: TOUCH_GROW_MM,
+        join: 1,
+        join_param: 0.1,
+    }))
+}
+
+/// Margine (mm) con cui si ingrandiscono i pezzi di un profilo che si toccano in un punto, cosi'
+/// da sovrapporsi davvero: il contatto esatto darebbe uno spigolo non-manifold nel solido.
+pub(crate) const TOUCH_GROW_MM: f64 = 0.005;
+
+/// Se il profilo e' valido solo come insieme di pezzi che si toccano in un punto, restituisce i
+/// profili dei pezzi ingranditi di `TOUCH_GROW_MM` (da lavorare uno per uno e unire in 3D).
+pub(crate) fn grown_touching_pieces(
+    ctx: &mut EvalContext<'_>,
+    profile: forma_ir::NodeId,
+) -> Option<Vec<forma_ir::NodeId>> {
+    let reg = forma_kernel::region::realize_region(ctx.arena, profile).ok()?;
+    if reg.validate().is_ok() {
+        return None;
+    }
+    let parts = forma_geom2::ops2d::split_components(&reg);
+    if parts.len() < 2 || !parts.iter().all(|p| p.validate().is_ok()) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(parts.len());
+    for p in parts {
+        let pn = ctx.arena.shape2(p);
+        out.push(ctx.arena.intern(IrOp::Offset2 {
+            child: pn,
+            delta: TOUCH_GROW_MM,
+            join: 1,
+            join_param: 0.1,
+        }));
+    }
+    Some(out)
 }
 
 fn eval_fillet2d(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {

@@ -160,6 +160,7 @@ fn solidify_grid(grid: &[P3], nu: usize, nv: usize, thickness: f64) -> Result<Me
 }
 
 /// Costruisce la mesh di `IrOp::Patch` (M-49).
+#[allow(clippy::too_many_arguments)]
 pub fn patch_from_ir(
     arena: &IrArena,
     kind: u8,

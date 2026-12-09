@@ -50,7 +50,7 @@ fn unit2(a: P2) -> Option<P2> {
 fn dedupe_ring_mm(pts: &[P2]) -> Vec<P2> {
     let mut out: Vec<P2> = Vec::with_capacity(pts.len());
     for &p in pts {
-        if out.last().map_or(true, |q| len2(sub2(p, *q)) > 1e-5) {
+        if out.last().is_none_or(|q| len2(sub2(p, *q)) > 1e-5) {
             out.push(p);
         }
     }

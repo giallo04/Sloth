@@ -159,3 +159,11 @@
 - `crates/forma-kernel/KERNEL.md`: avviso di aggiornamento in testa e riga sul backend Manifold corretta (implementato). Il documento resta storico per il solo BSP; il BSP e' ancora usato da `field.rs::realize_field_solid_counted` (campi sotto manifold) e nei test.
 - Test `open_mesh_help_does_not_point_to_another_kernel` in `kernel_docs.rs`. `m36_diag_docs` e' in `forma-core`, non in `forma-cli`.
 - **Ancora aperto:** divisione in componenti non applicata a `revolve`/`sweep`/`loft`; 4H-1 (`anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground`); `offset_path` con `join:` e `Path3`; README e licenza; suite completa prima del push.
+### 10y. Profili che si toccano in un punto: `revolve`, `sweep`, `loft` (sessione 7)
+
+- Prova: `revolve(a + b)`, `sweep(a + b, ...)`, `loft([a + b, a + b], ...)` con due quadrati a contatto d'angolo davano `E6105` / `E5310` («2D profile is self-intersecting or invalid»). Anche `revolve(a) + revolve(b)` scritto a mano lascia la mesh aperta (117 spigoli di bordo): il contatto lungo una circonferenza non e' manifold. Con una sovrapposizione reale la mesh e' chiusa.
+- `forma-eval` (`shape2_fns.rs`): `grown_touching_pieces` divide il profilo (`split_components`), ingrandisce ogni pezzo di `TOUCH_GROW_MM` = 0,005 mm (`Offset2`, miter) e `revolve`/`sweep` uniscono i solidi in 3D. `grown_touching_profile` fa lo stesso sull'intero profilo per `loft` (nessun abbinamento fra sezioni). `extrude` resta senza margine (contatto rettilineo, 10u).
+- Volumi: `Rev` 2421,7 mm3 (Pappo 2412 + margine), `Swp` 643,2 (640), `Lof` 321,6 (320), `SwpCurve` (percorso curvo, con `--dfam P0006=warning`) 999,0, senza mesh aperte. Test `touching_profile_ops.rs` (3 casi; il percorso curvo non e' coperto).
+- Guida sez. 7: riga sul margine di 0,005 mm.
+- Clippy (toolchain 1.100): `is_none_or` in `forma-geom2`, `too_many_arguments` in `forma-kernel` (`patch.rs`, `topo.rs`, con `#[allow]`), `redundant_closure` in `forma-kernel-manifold`.
+- **Ancora aperto:** 4H-1 (`anchors`, `has_anchor`, `place_on`, `look_at`, `rotate_to`, `ground`); `offset_path` con `join:` e `Path3`; README e licenza; suite completa prima del push.

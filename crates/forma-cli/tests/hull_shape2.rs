@@ -39,11 +39,13 @@ fn hull_of_two_rects_has_expected_volume() {
 }
 
 #[test]
-#[ignore = "bug noto: unione 2D di profili che si toccano in un punto da E6105"]
+
 fn union_of_touching_differences_is_valid() {
     let s = build(
         "let a = rect([10mm, 10mm]);\n    let b = move(circle(d: 8mm), by: [6mm, 0mm]);\n    extrude((a - b) + (b - a), h: 2mm)",
         "xor2d",
     );
     assert!(!s.contains("E6105"), "{s}");
+    assert!(!s.contains("E9900"), "{s}");
+    assert!(s.contains("\"volume_mm3\": 231."), "volume inatteso: {s}");
 }

@@ -289,6 +289,25 @@ pub fn hull_regions(regs: &[Region]) -> Result<Region, Shape2Error> {
     Region::polygon(&hull, &[])
 }
 
+/// Divide una regione nelle sue componenti: ogni anello esterno (CCW) con i fori (CW) che contiene.
+/// Serve per profili le cui componenti si toccano in un punto e che `validate` rifiuta nel complesso.
+pub fn split_components(region: &Region) -> Vec<Region> {
+    let outers: Vec<&Ring> = region.rings().iter().filter(|r| r.is_ccw()).collect();
+    let holes: Vec<&Ring> = region.rings().iter().filter(|r| !r.is_ccw()).collect();
+    let mut groups: Vec<Vec<Ring>> = outers.iter().map(|o| vec![(*o).clone()]).collect();
+    for h in holes {
+        let Some(&pt) = h.points().first() else { continue };
+        let p = [pt[0] as f64 / GRID, pt[1] as f64 / GRID];
+        for (i, o) in outers.iter().enumerate() {
+            if Region::from_rings(vec![(*o).clone()]).contains_mm(p) {
+                groups[i].push(h.clone());
+                break;
+            }
+        }
+    }
+    groups.into_iter().map(Region::from_rings).collect()
+}
+
 fn clip_poly_halfplane(poly: &[P2], m: P2, n: P2, offset: f64) -> Vec<P2> {
     // Mantiene dot(x - m, n) <= offset
     if poly.is_empty() {

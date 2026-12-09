@@ -127,3 +127,10 @@
 - `xor`: nessun builtin. Idiom 3D documentato: `extrude(a - b) + extrude(b - a)`.
 - **Bug noto:** in 2D `(a - b) + (b - a)` e `(a + b) - intersection([a, b])` danno `E6105` (profilo che si tocca in un punto) quando cerchio e quadrato si incrociano in due punti. Test `#[ignore]` `union_of_touching_differences_is_valid`. `a - b` e `b - a` da soli vanno.
 - **Ancora aperto:** bug unione 2D; 4H-1; `offset_path` con `join:` e `Path3`; messaggio G-6 per i Field («this solid»); README e licenza; suite completa prima del push.
+### 10t. Extrude di profili che si toccano in un punto (sessione 7)
+
+- Correzione di 10s: il «bug dell'unione 2D» non era nell'unione. `area((a - b) + (b - a))` e `area(a + b)` (quadrati a contatto d'angolo) sono validi; il rifiuto `E6105` veniva da `extrude`, perche' `Region::validate` non ammette anelli che si toccano.
+- `forma-geom2`: nuova `split_components` (anello esterno + fori contenuti); test `split_components.rs`.
+- `forma-kernel` `extrude_region`: se la regione non e' valida ma si divide in componenti valide, le estrude separatamente e concatena le mesh (`Mesh::append`). Riattivato il test `union_of_touching_differences_is_valid` (volume ~231 mm3, nessun `E6105`/`E9900`).
+- `validate` invariato di proposito: un contatto in un punto resta non valido per `sweep`, `loft` e simili.
+- **Ancora aperto:** la stessa divisione non e' applicata a `revolve`, `sweep`, `loft`; 4H-1; `offset_path` con `join:` e `Path3`; messaggio G-6 per i Field («this solid»); README e licenza; suite completa prima del push.

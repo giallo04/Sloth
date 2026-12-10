@@ -19,6 +19,7 @@ jobs:
       - run: cargo test --workspace --no-fail-fast
       - run: cargo build --release --workspace
       - run: cargo doc --workspace --no-deps
+      - run: pwsh -NoProfile -File scripts/check_readme_assets.ps1
 
   # Determinismo cross-OS (M-35): stessa suite su ubuntu/macos/windows.
   cross-os:

@@ -1,0 +1,104 @@
+@startuml crates
+' Sloth workspace: direct dependencies between crates (from `cargo metadata`, dev-dependencies left out).
+' Transitive edges are omitted: A -> B means A uses B and no longer path already implies it.
+' Render: scripts/render_diagrams.ps1 (light -> docs/img/crates.svg, dark -> docs/img/crates-dark.svg)
+' Edit this file, never the SVGs. Layout: smetana (built into PlantUML, no Graphviz needed).
+
+!pragma layout smetana
+skinparam shadowing false
+skinparam roundCorner 12
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam nodesep 22
+skinparam ranksep 40
+skinparam padding 4
+skinparam ArrowThickness 1.4
+hide stereotype
+
+!ifdef DARK
+  !$ink = "#EBD3B5"
+  !$node = "#3A281B"
+  !$line = "#C9A57E"
+  !$accent = "#F2AA5E"
+  !$key = "#8C6548"
+  !$keyink = "#FFF6E8"
+  !$sub = "#C9A57E"
+!else
+  !$ink = "#2A1B12"
+  !$node = "#EBD3B5"
+  !$line = "#8C6548"
+  !$accent = "#C77A22"
+  !$key = "#F2AA5E"
+  !$keyink = "#2A1B12"
+  !$sub = "#5B3F2B"
+!endif
+
+skinparam backgroundColor transparent
+skinparam ArrowColor $line
+skinparam ArrowFontColor $accent
+skinparam ArrowFontSize 11
+skinparam rectangle {
+  BackgroundColor $node
+  BorderColor $line
+  BorderThickness 1.4
+  FontColor $ink
+}
+skinparam rectangle<<entry>> {
+  BackgroundColor $key
+  BorderColor $line
+  FontColor $keyink
+}
+skinparam package {
+  BackgroundColor transparent
+  BorderColor $sub
+  FontColor $sub
+  FontSize 12
+  FontStyle normal
+}
+
+package "binaries" {
+  rectangle "**sloth**\n<size:11>crate sloth-cli</size>" as cli <<entry>>
+  rectangle "**sloth-mcp**\n<size:11>MCP server on stdio</size>" as mcp <<entry>>
+}
+package "pipeline" {
+  rectangle "**sloth-core**\n<color:$sub><size:11>orchestration, open-mesh check</size></color>" as core
+  rectangle "**sloth-export**\n<color:$sub><size:11>STL 3MF OBJ PLY GLB PNG</size></color>" as export
+  rectangle "**sloth-analysis**\n<color:$sub><size:11>DFAM, orientation, plate</size></color>" as analysis
+  rectangle "**sloth-eval**\n<color:$sub><size:11>AST to IR, stdlib</size></color>" as eval
+}
+package "front end" {
+  rectangle "**sloth-typeck**\n<color:$sub><size:11>types, units, roles</size></color>" as typeck
+  rectangle "**sloth-resolve**\n<color:$sub><size:11>names, std modules, UFCS</size></color>" as resolve
+  rectangle "**sloth-syntax**\n<color:$sub><size:11>lexer, parser, formatter</size></color>" as syntax
+}
+package "geometry" {
+  rectangle "**sloth-kernel-manifold**\n<color:$sub><size:11>Manifold (WASM)</size></color>" as kmf
+  rectangle "**sloth-kernel**\n<color:$sub><size:11>meshes, CSG, cache</size></color>" as kernel
+  rectangle "**sloth-ir**\n<color:$sub><size:11>hash-consed IR</size></color>" as ir
+  rectangle "**sloth-spatial**\n<color:$sub><size:11>BVH, signed distance</size></color>" as spatial
+  rectangle "**sloth-geom2**\n<color:$sub><size:11>exact 2D regions</size></color>" as geom2
+}
+package "shared" {
+  rectangle "**sloth-builtins**\n<color:$sub><size:11>builtin registry</size></color>" as builtins
+  rectangle "**sloth-diag**\n<color:$sub><size:11>diagnostics, en/it</size></color>" as diag
+  rectangle "**sloth-units**\n<color:$sub><size:11>dimensions, units</size></color>" as units
+}
+
+mcp .[$accent,dashed].> cli : runs the binary
+cli --> core
+core --> export
+core --> analysis
+export --> eval
+analysis --> kernel
+eval --> typeck
+eval --> kmf
+typeck --> resolve
+typeck --> builtins
+resolve --> syntax
+syntax --> diag
+syntax --> units
+kmf --> kernel
+kernel --> ir
+kernel --> spatial
+ir --> geom2
+@enduml

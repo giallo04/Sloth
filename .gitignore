@@ -36,3 +36,6 @@ out_trappole/
 
 out_trappole/
 out/
+
+# PlantUML jar downloaded for making diagram :)
+tools/plantuml-*.jar

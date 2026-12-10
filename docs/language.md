@@ -1,4 +1,4 @@
-﻿# Sloth: guida sintetica (v1.9)
+# Sloth: guida sintetica (v1.9)
 
 ## Quick index: "I want to..." -> use
 
@@ -52,7 +52,7 @@ Full list: `sloth docs` or `sloth builtins --json`. Always pass units (`10mm`, `
 | grid-limited ops (`fillet`, `twist`, `thicken`, `lattice`, `pose`, `ffd`, `warp`, ...) | details smaller than one cell vanish | set a smaller `cell:` or `quality: "fine"` |
 | `loft` goes along +Z only | sections cannot follow a tilted axis | rotate the result, or use `sweep` |
 | `sweep` on a closed path | `twist` must be a multiple of 360deg and `scale` 1 | pick a valid twist |
-| `offset_path` has no `join:` | sharp corners only; a path that doubles back gives `E5310` | `join:` exists only on `offset(shape2, d, join: "round")` |
+| `offset_path` corners are sharp by default | a path that doubles back can give `E5310` | pass `join: "round"` or `"bevel"`, as with `offset(shape2, d, join:)` |
 | `paint` does not change geometry | STL has no colour (`W5344`) | export `3mf` for colour |
 | `print { ... }` is only allowed directly in a `part` body | `E2040` inside a `fn` or nested block | put it at the top level of the part body |
 | `screw_hole`, `nut_trap`, `heat_insert_hole` are cutters (void) | `E4202` if a `part` returns one | subtract them from a body: `body - screw_hole("M3", depth: 3mm)` |
@@ -62,7 +62,7 @@ Full list: `sloth docs` or `sloth builtins --json`. Always pass units (`10mm`, `
 | bridges over 10 mm and floating bodies | `P0003`, `P0008` | reorient with `print { orient: "auto" }`, lower to z = 0, add support |
 
 > Guida rapida per iniziare. Approfondimenti, operandi, SDF, colore, assemblaggi e diagnostici in `docs/language-full.md`.
-> Reference completa dei 238 builtin in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
+> Reference completa dei 244 builtin in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
 
 ---
 

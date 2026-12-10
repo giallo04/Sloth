@@ -1,6 +1,3 @@
-
-- [ ] Nuova voce
-
 ### 10b. Copertura registro -> guida (sessione 7, senza test Rust)
 
 - `sloth builtins --json` restituisce `{ "builtins": [...] }` con **238** voci. Per modulo: `std::ops` 105, `std::core` 46, `std::features` 19, `std::shapes` 18, `std::geom2` 13, `std::measure` 10, `std::spatial` 9, `std::pattern` 7, `std::tolerance` 6, `std::fasteners` 4, `std::enclosure` 1.
@@ -193,3 +190,13 @@
   - `offset_path` esteso con `join: "miter"|"bevel"|"round"`, `segments:` e supporto `Path3` (`up:` opzionale). Test in `m4h1_anchors_and_offset_path.rs`.
 - **Rilascio GitHub:** `README.md` (`giallo04`, 244 builtin, badge Apache-2.0) e `LICENSE` (Apache-2.0).
 - **Nota residua:** `examples_gate_every_example_builds_without_errors` resta `#[ignore]` per `examples/bomb_devil_funko.sloth` (`E9900`, `hands` + `field_to_solid` a `cell: 0.65mm`).
+
+### 10ab. README, diagrammi e documentazione (sessione 8)
+
+- Diagrammi: sorgenti in `docs/diagrams/` (`pipeline.puml`, `crates.puml`), render con `scripts/render_diagrams.ps1` (PlantUML 1.2024.7 scaricato in `tools/`, layout smetana, niente Graphviz). Smetana ignora `norank`: le frecce di ritorno sono scritte al contrario (`SRC <- X`). Gli SVG possono dipendere dai font disponibili a Java, quindi `-Check` non e' in CI.
+- README: parti generate da `scripts/render_readme_assets.ps1` (anteprima di `field_06`, galleria, esempi diagnostici reali fra i marcatori `diag`); link e immagini controllati da `scripts/check_readme_assets.ps1`, aggiunto alla CI (job `check`).
+- Nuove pagine in inglese: `docs/architecture.md`, `docs/diagnostics.md`, `docs/cli.md`. `language.md`: conteggio 244 e riga `offset_path` aggiornati.
+- Correzioni al README precedente: i codici hanno il prefisso `FRM-`; `--json` non esiste (`--format json`); `E5310` non e' un aggetto (e' l'errore generico dei builtin); i controlli DFAM (`P0xxx`) girano solo in `build`; lo span DFAM punta a 1:1.
+- Correzione di 10aa: la licenza e' `AGPL-3.0-only` piu' licenza commerciale (commit 48949ae), non Apache-2.0. `[NOME]`/`[CONTATTO]` ancora da compilare (README, CONTRIBUTING, COMMERCIAL, header SPDX).
+- `scripts/apply_diag_fix.ps1` (patch una tantum di 10h) spostato in `docs/archive/`.
+- **Ancora aperto:** prefisso `FRM-` rimasto dal vecchio nome; `sloth build --help` elenca meno opzioni di `sloth --help` (mancano `--kernel`, `--only`, `--format`, `--lang`, `--dfam`, `glb`, `png`); `sloth docs --help` mostra `sloth docs [nome]` invece di `--topic/--format/--bundle`; span dei rilievi DFAM a 1:1; `KERNEL.md` con nomi `orma-*` e caratteri persi; le sei ricette della galleria; `docs/img/sloth.png` da 2 MB.

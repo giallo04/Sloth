@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Regenerates the generated parts of README.md from the real sloth binary:
-  docs/img/tail_preview.png, the gallery (docs/img/gallery_<slot>.png and the table between
+  docs/img/mascot_preview.png, the gallery (docs/img/gallery_<slot>.png and the table between
   the gallery markers) and the diagnostic examples between the diag markers.
 .PARAMETER Size
   Preview size in px (default 320). README shows the images at 260-300 px.
@@ -99,7 +99,7 @@ try {
     $readme = [IO.File]::ReadAllText($readmePath, $utf8) -replace "`r`n", "`n"
 
     # 1. Quick-start preview
-    Save-Preview (Join-Path $root 'docs/cookbook/field_06_tapered_tube.sloth') (Join-Path $root 'docs/img/tail_preview.png') @()
+    Save-Preview (Join-Path $root 'docs/cookbook/mascot_sloth.sloth') (Join-Path $root 'docs/img/mascot_preview.png') @()
 
     # 2. Gallery
     $present = @()
@@ -133,7 +133,7 @@ try {
     $r = Invoke-Sloth @('check', 'bad.sloth', '--format', 'text', '--lang', 'en') (Join-Path $root 'tests/diag/E4012')
     $front = Get-FirstDiagnostic ($r.Err + "`n" + $r.Out) 'error\[FRM-E4012\]'
     if (-not $front) { throw "no FRM-E4012 in the output of sloth check:`n$($r.Err)$($r.Out)" }
-    $r = Invoke-Sloth @('build', 'field_06_tapered_tube.sloth', '--format', 'text', '--lang', 'en', '--out', (Join-Path $tmp 'diag_build')) (Join-Path $root 'docs/cookbook')
+    $r = Invoke-Sloth @('build', 'mascot_sloth.sloth', '--format', 'text', '--lang', 'en', '--out', (Join-Path $tmp 'diag_build')) (Join-Path $root 'docs/cookbook')
     $dfam = Get-FirstDiagnostic ($r.Err + "`n" + $r.Out) 'warning\[FRM-P0002\]'
     if (-not $dfam) { throw "no FRM-P0002 in the output of sloth build:`n$($r.Err)$($r.Out)" }
     $fence = '```'

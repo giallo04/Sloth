@@ -1,0 +1,291 @@
+sloth 1.2;
+
+meta {
+    title: "Low-Poly King Penguin",
+    intent: "Gallery: multi-color faceted low-poly king penguin built with convex hulls",
+    author: "Sloth gallery",
+    version: "3.1",
+};
+
+process {
+    printer: "bambu-a1",
+    material: "pla",
+    nozzle: 0.4mm,
+    layer: 0.2mm,
+    max_colors: 14
+};
+
+const c_nero_dx      = hex("#23272E");
+const c_nero_sx      = hex("#181B20");
+const c_grigio_dx    = hex("#69778A");
+const c_grigio_sx    = hex("#556273");
+const c_ardesia_dx   = hex("#3A4452");
+const c_ardesia_sx   = hex("#2E3743");
+const c_bianco_dx    = hex("#F6F3EC");
+const c_bianco_sx    = hex("#E6E1D6");
+const c_oro_dx       = hex("#F4B63F");
+const c_oro_sx       = hex("#E09A27");
+const c_arancio      = hex("#E8651A");
+const c_becco_rosa   = hex("#E8806A");
+const c_zampe        = hex("#2E333B");
+const c_occhio       = hex("#08090B");
+
+fn sfaccettato(punti: List<Vec3<Length>>) -> Solid {
+    let nodi = map(punti, |p| move(sphere(d: 0.25mm, segments: 4), by: p));
+    hull(nodi)
+}
+
+// Anello a 5 vertici per sezione trasversale (metà destra, specchiabile su X)
+fn sezione_meta(z: Length, y_front: Length, y_back: Length, w_mid: Length, w_shoulder: Length) -> List<Vec3<Length>> {
+    [
+        [-0.05mm, y_front, z],
+        [w_shoulder * 0.72, y_front * 0.78 + y_back * 0.22, z],
+        [w_mid, y_front * 0.35 + y_back * 0.65, z],
+        [w_shoulder * 0.78, y_back * 0.85 + y_front * 0.15, z],
+        [-0.05mm, y_back, z]
+    ]
+}
+
+// Fascia frontale che segue il profilo del corpo e sporge di `off` (pancia, petto, gola)
+fn fascia(z: Length, y_front: Length, y_back: Length, w_mid: Length, w_shoulder: Length, off: Length) -> List<Vec3<Length>> {
+    [
+        [-0.05mm, y_front - off, z],
+        [w_shoulder * 0.72, y_front * 0.78 + y_back * 0.22 - off, z],
+        [w_mid * 0.98, y_front * 0.35 + y_back * 0.65 - off * 1.4, z]
+    ]
+}
+
+fn meta_pinguino(
+    col_dorso: Color,
+    col_dorso_alto: Color,
+    col_nero: Color,
+    col_bianco: Color,
+    col_oro: Color,
+    col_arancio: Color
+) -> Solid {
+    // 1. Corpo a uovo: 5 fasce dalla base al collo
+    //    z:   4.0   13.0   24.0   35.0   45.0   53.0
+    let f1 = sfaccettato(concat(
+        sezione_meta(4.0mm, -8.0mm, 9.0mm, 8.4mm, 7.6mm),
+        sezione_meta(13.0mm, -13.6mm, 13.6mm, 12.6mm, 11.4mm)
+    )).paint(color: col_dorso);
+
+    let f2 = sfaccettato(concat(
+        sezione_meta(13.0mm, -13.6mm, 13.6mm, 12.6mm, 11.4mm),
+        sezione_meta(24.0mm, -15.0mm, 14.6mm, 13.8mm, 12.4mm)
+    )).paint(color: col_dorso);
+
+    let f3 = sfaccettato(concat(
+        sezione_meta(24.0mm, -15.0mm, 14.6mm, 13.8mm, 12.4mm),
+        sezione_meta(35.0mm, -13.8mm, 13.4mm, 12.6mm, 11.2mm)
+    )).paint(color: col_dorso);
+
+    let f4 = sfaccettato(concat(
+        sezione_meta(35.0mm, -13.8mm, 13.4mm, 12.6mm, 11.2mm),
+        sezione_meta(45.0mm, -11.2mm, 10.6mm, 10.6mm, 9.4mm)
+    )).paint(color: col_dorso_alto);
+
+    let f5 = sfaccettato(concat(
+        sezione_meta(45.0mm, -11.2mm, 10.6mm, 10.6mm, 9.4mm),
+        sezione_meta(53.0mm, -8.4mm, 7.6mm, 8.0mm, 7.2mm)
+    )).paint(color: col_dorso_alto);
+
+    // Coda rigida che tocca terra (terzo punto d'appoggio insieme ai piedi)
+    let coda = sfaccettato([
+        [-0.05mm, 8.5mm, 3.0mm],
+        [-0.05mm, 12.5mm, 10.0mm],
+        [-0.05mm, 20.5mm, 0.2mm],
+        [-0.05mm, 9.5mm, 0.2mm],
+        [4.0mm, 9.5mm, 0.2mm],
+        [4.6mm, 12.0mm, 8.0mm],
+        [3.4mm, 17.5mm, 0.2mm]
+    ]).paint(color: col_dorso);
+
+    // 2. Pancia bianca (z 4 -> 35), segue il profilo del corpo
+    let pancia_a = sfaccettato(concat(
+        fascia(4.0mm, -8.0mm, 9.0mm, 8.4mm, 7.6mm, 0.35mm),
+        fascia(13.0mm, -13.6mm, 13.6mm, 12.6mm, 11.4mm, 0.35mm)
+    )).paint(color: col_bianco);
+
+    let pancia_b = sfaccettato(concat(
+        fascia(13.0mm, -13.6mm, 13.6mm, 12.6mm, 11.4mm, 0.35mm),
+        fascia(24.0mm, -15.0mm, 14.6mm, 13.8mm, 12.4mm, 0.35mm)
+    )).paint(color: col_bianco);
+
+    let pancia_c = sfaccettato(concat(
+        fascia(24.0mm, -15.0mm, 14.6mm, 13.8mm, 12.4mm, 0.35mm),
+        fascia(35.0mm, -13.8mm, 13.4mm, 12.6mm, 11.2mm, 0.35mm)
+    )).paint(color: col_bianco);
+
+    // 3. Petto oro (z 35 -> 45) e gola arancio (z 45 -> 53): sfumatura verso il collo
+    let petto_oro = sfaccettato(concat(
+        fascia(35.0mm, -13.8mm, 13.4mm, 12.6mm, 11.2mm, 0.35mm),
+        fascia(45.0mm, -11.2mm, 10.6mm, 10.6mm, 9.4mm, 0.35mm)
+    )).paint(color: col_oro);
+
+    let gola = sfaccettato(concat(
+        fascia(45.0mm, -11.2mm, 10.6mm, 10.6mm, 9.4mm, 0.35mm),
+        fascia(53.0mm, -8.4mm, 7.6mm, 8.0mm, 7.2mm, 0.3mm)
+    )).paint(color: col_arancio);
+
+    // 4. Collo e testa: guance piene, calotta arrotondata
+    let collo = sfaccettato(concat(
+        sezione_meta(53.0mm, -8.4mm, 7.6mm, 8.0mm, 7.2mm),
+        sezione_meta(58.0mm, -9.4mm, 5.8mm, 7.6mm, 7.0mm)
+    )).paint(color: col_nero);
+
+    let testa = sfaccettato(concat(
+        sezione_meta(58.0mm, -9.4mm, 5.8mm, 7.6mm, 7.0mm),
+        sezione_meta(64.0mm, -8.8mm, 3.8mm, 6.8mm, 6.2mm)
+    )).paint(color: col_nero);
+
+    let calotta = sfaccettato(concat(
+        sezione_meta(64.0mm, -8.8mm, 3.8mm, 6.8mm, 6.2mm),
+        [
+            [-0.05mm, -5.4mm, 68.6mm],
+            [3.4mm, -3.4mm, 68.2mm],
+            [3.8mm, 0.6mm, 67.6mm],
+            [-0.05mm, 1.2mm, 67.9mm]
+        ]
+    )).paint(color: col_nero);
+
+    // Macchia auricolare a virgola: dietro l'occhio, scende lungo il collo fino al petto
+    let macchia_aur = sfaccettato([
+        [5.3mm, -3.6mm, 63.0mm],
+        [7.3mm, 0.8mm, 62.4mm],
+        [8.2mm, 1.6mm, 57.0mm],
+        [9.2mm, 2.2mm, 51.0mm],
+        [6.6mm, -1.6mm, 52.6mm],
+        [6.7mm, -2.9mm, 58.0mm],
+        [4.0mm, -1.0mm, 56.0mm]
+    ]).paint(color: col_arancio);
+
+    // Occhio scuro + piccolo riflesso chiaro (altrimenti sparisce sul nero della testa)
+    let occhio = move(sphere(d: 2.0mm, segments: 12), by: [5.2mm, -4.9mm, 60.3mm])
+        .paint(color: c_occhio);
+    let riflesso = move(sphere(d: 0.7mm, segments: 8), by: [5.86mm, -5.45mm, 60.74mm])
+        .paint(color: col_bianco);
+
+    // 5. Ali a lama sottile, leggermente staccate dal fianco
+    let ala_alta = sfaccettato([
+        [8.4mm, -1.0mm, 49.0mm],
+        [8.6mm, 3.4mm, 47.6mm],
+        [12.6mm, -2.6mm, 42.0mm],
+        [13.2mm, 3.8mm, 41.0mm],
+        [11.0mm, -2.4mm, 42.0mm],
+        [11.4mm, 3.6mm, 41.0mm],
+        [15.0mm, -1.8mm, 34.0mm],
+        [15.6mm, 4.0mm, 34.5mm],
+        [13.2mm, -1.6mm, 34.0mm],
+        [13.8mm, 3.8mm, 34.5mm]
+    ]).paint(color: col_nero);
+
+    let ala_bassa = sfaccettato([
+        [15.0mm, -1.8mm, 34.0mm],
+        [15.6mm, 4.0mm, 34.5mm],
+        [13.2mm, -1.6mm, 34.0mm],
+        [13.8mm, 3.8mm, 34.5mm],
+        [16.2mm, -0.6mm, 24.0mm],
+        [16.6mm, 4.6mm, 24.8mm],
+        [14.4mm, -0.4mm, 24.0mm],
+        [14.8mm, 4.4mm, 24.8mm],
+        [15.4mm, 2.6mm, 11.0mm]
+    ]).paint(color: col_nero);
+
+    union([
+        f1, f2, f3, f4, f5, coda,
+        pancia_a, pancia_b, pancia_c, petto_oro, gola,
+        collo, testa, calotta, macchia_aur, occhio, riflesso,
+        ala_alta, ala_bassa
+    ])
+}
+
+part PinguinoLowPoly() {
+    print {
+        orient: "as-modeled",
+        supports: "allow"
+    };
+
+    let p_dx = meta_pinguino(c_grigio_dx, c_ardesia_dx, c_nero_dx, c_bianco_dx, c_oro_dx, c_arancio);
+    let p_sx = mirror(meta_pinguino(c_grigio_sx, c_ardesia_sx, c_nero_sx, c_bianco_sx, c_oro_sx, c_arancio), normal: [1, 0, 0]);
+
+    // Becco lungo e sottile, leggermente curvo verso il basso
+    let becco_sup_a = sfaccettato([
+        [0mm, -7.6mm, 61.2mm],
+        [2.4mm, -8.4mm, 59.4mm],
+        [-2.4mm, -8.4mm, 59.4mm],
+        [0mm, -8.4mm, 58.5mm],
+        [0mm, -14.0mm, 59.9mm],
+        [1.15mm, -14.0mm, 59.1mm],
+        [-1.15mm, -14.0mm, 59.1mm],
+        [0mm, -14.0mm, 58.7mm]
+    ]).paint(color: c_nero_sx);
+
+    let becco_sup_b = sfaccettato([
+        [0mm, -14.0mm, 59.9mm],
+        [1.15mm, -14.0mm, 59.1mm],
+        [-1.15mm, -14.0mm, 59.1mm],
+        [0mm, -14.0mm, 58.7mm],
+        [0mm, -21.8mm, 57.2mm]
+    ]).paint(color: c_nero_sx);
+
+    // Mandibola inferiore: placca rosa-arancio alla base, punta nera
+    let becco_inf_a = sfaccettato([
+        [2.0mm, -8.4mm, 58.6mm],
+        [-2.0mm, -8.4mm, 58.6mm],
+        [0mm, -8.4mm, 56.9mm],
+        [1.0mm, -13.6mm, 58.7mm],
+        [-1.0mm, -13.6mm, 58.7mm],
+        [0mm, -13.6mm, 57.4mm]
+    ]).paint(color: c_becco_rosa);
+
+    let becco_inf_b = sfaccettato([
+        [1.0mm, -13.6mm, 58.7mm],
+        [-1.0mm, -13.6mm, 58.7mm],
+        [0mm, -13.6mm, 57.4mm],
+        [0mm, -19.2mm, 57.5mm]
+    ]).paint(color: c_nero_sx);
+
+    // Zampe palmate a 3 dita collegate alla base del corpo
+    let caviglia_dx = sfaccettato([
+        [3.4mm, -2.0mm, 5.5mm],
+        [6.4mm, 0.5mm, 5.5mm],
+        [3.0mm, 1.8mm, 0.15mm],
+        [7.2mm, 1.2mm, 0.15mm],
+        [3.2mm, -5.0mm, 0.15mm],
+        [7.4mm, -5.0mm, 0.15mm],
+        [5.2mm, -3.5mm, 2.5mm]
+    ]).paint(color: c_zampe);
+
+    let dito_int_dx = sfaccettato([
+        [3.2mm, -4.5mm, 0.15mm],
+        [4.7mm, -4.7mm, 0.15mm],
+        [2.4mm, -11.4mm, 0.15mm],
+        [3.8mm, -6.8mm, 1.3mm]
+    ]).paint(color: c_zampe);
+
+    let dito_med_dx = sfaccettato([
+        [4.5mm, -4.7mm, 0.15mm],
+        [6.1mm, -4.7mm, 0.15mm],
+        [5.3mm, -12.8mm, 0.15mm],
+        [5.3mm, -7.2mm, 1.5mm]
+    ]).paint(color: c_zampe);
+
+    let dito_est_dx = sfaccettato([
+        [5.9mm, -4.7mm, 0.15mm],
+        [7.4mm, -4.5mm, 0.15mm],
+        [8.4mm, -10.8mm, 0.15mm],
+        [6.8mm, -6.8mm, 1.3mm]
+    ]).paint(color: c_zampe);
+
+    let zampa_dx = union([caviglia_dx, dito_int_dx, dito_med_dx, dito_est_dx]);
+    let zampa_sx = mirror(zampa_dx, normal: [1, 0, 0]);
+
+    let pinguino = union([
+        p_dx, p_sx,
+        becco_sup_a, becco_sup_b, becco_inf_a, becco_inf_b,
+        zampa_dx, zampa_sx
+    ]);
+
+    rotate(pinguino, by: [0deg, 0deg, -28deg])
+}

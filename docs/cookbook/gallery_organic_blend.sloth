@@ -1,0 +1,50 @@
+sloth 1.2;
+
+meta {
+    title: "Twisted desk organizer",
+    intent: "Gallery: designed desk object, twisted extrusion, gradients and multi-color",
+    author: "Sloth gallery",
+    version: "1.0",
+};
+
+process { printer: "bambu-a1", material: "pla", nozzle: 0.4mm, layer: 0.2mm, max_colors: 4 };
+
+param cup_d: Length = 66mm in 50mm..=72mm;
+param cup_h: Length = 100mm in 70mm..=130mm;
+param twist_angle: Angle = 60deg in 0deg..=120deg;
+param cup_wall: Length = 2.4mm in 1.6mm..=4mm;
+
+const tray_x: Length = 150mm;
+const tray_y: Length = 90mm;
+const tray_h: Length = 12mm;
+const cup_x: Length = -40mm;
+const taper_top: Num = 0.85;
+
+part DeskOrganizer() {
+    let base_c = hex("#E5E9F0");
+    let cup_c  = hex("#2B6E6B");
+    let cav_b  = hex("#B8C0CC");
+    let cav_c  = hex("#1B4745");
+
+    let pocket = move(extrude(rect([58mm, 40mm], r: 8mm), h: 12mm), by: [30mm, -12mm, 3mm]);
+    let phone  = move(rotate(box([62mm, 11mm, 20mm], "center"), by: [-20deg, 0deg, 0deg]),
+                      by: [30mm, 30mm, 14mm]);
+    let tray   = paint_cavity(
+        paint(rounded_box([tray_x, tray_y, tray_h], 5mm) - pocket - phone, color: base_c),
+        color: cav_b
+    );
+
+    let outer = round2(ngon(6, d: cup_d), 6mm);
+    let inner = round2(ngon(6, d: cup_d - 2 * cup_wall / cos(30deg)), 4.5mm);
+    let cup   = paint_cavity(
+        paint(extrude(outer, h: cup_h, twist: twist_angle, scale: taper_top), color: cup_c),
+        color: cav_c
+    );
+    let extra: Num = (cup_h + 4mm) / cup_h;
+    let cavity = intersection([
+        extrude(inner, h: cup_h + 4mm, twist: twist_angle * extra, scale: 1 + (taper_top - 1) * extra),
+        move(box([cup_d * 2, cup_d * 2, cup_h + 8mm]), by: [0mm, 0mm, 4mm]),
+    ]);
+
+    tray + move(cup - cavity, by: [cup_x, 0mm, 0mm])
+}

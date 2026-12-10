@@ -1,19 +1,13 @@
 @startuml pipeline
-' Sloth: from source to deterministic bytes.
-' Render: scripts/render_diagrams.ps1 (light -> docs/img/pipeline.svg, dark -> docs/img/pipeline-dark.svg)
-' Feedback arrows are written reversed (SRC <- X) so SRC stays in the first column:
-' smetana ignores norank.
-' Edit this file, never the SVGs. Layout: smetana (built into PlantUML, no Graphviz needed).
-
 !pragma layout smetana
 left to right direction
 skinparam shadowing false
-skinparam roundCorner 14
+skinparam roundCorner 12
 skinparam defaultFontName SansSerif
 skinparam defaultFontSize 13
-skinparam nodesep 28
-skinparam ranksep 34
-skinparam padding 4
+skinparam nodesep 22
+skinparam ranksep 28
+skinparam padding 6
 skinparam ArrowThickness 1.6
 hide stereotype
 
@@ -25,6 +19,7 @@ hide stereotype
   !$key = "#8C6548"
   !$keyink = "#FFF6E8"
   !$sub = "#C9A57E"
+  !$pill = "#261A11"
 !else
   !$ink = "#2A1B12"
   !$node = "#EBD3B5"
@@ -33,16 +28,18 @@ hide stereotype
   !$key = "#F2AA5E"
   !$keyink = "#2A1B12"
   !$sub = "#5B3F2B"
+  !$pill = "#FFF6E8"
 !endif
 
 skinparam backgroundColor transparent
 skinparam ArrowColor $line
-skinparam ArrowFontColor $accent
-skinparam ArrowFontSize 12
+skinparam ArrowFontColor $sub
+skinparam ArrowFontSize 11
+
 skinparam rectangle {
   BackgroundColor $node
   BorderColor $line
-  BorderThickness 1.6
+  BorderThickness 1.5
   FontColor $ink
 }
 skinparam rectangle<<edge>> {
@@ -53,22 +50,34 @@ skinparam rectangle<<edge>> {
 skinparam rectangle<<core>> {
   BackgroundColor transparent
   BorderColor $sub
-  BorderThickness 1
+  BorderStyle dashed
+  BorderThickness 1.2
   FontColor $sub
-  FontSize 12
+  FontSize 11
+}
+skinparam card {
+  BackgroundColor $pill
+  BorderColor $accent
+  BorderThickness 1.2
+  FontColor $accent
+  FontSize 11
 }
 
 rectangle "**.sloth source**\n<size:11>text, in git</size>" as SRC <<edge>>
 
 rectangle "sloth-core · orchestration · cache · parallel jobs" as CORE <<core>> {
-  rectangle "**Front end**\n<color:$sub><size:11>sloth-syntax · sloth-resolve</size></color>\n<color:$sub><size:11>sloth-typeck + units</size></color>" as FE
-  rectangle "**Evaluate**\n<color:$sub><size:11>sloth-eval → sloth-ir</size></color>\n<color:$sub><size:11>hash-consed IR (BLAKE3)</size></color>" as EV
-  rectangle "**Kernel**\n<color:$sub><size:11>Manifold (WASM) · SDF fields</size></color>\n<color:$sub><size:11>booleans · meshing</size></color>" as KR
-  rectangle "**Analysis**\n<color:$sub><size:11>DFAM · orientation</size></color>\n<color:$sub><size:11>plate packing</size></color>" as AN
-  rectangle "**Export**\n<color:$sub><size:11>STL · 3MF · OBJ · PLY</size></color>\n<color:$sub><size:11>GLB · PNG · report.json</size></color>" as EX
+  rectangle "**1. Front end**\n<color:$sub><size:11>syntax · resolve · typeck</size></color>" as FE
+  rectangle "**2. Evaluate**\n<color:$sub><size:11>sloth-eval → IR (BLAKE3)</size></color>" as EV
+  rectangle "**3. Kernel**\n<color:$sub><size:11>Manifold WASM · SDF fields</size></color>" as KR
+  rectangle "**4. Analysis**\n<color:$sub><size:11>DFAM · orientation · plate</size></color>" as AN
+  rectangle "**5. Export**\n<color:$sub><size:11>STL · 3MF · OBJ · GLB · PNG</size></color>" as EX
 }
 
 rectangle "**Deterministic bytes**\n<size:11>same source, same output</size>" as OUT <<edge>>
+
+card "sloth check [--fix]\nE1xxx–E4xxx" as D_FE
+card "sloth build\nE5xxx / E6xxx / E9xxx" as D_KR
+card "sloth build\nDFAM P0xxx" as D_AN
 
 SRC --> FE
 FE --> EV : AST
@@ -77,7 +86,7 @@ KR --> AN : mesh
 AN --> EX
 EX --> OUT
 
-SRC <-[$accent,dashed]- FE : sloth check\nE1xxx–E4xxx · --fix
-SRC <-[$accent,dashed]- KR : sloth build\nE5xxx / E6xxx / E9xxx
-SRC <-[$accent,dashed]- AN : sloth build\nDFAM P0xxx
+FE -[$accent,dashed]-> D_FE
+KR -[$accent,dashed]-> D_KR
+AN -[$accent,dashed]-> D_AN
 @enduml

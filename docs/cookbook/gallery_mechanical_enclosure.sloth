@@ -1,0 +1,81 @@
+sloth 1.2;
+
+meta {
+    title: "Raspberry Pi 4 case",
+    intent: "Gallery: mechanical enclosure with standoffs, port cutouts and a vented lid",
+    author: "Sloth gallery",
+    version: "1.0",
+};
+
+process { printer: "bambu-a1", material: "petg", nozzle: 0.4mm, layer: 0.2mm };
+
+param wall: Length = 2.4mm in 1.6mm..=4mm;
+param gap: Length = 3.5mm in 2mm..=6mm;
+param standoff_h: Length = 5mm in 3mm..=10mm;
+
+const board_x: Length = 85mm;
+const board_y: Length = 56mm;
+const board_t: Length = 1.6mm;
+
+const ix: Length = board_x + 2 * gap;
+const iy: Length = board_y + 2 * gap;
+const ih: Length = 26mm;
+const ox: Length = ix + 2 * wall;
+const oy: Length = iy + 2 * wall;
+const oh: Length = ih + wall;
+
+const bx0: Length = -board_x / 2;
+const by0: Length = -board_y / 2;
+const pcb_top: Length = wall + standoff_h + board_t;
+
+fn side_port(x: Length, w: Length, h: Length, zc: Length) -> Solid {
+    move(box([w, 4 * wall, h], "center"), by: [bx0 + x, -oy / 2, zc])
+}
+
+fn end_port(y: Length, w: Length, h: Length, zc: Length) -> Solid {
+    move(box([4 * wall, w, h], "center"), by: [ox / 2, by0 + y, zc])
+}
+
+part PiCase() {
+    let body_c  = hex("#3B4252");
+    let lid_c   = hex("#5E81AC");
+    let brass_c = hex("#EBCB8B");
+    let cav_c   = hex("#242933");
+
+    let shell = rounded_box([ox, oy, oh], 3mm)
+        - move(rounded_box([ix, iy, ih + 1mm], 1.5mm), by: [0mm, 0mm, wall]);
+
+    let holes = [[3.5mm, 3.5mm], [61.5mm, 3.5mm], [3.5mm, 52.5mm], [61.5mm, 52.5mm]];
+    let posts = paint(union(for p in holes {
+        move(standoff(standoff_h + 0.2mm, 6mm, 2.2mm), by: [bx0 + p.x, by0 + p.y, wall - 0.2mm])
+    }), color: brass_c);
+
+    let usb_c = side_port(11.2mm, 10mm, 4.5mm, pcb_top + 1.6mm);
+    let hdmi0 = side_port(26mm, 8.5mm, 4.5mm, pcb_top + 1.6mm);
+    let hdmi1 = side_port(39.5mm, 8.5mm, 4.5mm, pcb_top + 1.6mm);
+    let audio = move(rotate(cylinder(h: 4 * wall, d: 7mm, align: "center"), by: [90deg, 0deg, 0deg]),
+                     by: [bx0 + 53.5mm, -oy / 2, pcb_top + 3mm]);
+
+    let usb_a = end_port(9mm, 15mm, 17mm, pcb_top + 8mm);
+    let usb_b = end_port(27mm, 15mm, 17mm, pcb_top + 8mm);
+    let eth   = end_port(45.75mm, 17mm, 14.5mm, pcb_top + 7mm);
+    let sd    = move(box([4 * wall, 13mm, 3.5mm], "center"), by: [-ox / 2, 0mm, wall + standoff_h - 1mm]);
+
+    let base = paint_cavity(
+        paint(shell - usb_c - hdmi0 - hdmi1 - audio - usb_a - usb_b - eth - sd, color: body_c),
+        color: cav_c
+    ) + posts;
+
+    let plate_t = 2mm;
+    let lip = move(rounded_box([ix - 0.4mm, iy - 0.4mm, 4mm], 1.2mm), by: [0mm, 0mm, plate_t - 0.01mm])
+        - move(rounded_box([ix - 3.6mm, iy - 3.6mm, 6mm], 0.6mm), by: [0mm, 0mm, plate_t - 1mm]);
+    let vent  = move(extrude(slot2d(34mm, 2.4mm), h: 6mm), by: [12mm, -21mm, -1mm]);
+    let vents = linear_pattern(vent, 8, [0mm, 6mm, 0mm]);
+    let gpio  = move(rounded_box([53mm, 6.5mm, 10mm], 1mm), by: [bx0 + 32.5mm, -(by0 + 52.5mm), -2mm]);
+    let lid   = paint_cavity(
+        paint(extrude(rect([ox, oy], r: 3mm), h: plate_t) + lip - vents - gpio, color: lid_c),
+        color: cav_c
+    );
+
+    base + move(lid, by: [0mm, oy + 14mm, 0mm])
+}

@@ -45,15 +45,20 @@ fn hull_of_two_rects_has_expected_volume() {
 fn union_of_touching_differences_is_valid() {
     // Le due differenze si toccano lungo uno spigolo verticale: `extrude` le separa con
     // `split_components` evitando `E6105`/`E9900`. Lungo lo spigolo condiviso Manifold puo'
-    // emettere al piu' `FRM-W9900` (<= 32 boundary edges, safe for slicing).
+    // emettere al piu' `FRM-W9900` (<= 32 boundary edges, safe for slicing), con piccola
+    // oscillazione del volume (229..232 mm3) tra piattaforme.
     let s = build(
         "let a = rect([10mm, 10mm]);\n    let b = move(circle(d: 8mm), by: [6mm, 0mm]);\n    extrude((a - b) + (b - a), h: 2mm)",
         "xor2d",
     );
     assert!(!s.contains("E6105"), "{s}");
     assert!(!s.contains("E9900"), "{s}");
+    let v: serde_json::Value = serde_json::from_str(&s).unwrap_or_else(|e| panic!("{e}: {s}"));
+    let vol = v["parts"][0]["volume_mm3"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("volume_mm3 mancante: {s}"));
     assert!(
-        s.contains("\"volume_mm3\": 230.") || s.contains("\"volume_mm3\": 231."),
-        "volume inatteso: {s}"
+        (225.0..=235.0).contains(&vol),
+        "volume inatteso ({vol} mm3): {s}"
     );
 }

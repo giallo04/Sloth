@@ -1,0 +1,4 @@
+sloth 1.2;
+part Soft_block() {
+    smooth(refine(box([20mm, 20mm, 10mm], align: "center"), max_edge: 2mm), iterations: 15)
+}

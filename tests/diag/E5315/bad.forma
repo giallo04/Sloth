@@ -1,4 +1,0 @@
-forma 1.2;
-part A() {
-    box([10mm, 10mm, 10mm], [1mm, 1mm, 1mm], [2mm, 2mm, 2mm])
-}

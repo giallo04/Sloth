@@ -1,0 +1,14 @@
+[package]
+name = "sloth-resolve"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+sloth-diag.workspace = true
+sloth-syntax.workspace = true
+sloth-units.workspace = true
+
+[lints]
+workspace = true

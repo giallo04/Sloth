@@ -5,7 +5,7 @@
       "severity": "info",
       "message": "assumption: la stampante e calibrata",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 1,

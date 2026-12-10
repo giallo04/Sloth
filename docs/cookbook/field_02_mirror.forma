@@ -1,7 +1,0 @@
-forma 1.2;
-part Twin_blob() {
-    field_to_solid(
-        symmetric(move(field_sphere(r: 2mm), by: [1mm, 0mm, 0mm]), axis: "x"),
-        quality: "draft",
-    )
-}

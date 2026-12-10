@@ -1,4 +1,0 @@
-forma 1.2;
-part Red() {
-    paint(box(size: 10mm), color: rgb(255, 0, 0))
-}

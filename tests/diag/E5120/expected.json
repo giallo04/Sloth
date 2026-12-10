@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "`range` step must not be zero",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 13,

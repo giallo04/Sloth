@@ -1,13 +1,13 @@
-# Forma: guida completa (v1.9)
+# Sloth: guida completa (v1.9)
 
 > Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
-> Firme esatte e tipi di tutti i **238 builtin** in `docs/reference.md` (`forma docs` oppure `forma builtins --json`).
+> Firme esatte e tipi di tutti i **244 builtin** in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
 
 ---
 
 ## 4. Istruzioni
 
-| Forma | Effetto |
+| Sloth | Effetto |
 | --- | --- |
 | `let x = espr;` / `let x: T = espr;` | valore immutabile |
 | `assert cond, "msg";` | se falsa: **errore** `FRM-E5201`, la valutazione si ferma |
@@ -20,7 +20,7 @@
 
 `assume`, `expect`, `assert` sono ammessi anche a primo livello.
 
-```forma
+```sloth
 assembly Closed {
     instance base = Base();
     instance lid = Lid();
@@ -50,7 +50,7 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 
 - Liste `[a, b, c]` (`[x, y, z]` di lunghezze è un `Vec3`), record `{ chiave: valore }`, percorsi `a::b`, indici `v[0]`, campi `v.x`, `m3.tap_d`.
 - Chiamate con argomenti posizionali e/o **con nome**. Sintassi a metodo: `post.move([0mm, 0mm, 1mm])` passa `post` come primo argomento.
-- **Solidi:** `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, suggerisce `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` si perdono le ancore, con `-` si conservano quelle di `a`. Non esistono `*` e `/` tra solidi.
+- **Solidi:** `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, suggerisce `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` le ancore con nome (`with_anchor`) si perdono (`FRM-E5310`, token sconosciuto), mentre i token di `align` (`anchor(u, "top")`) sono ricalcolati dal bbox dell'unione; con `-` si conservano quelle di `a`. Non esistono `*` e `/` tra solidi.
 - **`if cond { … } else { … }`** (anche `else if`): la condizione deve essere `Bool` (`FRM-E4010`); senza `else` il valore è `Unit`.
 - **`match valore { pat => espr, ... }`**: i pattern sono letterali (`Int`, `Num`, quantità, testo, `Bool`, anche negativi), `_`, un nome che lega il valore, alternative `p1 | p2` (senza nomi) e una guardia `if cond`. I bracci si provano in ordine; il valore è quello del primo che combacia. Un corpo che inizia con `{` è un blocco: per un record scrivi `=> ({ a: 1 })`. Serve un braccio finale `_` (o un nome senza guardia), oppure sia `true` sia `false`, altrimenti `FRM-E4015`. `match` non è più parola riservata.
 - **Spread di record** `{ ..base }` e `{ ..base, k: v }`: copia i campi di `base` (che deve essere un record, altrimenti `FRM-E4014`); i campi espliciti vincono e `base` non cambia. Lo spread può stare solo come primo elemento.
@@ -62,8 +62,8 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 - nome sconosciuto `FRM-E5311` (con «did you mean»), nome duplicato (anche un posizionale su un parametro già passato per nome) `FRM-E5312`, obbligatorio mancante `FRM-E5313`, posizionali in eccesso `FRM-E5315`;
 - i default sono valutati nell'ambito del chiamante: non usare parametri precedenti nei default.
 
-```forma
-forma 1.2;
+```sloth
+sloth 1.2;
 use std::fasteners::*;
 
 fn post(h: Length, d: Length = 4mm) -> Solid {
@@ -89,10 +89,10 @@ part Demo {
 
 ## 6. Dichiarazioni di primo livello
 
-| Forma | Effetto |
+| Sloth | Effetto |
 | --- | --- |
-| `forma 1.2;` | versione del linguaggio (obbligatoria, prima riga utile) |
-| `use std::modulo::*;` / `use "file.forma";` | importa i builtin di un modulo / le `fn` e `const` di un file (percorso relativo al file che contiene lo `use`) |
+| `sloth 1.2;` | versione del linguaggio (obbligatoria, prima riga utile) |
+| `use std::modulo::*;` / `use "file.sloth";` | importa i builtin di un modulo / le `fn` e `const` di un file (percorso relativo al file che contiene lo `use`) |
 | `meta { title: "...", intent: "...", author: "...", version: "..." };` | metadati testuali, finiscono nel report |
 | `process { printer: "bambu-a1", material: "pla", quality: "standard", nozzle: 0.4mm, layer: 0.2mm, ... };` | profilo di stampa globale |
 | `param nome: Tipo = default in min..=max step s;` | parametro modificabile con `--set nome=valore`; `in` e `step` sono facoltativi |
@@ -102,7 +102,7 @@ part Demo {
 | `assembly Nome { instance x = ...; }` | assieme di istanze con `assert`/`inspect` |
 | `plate Nome { place Parte(), copies: N; }` | piatto di stampa: il packer dispone le copie sul letto |
 
-Campi di `process`: `printer`, `material`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume`, `overhang`, `max_bridge`, `min_wall`, `max_colors`, `supports`, `bodies`. `max_colors: N` attiva la regola DFAM `P0011` (più di `N` colori distinti = troppi cambi filamento/AMS); lo stesso campo vale in `print { max_colors: N }` per una singola parte, e in `forma.toml` come `[dfam] max_colors = N`. Il valore del sorgente vince su `forma.toml`.
+Campi di `process`: `printer`, `material`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume`, `overhang`, `max_bridge`, `min_wall`, `max_colors`, `supports`, `bodies`. `max_colors: N` attiva la regola DFAM `P0011` (più di `N` colori distinti = troppi cambi filamento/AMS); lo stesso campo vale in `print { max_colors: N }` per una singola parte, e in `sloth.toml` come `[dfam] max_colors = N`. Il valore del sorgente vince su `sloth.toml`.
 
 Campi di `param` utili: il tipo (`Length`, `Angle`, `Int`, `Num`, `Bool`, `Str`) decide quali valori `--set` accetta; un numero nudo è letto come mm o gradi.
 
@@ -128,7 +128,7 @@ Regole da ricordare:
 - `field_cone(a, b, r1, r2)` richiede `a != b` e `|a-b| > |r1-r2|` (altrimenti `E5332`).
 - Un campo ha la stessa orientazione di un solido: davanti `-y`, alto `+z` per convenzione dei personaggi di esempio.
 
-```forma
+```sloth
 part Blob() {
     let a = field_sphere(r: 8mm);
     let b = move(field_sphere(r: 6mm), by: [8mm, 0mm, 0mm]);
@@ -146,7 +146,7 @@ Tutte accettano `Solid` o `Field`, con asse (`axis:`) e centro (`center:`) opzio
 - `shear(s, angle:, axis:, along:, center:)`: taglio lungo `along` proporzionale alla quota di `axis`.
 - `wave(s, amp:, period:, axis:, along:, center:)`: ondulazione sinusoidale della superficie.
 
-I parametri esatti e le unità sono nel registro (`forma docs --topic ops`); una quantità senza unità è un errore `E4012`.
+I parametri esatti e le unità sono nel registro (`sloth docs --topic ops`); una quantità senza unità è un errore `E4012`.
 
 ### FFD, `warp` e posa a scheletro (M-32)
 
@@ -156,7 +156,7 @@ Tre deformazioni generali, valide per `Solid` e `Field` (un solido viene riestra
 - `warp(s, f, grid:, bounds:)`: `f` è una lambda `|p| -> Vec3` che riceve il punto (mm) e restituisce lo **spostamento** (lunghezze). Viene campionata su un reticolo (`grid` intero, o `[nx, ny, nz]`, default 5 per asse) e interpolata: il risultato è deterministico ma dettagliato solo quanto il reticolo.
 - `armature(bones)` + `pose(s, arm, pose, falloff:)`: `bones` è una lista di record `{a: Vec3, b: Vec3, name?: Str}` oppure una catena di almeno due punti; al massimo 256 ossa, nomi unici. `pose` è una lista con una trasformazione per osso oppure un record `nome -> trasformazione` (le ossa non nominate restano a riposo). Una trasformazione è `{rotate?: Vec3 di angoli, move?: Vec3, pivot?: Vec3}`: rotazione `Rz*Ry*Rx` attorno a `pivot` (default: l'inizio dell'osso), poi traslazione. Ogni punto segue le ossa vicine con peso funzione della **sola distanza** dal segmento; `falloff` è il raggio di influenza (default: lunghezza media delle ossa).
 
-```forma
+```sloth
 part Arm() {
     let arm = armature([
         {a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 20mm], name: "upper"},
@@ -190,7 +190,7 @@ Il colore è un attributo della superficie: non cambia la geometria né lo STL. 
 - In un `assembly`, `instance x = espr;` include `x` nell'assieme; `assert`/`inspect` documentano i vincoli. Un `plate` serve per la stampa, un `assembly` per il controllo.
 - Con più regioni (colori o nomi) il kernel Manifold propaga le regioni attraverso le booleane.
 
-```forma
+```sloth
 part Plug() {
     let base = box([30mm, 30mm, 6mm]);
     let peg = cylinder(h: 10mm, d: 8mm);
@@ -202,7 +202,7 @@ part Plug() {
 
 ## 6e. Percorso di una build e export
 
-`forma build` produce `Nome.stl` per ogni `part`, `report.json` e, con `--export`, `3mf` (colore per triangolo, un solo file per piatto con un oggetto per copia e le posizioni del packer), `obj`/`mtl`, `ply`, `glb` (glTF binario con un materiale per colore) e `png` (anteprima 2x2). `forma preview` rende solo le anteprime con viste (`--view`), sezione (`--cutaway z=5mm`), `--zoom`, `--size` e `--turntable N`.
+`sloth build` produce `Nome.stl` per ogni `part`, `report.json` e, con `--export`, `3mf` (colore per triangolo, un solo file per piatto con un oggetto per copia e le posizioni del packer), `obj`/`mtl`, `ply`, `glb` (glTF binario con un materiale per colore) e `png` (anteprima 2x2). `sloth preview` rende solo le anteprime con viste (`--view`), sezione (`--cutaway z=5mm`), `--zoom`, `--size` e `--turntable N`.
 
 ---
 
@@ -216,16 +216,16 @@ part Plug() {
    - argomento obbligatorio mancante, oppure vincolo «uno fra» senza nessun argomento (`d` oppure `r`: nessuno dei due) → `FRM-E5313`; con più di uno (entrambi) → `FRM-E5314`;
    - posizionali in eccesso → `FRM-E5315`.
 
-   Il controllo riguarda nomi, numero e **tipo** degli argomenti (`FRM-E4010`); per `Length` e `Angle` si controlla anche la dimensione (`FRM-E4010`; numero nudo diverso da zero `FRM-E4012`). Si disattiva, solo per diagnosi, con `FORMA_BIND_ENFORCE=0`.
+   Il controllo riguarda nomi, numero e **tipo** degli argomenti (`FRM-E4010`); per `Length` e `Angle` si controlla anche la dimensione (`FRM-E4010`; numero nudo diverso da zero `FRM-E4012`). Si disattiva, solo per diagnosi, con `SLOTH_BIND_ENFORCE=0`.
 2. **Un argomento di tipo sbagliato è un errore** `FRM-E4010` (`lip_h: "4"`, `align: 5`, `segments: 2.5mm`). I parametri dichiarati `Any` (per esempio `fit`, `depth` di `drill`) accettano più tipi e li controlla il builtin.
 3. **Posizionali:** si contano in ordine fra i soli posizionali, ignorando i nominati: `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. In caso di dubbio usare i nomi.
 4. **Errori durante l'esecuzione** (valori fuori intervallo, ecc.): stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) quello è il codice; senza codice: `FRM-E5313` se inizia con «missing», `FRM-E5314` per argomento non numerico o non valido, altrimenti `FRM-E5310`. **Leggere sempre il messaggio.**
 
-> **Nota sul registro:** il linguaggio espone **238 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `forma docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `forma builtins --json`.
+> **Nota sul registro:** il linguaggio espone **244 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `sloth docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `sloth builtins --json`.
 
 **Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
 
-**Import di file (`use "file.forma";`).** Un file può includerne altri con `use "percorso.forma";` a primo livello; il percorso è relativo al file che contiene lo `use`. Il file importato viene incluso così com'è nella posizione dello `use`: tutte le sue `fn` e `const` diventano visibili. Regole: una libreria contiene solo `fn`, `const`, `use` e al massimo il pragma `forma X.Y;` (altro: `FRM-E3412`); ogni file è incluso una sola volta, anche se importato da più file; i cicli danno `FRM-E3411`; un file mancante o illeggibile `FRM-E3410`; le forme `as`, lista di nomi e `::*` non sono supportate sui file (`FRM-E3413`). Un errore dentro una libreria è riportato con il nome e la riga della libreria.
+**Import di file (`use "file.sloth";`).** Un file può includerne altri con `use "percorso.sloth";` a primo livello; il percorso è relativo al file che contiene lo `use`. Il file importato viene incluso così com'è nella posizione dello `use`: tutte le sue `fn` e `const` diventano visibili. Regole: una libreria contiene solo `fn`, `const`, `use` e al massimo il pragma `sloth X.Y;` (altro: `FRM-E3412`); ogni file è incluso una sola volta, anche se importato da più file; i cicli danno `FRM-E3411`; un file mancante o illeggibile `FRM-E3410`; le forme `as`, lista di nomi e `::*` non sono supportate sui file (`FRM-E3413`). Un errore dentro una libreria è riportato con il nome e la riga della libreria.
 
 ### Matematica, liste, vettori
 
@@ -256,13 +256,14 @@ part Plug() {
 - `offset(profilo, delta, join: "miter"|"bevel"|"round")`: **2D** (`Shape2`); su un `Solid` equivale a `grow` (delta > 0) o `shrink` (delta < 0), con `quality`/`cell` e senza `join` (`E5314`); su un `Path2` equivale a `offset_path`.
 - **Da 2D a 3D:**
   - `extrude(profilo, h:, twist:, scale:)`: `h > 0`; `twist` (angolo) e `scale` (`Num` o `Vec2` > 0, faccia superiore) solo col nome.
-  - `revolve(forma, angle:, segments:)`: rivoluzione attorno a Z (`angle` non numerico vale `360deg` senza errore).
+  - `revolve(sloth, angle:, segments:)`: rivoluzione attorno a Z (`angle` non numerico vale `360deg` senza errore).
+  - **Profili con parti che si toccano in un punto** (per esempio `a + b` con due quadrati a contatto d'angolo): `extrude` estrude ogni parte e unisce i solidi. `revolve` e `sweep` ingrandiscono ogni parte di 0,005 mm (deviazione dal modello nominale, molto sotto `sag`) e uniscono i solidi; `loft` ingrandisce di 0,005 mm l'intero profilo di ogni sezione. Senza il margine il contatto darebbe uno spigolo non-manifold (`E9900`).
   - `patch(source, thickness:, u_steps:, v_steps:)`: costruisce un solido chiuso ispessito da 4 curve `Path3` di bordo (superficie di Coons) oppure da una griglia 2D di punti di controllo 3D (superficie di Bézier).
   - `thread(d:, pitch:, length:, depth:, internal:, lead_in:, segments:)`: genera una filettatura elicoidale trapezoidale ISO parametrica (vite esterna o utensile interno con `internal: true`).
 
 ### Operazioni, spigoli, facce, superfici e mesh
 
-- **Booleane e inviluppo:** `union(lista)`, `intersection(lista)`, `hull(lista)` (lista non vuota; il risultato non conserva ancore né `print`). `cutter(s)` rende `s` un utensile `void`.
+- **Booleane e inviluppo:** `union(lista)`, `intersection(lista)`, `hull(lista)` (lista non vuota di solidi o di `Shape2`; per i solidi il risultato non conserva ancore né `print`). Non esiste `xor`: in 3D usare `extrude(a - b, h: h) + extrude(b - a, h: h)`. `cutter(s)` rende `s` un utensile `void`.
 - **Trasformazioni:** `move(s, by:)`, `rotate(s, by:, pivot:, center:)` (`Rz·Ry·Rx`), `rotate_about(s, angle, axis, pivot:)`, `scale(s, by:, pivot:, center:)`, `mirror(s, normal, offset:)`, `symmetric(s, axis:, offset:)`.
 - **Selettori di spigoli e facce:**
   - `edges(s, angle:, dir:, kind:, r:, above:, below:, pos_axis:, within_min:, within_max:)`: seleziona gli spigoli vivi (`angle` minimo tra normali) come `Field` di capsule di raggio `r`; filtrabile per direzione (`"any"|"x"|"y"|"z"`), tipo (`"any"|"convex"|"concave"`) e bounding box (`within_min`/`within_max`).
@@ -297,7 +298,7 @@ part Plug() {
 
 - `frame(origin, x, z)`: tutti opzionali (default origine, `[1,0,0]`, `[0,0,1]`); un valore non vettoriale è sostituito in silenzio dal default. `shift(f, by: Vec3)`.
 - `anchor(s, nome)`: `nome` usa i token di `align`; con **un solo** asse diverso da `center` dà una faccia (frame orientato), con due o tre assi un punto. Le ancore personalizzate hanno la precedenza; token sconosciuto → errore.
-- `with_anchor(s, name, at: Frame)` (errore se l'ancora esiste); `to_frame(s, at: Frame)`; `attach(child, to: Frame, from: Frame|"nome", offset:, spin:)` (`from` default `"bottom"`).
+- `with_anchor(s, name, at: Frame)` (errore se l'ancora esiste); `anchors(s)` (lista ordinata dei nomi delle ancore personalizzate); `has_anchor(s, name)` (`Bool`, true per ancore personalizzate o token di `align` validi); `to_frame(s, at: Frame)`; `attach(child, to: Frame, from: Frame|"nome", offset:, spin:)` (`from` default `"bottom"`); `place_on(child, target, from:, to:, offset:, spin:)` (collega direttamente due solidi o campi tramite le rispettive ancore, default `from: "bottom"`, `to: "top"`); `ground(s, z: 0mm)` (appoggia il minimo Z del bounding box a `z`); `rotate_to(s, from, to, about: [0mm, 0mm, 0mm])` (rotazione minima che allinea la direzione `from` a `to`); `look_at(s, target, forward: [0, 1, 0], up: [0, 0, 1])` (orienta attorno al centro del bbox verso `target`).
 
 ### Fori, gusci e pattern
 
@@ -311,7 +312,7 @@ part Plug() {
 - `drill(target, at, d, depth, fit:, comp:)`: `at` è un `Frame` o una lista; il foro entra lungo **−z del frame** (lo z punta fuori dalla faccia, come `anchor(s, "top")`). `depth` è una lunghezza o `"through"`; **senza `depth` il foro è passante** (diagonale del bbox + 1 mm) senza avviso. `cut_at(target, cutter, at)`: `cutter` deve essere `void`; il risultato è un `body` che conserva le ancore di `target`.
 - `standoff(h, d, hole_d, hole_depth, fit:)`: `d` è il diametro esterno; `hole_d` (default 0 = nessun foro) e `hole_depth` (default `h`) se non numerici valgono il default.
 - `rib(length, height, thickness, taper = 0mm)`: nervatura lungo X, base a z = 0, centrata in XY; `0 ≤ taper < length / 2`.
-- `hollow(s, wall:, open: "none"|"top"|"bottom", method: "bbox"|"offset", quality:|cell:)`: il metodo predefinito (`"bbox"`) scala rispetto al bounding box (parete uniforme solo per forme prismatiche); `method: "offset"` usa una parete uniforme su qualunque forma (non supporta `open:`).
+- `hollow(s, wall:, open: "none"|"top"|"bottom", method: "bbox"|"offset", quality:|cell:)`: il metodo predefinito (`"bbox"`) scala rispetto al bounding box (parete uniforme solo per forme prismatiche); `method: "offset"` usa una parete uniforme su qualunque sloth (non supporta `open:`).
 - `thicken(s, t:, side: "outer"|"inner"|"both", quality:|cell:)`: **solo la fascia** di spessore `t` lungo la superficie (default `"outer"`: lo strato aggiunto fuori; `"inner"`: il guscio interno; `"both"`: fascia centrata sulla superficie). `quality` oppure `cell`, mai entrambi; `side` sconosciuto → `E4013`, `t <= 0` → `E5332`.
 - **Pattern:**
   - `linear_pattern(s, count, step)` (`count ≥ 1`, `step` `Vec3` obbligatorio);
@@ -341,11 +342,11 @@ Un percorso è una polilinea campionata (tipo `Path2` o `Path3`). Si trasforma i
 - `spline(points, closed:, segments:)`: Catmull-Rom uniforme che passa per i punti; `segments` = campioni per tratto (default 8, da 1 a 256).
 - `arc(r, angle, start:, segments:)`: arco di cerchio in 2D, `r > 0`, `angle` non nullo e al massimo un giro; di norma il numero di segmenti lo decide la tolleranza `sag`.
 - `helix(r, pitch, turns, segments:)`: elica in 3D attorno a Z, parte da `[r, 0, 0]`; `segments` = campioni per giro (da 3).
-- `offset_path(path, delta)`: solo `Path2`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). Giunzione a spigolo vivo; una svolta che torna indietro → `FRM-E5310`.
+- `offset_path(path, delta, join: "miter"|"bevel"|"round", up:, segments:)`: `Path2` o `Path3`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). `join` sceglie `"miter"` (default, spigolo vivo; svolta che torna indietro → `FRM-E5310`), `"bevel"` (smusso) o `"round"` (raccordo con `segments`). Su `Path3`, `up` fissa la normale del piano (rilevata automaticamente se omessa).
 - **Manipolazione e campionamento percorsi:** `path_length(path)` (lunghezza totale), `point_at(path, t)` e `tangent_at(path, t)` (punto e tangente unitaria a parametro normalizzato `t` in `[0, 1]`), `resample(path, count)` (ricampiona in `count` punti equidistanti), `trim_path(path, start, end)` (estrae il sotto-percorso tra `start` e `end` in `[0, 1]`), `split_path(path, t)` (divide in due percorsi aperti al parametro `t`).
 
-```forma
-forma 1.2;
+```sloth
+sloth 1.2;
 
 part Spiral {
     let guide = spline([[0mm, 0mm], [10mm, 5mm], [20mm, 0mm]], segments: 12);
@@ -362,8 +363,8 @@ part Spiral {
 - `pipe(path, d:, r:, rx:, ry:, segments:, r_end:, rx_end:, ry_end:, quality:, cell:)`: `sweep` di un cerchio o ellisse (`d` o `r` o `rx`/`ry`), con raggio opzionalmente rastremato fino a `r_end` (su percorsi aperti); accetta anche percorsi chiusi.
 - `loft(sections, h:, at:, interp:, samples:, steps:, guide:)`: raccorda sezioni `Shape2` (anche spostate nel piano XY) lungo +Z. Le quote si danno con `h` (altezza totale, sezioni equidistanti) **oppure** con `at` (una quota per sezione, strettamente crescenti), mai insieme. Le sezioni possono avere un numero di vertici diverso: il builtin le ricampiona (i vertici originali restano) e allinea i punti di partenza. Con i buchi, ogni sezione deve avere lo stesso numero di buchi (abbinati per area decrescente); più contorni esterni non sono ammessi. `interp`: `"linear"` (default) o `"smooth"` (Catmull-Rom fra le sezioni, `steps` strati per tratto, da 1 a 64, default 8); `samples` = punti per contorno (da 3 a 4096, non meno dei vertici delle sezioni; default automatico). Due sezioni uguali equivalgono a `extrude`.
 
-```forma
-forma 1.2;
+```sloth
+sloth 1.2;
 
 part Vase {
     loft([circle(d: 40mm), circle(d: 24mm), circle(d: 32mm)], h: 60mm, interp: "smooth")
@@ -373,8 +374,8 @@ part Vase {
 - Percorso chiuso (`path(..., closed: true)`, `spline(..., closed: true)`): il risultato è un anello senza tappi (toro); il punto finale non va duplicato. `twist` deve essere un multiplo di `360deg` e `scale` deve valere 1, altrimenti `FRM-E5310`. Il frame è corretto in modo che l'ultima sezione combaci con la prima.
 - Errori: curva troppo stretta per la dimensione del profilo (il risultato si auto-intersecherebbe) → `FRM-E5310`; un argomento che non è un percorso → `FRM-E4010`.
 
-```forma
-forma 1.2;
+```sloth
+sloth 1.2;
 
 part Handle {
     sweep(circle(d: 6mm), spline([[0mm, 0mm, 0mm], [10mm, 0mm, 10mm], [20mm, 0mm, 10mm], [30mm, 0mm, 0mm]], segments: 16))
@@ -387,7 +388,7 @@ part Coil {
 
 ### Importazione
 
-`mesh(path, scale: 1, unit: "mm")` importa un solido chiuso da STL (binario o ASCII) o OBJ (formato riconosciuto dal contenuto, `FRM-E5321`). `path` è relativo alla cartella del file `.forma`; percorsi assoluti, `..` e symlink che escono → `FRM-E5320`. `unit`: `"mm"|"um"|"cm"|"m"|"inch"`; `scale` numero > 0. La mesh deve essere chiusa e con facce coerenti (`FRM-E5322`); le normali capovolte sono raddrizzate; troppi triangoli → `FRM-E5323` (`--limit max_triangles=N`); file oltre 512 MiB rifiutato. I triangoli degeneri sono scartati senza avviso.
+`mesh(path, scale: 1, unit: "mm")` importa un solido chiuso da STL (binario o ASCII) o OBJ (formato riconosciuto dal contenuto, `FRM-E5321`). `path` è relativo alla cartella del file `.sloth`; percorsi assoluti, `..` e symlink che escono → `FRM-E5320`. `unit`: `"mm"|"um"|"cm"|"m"|"inch"`; `scale` numero > 0. La mesh deve essere chiusa e con facce coerenti (`FRM-E5322`); le normali capovolte sono raddrizzate; troppi triangoli → `FRM-E5323` (`--limit max_triangles=N`); file oltre 512 MiB rifiutato. I triangoli degeneri sono scartati senza avviso.
 
 *(Nota: i formati CAD parametrici come STEP/IGES sono fuori scope; il kernel opera su mesh triangolari e campi SDF.)*
 
@@ -399,14 +400,14 @@ Ogni diagnostico ha un codice stabile `FRM-Exxxx` (`W` avvisi, `I` info). Con `-
 
 ```json
 { "code": "FRM-E1003", "severity": "error", "message": "unterminated string",
-  "span": { "file": "bad.forma", "start": {"line": 2, "col": 9, "offset": 19}, "end": {…} },
+  "span": { "file": "bad.sloth", "start": {"line": 2, "col": 9, "offset": 19}, "end": {…} },
   "labels": [], "help": "strings are single-line; close with `\"`",
   "fixes": [ { "description": "append `\"` at end of line", "applicability": "machine",
-               "edits": [ { "file": "bad.forma", "start": {"offset": 24}, "end": {"offset": 24}, "replacement": "\"" } ] } ],
+               "edits": [ { "file": "bad.sloth", "start": {"offset": 24}, "end": {"offset": 24}, "replacement": "\"" } ] } ],
   "data": {}, "stack": [] }
 ```
 
-Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "machine"` sono sicuri e li applica `forma check --fix`; quelli `suggestion` richiedono giudizio. Il campo `help` arriva dal catalogo dei codici anche nel JSON.
+Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "machine"` sono sicuri e li applica `sloth check --fix`; quelli `suggestion` richiedono giudizio. Il campo `help` arriva dal catalogo dei codici anche nel JSON.
 
 | Codice | Significato |
 | --- | --- |
@@ -431,7 +432,7 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E5320`–`E5323` | `mesh`: percorso, formato, mesh non valida, troppo grande |
 | `E9001`–`E9004` | limiti di valutazione superati (`--limit k=v`) |
 | `E5330` · `E5332` | campi (SDF): griglia oltre `max_cells` · parametro non valido (raggio, `k`, `cell`, `by`, `wall`, `period`, `thickness`, `amp`, `scale`) |
-| `E9900` | mesh non chiusa: prova `--kernel manifold` |
+| `E9900` | mesh non chiusa o non 2-manifold (oltre 32 spigoli aperti, spigoli non-manifold o mesh vuota): isola la parte con `--only`; `--allow-open-mesh` la esporta per il render |
 | `W9900` | pochi spigoli di bordo aperti (al massimo 32, nessuno non-manifold): sicura per lo slicing |
 | `W9902` | mesh non chiusa esportata per `--allow-open-mesh`: va bene per il render, non per lo slicing |
 | `E9901` | mesh chiusa ma con normali verso l'interno (oggi non raggiungibile da codice valido) |
@@ -451,7 +452,7 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E1006` | sequenza di escape non valida in una stringa |
 | `E1007` | carattere di controllo o di fine riga non ammesso |
 | `E1008` | identificatore non valido |
-| `E2001` | a keyword or reserved word cannot be used as a name: rename it; also check the `forma 1.2;` header and the `, "msg"` / `-> Type` parts |
+| `E2001` | a keyword or reserved word cannot be used as a name: rename it; also check the `sloth 1.2;` header and the `, "msg"` / `-> Type` parts |
 | `E2002` | expected `;`: terminate the statement with a semicolon |
 | `E2003` | unclosed delimiter: add the matching closing `)`, `]` or `}` |
 | `E2004` | reserved keyword used as a name: rename the identifier |
@@ -471,12 +472,12 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E3004` | duplicate name in the same scope: rename it or remove the repeated `let` |
 | `E3005` | this name belongs to the standard library prelude: choose another name |
 | `E3006` | two exportable items differ only in letter case: use clearly different names |
-| `E3101` | recursion is not allowed in Forma: rewrite with `for` or a non-recursive function |
+| `E3101` | recursion is not allowed in Sloth: rewrite with `for` or a non-recursive function |
 | `E3403` | unknown standard library module: check the name in `use std::<module>::*;` |
 | `E3410` | check the path in `use "..."`: it is relative to the file that contains the `use`, and the file must exist and be readable |
 | `E3411` | the imported files include each other: remove one `use "..."` so that no file imports itself, directly or through other files |
 | `E3412` | an imported library may only contain `fn`, `const` and `use`: move `part`, `assembly`, `plate`, `param`, `meta`, `process` and statements into the main file |
-| `E3413` | write `use "path.forma";`: every `fn` and `const` of the file becomes available; `as`, name lists and `::*` are not supported for files |
+| `E3413` | write `use "path.sloth";`: every `fn` and `const` of the file becomes available; `as`, name lists and `::*` are not supported for files |
 | `E4001` | incompatible operand types or dimensions (e.g. Length + Angle, 5mm == 5): add the unit or convert |
 | `E4003` | dimension exponent out of range after the operation |
 | `E4004` | `sqrt` needs even dimension exponents (e.g. an Area gives a Length); `sqrt` of a Length is not allowed |
@@ -506,11 +507,11 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E5313` | missing required argument: check the signature |
 | `E5314` | invalid argument value or combination: read the message (for example `wall` too large for `hollow(open:)`, or `join` on a solid) |
 | `E5315` | too many positional arguments: pass the extra ones by name or remove them |
-| `E5320` | mesh file not readable or path not allowed: use a path relative to the .forma file, without `..` |
+| `E5320` | mesh file not readable or path not allowed: use a path relative to the .sloth file, without `..` |
 | `E5321` | unrecognized mesh format: `mesh` reads binary STL, ASCII STL and OBJ |
 | `E5322` | invalid mesh: it must be a closed solid with consistent face orientation; repair it in the modelling tool |
 | `E5323` | mesh too large: reduce the triangles or raise the limit with `--limit max_triangles=N` |
-| `E5330` | field grid too large: use `quality: "draft"` or a larger `cell`, or raise the limit with `--limit max_cells=N` (`[limits]` in forma.toml) |
+| `E5330` | field grid too large: use `quality: "draft"` or a larger `cell`, or raise the limit with `--limit max_cells=N` (`[limits]` in sloth.toml) |
 | `E5332` | invalid field parameter: radii, `k`, `cell`, `by`, `wall`, `period` and `thickness` must be finite and greater than 0 (`amp` may be 0); `move` takes a `Vec3` of lengths |
 | `E5340` | invalid color value: `rgb` channels must be integers in 0..=255, and `paint` needs a solid and a color with alpha > 0 |
 | `E5341` | invalid hex color: use "#RRGGBB" or "#RRGGBBAA" (hex digits only, with the leading #) |
@@ -519,16 +520,17 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E5402` | parameter value out of its declared range: pick a value inside `in lo..=hi` |
 | `E5404` | invalid `--set` value: use `--set name=value`, with a unit for quantities (e.g. `wall=2.4mm`) |
 | `E6104` | self-intersecting polygon: reorder the points so edges do not cross |
-| `E6105` | the geometry kernel failed on this part: build it alone with `--only <part>` and try the other `--kernel` (manifold/fallback); the message carries the kernel error |
-| `E6106` | geometry kernel unavailable: use `--kernel auto`, `manifold` or `fallback` |
+| `E6105` | the geometry kernel failed on this part: build it alone with `--only <part>` to isolate it; the message carries the kernel error |
+| `E6106` | geometry kernel unavailable: use `--kernel auto` or `manifold` (the build must include the `manifold` feature) |
 | `E7001` | STL encoding failed for this part: build it alone with `--only <part>` and check its geometry; the message carries the encoder error |
 | `E7002` | the source file could not be read (missing, not a file, or not readable) |
-| `E8001` | invalid command-line option or environment value (e.g. `FORMA_KERNEL` must be `auto` or `manifold`) |
-| `E9001` | evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in forma.toml) |
-| `E9002` | loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in forma.toml) |
-| `E9003` | triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml) |
-| `E9004` | evaluation time limit exceeded: simplify the model or raise `timeout_ms` (`--limit`, `[limits]` in forma.toml) |
-| `E9900` | mesh not closed; try `--kernel manifold` (the `fallback` BSP leaves open edges on dense meshes) |
+| `E7003` | the output could not be written: check that the directory exists, is writable and has free space; the message carries the I/O error |
+| `E8001` | invalid command-line option or environment value (e.g. `SLOTH_KERNEL` must be `auto` or `manifold`) |
+| `E9001` | evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in sloth.toml) |
+| `E9002` | loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in sloth.toml) |
+| `E9003` | triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in sloth.toml) |
+| `E9004` | evaluation time limit exceeded: simplify the model or raise `timeout_ms` (`--limit`, `[limits]` in sloth.toml) |
+| `E9900` | mesh not closed or not a valid 2-manifold (more than 32 open edges, non-manifold edges, or empty): the message gives boundary_edges and non_manifold_edges; build the part alone with `--only <part>` and check the geometry; `--allow-open-mesh` exports it anyway for rendering |
 | `E9901` | the mesh is closed but its normals point inward (negative signed volume): typical of a mirrored or hand-built solid; if it comes from a plain builtin call it is a compiler bug, please report it with the source |
 | `I5001` | assumption recorded in the report: nothing to fix |
 | `P0001` | rilievo DFAM (guida e valori misurati nel diagnostico) |
@@ -545,7 +547,7 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `W5201` | an `expect` failed: evaluation continues; fix the model or the condition |
 | `W5301` | unknown field in `process`/`print`: ignored; check the allowed field names |
 | `W5344` | the part has colors but STL cannot store them: export with `--export 3mf` to keep them |
-| `W9900` | open boundary edges in the mesh; try `--kernel manifold` |
+| `W9900` | a few open boundary edges in the mesh (at most 32, none non-manifold): safe for slicing; check the geometry only if you need a watertight mesh |
 | `W9902` | open mesh exported because of `--allow-open-mesh`: fine for rendering (Blender), not for slicing; remove the flag to make it an error again |
 | `W9903` | disconnected fragments smaller than one grid cell (volume < cell^3) were dropped from a field solid; use a finer `cell` or `quality` if they were intended |
 
@@ -554,34 +556,34 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 ## 9. Riga di comando
 
 ```text
-forma build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|manifold|fallback]
+sloth build <file> [--out dir] [--set nome=valore] [--only A,B] [--kernel auto|manifold]
                    [--jobs N] [--limit k=v] [--format text|json] [--lang it|en] [--deny-warnings]
                    [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,glb,png]
                    [--stats] [--dry-run]
-forma check <file> [--fix] [--format text|json] [--lang it|en] [--deny-warnings]
-forma estimate <file> [--set N=V] [--limit N=V]          (= build --dry-run)
-forma preview <file> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>]
+sloth check <file> [--fix] [--format text|json] [--lang it|en] [--deny-warnings]
+sloth estimate <file> [--set N=V] [--limit N=V] [--format text|json] [--lang it|en]   (= build --dry-run)
+sloth preview <file> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>]
                      [--zoom f] [--size px] [--turntable N] [--set k=v]... [--out dir]
-forma fmt   <file> [--check] [--lang it|en]
-forma calibrate [--printer id] [--out file.forma]        (fori, perni, ponti, sbalzi)
-forma docs [--topic modulo] [--format md|json] [--bundle min|full]
-forma builtins [--json] · forma schema diagnostic|report · forma version · forma help
-forma-mcp                                                 (server MCP su stdio)
+sloth fmt   <file> [--check] [--format text|json] [--lang it|en]
+sloth calibrate [--printer id] [--out file.sloth]        (fori, perni, ponti, sbalzi)
+sloth docs [--topic modulo] [--format md|json] [--bundle min|full]
+sloth builtins [--json] · sloth schema diagnostic|report · sloth version · sloth help
+sloth-mcp                                                 (server MCP su stdio)
 ```
 
-`forma-mcp` espone i tool `check`, `build`, `estimate`, `preview`, `docs` e le risorse `forma://llms-min.txt` / `forma://llms-full.txt`; dopo 3 `check`/`build` falliti consecutivi chiede di fermarsi e interpellare l'utente. Il binario `forma` si trova con `FORMA_BIN`, accanto a `forma-mcp` o nel PATH.
+`sloth-mcp` espone i tool `check`, `build`, `estimate`, `preview`, `docs` e le risorse `sloth://llms-min.txt` / `sloth://llms-full.txt`; dopo 3 `check`/`build` falliti consecutivi chiede di fermarsi e interpellare l'utente. Il binario `sloth` si trova con `SLOTH_BIN`, accanto a `sloth-mcp` o nel PATH.
 
-`--limit` accetta `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`. `--kernel` si può impostare anche con `FORMA_KERNEL` o `[kernel]` in `forma.toml`. **Il kernel predefinito `auto` usa Manifold (compilato di default) con ripiego BSP per singola operazione, e costruisce senza errori anche `control_box_kit.forma`. Il kernel `fallback` (BSP) lascia spigoli aperti su mesh dense (`E9900`): usarlo solo per diagnosi.**
+`--limit` accetta `max_steps`, `max_loop_iterations`, `max_triangles`, `timeout_ms`. `--kernel` si può impostare anche con `SLOTH_KERNEL` o `[kernel]` in `sloth.toml`. **Il kernel predefinito `auto` coincide con `manifold` (compilato di default); non c'è ripiego BSP: un errore del backend è `E6105`. Costruisce senza errori anche `control_box_kit.sloth`.**
 
 ---
 
 ## 11. Limiti noti (comportamenti da conoscere)
 
 - `hollow` con `method: "bbox"` (default) scala rispetto al bbox: parete uniforme solo per forme prismatiche; usare `method: "offset"` per pareti uniformi su forme curve (senza `open:`).
-- `union`/`intersection`/`hull` perdono ancore e `print`; `a + b` sui solidi perde le ancore.
+- `union`/`intersection`/`hull` perdono ancore e `print`; `a + b` sui solidi perde le ancore con nome (quelle di `align` sono ricalcolate dal bbox).
 - `drill` senza `depth` fora in modo passante senza avviso; `frame` ignora in silenzio i valori non vettoriali.
 - `ellipse([a, b])` usa dimensioni totali, `ellipse(rx, ry)` raggi.
 - Il type checker controlla solo alcuni argomenti dei builtin; il resto lo verifica l'evaluator a runtime.
 - Il tipo di `.x`/`.y`/`.z` nel type checker dopo M-27 non è stato riletto in dettaglio.
 - Le firme matematiche/liste e gli errori delle funzioni utente (`call_user_fn`) non sono stati riletti sul codice.
-- La sonda `probe_builtins.forma` usa nomi di parametro sbagliati (per `slot`: `length`/`width` invece di `w`/`l`): controlla solo l'assenza di `E9910` e non prova nulla sui nomi.
+- La sonda `probe_builtins.sloth` usa nomi di parametro sbagliati (per `slot`: `length`/`width` invece di `w`/`l`): controlla solo l'assenza di `E9910` e non prova nulla sui nomi.

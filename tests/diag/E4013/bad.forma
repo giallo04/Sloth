@@ -1,4 +1,0 @@
-forma 1.2;
-part A() {
-    fillet(box(size: 10mm), r: 1mm, kind: "round")
-}

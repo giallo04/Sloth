@@ -1,0 +1,5 @@
+sloth 1.2;
+part A() {
+    let r = range(0, 10, 0);
+    box([10mm, 10mm, 10mm])
+}

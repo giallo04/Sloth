@@ -1,4 +1,0 @@
-forma 1.2;
-part Tapered_post() {
-    taper(box([16mm, 16mm, 24mm]), scale_end: 0.5, over: 24mm, quality: "draft")
-}

@@ -1,9 +1,0 @@
-forma 1.2;
-// FFD: sposta solo gli angoli superiori in direzioni opposte (torsione grossolana).
-part Skewed() {
-    let o = [0mm, 0mm, 0mm];
-    let a = [4mm, 0mm, 0mm];
-    let b = [-4mm, 0mm, 0mm];
-    let grid = [[[o, a], [o, b]], [[o, b], [o, a]]];
-    ffd(box([14mm, 14mm, 14mm]), grid: grid, cell: 0.6mm)
-}

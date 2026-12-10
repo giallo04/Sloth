@@ -5,14 +5,14 @@
 **/target
 
 # File di test locali (creati durante verifiche manuali)
-/bad.forma
-/nul.forma
-*.local.forma
+/bad.sloth
+/nul.sloth
+*.local.sloth
 
 # Fuzz
-crates/forma-syntax/fuzz/corpus
-crates/forma-syntax/fuzz/artifacts
-crates/forma-syntax/fuzz/coverage
+crates/sloth-syntax/fuzz/corpus
+crates/sloth-syntax/fuzz/artifacts
+crates/sloth-syntax/fuzz/coverage
 
 # Editor
 .vscode/
@@ -36,3 +36,6 @@ out_trappole/
 
 out_trappole/
 out/
+
+# PlantUML jar downloaded for making diagram :)
+tools/plantuml-*.jar

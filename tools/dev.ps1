@@ -1,4 +1,4 @@
-# tools/dev.ps1: helper di lettura e patch per Forma
+# tools/dev.ps1: helper di lettura e patch per Sloth
 $ErrorActionPreference = 'Stop'
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
 

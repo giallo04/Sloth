@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "too many positional arguments: 3 given, at most 2 in `box`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 5,

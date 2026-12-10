@@ -1,4 +1,0 @@
-forma 1.2;
-part Bowl() {
-    hollow(sphere(d: 30mm), 2mm, open: "top", method: "offset", quality: "draft")
-}

@@ -1,6 +1,6 @@
-# Forma: reference dei builtin (generata)
+# Sloth: reference dei builtin (generata)
 
-Generata da `forma builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. Il registro ha 238 builtin. Per esempi e per modulo: `forma docs [--topic ...]`.
+Generata da `sloth builtins --json` con `scripts\gen-language-ref.ps1`: **non modificare a mano**. Il registro ha 244 builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.
 
 ## std::core
 
@@ -223,6 +223,8 @@ volume(s: Solid) -> Volume
 ```text
 anchor(s: Solid, name: Str) -> Frame
     Named anchor of a solid as a Frame (face or point, e.g. "top").
+anchors(s: Solid) -> List
+    List the custom named anchors defined on a solid or field (sorted).
 armature(bones: List) -> Record
     Validates a skeleton and returns it as a record with a bones list. bones is a list of records {a: Vec3, b: Vec3, name?: Str} (rest segment of each bone) or a list of at least two points, which becomes a chain of bones between consecutive points. At most 256 bones; names must be unique. Use it as the arm argument of pose.
 attach(child: Solid, to: Frame, from?: Any, offset?: Any, spin?: Angle) -> Solid
@@ -297,14 +299,18 @@ gradient(target: Any; from: Color, to: Color, axis?: Str, p0?: Vec3, p1?: Vec3) 
     Applies a deterministic Oklab color gradient between `from` and `to` along `axis` (`"x"`, `"y"`, `"z"`, default `"z"`) or between `p0` and `p1` on a `Field` or `Solid`.
 groove_along(target: Any, path: Any; width?: Length, depth?: Length, bevel?: Length, quality?: Str, cell?: Length) -> Any
     Alias of `panel_cut`: carves a beveled seam groove along a Path3 on a Field or Solid.
+ground(s: Solid; z?: Length) -> Solid
+    Move a solid or field along Z so its bounding-box minimum rests at z (default 0mm).
 grow(s: Solid, by: Length; quality?: Str, cell?: Length) -> Solid
     Expand a solid by `by` in every direction (rounded corners, grid-limited); quality (draft|normal|fine) or cell, never both.
+has_anchor(s: Solid, name: Str) -> Bool
+    Check whether a solid or field has a named custom anchor or valid bbox anchor token.
 heightmap(source: Any; width?: Length, height?: Length, depth?: Length, base?: Length, invert?: Any) -> Solid
     Builds a closed solid relief plate from a PNG/PGM image path or a 2D numeric matrix (values in 0..1).
 hex(s: Str) -> Color
     Color from a "#RRGGBB" or "#RRGGBBAA" string.
 hull(l: List) -> Solid
-    Convex hull of a non-empty list of solids.
+    Convex hull of a non-empty list of solids or of 2D profiles (Shape2).
 inflate(target: Field, mask: Field, amount: Length; falloff?: Length) -> Field
     Localized inflation of a `Field` where `mask <= 0`, smoothly decaying over `falloff` (default `2mm`).
 instances(target: Solid, frames: List; k?: Length) -> Solid
@@ -315,6 +321,8 @@ lattice(s: Solid, period: Length, thickness: Length; kind?: Str, thickness_end?:
     Fill a solid with a TPMS lattice: kind is "gyroid" (default), "schwarz-p" or "diamond"; period is the cell size, thickness the approximate wall (exact on average, thinner or thicker locally); quality or cell set the grid (use a grid finer than thickness).
 loft(sections: List, h?: Length; at?: LengthList, interp?: Str, samples?: Int, steps?: Int, guide?: Any) -> Solid
     Blend 2D sections along +Z; give the total height h or one level per section with at. With guide (an open path) the sections are scaled to follow the rail.
+look_at(s: Solid, target: Vec3; forward?: Any, up?: Any) -> Solid
+    Orient a solid or field around its bounding-box center so its `forward` direction (default [0, 1, 0]) points toward `target`.
 mate_coaxial(s: Solid, from: Frame, to: Frame; offset?: Length) -> Solid
     Aligns a Solid coaxially from frame `from` to frame `to` with optional axial `offset`.
 mate_coplanar(s: Solid, from: Frame, to: Frame; gap?: Length, flip?: Bool) -> Solid
@@ -361,6 +369,8 @@ pinch(target: Field, mask: Field, depth: Length; width?: Length) -> Field
     Alias for `crease`: carves or pinches a `Field` along `mask == 0`.
 pipe(path: Any, d?: Length; r?: Length, rx?: Length, ry?: Length, segments?: Int, r_end?: Length, rx_end?: Length, ry_end?: Length, quality?: Any, cell?: Length) -> Solid
     Sweep a circle along an open or closed path (d or r). With r_end (open path only) the radius changes linearly along the arc length from r to r_end: a tapered tube for tails, tufts, limbs. The change |r_end - r| must be smaller than the path length, otherwise E5332. Optional cell sets the field resolution.
+place_on(child: Solid, target: Solid, from?: Any, to?: Any, offset?: Any, spin?: Angle) -> Solid
+    Place a child solid or field onto a target solid or field using their anchors (default from: "bottom", to: "top").
 pose(s: Solid, arm: Any, pose: Any; falloff?: Length, quality?: Str, cell?: Length) -> Solid
     Poses a solid (or field) with a skeleton. arm is an armature (or a bones list); pose is a list with one transform per bone, or a record keyed by bone name (bones not named stay at rest). A transform is a record {rotate?: Vec3 of angles, move?: Vec3, pivot?: Vec3}: rotation (Rz*Ry*Rx, as rotate) about pivot, default the start of the bone, then move. Each point follows the bones near it, weighted by distance from the bone segment within falloff (default: mean bone length). All-rest poses are the identity. Grid-limited on a solid: quality (draft|normal|fine) or cell, never both.
 project(s: Solid, plane?: Frame) -> Shape2
@@ -377,6 +387,8 @@ rotate(s: Solid, by: Vec3; pivot?: Vec3, center?: Vec3) -> Any
     Rotate a solid by three angles about x, y, z (or a profile by one angle).
 rotate_about(s: Solid, angle: Angle, axis: Vec3, pivot?: Vec3) -> Solid
     Rotate a solid by angle about an axis through an optional pivot.
+rotate_to(s: Solid, from: Any, to: Any; about?: Vec3) -> Solid
+    Rotate a solid or field by the shortest arc aligning direction `from` to `to` (optionally around `about`).
 round2(shape: Shape2, r: Length) -> Shape2
     Round the corners of a 2D profile with radius r.
 scale(s: Solid, by: Any; pivot?: Vec3, center?: Vec3) -> Solid
@@ -470,11 +482,11 @@ ellipse(size?: Vec2, ry?: Length; rx?: Length, segments?: Int) -> Shape2
 helix(r: Length, pitch: Length, turns: Num; segments?: Int) -> Any
     3D helix around Z, starting at [r, 0, 0].
 mesh(path: Str, scale?: Num, unit?: Str) -> Solid
-    Import a closed STL or OBJ file (path relative to the .forma file) as a solid.
+    Import a closed STL or OBJ file (path relative to the .sloth file) as a solid.
 ngon(n: Int, d?: Length; r?: Length, circumscribed?: Bool) -> Shape2
     Regular polygon with n >= 3 sides; give d or r (never both).
-offset_path(path: Any, delta: Length) -> Any
-    Offset a 2D path sideways by delta (positive = left of travel).
+offset_path(path: Any, delta: Length; join?: Str, up?: Any, segments?: Int) -> Any
+    Offset a 2D or 3D path sideways by delta (positive = left of travel); join selects "miter" (default), "bevel", or "round" (with optional segments). For Path3, up sets the plane normal (auto-detected if omitted).
 path(points: List; closed?: Bool) -> Any
     Polyline path from Vec2 or Vec3 points.
 polygon(points: Any, holes?: Any) -> Shape2

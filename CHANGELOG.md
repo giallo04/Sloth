@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [1.2.0] - Unreleased
+
+### Changed
+- Renamed project, CLI binary, language header (`sloth 1.2;`), file extension (`.sloth`), configuration (`sloth.toml`), and workspace crates (`sloth-*`) from Forma to Sloth.
+- Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
+
+### Added
+- Spatial and anchor builtins (`anchors`, `has_anchor`, `ground`, `place_on`, `rotate_to`, `look_at`).
+- `offset_path` support for `join: "miter" | "bevel" | "round"` (with `segments:`) and `Path3` (with optional `up:`).
+- `CHANGELOG.md`, `CONTRIBUTING.md`, `COMMERCIAL.md`, and SPDX headers across Rust sources.
+
+### Fixed
+- Enabled `ExportKind::Plate` selection in `sloth-core` when a file defines a `plate`, fixing `plate` 3MF and PNG preview exports.
+- Updated `curve_deform` tangent extrapolation and extent bounds so deformed fields close cleanly.
+- Updated `sloth-typeck` list literal inference for `Vec2`/`Vec3` elements involving `Ty::Error`.
+- Fixed and re-enabled `m16c_preview_options`, `m32d_pose`, `m41d_plate_3mf`, `m44d_faces_select`, `m56_ops`, `cookbook`, and `examples_gate` (with `bomb_devil_funko.sloth` tracked as a known `E9900` kernel limit).

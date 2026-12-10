@@ -1,0 +1,6 @@
+sloth 1.2;
+part A() {
+    let e = for i in 0..3 where i > 5 { i };
+    let s = sum(e);
+    box([10mm, 10mm, 10mm])
+}

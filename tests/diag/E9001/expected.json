@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "maximum evaluation steps (`max_steps`) exceeded",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 15,
@@ -18,7 +18,7 @@
         }
       },
       "labels": [],
-      "help": "evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in forma.toml)",
+      "help": "evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in sloth.toml)",
       "fixes": [],
       "data": {},
       "stack": []

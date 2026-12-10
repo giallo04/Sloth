@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "bare number without unit where `Length` is expected",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 16,
@@ -25,7 +25,7 @@
           "applicability": "machine",
           "edits": [
             {
-              "file": "bad.forma",
+              "file": "bad.sloth",
               "start": {
                 "offset": 39
               },
@@ -45,7 +45,7 @@
       "severity": "error",
       "message": "bare number without unit where `Length` is expected",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 20,
@@ -65,7 +65,7 @@
           "applicability": "machine",
           "edits": [
             {
-              "file": "bad.forma",
+              "file": "bad.sloth",
               "start": {
                 "offset": 43
               },
@@ -85,7 +85,7 @@
       "severity": "error",
       "message": "bare number without unit where `Length` is expected",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 24,
@@ -105,7 +105,7 @@
           "applicability": "machine",
           "edits": [
             {
-              "file": "bad.forma",
+              "file": "bad.sloth",
               "start": {
                 "offset": 47
               },

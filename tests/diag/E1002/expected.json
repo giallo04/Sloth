@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "invalid character `\\`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 11,
@@ -28,7 +28,7 @@
       "severity": "error",
       "message": "invalid character `\\`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 15,

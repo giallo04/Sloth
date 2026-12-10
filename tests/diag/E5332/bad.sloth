@@ -1,0 +1,4 @@
+sloth 1.2;
+part A() {
+    field_to_solid(field_sphere(d: -5mm), cell: 1mm)
+}

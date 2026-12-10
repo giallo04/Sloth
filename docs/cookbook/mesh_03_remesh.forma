@@ -1,4 +1,0 @@
-forma 1.2;
-part Even_ball() {
-    remesh(sphere(d: 20mm), quality: "draft")
-}

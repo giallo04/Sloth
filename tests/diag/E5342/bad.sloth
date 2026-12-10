@@ -1,0 +1,4 @@
+sloth 1.2;
+part A() {
+    paint(box(size: 10mm), color: mix(rgb(0, 0, 0), rgb(255, 255, 255), 1.5))
+}

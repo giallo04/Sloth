@@ -1,0 +1,4 @@
+sloth 1.2;
+part Lid() {
+    material(box(size: 10mm), color: hex("#00FF00"), name: "lid")
+}

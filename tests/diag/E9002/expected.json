@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "maximum loop iterations exceeded",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 22,
@@ -18,7 +18,7 @@
         }
       },
       "labels": [],
-      "help": "loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in forma.toml)",
+      "help": "loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in sloth.toml)",
       "fixes": [],
       "data": {},
       "stack": []

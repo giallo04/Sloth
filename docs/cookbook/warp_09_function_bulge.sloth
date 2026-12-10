@@ -1,0 +1,6 @@
+sloth 1.2;
+// warp: rigonfiamento radiale in x che dipende dalla quota.
+part Bulge() {
+    let k = 0.08;
+    warp(cylinder(h: 24mm, d: 10mm), |p| [p.x * k * (12mm - abs(p.z - 12mm)) / 12mm, 0mm, 0mm], grid: [5, 5, 7], cell: 0.6mm)
+}

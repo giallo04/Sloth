@@ -1,0 +1,5 @@
+sloth 1.2;
+// slot2d: asola 20x6 mm estrusa a 3 mm.
+part Slot() {
+    extrude(slot2d(20mm, 6mm), 3mm)
+}

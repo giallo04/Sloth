@@ -410,176 +410,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
-name = "forma-analysis"
-version = "1.2.0"
-dependencies = [
- "forma-kernel",
-]
-
-[[package]]
-name = "forma-builtins"
-version = "1.2.0"
-
-[[package]]
-name = "forma-cli"
-version = "1.2.0"
-dependencies = [
- "forma-builtins",
- "forma-core",
- "forma-diag",
- "forma-export",
- "serde_json",
-]
-
-[[package]]
-name = "forma-core"
-version = "1.2.0"
-dependencies = [
- "forma-analysis",
- "forma-builtins",
- "forma-diag",
- "forma-eval",
- "forma-export",
- "forma-ir",
- "forma-kernel",
- "forma-kernel-manifold",
- "forma-resolve",
- "forma-syntax",
- "forma-typeck",
- "forma-units",
- "rayon",
- "serde_json",
-]
-
-[[package]]
-name = "forma-diag"
-version = "1.2.0"
-dependencies = [
- "schemars",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "forma-eval"
-version = "1.2.0"
-dependencies = [
- "forma-builtins",
- "forma-diag",
- "forma-geom2",
- "forma-ir",
- "forma-kernel",
- "forma-kernel-manifold",
- "forma-resolve",
- "forma-spatial",
- "forma-syntax",
- "forma-typeck",
- "forma-units",
- "libm",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "forma-export"
-version = "1.2.0"
-dependencies = [
- "forma-diag",
- "forma-eval",
- "forma-ir",
- "forma-kernel",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "forma-geom2"
-version = "1.2.0"
-dependencies = [
- "i_overlay",
- "serde",
-]
-
-[[package]]
-name = "forma-ir"
-version = "1.2.0"
-dependencies = [
- "blake3",
- "forma-geom2",
- "serde",
-]
-
-[[package]]
-name = "forma-kernel"
-version = "1.2.0"
-dependencies = [
- "forma-geom2",
- "forma-ir",
- "forma-spatial",
- "libm",
- "rayon",
- "serde",
- "stacker",
-]
-
-[[package]]
-name = "forma-kernel-manifold"
-version = "1.2.0"
-dependencies = [
- "forma-ir",
- "forma-kernel",
- "forma-spatial",
- "wasmtime",
-]
-
-[[package]]
-name = "forma-mcp"
-version = "1.2.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "forma-resolve"
-version = "1.2.0"
-dependencies = [
- "forma-diag",
- "forma-syntax",
- "forma-units",
-]
-
-[[package]]
-name = "forma-spatial"
-version = "1.2.0"
-dependencies = [
- "libm",
-]
-
-[[package]]
-name = "forma-syntax"
-version = "1.2.0"
-dependencies = [
- "forma-diag",
- "forma-units",
- "serde_json",
-]
-
-[[package]]
-name = "forma-typeck"
-version = "1.2.0"
-dependencies = [
- "forma-builtins",
- "forma-diag",
- "forma-resolve",
- "forma-syntax",
- "forma-units",
-]
-
-[[package]]
-name = "forma-units"
-version = "1.2.0"
-
-[[package]]
 name = "futures"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1095,6 +925,176 @@ name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+
+[[package]]
+name = "sloth-analysis"
+version = "1.2.0"
+dependencies = [
+ "sloth-kernel",
+]
+
+[[package]]
+name = "sloth-builtins"
+version = "1.2.0"
+
+[[package]]
+name = "sloth-cli"
+version = "1.2.0"
+dependencies = [
+ "serde_json",
+ "sloth-builtins",
+ "sloth-core",
+ "sloth-diag",
+ "sloth-export",
+]
+
+[[package]]
+name = "sloth-core"
+version = "1.2.0"
+dependencies = [
+ "rayon",
+ "serde_json",
+ "sloth-analysis",
+ "sloth-builtins",
+ "sloth-diag",
+ "sloth-eval",
+ "sloth-export",
+ "sloth-ir",
+ "sloth-kernel",
+ "sloth-kernel-manifold",
+ "sloth-resolve",
+ "sloth-syntax",
+ "sloth-typeck",
+ "sloth-units",
+]
+
+[[package]]
+name = "sloth-diag"
+version = "1.2.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sloth-eval"
+version = "1.2.0"
+dependencies = [
+ "libm",
+ "serde",
+ "serde_json",
+ "sloth-builtins",
+ "sloth-diag",
+ "sloth-geom2",
+ "sloth-ir",
+ "sloth-kernel",
+ "sloth-kernel-manifold",
+ "sloth-resolve",
+ "sloth-spatial",
+ "sloth-syntax",
+ "sloth-typeck",
+ "sloth-units",
+]
+
+[[package]]
+name = "sloth-export"
+version = "1.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sloth-diag",
+ "sloth-eval",
+ "sloth-ir",
+ "sloth-kernel",
+]
+
+[[package]]
+name = "sloth-geom2"
+version = "1.2.0"
+dependencies = [
+ "i_overlay",
+ "serde",
+]
+
+[[package]]
+name = "sloth-ir"
+version = "1.2.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "sloth-geom2",
+]
+
+[[package]]
+name = "sloth-kernel"
+version = "1.2.0"
+dependencies = [
+ "libm",
+ "rayon",
+ "serde",
+ "sloth-geom2",
+ "sloth-ir",
+ "sloth-spatial",
+ "stacker",
+]
+
+[[package]]
+name = "sloth-kernel-manifold"
+version = "1.2.0"
+dependencies = [
+ "sloth-ir",
+ "sloth-kernel",
+ "sloth-spatial",
+ "wasmtime",
+]
+
+[[package]]
+name = "sloth-mcp"
+version = "1.2.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "sloth-resolve"
+version = "1.2.0"
+dependencies = [
+ "sloth-diag",
+ "sloth-syntax",
+ "sloth-units",
+]
+
+[[package]]
+name = "sloth-spatial"
+version = "1.2.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "sloth-syntax"
+version = "1.2.0"
+dependencies = [
+ "serde_json",
+ "sloth-diag",
+ "sloth-units",
+]
+
+[[package]]
+name = "sloth-typeck"
+version = "1.2.0"
+dependencies = [
+ "sloth-builtins",
+ "sloth-diag",
+ "sloth-resolve",
+ "sloth-syntax",
+ "sloth-units",
+]
+
+[[package]]
+name = "sloth-units"
+version = "1.2.0"
 
 [[package]]
 name = "smallvec"

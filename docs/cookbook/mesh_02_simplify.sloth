@@ -1,0 +1,4 @@
+sloth 1.2;
+part Coarse_block() {
+    simplify(refine(box([20mm, 20mm, 10mm], align: "center"), max_edge: 2mm), tolerance: 5mm)
+}

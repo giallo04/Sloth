@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "field sphere radius must be finite and > 0",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 20,

@@ -1,0 +1,5 @@
+sloth 1.2;
+// skin_path: scheletro organico fuso da due percorsi con raggio 2 mm.
+part Branches() {
+    field_to_solid(skin_path([path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm]]), path([[0mm, 0mm, 6mm], [6mm, 0mm, 12mm]])], r: 2mm), cell: 0.5mm)
+}

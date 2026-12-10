@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "unterminated string",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 9,
@@ -25,7 +25,7 @@
           "applicability": "machine",
           "edits": [
             {
-              "file": "bad.forma",
+              "file": "bad.sloth",
               "start": {
                 "offset": 24
               },

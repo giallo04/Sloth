@@ -1,0 +1,25 @@
+[package]
+name = "sloth-eval"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+sloth-kernel-manifold = { path = "../sloth-kernel-manifold" }
+sloth-diag.workspace = true
+sloth-builtins.workspace = true
+sloth-ir.workspace = true
+sloth-kernel.workspace = true
+sloth-resolve.workspace = true
+sloth-syntax.workspace = true
+sloth-typeck.workspace = true
+sloth-units.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sloth-geom2 = { path = "../sloth-geom2" }
+sloth-spatial = { path = "../sloth-spatial" }
+libm = "0.2"
+
+[lints]
+workspace = true

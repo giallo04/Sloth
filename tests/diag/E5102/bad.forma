@@ -1,5 +1,0 @@
-forma 1.2;
-part A() {
-    let x = 1mm / 0;
-    box(size: 5mm)
-}

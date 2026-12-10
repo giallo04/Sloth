@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "unknown argument `colour` in `box`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 5,

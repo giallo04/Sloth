@@ -1,4 +1,0 @@
-forma 1.2;
-part Bent_bar() {
-    bend(box([8mm, 8mm, 40mm]), angle: 60deg, over: 40mm, quality: "draft")
-}

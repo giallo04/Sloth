@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "`sum` of an empty list",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 4,
           "col": 13,

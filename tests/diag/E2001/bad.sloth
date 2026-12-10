@@ -1,0 +1,4 @@
+sloth 2.0;
+part A() {
+    box([10mm, 10mm, 10mm])
+}

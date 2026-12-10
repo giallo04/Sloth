@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "expected an angle, got a quantity of a different dimension (`twist` of `extrude`)",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 5,

@@ -1,7 +1,7 @@
 # Verifica 3MF / GLB negli slicer
 
 Verifica **manuale** (M-41): esito da compilare dopo aver aperto i file generati da
-`forma build examples/<file>.forma --export 3mf,glb`.
+`sloth build examples/<file>.sloth --export 3mf,glb`.
 
 | Slicer | Versione | 3MF multi-oggetto | Colori per regione | Nomi materiale | Posizione sul piatto | Note |
 | --- | --- | --- | --- | --- | --- | --- |

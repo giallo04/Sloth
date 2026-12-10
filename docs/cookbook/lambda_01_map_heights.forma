@@ -1,7 +1,0 @@
-forma 1.2;
-// Lambda e map: una fila di colonne con altezze calcolate.
-part Columns() {
-    let heights = [8mm, 12mm, 16mm, 20mm];
-    let cols = map(range(4), |i| move(cylinder(h: heights[i], d: 6mm), by: [i * 9mm, 0mm, 0mm]));
-    union(cols)
-}

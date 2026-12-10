@@ -12,7 +12,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 raw = subprocess.run(
-    ["cargo", "run", "-q", "-p", "forma-cli", "--", "builtins", "--json"],
+    ["cargo", "run", "-q", "-p", "sloth-cli", "--", "builtins", "--json"],
     cwd=root, check=True, capture_output=True, text=True,
 ).stdout
 j = json.loads(raw)
@@ -25,10 +25,10 @@ for b in items:
     groups[b["module"]].append(b)
 
 out = [
-    "# Forma: reference dei builtin (generata)",
+    "# Sloth: reference dei builtin (generata)",
     "",
-    f"Generata da `forma builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. "
-    f"Il registro ha {len(items)} builtin. Per esempi e per modulo: `forma docs [--topic ...]`.",
+    f"Generata da `sloth builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. "
+    f"Il registro ha {len(items)} builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.",
     "",
 ]
 for mod in sorted(groups):

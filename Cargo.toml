@@ -1,29 +1,29 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/forma-diag",
-    "crates/forma-units",
-    "crates/forma-syntax",
-    "crates/forma-resolve",
-    "crates/forma-typeck",
-    "crates/forma-ir",
-    "crates/forma-spatial",
-    "crates/forma-kernel",
-    "crates/forma-eval",
-    "crates/forma-export",
-    "crates/forma-core",
-    "crates/forma-cli",
-    "crates/forma-analysis",
-    "crates/forma-kernel-manifold",
-    "crates/forma-geom2",
-    "crates/forma-builtins",
-    "crates/forma-mcp",
+    "crates/sloth-diag",
+    "crates/sloth-units",
+    "crates/sloth-syntax",
+    "crates/sloth-resolve",
+    "crates/sloth-typeck",
+    "crates/sloth-ir",
+    "crates/sloth-spatial",
+    "crates/sloth-kernel",
+    "crates/sloth-eval",
+    "crates/sloth-export",
+    "crates/sloth-core",
+    "crates/sloth-cli",
+    "crates/sloth-analysis",
+    "crates/sloth-kernel-manifold",
+    "crates/sloth-geom2",
+    "crates/sloth-builtins",
+    "crates/sloth-mcp",
 ]
 
 [workspace.package]
 edition = "2024"
 rust-version = "1.85"
-license = "Apache-2.0"
+license = "AGPL-3.0-only"
 version = "1.2.0"
 
 [workspace.dependencies]
@@ -32,21 +32,21 @@ rayon = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"
-forma-diag = { path = "crates/forma-diag" }
-forma-units = { path = "crates/forma-units" }
-forma-syntax = { path = "crates/forma-syntax" }
-forma-resolve = { path = "crates/forma-resolve" }
-forma-typeck = { path = "crates/forma-typeck" }
-forma-ir = { path = "crates/forma-ir" }
-forma-spatial = { path = "crates/forma-spatial" }
-forma-geom2 = { path = "crates/forma-geom2" }
-forma-kernel = { path = "crates/forma-kernel" }
-forma-eval = { path = "crates/forma-eval" }
-forma-export = { path = "crates/forma-export" }
-forma-core = { path = "crates/forma-core" }
-forma-analysis = { path = "crates/forma-analysis" }
-forma-kernel-manifold = { path = "crates/forma-kernel-manifold" }
-forma-builtins = { path = "crates/forma-builtins" }
+sloth-diag = { path = "crates/sloth-diag" }
+sloth-units = { path = "crates/sloth-units" }
+sloth-syntax = { path = "crates/sloth-syntax" }
+sloth-resolve = { path = "crates/sloth-resolve" }
+sloth-typeck = { path = "crates/sloth-typeck" }
+sloth-ir = { path = "crates/sloth-ir" }
+sloth-spatial = { path = "crates/sloth-spatial" }
+sloth-geom2 = { path = "crates/sloth-geom2" }
+sloth-kernel = { path = "crates/sloth-kernel" }
+sloth-eval = { path = "crates/sloth-eval" }
+sloth-export = { path = "crates/sloth-export" }
+sloth-core = { path = "crates/sloth-core" }
+sloth-analysis = { path = "crates/sloth-analysis" }
+sloth-kernel-manifold = { path = "crates/sloth-kernel-manifold" }
+sloth-builtins = { path = "crates/sloth-builtins" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

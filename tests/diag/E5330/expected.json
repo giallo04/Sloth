@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "field grid needs about 8365427 cells, the limit is 1000 (`max_cells`)",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 5,
@@ -18,7 +18,7 @@
         }
       },
       "labels": [],
-      "help": "field grid too large: use `quality: \"draft\"` or a larger `cell`, or raise the limit with `--limit max_cells=N` (`[limits]` in forma.toml)",
+      "help": "field grid too large: use `quality: \"draft\"` or a larger `cell`, or raise the limit with `--limit max_cells=N` (`[limits]` in sloth.toml)",
       "fixes": [],
       "data": {},
       "stack": []

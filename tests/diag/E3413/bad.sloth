@@ -1,0 +1,2 @@
+sloth 1.2;
+use "lib.sloth" as l;

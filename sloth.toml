@@ -1,0 +1,16 @@
+# Configurazione di esempio per Sloth (letta da `sloth build` / `sloth check`).
+# Cerca `sloth.toml` accanto al sorgente, poi nella cartella corrente.
+
+[dfam]
+max_colors = 4        # P0011: soglia colori (AMS/MMU)
+# P0008 = "warning"   # livello di un codice DFAM: off|info|warning|error
+
+[limits]
+max_triangles = 3000000
+max_cells = 200000000
+
+[kernel]
+backend = "auto"      # auto|manifold
+
+[export]
+formats = "stl,3mf"

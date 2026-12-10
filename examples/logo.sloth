@@ -1,0 +1,183 @@
+﻿sloth 1.2;
+
+meta {
+    title: "Bradipo Low-Poly",
+    intent: "Modello 3D sfaccettato del logo Sloth",
+    version: "3.0"
+};
+
+process {
+    printer: "bambu-x1c",
+    material: "pla",
+    max_colors: 7
+};
+
+// Palette esatta del logo SVG
+const c_marrone_scuro = hex("#614128");
+const c_marrone_medio = hex("#8a6242");
+const c_marrone_chiaro = hex("#a37855");
+const c_beige = hex("#e5cca8");
+const c_arancione = hex("#e3903d");
+const c_ocra = hex("#f0ae63");
+const c_occhi_naso = hex("#362315");
+
+fn sfaccettato(punti: List<Vec3<Length>>) -> Solid {
+    let nodi = map(punti, |p| move(sphere(d: 0.3mm, segments: 4), by: p));
+    hull(nodi)
+}
+
+fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_zampa_chiara: Color) -> Solid {
+    // 1. Spicchio centrale del busto (sloth la "V" centrale che scende tra le gambe)
+    let busto_centro = sfaccettato([
+        [-0.15mm, -13mm, 42mm],
+        [-0.15mm, -20mm, 25mm],
+        [-0.15mm, -14mm, 3.5mm],
+        [-0.15mm, 12mm, 42mm],
+        [-0.15mm, 16mm, 24mm],
+        [-0.15mm, 11mm, 3.5mm],
+        [9.5mm, -15mm, 25mm],
+        [7.5mm, -12mm, 42mm],
+        [6.5mm, -11mm, 5mm],
+        [9mm, 11mm, 24mm]
+    ]).paint(color: col_principale);
+
+    // 2. Spalla e fianco marrone scuro che avvolge il busto
+    let fianco = sfaccettato([
+        [7mm, -12mm, 42mm],
+        [14.5mm, -4mm, 42mm],
+        [9mm, 11mm, 42mm],
+        [9mm, -15.5mm, 25mm],
+        [20.5mm, -6mm, 24mm],
+        [18mm, 9mm, 24mm],
+        [6mm, -11mm, 4mm],
+        [16mm, -8mm, 0.15mm],
+        [14mm, 6mm, 0.15mm],
+        [7mm, 8mm, 0.15mm]
+    ]).paint(color: col_fianco);
+
+    // 3. Rombo arancione/ocra sul petto (ben proporzionato e incastonato)
+    let rombo = sfaccettato([
+        [-0.15mm, -16.2mm, 38mm],
+        [-0.15mm, -20.8mm, 25mm],
+        [-0.15mm, -16.2mm, 11mm],
+        [-0.15mm, -13mm, 25mm],
+        [7.2mm, -17.2mm, 25mm]
+    ]).paint(color: col_petto);
+
+    // 4. Zampa laterale bassa (sporge sul fianco in basso con taglio netto)
+    let zampa = sfaccettato([
+        [11mm, -9mm, 0.15mm],
+        [20.5mm, -7mm, 0.15mm],
+        [15.5mm, -15.5mm, 0.15mm],
+        [19mm, 3mm, 0.15mm],
+        [19.5mm, -6mm, 15mm],
+        [14mm, -4mm, 18mm]
+    ]).paint(color: col_fianco);
+
+    // 5. Faccia anteriore chiara della zampa (il trapezio marrone chiaro in basso a lato)
+    let zampa_chiara = sfaccettato([
+        [15.5mm, -15.5mm, 0.15mm],
+        [20.5mm, -7mm, 0.15mm],
+        [21.2mm, -12.5mm, 9.5mm],
+        [16.8mm, -13.5mm, 9.5mm],
+        [16mm, -10mm, 4mm]
+    ]).paint(color: col_zampa_chiara);
+
+    // 6. Artiglio laterale singolo rivolto verso l'alto-esterno
+    let artiglio_lat = sfaccettato([
+        [16.6mm, -13.5mm, 9mm],
+        [21.2mm, -12.5mm, 9mm],
+        [22.5mm, -13.5mm, 16.5mm],
+        [18.8mm, -9.5mm, 11mm]
+    ]).paint(color: c_beige);
+
+    union([busto_centro, fianco, rombo, zampa, zampa_chiara, artiglio_lat])
+}
+
+fn meta_testa(col_calotta: Color, col_faccia: Color) -> Solid {
+    // Calotta cranica larga, paffuta agli zigomi e con fronte pronunciata a "V"
+    let calotta_sup = sfaccettato([
+        [-0.15mm, -6mm, 78mm],
+        [-0.15mm, -17.5mm, 67mm],
+        [-0.15mm, -22.5mm, 55mm],
+        [-0.15mm, 7mm, 75mm],
+        [-0.15mm, 15mm, 57mm],
+        [15.5mm, -7mm, 71mm],
+        [23mm, -9.5mm, 55mm],
+        [18.5mm, 7mm, 64mm]
+    ]).paint(color: col_calotta);
+
+    // Guance inferiori che rientrano verso il collo
+    let calotta_inf = sfaccettato([
+        [-0.15mm, -22.5mm, 55mm],
+        [-0.15mm, -14.5mm, 41.5mm],
+        [-0.15mm, 15mm, 57mm],
+        [-0.15mm, 12mm, 41.5mm],
+        [23mm, -9.5mm, 55mm],
+        [18.5mm, 7mm, 64mm],
+        [15mm, -1mm, 41.5mm]
+    ]).paint(color: col_calotta);
+
+    // Maschera facciale chiara (il centro scende a "V" sotto la fronte fino al naso!)
+    let maschera = sfaccettato([
+        [-0.15mm, -20.2mm, 61.5mm], // punto centrale sotto la "V" della fronte
+        [-0.15mm, -23.1mm, 54.5mm], // dietro il naso
+        [-0.15mm, -15.1mm, 42mm],   // mento
+        [-0.15mm, -12mm, 54mm],     // interno
+        [11.5mm, -13mm, 68.5mm],    // arco sopraccigliare alto
+        [22.1mm, -10.1mm, 55mm],    // zigomo esterno
+        [13.5mm, -8.8mm, 43mm]      // mascella inferiore
+    ]).paint(color: col_faccia);
+
+    // Macchia scura diagonale intorno all'occhio
+    let contorno_occhio = sfaccettato([
+        [5.8mm, -20.6mm, 60.5mm],
+        [15.2mm, -14.5mm, 61mm],
+        [21.4mm, -10.8mm, 55mm],
+        [12.2mm, -17.2mm, 49mm],
+        [5.2mm, -21.2mm, 54mm],
+        [11mm, -13mm, 55mm]
+    ]).paint(color: c_marrone_scuro);
+
+    // Occhio rotondo scuro leggermente incassato
+    let occhio = move(sphere(d: 4.6mm, segments: 20), by: [11.2mm, -17.8mm, 55.5mm])
+        .paint(color: c_occhi_naso);
+
+    union([calotta_sup, calotta_inf, maschera, contorno_occhio, occhio])
+}
+
+part Bradipo() {
+    print {
+        orient: "as-modeled",
+        supports: "allow"
+    };
+
+    let busto_dx = meta_busto(c_marrone_medio, c_arancione, c_marrone_scuro, c_marrone_chiaro);
+    let busto_sx = mirror(meta_busto(c_marrone_chiaro, c_ocra, c_marrone_scuro, c_marrone_chiaro), normal: [1, 0, 0]);
+
+    let testa_dx = meta_testa(c_marrone_medio, c_ocra);
+    let testa_sx = mirror(meta_testa(c_marrone_chiaro, c_beige), normal: [1, 0, 0]);
+
+    // Naso smussato e largo (non appuntito come un becco)
+    let naso = sfaccettato([
+        [-3.8mm, -22.2mm, 54.2mm],
+        [3.8mm, -22.2mm, 54.2mm],
+        [-2.2mm, -24.2mm, 53.5mm],
+        [2.2mm, -24.2mm, 53.5mm],
+        [-1.2mm, -23.5mm, 50.2mm],
+        [1.2mm, -23.5mm, 50.2mm],
+        [0mm, -19.5mm, 54.5mm]
+    ]).paint(color: c_occhi_naso);
+
+    // Artigli inferiori a punta triangolare allungata (appoggiati su una base piatta interna)
+    let artiglio_inf_dx = sfaccettato([
+        [0.4mm, -13.5mm, 4.2mm],
+        [5.6mm, -12mm, 4.2mm],
+        [2.4mm, -16.5mm, 0.15mm],
+        [1.5mm, -9mm, 0.15mm],
+        [4.2mm, -9mm, 0.15mm]
+    ]).paint(color: c_beige);
+    let artiglio_inf_sx = mirror(artiglio_inf_dx, normal: [1, 0, 0]);
+
+    union([busto_dx, busto_sx, testa_dx, testa_sx, naso, artiglio_inf_dx, artiglio_inf_sx])
+}

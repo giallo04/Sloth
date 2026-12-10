@@ -5,7 +5,7 @@
       "severity": "warning",
       "message": "expectation failed: uno non supera due",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 5,

@@ -237,4 +237,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Because Sloth is dual-licensed, external
 Sloth is available under a dual-licensing model:
 
 - **Open Source:** GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE).
-- **Commercial License:** Available separately from **[Gianluca Cinquegrana]** (**gianluca.5grana@gmail.com**) for use cases incompatible with `AGPL-3.0-only`. See [COMMERCIAL.md](COMMERCIAL.md).
+- **Commercial License:** Available separately from **Gianluca Cinquegrana** (**gianluca.5grana@gmail.com**) for use cases incompatible with `AGPL-3.0-only`. See [COMMERCIAL.md](COMMERCIAL.md).

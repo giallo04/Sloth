@@ -1,7 +1,6 @@
 <div align="center">
 
-<img src="docs/img/logo.svg#gh-light-mode-only" alt="Sloth logo" width="128">
-<img src="docs/img/logo-dark.svg#gh-dark-mode-only" alt="Sloth logo" width="128">
+<img src="docs/img/mascot_preview.png" alt="Sloth icon" width="140">
 
 # Sloth
 

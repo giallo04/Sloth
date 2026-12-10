@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-49 (Blocco 2): `panel_cut`/`groove_along`, `emboss`/`engrave`, `heightmap` e `stamp`.
 

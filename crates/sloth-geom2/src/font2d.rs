@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-64: Font vettoriale deterministico 2D (`text2d`) in `Shape2`.
 //! Ogni glifo è definito da segmenti `(x0, y0, x1, y1)` sulla griglia `[0..4] x [0..6]`.

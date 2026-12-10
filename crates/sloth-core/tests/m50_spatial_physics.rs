@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-50: Interrogazione spaziale (`bbox(Field)`, `closest_point`, `distance_between`,
 //! `intersects`, `ray_cast`, `section_area`, `min_wall`), proiezione geodetica (`project_path`)

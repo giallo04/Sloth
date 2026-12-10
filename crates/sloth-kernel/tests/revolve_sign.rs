@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 use sloth_kernel::shape2::Region;
 use sloth_kernel::sweep::revolve_region;

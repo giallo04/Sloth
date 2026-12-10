@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! P0006 (primo strato), P0007 (stabilità), P0008 (componente fluttuante), P0009 (corpi multipli).
 

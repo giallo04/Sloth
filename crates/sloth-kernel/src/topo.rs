@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-45: Operazioni topologiche su `Mesh` (`separate_components`, `fill_hole`, `repair_mesh`, `bridge`).
 

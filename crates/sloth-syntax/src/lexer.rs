@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Lexer scritto a mano (ADR-07). Accumula tutti gli errori E1xxx e prosegue.
 

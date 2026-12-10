@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! `hull` accetta `Shape2`; documenta il bug dell'unione 2D con contorni che si toccano.
 

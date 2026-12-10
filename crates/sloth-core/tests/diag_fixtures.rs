@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Fixture `tests/diag/<code>/bad.sloth` per i codici oltre `E1xxx` (quelli `E1` li esegue
 //! il test del lexer). `opts.txt` opzionale: righe `chiave=valore` dei limiti (`--limit`).

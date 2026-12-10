@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Misure e interrogazioni geometriche su [`Mesh`] (M-25, gruppo E): baricentro, componenti
 //! connesse, appartenenza di un punto e distanza minima tra mesh. Tutto deterministico.

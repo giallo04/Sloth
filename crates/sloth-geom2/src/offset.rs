@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Offset 2D con scala fissa (1 unità = 1e-6 mm): indipendente dal bbox, quindi deterministico.
 

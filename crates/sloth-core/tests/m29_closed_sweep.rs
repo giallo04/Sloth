@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-29: `sweep` e `pipe` lungo percorsi chiusi (toro, senza tappi).
 //! I diagnostici DFAM (`-P0`) non riguardano la geometria e si ignorano.

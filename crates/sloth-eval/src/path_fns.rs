@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 #![allow(unused_imports)]
 //! M-28: curve e percorsi (`Value::Path`, nodo IR `Path`).

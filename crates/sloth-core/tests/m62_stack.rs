@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-62: regressione dello stack. Una build tipica (campi, booleane in catena, lambda,
 //! pattern) deve completarsi anche in un thread da 1 MB, senza sfruttare lo stack da 256 MB

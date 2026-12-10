@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Orchestrazione end-to-end della pipeline di compilazione Sloth v1.2 (M-15 / M-20).
 

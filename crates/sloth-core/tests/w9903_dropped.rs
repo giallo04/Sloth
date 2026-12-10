@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! W9903: le componenti sotto `cell^3` scartate da `field_to_solid` vengono segnalate.
 

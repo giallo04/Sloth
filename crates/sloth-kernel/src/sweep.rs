@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Generazione di solidi 2-manifold da regioni 2D (`Extrude` e `Revolve`, M-25 fase 2e).
 //!

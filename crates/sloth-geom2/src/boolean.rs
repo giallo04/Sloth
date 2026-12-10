@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Booleani 2D esatti sulla griglia intera (i_overlay, API i32, scala fissa 1e-6 mm).
 

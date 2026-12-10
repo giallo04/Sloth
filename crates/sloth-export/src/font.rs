@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Font bitmap 5x7 per la legenda dell'anteprima (M-55): nome, hex, id.
 //! Maiuscole, cifre e `# - _ . : /`; le minuscole sono mappate sulle maiuscole.

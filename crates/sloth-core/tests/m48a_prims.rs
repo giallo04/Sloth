@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-48a: primitive di campo (`field_box`, `field_cylinder`, `field_torus`, `field_capsule`).
 

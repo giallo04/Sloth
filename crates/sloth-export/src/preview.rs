@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Anteprima PNG: rasterizzatore software deterministico (M-16, M-55).
 //! Proiezione ortografica, z-buffer; solo operazioni IEEE esatte (`sqrt` incluso),

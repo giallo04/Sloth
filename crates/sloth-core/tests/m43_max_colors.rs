@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-43: `max_colors` (regola DFAM P0011) esposto da `process`, `print` e `DfamConfig`.
 

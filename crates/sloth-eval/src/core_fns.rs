@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! std::core (§9.1): funzioni numeriche, di lista e vettoriali (M-25, gruppo A).
 //! Solo valutatore: nessuna geometria, quindi niente `EvalContext`.

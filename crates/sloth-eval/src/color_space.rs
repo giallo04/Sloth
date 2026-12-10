@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Conversioni colore deterministiche (M-40b3): solo operazioni IEEE esatte e `libm`.
 //! Oklab: Bjorn Ottosson, https://bottosson.github.io/posts/oklab/

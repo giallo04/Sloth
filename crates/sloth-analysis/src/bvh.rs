@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! BVH per parte (§12): partizione mediana sull'asse di estensione maggiore dei centroidi,
 //! tie-break per indice di triangolo, attraversamento in ordine fisso (sinistra prima).

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Configurazione e validazione dei limiti di esecuzione (`[limits]` e `--limit`, M-20).
 

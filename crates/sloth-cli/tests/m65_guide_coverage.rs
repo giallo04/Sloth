@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-65: ogni builtin del registro compare (per parola intera) in `docs/language-full.md`,
 //! e il conteggio dichiarato nella guida coincide con quello del registro.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Operazioni booleane CSG 3D (BSP bilanciato + filtro AABB per-componente) e Convex Hull 3D (M-07).
 

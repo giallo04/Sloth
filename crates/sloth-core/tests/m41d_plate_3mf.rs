@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-41d: un `plate` esportato in 3MF produce un solo file con un `<object>` e un `<item>`
 //! per ogni copia, con posizioni dal packer.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-51c2: `union`/`intersection` su liste di `Field`, `a + b` e `a - b` fra `Field`.
 

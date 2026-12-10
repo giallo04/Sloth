@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Suite di test end-to-end per i moduli P0 (M-03..M-08, M-11, M-15) e Milestone M1..M2 + M-13/M-14.
 

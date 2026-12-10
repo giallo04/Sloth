@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Scrittore ZIP minimale e deterministico (M-41a): solo modalita' "stored" (senza
 //! compressione), data/ora DOS fisse (1980-01-01 00:00), nessun campo extra.

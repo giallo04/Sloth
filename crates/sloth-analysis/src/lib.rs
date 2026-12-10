@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Analisi DFAM (§12), orientamento (§13.4) e disposizione `plate` (§13.5) di Sloth.
 //!

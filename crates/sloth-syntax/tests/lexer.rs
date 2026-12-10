@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 use sloth_diag::{Diagnostic, SourceFile, apply_machine_fixes};
 use sloth_syntax::{Kw, TokenKind as T, lex, normalize_source};

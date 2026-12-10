@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Valori runtime, ruoli `body`/`void`, `Frame`, `Dim` e matrici di Sloth v1.2 (§6.5, §6.6, §10.1).
 

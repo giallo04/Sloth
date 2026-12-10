@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-56 (Blocco 1): symmetric reale su Field, clip/cut_plane, grow/shrink/polar_pattern su Field,
 //! inflate e crease/pinch.

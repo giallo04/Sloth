@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Risoluzione simboli, moduli stdlib, UFCS e controllo cicli di ricorsione (M-04, v1.2).
 

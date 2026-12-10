@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-45 (Blocco 1): `separate_components`, `fill_hole`/`cap`, `repair_mesh`, `bridge`, `wrap`, `minkowski`.
 

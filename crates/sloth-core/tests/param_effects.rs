@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-36: ogni parametro opzionale dichiarato nel registro deve cambiare il risultato.
 //! Ogni caso: (etichetta, espressione base, espressione con il parametro).

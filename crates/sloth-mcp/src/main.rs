@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Server MCP per Sloth (M-19): JSON-RPC 2.0 su stdio, un messaggio per riga.
 //!

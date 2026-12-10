@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Tipi statici, ruoli `body`/`void` e compatibilità di Sloth v1.2 (§6.5, §7.4).
 

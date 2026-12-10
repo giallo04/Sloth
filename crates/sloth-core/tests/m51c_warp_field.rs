@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-51c1: `twist`/`taper`/`bend`/`shear`/`wave` accettano un `Field` oltre a un `Solid`.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-58: Risoluzione adattiva (`detail`, `adaptive_curvature`) e cache sottografi SDF.
 

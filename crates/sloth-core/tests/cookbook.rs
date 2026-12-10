@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-37: ogni ricetta `docs/cookbook/*.sloth` compila senza errori e rispetta il file
 //! gemello `.expect` (una direttiva `chiave: valore` per riga):

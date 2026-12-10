@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 [NOME]
+// Copyright (C) 2026 Gianluca Cinquegrana
 
 //! M-19: protocollo MCP end-to-end sul binario `sloth-mcp` (senza toccare `sloth`).
 

@@ -66,7 +66,7 @@ help: add `mm` after the number
 fix: insert `mm`
 ```
 
-`sloth build` adds DFAM findings measured on the mesh. They name the part and give the measured values (here, the quick-start tail):
+`sloth build` adds DFAM findings measured on the mesh. They name the part and give the measured values (here, the quick-start mascot):
 
 ```text
 mascot_sloth.sloth:1:1: warning[FRM-P0002]: `Bradipo`: overhang of 69° exceeds the 45° limit over 99.3 mm² (and 9 more similar regions, 398.5 mm² in total)
@@ -91,10 +91,6 @@ cargo build --release
 ```
 
 The binary is `sloth` (crate `sloth-cli`). During development: `cargo run -p sloth-cli -- <command>`. The workspace also builds `sloth-mcp`, a server that lets LLM clients use Sloth ([setup](docs/cli.md#mcp-server)).
-
-<table>
-<tr>
-<td valign="top">
 
 Create `mascot_sloth.sloth` (excerpt; full source in [docs/cookbook/mascot_sloth.sloth](docs/cookbook/mascot_sloth.sloth)):
 
@@ -127,17 +123,12 @@ Build it:
 sloth build docs/cookbook/mascot_sloth.sloth
 ```
 
-</td>
-<td valign="top" align="center" width="320">
+<p align="center">
+  <img src="docs/img/mascot_preview.png" alt="Preview of mascot_sloth.sloth: multi-color low-poly Sloth mascot" width="480"><br>
+  <sub>Output of <code>sloth preview</code></sub>
+</p>
 
-<img src="docs/img/mascot_preview.png" alt="Preview of mascot_sloth.sloth: multi-color low-poly Sloth mascot" width="300"><br>
-<sub>Output of <code>sloth preview</code></sub>
-
-</td>
-</tr>
-</table>
-
-That recipe is `docs/cookbook/mascot_sloth.sloth`, compiled by the test suite on every run: it builds the low-poly Sloth mascot from convex hulls of vertex lists, multi-color parts and `mirror()` symmetry. Building it also prints DFAM warnings: a thin curved tail standing on its tip is hard to print, and Sloth says so.
+That recipe is `docs/cookbook/mascot_sloth.sloth`, compiled by the test suite on every run: it builds the low-poly Sloth mascot from convex hulls of vertex lists, multi-color parts and `mirror()` symmetry. Building it also prints DFAM warnings: overhangs on a faceted low-poly body are hard to print without supports, and Sloth says so.
 
 ## Features
 

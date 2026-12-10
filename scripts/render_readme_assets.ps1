@@ -144,7 +144,7 @@ try {
         '',
         ($fence + 'text'), $front, $fence,
         '',
-        '`sloth build` adds DFAM findings measured on the mesh. They name the part and give the measured values (here, the quick-start tail):',
+        '`sloth build` adds DFAM findings measured on the mesh. They name the part and give the measured values (here, the quick-start mascot):',
         '',
         ($fence + 'text'), $dfam, $fence
     ) -join "`n"

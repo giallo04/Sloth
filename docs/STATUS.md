@@ -200,3 +200,15 @@
 - Correzione di 10aa: la licenza e' `AGPL-3.0-only` piu' licenza commerciale (commit 48949ae), non Apache-2.0. `[NOME]`/`[CONTATTO]` ancora da compilare (README, CONTRIBUTING, COMMERCIAL, header SPDX).
 - `scripts/apply_diag_fix.ps1` (patch una tantum di 10h) spostato in `docs/archive/`.
 - **Ancora aperto:** prefisso `FRM-` rimasto dal vecchio nome; `sloth build --help` elenca meno opzioni di `sloth --help` (mancano `--kernel`, `--only`, `--format`, `--lang`, `--dfam`, `glb`, `png`); `sloth docs --help` mostra `sloth docs [nome]` invece di `--topic/--format/--bundle`; span dei rilievi DFAM a 1:1; `KERNEL.md` con nomi `orma-*` e caratteri persi; le sei ricette della galleria; `docs/img/sloth.png` da 2 MB.
+### 10ac. Asset, gallery low-poly, sicurezza e pubblicazione GitHub (sessione 9)
+
+- **Gallery e mascotte del README:**
+  - `docs/cookbook/gallery_organic_blend.sloth` (desk organizer elicoidale): aggiornata la palette a base alabastro (`#E5E9F0`) e portapenne ottanio (`#2B6E6B`).
+  - `docs/cookbook/gallery_armature_figure.sloth`: sostituita la figura anatomica SDF con un **pinguino reale low-poly** sfaccettato (`PinguinoLowPoly`, costruito a fasce poligonali con `hull`, bicolore asimmetrico destra/sinistra, macchia auricolare arancione, becco bicolore e zampe palmate a 3 dita) per una migliore resa nelle miniature della gallery.
+  - `docs/cookbook/mascot_sloth.sloth`: aggiunta la mascotte **bradipo low-poly** (`Bradipo`) al posto di `field_06_tapered_tube.sloth` nella sezione *Quick start* del `README.md`; frontespizio aggiornato con `docs/img/icon.svg` e vista a quattro angolazioni (`docs/img/sloth.png`) spostata sotto lo snippet *Quick start*.
+- **Intestazioni copyright e stato pubblico:**
+  - Sostituito il segnaposto `[NOME]` con `Gianluca Cinquegrana` negli header SPDX del repository.
+  - Aggiornato `README.md` per il rilascio pubblico (`giallo04/forma`, badge `public_alpha` e sezione *Status* allineata alla sintassi `v1.2`).
+- **Dipendenze e CI (`cargo-deny`):**
+  - Aggiornati `wasmtime` (`51.0.0` -> `51.0.1`), `serde_json` (`1.0.154` -> `1.0.157`) e `serde` / `serde_core` / `serde_derive` (da `1.0.229` yanked) in `Cargo.lock`: risolti tutti gli advisory RustSec su `wasmtime`/`serde_json` e il blocco sui crate yanked senza doverli ignorare in `deny.toml`.
+- **Ancora aperto:** prefisso `FRM-` dei codici diagnostici; allineamento `--help` dei sottocomandi (`build`, `docs`); span dei rilievi DFAM a 1:1; pulizia nomi residui in `KERNEL.md`; `examples_gate` su `examples/bomb_devil_funko.sloth` (`E9900`); riduzione peso di `docs/img/sloth.png` (~2 MB).

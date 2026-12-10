@@ -226,7 +226,7 @@ scripts/check_readme_assets.ps1    # every link, image and anchor in this README
 
 ## Status
 
-Pre-release and under active development. Expect breaking changes until the first tagged version.
+Public beta. The language (`sloth 1.2`), CLI, MCP server and export formats are feature-complete for everyday 3D-printable modeling; minor breaking changes may still occur before `1.0`. Track progress and known debt in [docs/STATUS.md](docs/STATUS.md).
 
 ## Contributing
 

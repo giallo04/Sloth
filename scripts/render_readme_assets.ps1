@@ -23,7 +23,7 @@ $Gallery = @(
     @{ Slot = 'armature_pose';        Title = 'Posable armature' },
     @{ Slot = 'mechanical_assembly';  Title = 'Mated assembly' },
     @{ Slot = 'organic_blend';        Title = 'Blended multi-color form' },
-    @{ Slot = 'armature_figure';      Title = 'Posed figure' }
+    @{ Slot = 'low_poly_penguin';     Title = 'Low-poly penguin' }
 )
 # Extra preview arguments for a recipe that produces more than one image, for example:
 # $PreviewArgs['mechanical_enclosure'] = @('--part', 'Plate')

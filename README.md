@@ -173,6 +173,11 @@ More in [`examples/`](examples/) and [`docs/cookbook/`](docs/cookbook/). Every c
 <sub><b>Blended multi-color form</b></sub><br>
 <a href="docs/cookbook/gallery_organic_blend.sloth"><sub>gallery_organic_blend.sloth</sub></a>
 </td>
+<td align="center" valign="top" width="33%">
+<a href="docs/cookbook/gallery_low_poly_penguin.sloth"><img src="docs/img/gallery_low_poly_penguin.png" alt="Low-poly penguin: render of gallery_low_poly_penguin.sloth" width="260"></a><br>
+<sub><b>Low-poly penguin</b></sub><br>
+<a href="docs/cookbook/gallery_low_poly_penguin.sloth"><sub>gallery_low_poly_penguin.sloth</sub></a>
+</td>
 </tr>
 </table>
 <!-- gallery:end -->

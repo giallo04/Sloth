@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- `sloth-serve` web studio backend (`compiler` subprocess runner for `check`/`build --export glb`/`--fix` and validated UI `options` schema).
 - Spatial and anchor builtins (`anchors`, `has_anchor`, `ground`, `place_on`, `rotate_to`, `look_at`).
 - `offset_path` support for `join: "miter" | "bevel" | "round"` (with `segments:`) and `Path3` (with optional `up:`).
 - `CHANGELOG.md`, `CONTRIBUTING.md`, `COMMERCIAL.md`, and SPDX headers across Rust sources.

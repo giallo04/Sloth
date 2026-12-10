@@ -178,7 +178,7 @@ pub(crate) fn eval_heightmap(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Res
     let invert = get_arg(args, usize::MAX, "invert")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let (w, h, pixels) = read_heightmap_source(sv, invert, ctx.base_dir.as_deref(), "heightmap")?;
+    let (w, h, pixels) = read_heightmap_source(sv, invert, ctx.base_dir, "heightmap")?;
     let width = get_arg(args, usize::MAX, "width")
         .and_then(Value::as_f64)
         .unwrap_or(20.0);
@@ -214,7 +214,7 @@ pub(crate) fn eval_stamp(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<
     let invert = get_arg(args, usize::MAX, "invert")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let (w, h, pixels) = read_heightmap_source(sv, invert, ctx.base_dir.as_deref(), "stamp")?;
+    let (w, h, pixels) = read_heightmap_source(sv, invert, ctx.base_dir, "stamp")?;
     let fr = match get_arg(args, 2, "frame") {
         None => crate::value::FrameVal::from_origin_xz([0.0; 3], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0])
             .unwrap(),
@@ -564,18 +564,10 @@ impl HuffTree {
 
 fn fixed_trees() -> (HuffTree, HuffTree) {
     let mut lit = [0u8; 288];
-    for i in 0..=143 {
-        lit[i] = 8;
-    }
-    for i in 144..=255 {
-        lit[i] = 9;
-    }
-    for i in 256..=279 {
-        lit[i] = 7;
-    }
-    for i in 280..=287 {
-        lit[i] = 8;
-    }
+    lit[0..=143].fill(8);
+    lit[144..=255].fill(9);
+    lit[256..=279].fill(7);
+    lit[280..=287].fill(8);
     let dist = [5u8; 32];
     (
         HuffTree::from_lengths(&lit).unwrap(),

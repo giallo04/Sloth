@@ -238,15 +238,76 @@ pub(crate) fn eval_helix(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<
     make_path(ctx, "helix", 3, false, pts)
 }
 
-/// Offset di una polilinea 2D con giunzione a spigolo vivo (miter). `delta > 0` = a sinistra
-/// rispetto alla direzione di percorrenza.
-fn offset_polyline(pts: &[Pt], closed: bool, delta: f64) -> Result<Vec<Pt>, String> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OffsetJoin {
+    Miter,
+    Bevel,
+    Round,
+}
+
+fn sub3(a: Pt, b: Pt) -> Pt {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot3(a: Pt, b: Pt) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// Rileva la normale del piano per una `Path3` (o ritorna `+Z` se collineare).
+fn detect_path_up(pts: &[Pt], closed: bool) -> Pt {
     let n = pts.len();
-    let seg_normal = |a: Pt, b: Pt| -> [f64; 2] {
-        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-        let l = (dx * dx + dy * dy).sqrt();
-        [-dy / l, dx / l]
+    for i in 0..n {
+        let prev = if i > 0 {
+            Some(i - 1)
+        } else if closed {
+            Some(n - 1)
+        } else {
+            None
+        };
+        let next = if i + 1 < n {
+            Some(i + 1)
+        } else if closed {
+            Some(0)
+        } else {
+            None
+        };
+        if let (Some(p), Some(nx)) = (prev, next) {
+            if let (Some(d1), Some(d2)) = (
+                normalize3(sub3(pts[i], pts[p])),
+                normalize3(sub3(pts[nx], pts[i])),
+            ) {
+                if let Some(u) = normalize3(cross3(d1, d2)) {
+                    return u;
+                }
+            }
+        }
+    }
+    [0.0, 0.0, 1.0]
+}
+
+/// Offset di una polilinea 2D o 3D nel piano perpendicolare a `up`. `delta > 0` = a sinistra
+/// rispetto alla direzione di percorrenza vista da `+up`.
+fn offset_polyline(
+    pts: &[Pt],
+    closed: bool,
+    delta: f64,
+    up: Pt,
+    join: OffsetJoin,
+    round_segs: usize,
+) -> Result<Vec<Pt>, String> {
+    let n = pts.len();
+    if n < 2 {
+        return Err("E5310: `offset_path` needs at least 2 points".into());
+    }
+    let seg_dir = |a: Pt, b: Pt| -> Result<Pt, String> {
+        normalize3(sub3(b, a))
+            .ok_or_else(|| "E5310: `offset_path` cannot offset zero-length segments".to_string())
     };
+    let seg_normal = |dir: Pt| -> Result<Pt, String> {
+        normalize3(cross3(up, dir))
+            .ok_or_else(|| "E5310: `offset_path` segment is parallel to `up`".to_string())
+    };
+
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         let prev = if i > 0 {
@@ -263,22 +324,75 @@ fn offset_polyline(pts: &[Pt], closed: bool, delta: f64) -> Result<Vec<Pt>, Stri
         } else {
             None
         };
-        let n1 = prev.map(|j| seg_normal(pts[j], pts[i]));
-        let n2 = next.map(|j| seg_normal(pts[i], pts[j]));
-        let off = match (n1, n2) {
-            (Some(a), Some(b)) => {
-                let d = 1.0 + a[0] * b[0] + a[1] * b[1];
-                if d < 0.05 {
-                    return Err(format!(
-                        "E5310: `offset_path` cannot offset a turn that doubles back (vertex {i})"
-                    ));
+        let d1 = prev.map(|j| seg_dir(pts[j], pts[i])).transpose()?;
+        let d2 = next.map(|j| seg_dir(pts[i], pts[j])).transpose()?;
+        let n1 = d1.map(seg_normal).transpose()?;
+        let n2 = d2.map(seg_normal).transpose()?;
+
+        match (d1, d2, n1, n2) {
+            (Some(dir1), Some(dir2), Some(a), Some(b)) => {
+                // Angolo esterno quando delta e la curvatura nel piano hanno segno opposto.
+                let turn = dot3(cross3(dir1, dir2), up);
+                let is_outer = delta * turn < -1e-9;
+                if is_outer && join != OffsetJoin::Miter {
+                    let p1 = [
+                        pts[i][0] + delta * a[0],
+                        pts[i][1] + delta * a[1],
+                        pts[i][2] + delta * a[2],
+                    ];
+                    let p2 = [
+                        pts[i][0] + delta * b[0],
+                        pts[i][1] + delta * b[1],
+                        pts[i][2] + delta * b[2],
+                    ];
+                    out.push(p1);
+                    if join == OffsetJoin::Round && round_segs > 1 {
+                        let dot = dot3(a, b).clamp(-1.0, 1.0);
+                        let theta = dot.acos();
+                        let sin_th = theta.sin();
+                        if sin_th > 1e-6 {
+                            for s in 1..round_segs {
+                                let t = s as f64 / round_segs as f64;
+                                let w1 = ((1.0 - t) * theta).sin() / sin_th;
+                                let w2 = (t * theta).sin() / sin_th;
+                                let nv = [
+                                    w1 * a[0] + w2 * b[0],
+                                    w1 * a[1] + w2 * b[1],
+                                    w1 * a[2] + w2 * b[2],
+                                ];
+                                out.push([
+                                    pts[i][0] + delta * nv[0],
+                                    pts[i][1] + delta * nv[1],
+                                    pts[i][2] + delta * nv[2],
+                                ]);
+                            }
+                        }
+                    }
+                    out.push(p2);
+                } else {
+                    let d = 1.0 + dot3(a, b);
+                    if d < 0.05 {
+                        return Err(format!(
+                            "E5310: `offset_path` cannot offset a turn that doubles back (vertex {i})"
+                        ));
+                    }
+                    let off = [(a[0] + b[0]) / d, (a[1] + b[1]) / d, (a[2] + b[2]) / d];
+                    out.push([
+                        pts[i][0] + delta * off[0],
+                        pts[i][1] + delta * off[1],
+                        pts[i][2] + delta * off[2],
+                    ]);
                 }
-                [(a[0] + b[0]) / d, (a[1] + b[1]) / d]
             }
-            (Some(a), None) | (None, Some(a)) => a,
-            (None, None) => return Err("E5310: `offset_path` needs at least 2 points".into()),
-        };
-        out.push([pts[i][0] + delta * off[0], pts[i][1] + delta * off[1], 0.0]);
+            (_, _, Some(a), None) | (_, _, None, Some(a)) => {
+                out.push([
+                    pts[i][0] + delta * a[0],
+                    pts[i][1] + delta * a[1],
+                    pts[i][2] + delta * a[2],
+                ]);
+            }
+            _ => return Err("E5310: `offset_path` needs at least 2 points".into()),
+        }
     }
     Ok(out)
 }
@@ -291,7 +405,7 @@ pub(crate) fn eval_offset_path(
         .or_else(|| arg(args, usize::MAX, "shape"))
         .ok_or("E5313: missing `path` in `offset_path`")?;
     let Value::Path(id) = v else {
-        return Err("E4010: `offset_path` expects a `Path2`".into());
+        return Err("E4010: `offset_path` expects a `Path2` or `Path3`".into());
     };
     let id = *id;
     let (dim, closed, pts) = match &ctx.arena.get(id).op {
@@ -300,20 +414,42 @@ pub(crate) fn eval_offset_path(
             closed,
             points,
         } => (*dim, *closed, points.clone()),
-        _ => return Err("E4010: `offset_path` expects a `Path2`".into()),
+        _ => return Err("E4010: `offset_path` expects a `Path2` or `Path3`".into()),
     };
-    if dim != 2 {
-        return Err("E4010: `offset_path` works on 2D paths only".into());
+    if dim != 2 && dim != 3 {
+        return Err("E4010: `offset_path` expects a `Path2` or `Path3`".into());
     }
     let delta = crate::stdlib::req_f64(args, 1, "delta")?;
     if !delta.is_finite() {
         return Err("E5310: `offset_path` delta must be finite".into());
     }
+    let join = match arg(args, usize::MAX, "join").and_then(Value::as_str) {
+        None | Some("miter") => OffsetJoin::Miter,
+        Some("bevel") => OffsetJoin::Bevel,
+        Some("round") => OffsetJoin::Round,
+        Some(other) => {
+            return Err(format!(
+                "E4013: `join` in `offset_path` must be \"miter\", \"bevel\", or \"round\", got `{other}`"
+            ));
+        }
+    };
+    let round_segs = match arg(args, usize::MAX, "segments").and_then(Value::as_i64) {
+        None => 8usize,
+        Some(s) if (1..=256).contains(&s) => s as usize,
+        Some(_) => return Err("E5310: `offset_path` segments must be in 1..=256".into()),
+    };
+    let up = if dim == 2 {
+        [0.0, 0.0, 1.0]
+    } else if let Some(uv) = arg(args, usize::MAX, "up").and_then(Value::as_vec3) {
+        normalize3(uv).ok_or("E5310: `up` in `offset_path` must be non-zero")?
+    } else {
+        detect_path_up(&pts, closed)
+    };
     if delta.abs() <= 1e-12 {
         return Ok(Value::Path(id));
     }
-    let out = offset_polyline(&pts, closed, delta)?;
-    make_path(ctx, "offset_path", 2, closed, out)
+    let out = offset_polyline(&pts, closed, delta, up, join, round_segs)?;
+    make_path(ctx, "offset_path", dim, closed, out)
 }
 
 fn read_path(v: &Value, who: &str) -> Result<NodeId, String> {

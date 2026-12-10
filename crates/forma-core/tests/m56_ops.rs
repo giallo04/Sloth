@@ -104,7 +104,7 @@ fn m56_tube_rejects_wrong_radii_count_and_mixed_forms() {
         "field_to_solid(field_tube(path([[0mm, 0mm, 0mm], [0mm, 0mm, 10mm]]), radii: [3mm, 2mm], r: 2mm), cell: 0.5mm)",
     );
     assert!(
-        has_code(&out, "E5313"),
+        has_code(&out, "E5314"),
         "{:?}",
         out.diagnostic_report.diagnostics
     );

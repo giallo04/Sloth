@@ -1803,6 +1803,17 @@ fn propagate_field_anchors(
     }
 }
 
+fn field_bbox_val(ctx: &EvalContext<'_>, id: NodeId) -> Result<BBoxVal, String> {
+    let (lo, hi) =
+        forma_kernel::field::field_extent(ctx.arena, id).map_err(|e| format!("E5332: {e}"))?;
+    Ok(BBoxVal {
+        min: lo,
+        max: hi,
+        size: std::array::from_fn(|i| hi[i] - lo[i]),
+        center: std::array::from_fn(|i| 0.5 * (lo[i] + hi[i])),
+    })
+}
+
 fn field_anchor_frame(
     ctx: &EvalContext<'_>,
     id: NodeId,
@@ -1813,14 +1824,7 @@ fn field_anchor_frame(
             return Ok((*custom, true));
         }
     }
-    let (lo, hi) =
-        forma_kernel::field::field_extent(ctx.arena, id).map_err(|e| format!("E5332: {e}"))?;
-    let bb = BBoxVal {
-        min: lo,
-        max: hi,
-        size: std::array::from_fn(|i| hi[i] - lo[i]),
-        center: std::array::from_fn(|i| 0.5 * (lo[i] + hi[i])),
-    };
+    let bb = field_bbox_val(ctx, id)?;
     bbox_anchor_frame(&bb, aname).map_err(|e| {
         let named: std::collections::BTreeMap<String, FrameVal> = ctx
             .field_anchors
@@ -1829,6 +1833,138 @@ fn field_anchor_frame(
             .unwrap_or_default();
         with_anchor_hint(e, &named)
     })
+}
+
+fn apply_mat4_to_value(
+    ctx: &mut EvalContext<'_>,
+    val: &Value,
+    mat: &Mat4,
+    who: &str,
+) -> Result<Value, String> {
+    match val {
+        Value::Field(fid) => Ok(Value::Field(apply_mat4_to_field(ctx, *fid, mat)?)),
+        Value::Solid(s) => {
+            let node = ctx.arena.transform(s.node, *mat);
+            Ok(Value::Solid(s.transformed(node, mat)))
+        }
+        _ => Err(format!("E4010: `{who}` expects a `Solid` or `Field`")),
+    }
+}
+
+fn value_bbox_val(ctx: &mut EvalContext<'_>, val: &Value, who: &str) -> Result<BBoxVal, String> {
+    match val {
+        Value::Field(fid) => field_bbox_val(ctx, *fid),
+        Value::Solid(s) => eval_bbox(ctx, s.node),
+        _ => Err(format!("E4010: `{who}` expects a `Solid` or `Field`")),
+    }
+}
+
+fn resolve_value_anchor(
+    ctx: &mut EvalContext<'_>,
+    val: &Value,
+    aname: &str,
+    who: &str,
+) -> Result<(FrameVal, bool), String> {
+    match val {
+        Value::Field(fid) => field_anchor_frame(ctx, *fid, aname),
+        Value::Solid(s) => {
+            if let Some(custom) = s.anchors.get(aname) {
+                return Ok((*custom, true));
+            }
+            let bb = eval_bbox(ctx, s.node)?;
+            bbox_anchor_frame(&bb, aname).map_err(|e| with_anchor_hint(e, &s.anchors))
+        }
+        _ => Err(format!("E4010: `{who}` expects a `Solid` or `Field`")),
+    }
+}
+
+fn rotation_mat4_from_to(from: [f64; 3], to: [f64; 3], pivot: [f64; 3]) -> Result<Mat4, String> {
+    let a = normalize3(from).ok_or("E5310: `from` vector must be non-zero")?;
+    let b = normalize3(to).ok_or("E5310: `to` vector must be non-zero")?;
+    let dot = dot3(a, b).clamp(-1.0, 1.0);
+    if dot > 1.0 - 1e-12 {
+        return Ok(Mat4::IDENTITY);
+    }
+    if dot < -1.0 + 1e-12 {
+        let trial = if a[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let axis = cross3(a, trial);
+        return mat4_rotation_axis(axis, std::f64::consts::PI, pivot).map_err(str::to_string);
+    }
+    let axis = cross3(a, b);
+    let angle = dot.acos();
+    mat4_rotation_axis(axis, angle, pivot).map_err(str::to_string)
+}
+
+fn basis_mat4_look_at(
+    forward_local: [f64; 3],
+    up_local: [f64; 3],
+    forward_world: [f64; 3],
+    up_world: [f64; 3],
+    pivot: [f64; 3],
+) -> Result<Mat4, String> {
+    let fl = normalize3(forward_local).ok_or("E5310: `forward` vector must be non-zero")?;
+    let ul0 = normalize3(up_local).ok_or("E5310: `up` vector must be non-zero")?;
+    let mut rl = cross3(fl, ul0);
+    let rl = match normalize3(rl) {
+        Some(v) => v,
+        None => {
+            let fallback = if fl[2].abs() < 0.9 {
+                [0.0, 0.0, 1.0]
+            } else {
+                [1.0, 0.0, 0.0]
+            };
+            rl = cross3(fl, fallback);
+            normalize3(rl).ok_or("E5310: invalid `forward` vector")?
+        }
+    };
+    let ul = cross3(rl, fl);
+
+    let fw = normalize3(forward_world).ok_or("E5310: `target` must differ from center")?;
+    let uw0 = normalize3(up_world).unwrap_or([0.0, 0.0, 1.0]);
+    let mut rw = cross3(fw, uw0);
+    let rw = match normalize3(rw) {
+        Some(v) => v,
+        None => {
+            let fallback = if fw[2].abs() < 0.9 {
+                [0.0, 0.0, 1.0]
+            } else {
+                [1.0, 0.0, 0.0]
+            };
+            rw = cross3(fw, fallback);
+            normalize3(rw).ok_or("E5310: invalid target direction")?
+        }
+    };
+    let uw = cross3(rw, fw);
+
+    // R = [rw | fw | uw] * [rl | fl | ul]^T
+    let r = [
+        [
+            rw[0] * rl[0] + fw[0] * fl[0] + uw[0] * ul[0],
+            rw[0] * rl[1] + fw[0] * fl[1] + uw[0] * ul[1],
+            rw[0] * rl[2] + fw[0] * fl[2] + uw[0] * ul[2],
+        ],
+        [
+            rw[1] * rl[0] + fw[1] * fl[0] + uw[1] * ul[0],
+            rw[1] * rl[1] + fw[1] * fl[1] + uw[1] * ul[1],
+            rw[1] * rl[2] + fw[1] * fl[2] + uw[1] * ul[2],
+        ],
+        [
+            rw[2] * rl[0] + fw[2] * fl[0] + uw[2] * ul[0],
+            rw[2] * rl[1] + fw[2] * fl[1] + uw[2] * ul[1],
+            rw[2] * rl[2] + fw[2] * fl[2] + uw[2] * ul[2],
+        ],
+    ];
+    let rot = Mat4([
+        r[0][0], r[0][1], r[0][2], 0.0, r[1][0], r[1][1], r[1][2], 0.0, r[2][0], r[2][1], r[2][2],
+        0.0, 0.0, 0.0, 0.0, 1.0,
+    ]);
+    let t_pos = Mat4::translation(pivot[0], pivot[1], pivot[2]);
+    let t_neg = Mat4::translation(-pivot[0], -pivot[1], -pivot[2]);
+    Ok(mat4_mul(&t_pos, &mat4_mul(&rot, &t_neg)))
 }
 
 pub fn call_builtin(
@@ -3425,6 +3561,112 @@ fn call_builtin_inner(
             let node = ctx.arena.transform(child.node, mat);
             Ok(Value::Solid(child.transformed(node, &mat)))
         }
+        "anchors" => {
+            let v = get_arg(args, 0, "s").ok_or("E5313: missing `s` in `anchors`")?;
+            let names: Vec<Value> = match v {
+                Value::Field(fid) => ctx
+                    .field_anchors
+                    .get(fid)
+                    .map(|m| m.keys().map(|k| Value::Str(k.clone())).collect())
+                    .unwrap_or_default(),
+                Value::Solid(s) => s.anchors.keys().map(|k| Value::Str(k.clone())).collect(),
+                _ => return Err("E4010: `anchors` expects a `Solid` or `Field`".into()),
+            };
+            Ok(Value::List(names))
+        }
+        "has_anchor" => {
+            let v = get_arg(args, 0, "s").ok_or("E5313: missing `s` in `has_anchor`")?;
+            let aname = get_arg(args, 1, "name")
+                .and_then(Value::as_str)
+                .ok_or("E5313: missing `name` in `has_anchor`")?;
+            let has_custom = match v {
+                Value::Field(fid) => ctx
+                    .field_anchors
+                    .get(fid)
+                    .is_some_and(|m| m.contains_key(aname)),
+                Value::Solid(s) => s.anchors.contains_key(aname),
+                _ => return Err("E4010: `has_anchor` expects a `Solid` or `Field`".into()),
+            };
+            if has_custom {
+                return Ok(Value::Bool(true));
+            }
+            let unit_bb = BBoxVal {
+                min: [0.0, 0.0, 0.0],
+                max: [1.0, 1.0, 1.0],
+                size: [1.0, 1.0, 1.0],
+                center: [0.5, 0.5, 0.5],
+            };
+            Ok(Value::Bool(bbox_anchor_frame(&unit_bb, aname).is_ok()))
+        }
+        "ground" => {
+            let v = get_arg(args, 0, "s").ok_or("E5313: missing `s` in `ground`")?;
+            let z = get_arg(args, 1, "z").and_then(Value::as_f64).unwrap_or(0.0);
+            if !z.is_finite() {
+                return Err("E5310: `z` in `ground` must be finite".into());
+            }
+            let bb = value_bbox_val(ctx, v, "ground")?;
+            let mat = Mat4::translation(0.0, 0.0, z - bb.min[2]);
+            apply_mat4_to_value(ctx, v, &mat, "ground")
+        }
+        "place_on" => {
+            let child = get_arg(args, 0, "child").ok_or("E5313: missing `child` in `place_on`")?;
+            let target =
+                get_arg(args, 1, "target").ok_or("E5313: missing `target` in `place_on`")?;
+            let (fc, is_face) = match get_arg(args, 2, "from") {
+                Some(Value::Frame(fr)) => (*fr, true),
+                Some(Value::Str(aname)) => resolve_value_anchor(ctx, child, aname, "place_on")?,
+                None => resolve_value_anchor(ctx, child, "bottom", "place_on")?,
+                _ => return Err("E4010: invalid `from` in `place_on`".into()),
+            };
+            let (ft, _) = match get_arg(args, 3, "to") {
+                Some(Value::Frame(fr)) => (*fr, true),
+                Some(Value::Str(aname)) => resolve_value_anchor(ctx, target, aname, "place_on")?,
+                None => resolve_value_anchor(ctx, target, "top", "place_on")?,
+                _ => return Err("E4010: invalid `to` in `place_on`".into()),
+            };
+            let offset = get_arg(args, 4, "offset")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let spin = get_arg(args, 5, "spin")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let mat = compute_attach_mat4(&fc, &ft, is_face, offset, spin);
+            apply_mat4_to_value(ctx, child, &mat, "place_on")
+        }
+        "rotate_to" => {
+            let v = get_arg(args, 0, "s").ok_or("E5313: missing `s` in `rotate_to`")?;
+            let from = get_arg(args, 1, "from")
+                .and_then(Value::as_vec3)
+                .ok_or("E4010: `from` in `rotate_to` expects a 3D vector")?;
+            let to = get_arg(args, 2, "to")
+                .and_then(Value::as_vec3)
+                .ok_or("E4010: `to` in `rotate_to` expects a 3D vector")?;
+            let about = get_arg(args, 3, "about")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let mat = rotation_mat4_from_to(from, to, about)?;
+            apply_mat4_to_value(ctx, v, &mat, "rotate_to")
+        }
+        "look_at" => {
+            let v = get_arg(args, 0, "s").ok_or("E5313: missing `s` in `look_at`")?;
+            let target = get_arg(args, 1, "target")
+                .and_then(Value::as_vec3)
+                .ok_or("E4010: `target` in `look_at` expects a 3D vector")?;
+            let forward = get_arg(args, 2, "forward")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 1.0, 0.0]);
+            let up = get_arg(args, 3, "up")
+                .and_then(Value::as_vec3)
+                .unwrap_or([0.0, 0.0, 1.0]);
+            let bb = value_bbox_val(ctx, v, "look_at")?;
+            let dir = [
+                target[0] - bb.center[0],
+                target[1] - bb.center[1],
+                target[2] - bb.center[2],
+            ];
+            let mat = basis_mat4_look_at(forward, up, dir, up, bb.center)?;
+            apply_mat4_to_value(ctx, v, &mat, "look_at")
+        }
 
         // --- std::features & tolleranze (§9.4, §11.2) ---
         "hole" => {
@@ -3900,7 +4142,7 @@ fn call_builtin_inner(
             let pm = get_arg(args, usize::MAX, "pm").and_then(Value::as_f64);
             let (plus, minus) = if let Some(p) = pm {
                 if p < 0.0 {
-                    return Err(format!("`pm` cannot be negative ({CODE_TOL_NEGATIVE})").into());
+                    return Err(format!("`pm` cannot be negative ({CODE_TOL_NEGATIVE})"));
                 }
                 (p, p)
             } else {
@@ -3911,7 +4153,7 @@ fn call_builtin_inner(
                     .and_then(Value::as_f64)
                     .unwrap_or(0.0);
                 if pl < 0.0 || mi < 0.0 {
-                    return Err(format!("`plus` and `minus` cannot be negative ({CODE_TOL_NEGATIVE})").into());
+                    return Err(format!("`plus` and `minus` cannot be negative ({CODE_TOL_NEGATIVE})"));
                 }
                 (pl, mi)
             };

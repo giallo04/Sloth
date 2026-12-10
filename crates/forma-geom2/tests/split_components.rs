@@ -1,6 +1,6 @@
-use forma_geom2::boolean::{boolean, BoolOp};
-use forma_geom2::ops2d::split_components;
 use forma_geom2::Region;
+use forma_geom2::boolean::{BoolOp, boolean};
+use forma_geom2::ops2d::split_components;
 
 #[test]
 fn touching_union_splits_into_valid_components() {

@@ -10,11 +10,11 @@
 A programming language for 3D-printable objects, built to be written by humans and by LLMs.
 Source in, print-ready geometry out: STL, 3MF, OBJ, PLY, GLB, PNG.
 
-[![CI](https://github.com/OWNER/forma/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/forma/actions)
+[![CI](https://github.com/giallo04/forma/actions/workflows/ci.yml/badge.svg)](https://github.com/giallo04/forma/actions)
 [![Rust](https://img.shields.io/badge/built%20with-Rust-orange?logo=rust)](https://www.rust-lang.org/)
 [![Status](https://img.shields.io/badge/status-pre--release-blue)](docs/STATUS.md)
 [![Deterministic](https://img.shields.io/badge/output-deterministic-brightgreen)](#why-forma)
-[![License](https://img.shields.io/badge/license-TBD-lightgrey)](#license)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [Quick start](#quick-start) ·
 [Features](#features) ·
@@ -40,14 +40,14 @@ Most CAD tools are built around a mouse. Forma is built around a **text file**, 
 - **Printability built in.** DFAM checks (overhangs, bridges, thin walls, holes) run during the build, with configurable severity.
 - **LLM-native diagnostics.** Every error has a stable code (`E4001`, `E5310`, ...) and a concrete suggestion. `forma check --json` and `--fix` give machines something they can act on.
 - **Organic and mechanical in one language.** Boolean solids and fasteners next to smooth-blended fields, lattices and posable armatures.
-- **Self-documenting.** 238 builtins, all generated from one registry, all covered by the guide. `forma docs` hands an LLM exactly the context it needs.
+- **Self-documenting.** 244 builtins, all generated from one registry, all covered by the guide. `forma docs` hands an LLM exactly the context it needs.
 
 ## Quick start
 
 You need the Rust toolchain.
 
 ```bash
-git clone https://github.com/OWNER/forma
+git clone https://github.com/giallo04/forma
 cd forma
 cargo build --release
 ```
@@ -142,4 +142,4 @@ Issues and pull requests are welcome. Good first contributions: new cookbook rec
 
 ## License
 
-TBD. A license will be added before the first release.
+Licensed under the [Apache-2.0 License](LICENSE).

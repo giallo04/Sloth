@@ -124,8 +124,8 @@ pub fn encode_glb(parts: &[ExportPart<'_>]) -> Vec<u8> {
                         mn[k] = mn[k].min(f);
                         mx[k] = mx[k].max(f);
                     }
-                    for k in 0..3 {
-                        nrm.push(n[k] as f32);
+                    for &c in n.iter().take(3) {
+                        nrm.push(c as f32);
                     }
                 }
             }

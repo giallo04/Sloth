@@ -296,7 +296,9 @@ pub fn split_components(region: &Region) -> Vec<Region> {
     let holes: Vec<&Ring> = region.rings().iter().filter(|r| !r.is_ccw()).collect();
     let mut groups: Vec<Vec<Ring>> = outers.iter().map(|o| vec![(*o).clone()]).collect();
     for h in holes {
-        let Some(&pt) = h.points().first() else { continue };
+        let Some(&pt) = h.points().first() else {
+            continue;
+        };
         let p = [pt[0] as f64 / GRID, pt[1] as f64 / GRID];
         for (i, o) in outers.iter().enumerate() {
             if Region::from_rings(vec![(*o).clone()]).contains_mm(p) {

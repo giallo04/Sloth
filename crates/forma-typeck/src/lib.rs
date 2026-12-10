@@ -498,7 +498,10 @@ impl<'a> TypeChecker<'a> {
                 if (tys.len() == 2 || tys.len() == 3)
                     && tys
                         .iter()
-                        .all(|t| matches!(t, Ty::Qty(_) | Ty::Int | Ty::Num))
+                        .all(|t| matches!(t, Ty::Qty(_) | Ty::Int | Ty::Num | Ty::Error))
+                    && tys
+                        .iter()
+                        .any(|t| matches!(t, Ty::Qty(_) | Ty::Int | Ty::Num))
                 {
                     let dim = tys
                         .iter()
@@ -1096,9 +1099,9 @@ impl<'a> TypeChecker<'a> {
                 Ty::Solid(SolidRole::Body)
             }
             "move" | "rotate" | "rotate_about" | "scale" | "mirror" | "symmetric" | "to_frame"
-            | "attach" | "trim" | "with_anchor" | "instances" | "linear_pattern"
-            | "grid_pattern" | "polar_pattern" => {
-                let param = if fn_name == "attach" {
+            | "attach" | "place_on" | "ground" | "rotate_to" | "look_at" | "trim"
+            | "with_anchor" | "instances" | "linear_pattern" | "grid_pattern" | "polar_pattern" => {
+                let param = if matches!(fn_name.as_str(), "attach" | "place_on") {
                     "child"
                 } else if fn_name == "instances" {
                     "target"
@@ -1109,6 +1112,8 @@ impl<'a> TypeChecker<'a> {
                     .map(|(_, t, _)| t.clone())
                     .unwrap_or(Ty::Error)
             }
+            "anchors" => Ty::List(Box::new(Ty::Str)),
+            "has_anchor" => Ty::Bool,
             "union" | "hull" | "intersection" => {
                 if let Some((_, Ty::List(inner), _)) = arg_tys.first() {
                     (**inner).clone()
@@ -1223,14 +1228,14 @@ impl<'a> TypeChecker<'a> {
                     Ty::Solid(SolidRole::Body)
                 }
             }
-            "arc" | "offset_path" => Ty::Path2,
+            "arc" => Ty::Path2,
             "helix" => Ty::Path3,
             "reverse" => match arg_tys.first() {
                 Some((_, Ty::List(el), _)) => Ty::List(el.clone()),
                 Some((_, Ty::Path3, _)) => Ty::Path3,
                 _ => Ty::Path2,
             },
-            "resample" | "trim_path" => match arg_tys.first() {
+            "resample" | "trim_path" | "offset_path" => match arg_tys.first() {
                 Some((_, Ty::Path3, _)) => Ty::Path3,
                 _ => Ty::Path2,
             },

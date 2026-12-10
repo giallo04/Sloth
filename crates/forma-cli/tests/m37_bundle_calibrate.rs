@@ -46,6 +46,11 @@ fn calibrate_scrive_file_che_passa_check() {
         assert!(src.contains(part), "manca {part}");
     }
     let c = forma(&["check", out.to_str().unwrap()]);
-    assert!(c.status.success(), "stderr: {}\nstdout: {}", String::from_utf8_lossy(&c.stderr), String::from_utf8_lossy(&c.stdout));
+    assert!(
+        c.status.success(),
+        "stderr: {}\nstdout: {}",
+        String::from_utf8_lossy(&c.stderr),
+        String::from_utf8_lossy(&c.stdout)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

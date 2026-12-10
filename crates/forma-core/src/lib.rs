@@ -860,11 +860,16 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     let t_globals = std::time::Instant::now();
     diagnostics.extend(global_state.diagnostics.iter().cloned());
 
+    let has_plate = global_state
+        .targets
+        .iter()
+        .any(|t| t.kind == ExportKind::Plate);
     let selected: Vec<ArtifactTarget> = global_state
         .targets
         .iter()
         .filter(|t| match &opts.only {
             Some(wanted) => wanted.contains(&t.name),
+            None if has_plate => t.kind == ExportKind::Plate,
             None => t.kind == ExportKind::Part,
         })
         .cloned()

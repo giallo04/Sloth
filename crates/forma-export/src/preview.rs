@@ -371,8 +371,8 @@ pub fn render_views_opts(
             .map(|t| {
                 let ax = cut.axis.min(2);
                 let mut sum = 0.0;
-                for k in 0..3 {
-                    sum += vertices.get(t[k] as usize).map_or(0.0, |v| v[ax]);
+                for &ti in t.iter().take(3) {
+                    sum += vertices.get(ti as usize).map_or(0.0, |v| v[ax]);
                 }
                 sum / 3.0 <= cut.offset
             })
@@ -855,7 +855,7 @@ mod tests {
         let mut o = opts_with(vec![View::Front]);
         let full = render_views_opts(&v, &t, &[], 48, &o);
         o.cutaway = Some(Cutaway {
-            axis: 1,
+            axis: 0,
             offset: 0.0,
         });
         let cut = render_views_opts(&v, &t, &[], 48, &o);

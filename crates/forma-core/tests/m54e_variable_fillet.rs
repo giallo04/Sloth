@@ -48,7 +48,7 @@ fn m54e_is_deterministic() {
 
 #[test]
 fn m54e_constant_radius_removes_material_like_fillet() {
-    let plain = build(&format!("{BOX}"));
+    let plain = build(BOX);
     let r = build(&vf("1mm", "1mm"));
     assert!(!has_error(&r));
     assert_ne!(plain.stl_files[0].bytes, r.stl_files[0].bytes);

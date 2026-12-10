@@ -1296,7 +1296,25 @@ fn curve_deform_map(segs: &[CurveSeg], axis: u8, p: [f64; 3]) -> [f64; 3] {
         }
     }
     let seg = &segs[best_i];
-    let s = seg.cum_start + best_u * seg.len;
+    let mut s = seg.cum_start + best_u * seg.len;
+    if best_i == 0 && best_u == 0.0 {
+        let ap = [p[0] - seg.a[0], p[1] - seg.a[1], p[2] - seg.a[2]];
+        let proj = dot3(ap, seg.ab) / seg.len;
+        if proj < 0.0 {
+            s += proj;
+        }
+    } else if best_i + 1 == segs.len() && best_u == 1.0 {
+        let end = [
+            seg.a[0] + seg.ab[0],
+            seg.a[1] + seg.ab[1],
+            seg.a[2] + seg.ab[2],
+        ];
+        let bp = [p[0] - end[0], p[1] - end[1], p[2] - end[2]];
+        let proj = dot3(bp, seg.ab) / seg.len;
+        if proj > 0.0 {
+            s += proj;
+        }
+    }
     let q = [
         seg.a[0] + best_u * seg.ab[0],
         seg.a[1] + best_u * seg.ab[1],
@@ -2918,7 +2936,6 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
             let t2 = (a + 2) % 3;
             let r1 = clo[t1].abs().max(chi[t1].abs());
             let r2 = clo[t2].abs().max(chi[t2].abs());
-            let pad = libm::sqrt(r1 * r1 + r2 * r2) + 1.0;
             let pts = match &arena.get(*path).op {
                 IrOp::Path { points, .. } => points,
                 _ => {
@@ -2927,6 +2944,13 @@ pub fn field_extent(arena: &IrArena, id: NodeId) -> Result<([f64; 3], [f64; 3]),
                     ));
                 }
             };
+            let mut path_len = 0.0f64;
+            for w in pts.windows(2) {
+                let d = [w[1][0] - w[0][0], w[1][1] - w[0][1], w[1][2] - w[0][2]];
+                path_len += libm::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            }
+            let axial_pad = (-clo[a]).max(0.0).max((chi[a] - path_len).max(0.0));
+            let pad = libm::sqrt(r1 * r1 + r2 * r2) + axial_pad + 1.0;
             let mut plo = [f64::INFINITY; 3];
             let mut phi = [f64::NEG_INFINITY; 3];
             for pt in pts {

@@ -87,8 +87,8 @@ fn m16c_cutaway_and_zoom_change_the_image() {
     let plain = part(BODY, Some(base.clone()));
     let mut cut = base.clone();
     cut.options.cutaway = Some(Cutaway {
-        axis: 1,
-        offset: 10.0,
+        axis: 0,
+        offset: 0.0,
     });
     let cutaway = part(BODY, Some(cut));
     assert_ne!(pngs(&plain)[0].bytes, pngs(&cutaway)[0].bytes);
@@ -102,7 +102,7 @@ fn m16c_cutaway_and_zoom_change_the_image() {
 fn m16c_turntable_writes_one_numbered_png_per_frame() {
     let mut r = req();
     r.turntable = 4;
-    let o = part(BODY, Some(r));
+    let o = part("hollow(box([20mm, 10mm, 10mm]), wall: 2mm)", Some(r));
     let names: Vec<&str> = pngs(&o).iter().map(|f| f.file_name.as_str()).collect();
     assert_eq!(names, ["P_000.png", "P_001.png", "P_002.png", "P_003.png"]);
     assert_ne!(pngs(&o)[0].bytes, pngs(&o)[1].bytes);
@@ -127,8 +127,10 @@ fn m16c_preview_is_deterministic() {
 #[test]
 fn m16c_none_preview_equals_the_default_request() {
     let a = part(BODY, None);
-    let mut r = PreviewRequest::default();
-    r.cell = 400;
+    let r = PreviewRequest {
+        cell: 400,
+        ..PreviewRequest::default()
+    };
     let b = part(BODY, Some(r));
     assert_eq!(pngs(&a)[0].bytes, pngs(&b)[0].bytes);
 }

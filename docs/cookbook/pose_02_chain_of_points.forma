@@ -3,5 +3,5 @@ forma 1.2;
 part Tail() {
     let arm = armature([[0mm, 0mm, 0mm], [0mm, 0mm, 15mm], [0mm, 0mm, 30mm], [0mm, 0mm, 45mm]]);
     let curl = {rotate: [0deg, 25deg, 0deg]};
-    pose(cylinder(h: 45mm, d: 6mm), arm, [{}, curl, curl, curl], falloff: 10mm, cell: 0.8mm)
+    pose(cylinder(h: 45mm, d: 6mm), arm, [{}, curl, curl], falloff: 10mm, cell: 0.8mm)
 }

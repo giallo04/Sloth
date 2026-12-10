@@ -153,21 +153,22 @@ fn m32d_pose_accepts_an_armature_made_of_points() {
 
 #[test]
 fn m32d_armature_bad_arguments_have_codes() {
-    let o = build(r#"armature([]); box([1mm, 1mm, 1mm])"#);
+    let o =
+        build(r#"let _ = armature(map(range(0), |i| [0mm, 0mm, i * 1mm])); box([1mm, 1mm, 1mm])"#);
     assert!(diags(&o).contains("E5332"), "{}", diags(&o));
-    let o = build(r#"armature([[0mm, 0mm, 0mm]]); box([1mm, 1mm, 1mm])"#);
+    let o = build(r#"let _ = armature([[0mm, 0mm, 0mm]]); box([1mm, 1mm, 1mm])"#);
     assert!(diags(&o).contains("E5332"), "{}", diags(&o));
     let o = build(
-        r#"armature([{a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 5mm], name: "x"}, {a: [0mm, 0mm, 5mm], b: [0mm, 0mm, 9mm], name: "x"}]); box([1mm, 1mm, 1mm])"#,
+        r#"let _ = armature([{a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 5mm], name: "x"}, {a: [0mm, 0mm, 5mm], b: [0mm, 0mm, 9mm], name: "x"}]); box([1mm, 1mm, 1mm])"#,
     );
     assert!(diags(&o).contains("E5312"), "{}", diags(&o));
-    let o = build(r#"armature([{a: [0mm, 0mm, 0mm]}]); box([1mm, 1mm, 1mm])"#);
+    let o = build(r#"let _ = armature([{a: [0mm, 0mm, 0mm]}]); box([1mm, 1mm, 1mm])"#);
     assert!(diags(&o).contains("E5313"), "{}", diags(&o));
     let o = build(
-        r#"armature([{a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 5mm], zz: 1}]); box([1mm, 1mm, 1mm])"#,
+        r#"let _ = armature([{a: [0mm, 0mm, 0mm], b: [0mm, 0mm, 5mm], zz: 1}]); box([1mm, 1mm, 1mm])"#,
     );
     assert!(diags(&o).contains("E5311"), "{}", diags(&o));
-    let o = build(r#"armature([{a: [0, 0, 0], b: [0, 0, 5]}]); box([1mm, 1mm, 1mm])"#);
+    let o = build(r#"let _ = armature([{a: [0, 0, 0], b: [0, 0, 5]}]); box([1mm, 1mm, 1mm])"#);
     assert!(diags(&o).contains("E4012"), "{}", diags(&o));
 }
 

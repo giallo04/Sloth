@@ -941,8 +941,8 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "offset_path",
-        "Offset a 2D path sideways by delta (positive = left of travel).",
-        r#"offset_path(path([[0mm, 0mm], [10mm, 0mm]]), 2mm)"#,
+        "Offset a 2D or 3D path sideways by delta (positive = left of travel); join selects \"miter\" (default), \"bevel\", or \"round\" (with optional segments). For Path3, up sets the plane normal (auto-detected if omitted).",
+        r#"offset_path(path([[0mm, 0mm], [10mm, 0mm], [10mm, 10mm]]), 2mm, join: "round")"#,
     ),
     (
         "sweep",
@@ -1038,6 +1038,36 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         "attach",
         "Attach a child solid to a frame of a parent (from selects the child anchor).",
         r#"attach(box(5mm), anchor(box(10mm), "top"))"#,
+    ),
+    (
+        "anchors",
+        "List the custom named anchors defined on a solid or field (sorted).",
+        r#"anchors(with_anchor(box(10mm), "tip", frame([0mm, 0mm, 10mm])))"#,
+    ),
+    (
+        "has_anchor",
+        "Check whether a solid or field has a named custom anchor or valid bbox anchor token.",
+        r#"has_anchor(box(10mm), "top")"#,
+    ),
+    (
+        "ground",
+        "Move a solid or field along Z so its bounding-box minimum rests at z (default 0mm).",
+        r#"ground(move(box(10mm), by: [0mm, 0mm, 5mm]))"#,
+    ),
+    (
+        "place_on",
+        "Place a child solid or field onto a target solid or field using their anchors (default from: \"bottom\", to: \"top\").",
+        r#"place_on(cylinder(h: 8mm, d: 4mm), box(10mm))"#,
+    ),
+    (
+        "rotate_to",
+        "Rotate a solid or field by the shortest arc aligning direction `from` to `to` (optionally around `about`).",
+        r#"rotate_to(cylinder(h: 10mm, d: 4mm), [0, 0, 1], [1, 0, 0])"#,
+    ),
+    (
+        "look_at",
+        "Orient a solid or field around its bounding-box center so its `forward` direction (default [0, 1, 0]) points toward `target`.",
+        r#"look_at(box([4mm, 10mm, 4mm]), [10mm, 10mm, 0mm])"#,
     ),
     (
         "offset",

@@ -616,14 +616,27 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     }
 
     if let Err(e) = fs::create_dir_all(&out_dir) {
-        cli_error(CODE_WRITE_FAILED, format!("failed to create output directory `{}`: {e}", out_dir.display()), &out_dir.display().to_string(), json_format);
+        cli_error(
+            CODE_WRITE_FAILED,
+            format!(
+                "failed to create output directory `{}`: {e}",
+                out_dir.display()
+            ),
+            &out_dir.display().to_string(),
+            json_format,
+        );
         return ExitCode::from(4);
     }
 
     for stl in &out.stl_files {
         let stl_path = out_dir.join(&stl.file_name);
         if let Err(e) = fs::write(&stl_path, &stl.bytes) {
-            cli_error(CODE_WRITE_FAILED, format!("failed to write `{}`: {e}", stl_path.display()), &stl_path.display().to_string(), json_format);
+            cli_error(
+                CODE_WRITE_FAILED,
+                format!("failed to write `{}`: {e}", stl_path.display()),
+                &stl_path.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(4);
         }
     }
@@ -631,7 +644,12 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     for extra in &out.extra_files {
         let extra_path = out_dir.join(&extra.file_name);
         if let Err(e) = fs::write(&extra_path, &extra.bytes) {
-            cli_error(CODE_WRITE_FAILED, format!("failed to write `{}`: {e}", extra_path.display()), &extra_path.display().to_string(), json_format);
+            cli_error(
+                CODE_WRITE_FAILED,
+                format!("failed to write `{}`: {e}", extra_path.display()),
+                &extra_path.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(4);
         }
     }
@@ -640,7 +658,12 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     if let Ok(rep_json) = out.project_report.to_json_pretty()
         && let Err(e) = fs::write(&report_path, &rep_json)
     {
-        cli_error(CODE_WRITE_FAILED, format!("failed to write `{}`: {e}", report_path.display()), &report_path.display().to_string(), json_format);
+        cli_error(
+            CODE_WRITE_FAILED,
+            format!("failed to write `{}`: {e}", report_path.display()),
+            &report_path.display().to_string(),
+            json_format,
+        );
         return ExitCode::from(4);
     }
 
@@ -878,7 +901,15 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         return ExitCode::from(out.exit_code);
     }
     if let Err(e) = fs::create_dir_all(&pa.out_dir) {
-        cli_error(CODE_WRITE_FAILED, format!("failed to create output directory `{}`: {e}", pa.out_dir.display()), &pa.out_dir.display().to_string(), json_format);
+        cli_error(
+            CODE_WRITE_FAILED,
+            format!(
+                "failed to create output directory `{}`: {e}",
+                pa.out_dir.display()
+            ),
+            &pa.out_dir.display().to_string(),
+            json_format,
+        );
         return ExitCode::from(4);
     }
     let mut written = 0usize;
@@ -889,7 +920,12 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     {
         let target = pa.out_dir.join(&f.file_name);
         if let Err(e) = fs::write(&target, &f.bytes) {
-            cli_error(CODE_WRITE_FAILED, format!("failed to write `{}`: {e}", target.display()), &target.display().to_string(), json_format);
+            cli_error(
+                CODE_WRITE_FAILED,
+                format!("failed to write `{}`: {e}", target.display()),
+                &target.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(4);
         }
         println!("{}", target.display());
@@ -1042,7 +1078,13 @@ fn cmd_estimate(args: &[String]) -> ExitCode {
     }
     if json_format {
         let file_name = path.display().to_string();
-        emit_diagnostics(&file_name, &raw, &out.diagnostic_report, true, resolve_lang(lang_flag.as_deref()));
+        emit_diagnostics(
+            &file_name,
+            &raw,
+            &out.diagnostic_report,
+            true,
+            resolve_lang(lang_flag.as_deref()),
+        );
     } else {
         for d in &out.diagnostic_report.diagnostics {
             eprintln!("{}: {}", d.code, d.message);
@@ -1123,7 +1165,12 @@ fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
         && fixed != &raw
     {
         if let Err(e) = fs::write(&path, fixed) {
-            cli_error(CODE_WRITE_FAILED, format!("failed to write fixes to `{}`: {e}", path.display()), &path.display().to_string(), json_format);
+            cli_error(
+                CODE_WRITE_FAILED,
+                format!("failed to write fixes to `{}`: {e}", path.display()),
+                &path.display().to_string(),
+                json_format,
+            );
             return ExitCode::from(4);
         }
         let after = check_source(&file_name, fixed, false, deny_warnings);
@@ -1204,7 +1251,12 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
                     ExitCode::from(1)
                 }
             } else if let Err(e) = fs::write(&path, formatted) {
-                cli_error(CODE_WRITE_FAILED, format!("failed to write `{}`: {e}", path.display()), &path.display().to_string(), json_format);
+                cli_error(
+                    CODE_WRITE_FAILED,
+                    format!("failed to write `{}`: {e}", path.display()),
+                    &path.display().to_string(),
+                    json_format,
+                );
                 ExitCode::from(4)
             } else {
                 ExitCode::SUCCESS

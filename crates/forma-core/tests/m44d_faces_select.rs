@@ -58,12 +58,12 @@ fn m44d_errors_have_codes() {
         r#"let b = box([10mm, 10mm, 10mm]);
 chamfer(b, c: 1mm, edges: edges(b), faces: faces(b), quality: "draft")"#,
     );
-    assert!(diags(&o).contains("E5313"), "{}", diags(&o));
+    assert!(diags(&o).contains("E5314"), "{}", diags(&o));
     let o = build(
         r#"let b = box([10mm, 10mm, 10mm]);
 fillet(b, r: 1mm, edges: edges(b), faces: faces(b), quality: "draft")"#,
     );
-    assert!(diags(&o).contains("E5313"), "{}", diags(&o));
+    assert!(diags(&o).contains("E5314"), "{}", diags(&o));
     let o = build(r#"chamfer(box([10mm, 10mm, 10mm]), c: 1mm, faces: 5mm)"#);
     assert!(diags(&o).contains("E4010"), "{}", diags(&o));
 }

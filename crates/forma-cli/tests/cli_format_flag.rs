@@ -48,7 +48,11 @@ fn write_failure_is_e7003_json() {
     let dir = std::env::temp_dir().join(format!("forma_e7003_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let src = dir.join("a.forma");
-    std::fs::write(&src, "forma 1.2;\n\npart A {\n    box([10mm, 10mm, 5mm])\n}\n").unwrap();
+    std::fs::write(
+        &src,
+        "forma 1.2;\n\npart A {\n    box([10mm, 10mm, 5mm])\n}\n",
+    )
+    .unwrap();
     let blocker = dir.join("not_a_dir");
     std::fs::write(&blocker, "x").unwrap();
     let o = forma(&[

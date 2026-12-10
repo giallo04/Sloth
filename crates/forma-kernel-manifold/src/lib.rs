@@ -809,6 +809,19 @@ impl GeometryKernel for ManifoldKernel {
     }
 }
 
+/// Con `FORMA_PROFILE` stampa le operazioni che durano piu' di 0,2 s (diagnostica, nessun effetto).
+fn prof_op(kind: &str, n: usize, tris: usize, colored: usize, t0: std::time::Instant) {
+    use std::sync::OnceLock;
+    static ON: OnceLock<bool> = OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var_os("FORMA_PROFILE").is_some()) {
+        return;
+    }
+    let s = t0.elapsed().as_secs_f64();
+    if s >= 0.2 {
+        eprintln!("[bool] {kind:<9} operandi={n} tri_in={tris} colorate={colored} {s:.2}s");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1109,18 +1122,5 @@ mod tests {
         let fm = f.evaluate(&arena, poly).expect("reference polyhedron");
         assert!(km.check_manifold().is_closed_manifold);
         assert!((km.volume_mm3() - fm.volume_mm3()).abs() < 1e-3);
-    }
-}
-
-/// Con `FORMA_PROFILE` stampa le operazioni che durano piu' di 0,2 s (diagnostica, nessun effetto).
-fn prof_op(kind: &str, n: usize, tris: usize, colored: usize, t0: std::time::Instant) {
-    use std::sync::OnceLock;
-    static ON: OnceLock<bool> = OnceLock::new();
-    if !*ON.get_or_init(|| std::env::var_os("FORMA_PROFILE").is_some()) {
-        return;
-    }
-    let s = t0.elapsed().as_secs_f64();
-    if s >= 0.2 {
-        eprintln!("[bool] {kind:<9} operandi={n} tri_in={tris} colorate={colored} {s:.2}s");
     }
 }

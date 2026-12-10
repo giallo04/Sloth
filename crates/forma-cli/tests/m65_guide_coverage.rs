@@ -49,7 +49,11 @@ fn contains_word_matches_whole_words_only() {
 #[test]
 fn m65_every_registry_builtin_is_in_the_guide() {
     let names = registry_names();
-    assert!(names.len() >= 200, "registro troppo piccolo: {}", names.len());
+    assert!(
+        names.len() >= 200,
+        "registro troppo piccolo: {}",
+        names.len()
+    );
     let missing: Vec<&String> = names.iter().filter(|n| !contains_word(GUIDE, n)).collect();
     assert!(
         missing.is_empty(),

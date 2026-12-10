@@ -13,7 +13,14 @@ fn field_unknown_anchor_lists_valid_tokens() {
     )
     .unwrap();
     let o = Command::new(env!("CARGO_BIN_EXE_forma"))
-        .args(["build", src.to_str().unwrap(), "--out", dir.join("out").to_str().unwrap(), "--format", "json"])
+        .args([
+            "build",
+            src.to_str().unwrap(),
+            "--out",
+            dir.join("out").to_str().unwrap(),
+            "--format",
+            "json",
+        ])
         .output()
         .unwrap();
     let s = format!(

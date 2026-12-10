@@ -1,7 +1,7 @@
 # Forma: guida completa (v1.9)
 
 > Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
-> Firme esatte e tipi di tutti i **238 builtin** in `docs/reference.md` (`forma docs` oppure `forma builtins --json`).
+> Firme esatte e tipi di tutti i **244 builtin** in `docs/reference.md` (`forma docs` oppure `forma builtins --json`).
 
 ---
 
@@ -221,7 +221,7 @@ part Plug() {
 3. **Posizionali:** si contano in ordine fra i soli posizionali, ignorando i nominati: `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. In caso di dubbio usare i nomi.
 4. **Errori durante l'esecuzione** (valori fuori intervallo, ecc.): stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) quello è il codice; senza codice: `FRM-E5313` se inizia con «missing», `FRM-E5314` per argomento non numerico o non valido, altrimenti `FRM-E5310`. **Leggere sempre il messaggio.**
 
-> **Nota sul registro:** il linguaggio espone **238 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `forma docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `forma builtins --json`.
+> **Nota sul registro:** il linguaggio espone **244 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `forma docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `forma builtins --json`.
 
 **Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
 
@@ -298,7 +298,7 @@ part Plug() {
 
 - `frame(origin, x, z)`: tutti opzionali (default origine, `[1,0,0]`, `[0,0,1]`); un valore non vettoriale è sostituito in silenzio dal default. `shift(f, by: Vec3)`.
 - `anchor(s, nome)`: `nome` usa i token di `align`; con **un solo** asse diverso da `center` dà una faccia (frame orientato), con due o tre assi un punto. Le ancore personalizzate hanno la precedenza; token sconosciuto → errore.
-- `with_anchor(s, name, at: Frame)` (errore se l'ancora esiste); `to_frame(s, at: Frame)`; `attach(child, to: Frame, from: Frame|"nome", offset:, spin:)` (`from` default `"bottom"`).
+- `with_anchor(s, name, at: Frame)` (errore se l'ancora esiste); `anchors(s)` (lista ordinata dei nomi delle ancore personalizzate); `has_anchor(s, name)` (`Bool`, true per ancore personalizzate o token di `align` validi); `to_frame(s, at: Frame)`; `attach(child, to: Frame, from: Frame|"nome", offset:, spin:)` (`from` default `"bottom"`); `place_on(child, target, from:, to:, offset:, spin:)` (collega direttamente due solidi o campi tramite le rispettive ancore, default `from: "bottom"`, `to: "top"`); `ground(s, z: 0mm)` (appoggia il minimo Z del bounding box a `z`); `rotate_to(s, from, to, about: [0mm, 0mm, 0mm])` (rotazione minima che allinea la direzione `from` a `to`); `look_at(s, target, forward: [0, 1, 0], up: [0, 0, 1])` (orienta attorno al centro del bbox verso `target`).
 
 ### Fori, gusci e pattern
 
@@ -342,7 +342,7 @@ Un percorso è una polilinea campionata (tipo `Path2` o `Path3`). Si trasforma i
 - `spline(points, closed:, segments:)`: Catmull-Rom uniforme che passa per i punti; `segments` = campioni per tratto (default 8, da 1 a 256).
 - `arc(r, angle, start:, segments:)`: arco di cerchio in 2D, `r > 0`, `angle` non nullo e al massimo un giro; di norma il numero di segmenti lo decide la tolleranza `sag`.
 - `helix(r, pitch, turns, segments:)`: elica in 3D attorno a Z, parte da `[r, 0, 0]`; `segments` = campioni per giro (da 3).
-- `offset_path(path, delta)`: solo `Path2`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). Giunzione a spigolo vivo; una svolta che torna indietro → `FRM-E5310`.
+- `offset_path(path, delta, join: "miter"|"bevel"|"round", up:, segments:)`: `Path2` o `Path3`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). `join` sceglie `"miter"` (default, spigolo vivo; svolta che torna indietro → `FRM-E5310`), `"bevel"` (smusso) o `"round"` (raccordo con `segments`). Su `Path3`, `up` fissa la normale del piano (rilevata automaticamente se omessa).
 - **Manipolazione e campionamento percorsi:** `path_length(path)` (lunghezza totale), `point_at(path, t)` e `tangent_at(path, t)` (punto e tangente unitaria a parametro normalizzato `t` in `[0, 1]`), `resample(path, count)` (ricampiona in `count` punti equidistanti), `trim_path(path, start, end)` (estrae il sotto-percorso tra `start` e `end` in `[0, 1]`), `split_path(path, t)` (divide in due percorsi aperti al parametro `t`).
 
 ```forma

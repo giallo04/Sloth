@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "invalid color `red`, expected \"#RRGGBB\" or \"#RRGGBBAA\"",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 35,

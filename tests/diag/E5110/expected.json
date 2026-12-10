@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "Vec3 index 5 out of bounds",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 4,
           "col": 13,

@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "`r` must be in 0..=255, got 300",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 35,

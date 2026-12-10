@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "`kind` of `fillet` must be one of \"convex\", \"concave\", \"both\", got \"round\"",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 5,

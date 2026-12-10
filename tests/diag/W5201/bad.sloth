@@ -1,0 +1,5 @@
+sloth 1.2;
+part A() {
+    expect 1 > 2, "uno non supera due";
+    box([10mm, 10mm, 10mm])
+}

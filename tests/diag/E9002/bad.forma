@@ -1,5 +1,0 @@
-forma 1.2;
-part A() {
-    let v = for i in 0..1000 { i };
-    box([10mm, 10mm, 10mm])
-}

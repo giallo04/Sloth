@@ -1,5 +1,0 @@
-forma 1.2;
-// paint_decal: un cerchio rosso proiettato sulla faccia superiore, senza cambiare la geometria.
-part Decal() {
-    paint_decal(box(size: 10mm), circle(d: 4mm), frame(origin: [0mm, 0mm, 5mm], x: [1, 0, 0], z: [0, 0, 1]), color: rgb(255, 0, 0), depth: 1mm)
-}

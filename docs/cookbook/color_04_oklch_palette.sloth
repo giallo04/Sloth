@@ -1,0 +1,5 @@
+sloth 1.2;
+part Swatch() {
+    let p = palette([oklch(0.7, 0.15, 140deg), mix(rgb(255, 0, 0), rgb(0, 0, 255), 0.5, space: "oklab")]);
+    paint(box(size: 10mm), color: oklch(0.7, 0.15, 140deg))
+}

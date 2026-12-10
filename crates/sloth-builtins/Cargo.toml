@@ -1,0 +1,12 @@
+[package]
+name = "sloth-builtins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Registro unico dei builtin di Sloth (M-36): nomi, moduli, firme"
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -1,5 +1,0 @@
-forma 1.2;
-part Refined_plate() {
-    let p = box([40mm, 40mm, 3mm], align: "center");
-    refine(p, max_edge: 5mm)
-}

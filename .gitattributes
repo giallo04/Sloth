@@ -2,7 +2,7 @@
 
 *.rs text eol=lf
 *.toml text eol=lf
-*.forma text eol=lf
+*.sloth text eol=lf
 *.md text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf

@@ -1,7 +1,0 @@
-forma 1.2;
-part Bead_row() {
-    field_to_solid(
-        linear_pattern(field_sphere(r: 2mm), count: 4, step: [3mm, 0mm, 0mm]),
-        quality: "draft",
-    )
-}

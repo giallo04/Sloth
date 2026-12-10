@@ -1,0 +1,5 @@
+sloth 1.2;
+part A() {
+    assert 1mm > 2mm, "no";
+    box(size: 5mm)
+}

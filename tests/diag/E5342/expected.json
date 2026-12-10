@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "`mix` `t` must be in 0..=1, got 1.5",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 35,

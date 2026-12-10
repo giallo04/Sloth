@@ -1,0 +1,31 @@
+[package]
+name = "sloth-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["manifold"]
+manifold = ["dep:sloth-kernel-manifold"]
+
+[dependencies]
+sloth-analysis.workspace = true
+sloth-diag.workspace = true
+sloth-eval.workspace = true
+sloth-export.workspace = true
+sloth-ir.workspace = true
+sloth-kernel.workspace = true
+sloth-kernel-manifold = { workspace = true, optional = true }
+sloth-resolve.workspace = true
+sloth-syntax.workspace = true
+sloth-typeck.workspace = true
+sloth-units.workspace = true
+rayon.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+sloth-builtins.workspace = true

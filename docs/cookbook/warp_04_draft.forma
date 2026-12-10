@@ -1,4 +1,0 @@
-forma 1.2;
-part Drafted_block() {
-    draft(box([20mm, 20mm, 10mm]), angle: 3deg, quality: "draft")
-}

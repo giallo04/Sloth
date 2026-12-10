@@ -1,0 +1,13 @@
+[package]
+name = "sloth-analysis"
+description = "Validatori DFAM (§12), orientamento (§13.4) e plate (§13.5) per Sloth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+sloth-kernel.workspace = true
+
+[lints]
+workspace = true

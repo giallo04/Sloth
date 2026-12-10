@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "`l` must be in 0..=1, got 2",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 35,

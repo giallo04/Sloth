@@ -1,8 +1,8 @@
-﻿# Forma: guida sintetica (v1.9)
+﻿# Sloth: guida sintetica (v1.9)
 
 ## Quick index: "I want to..." -> use
 
-Full list: `forma docs` or `forma builtins --json`. Always pass units (`10mm`, `45deg`).
+Full list: `sloth docs` or `sloth builtins --json`. Always pass units (`10mm`, `45deg`).
 
 | I want to... | Use | Example |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Full list: `forma docs` or `forma builtins --json`. Always pass units (`10mm`, `
 | bevel edges | `chamfer` | `chamfer(box([10mm, 10mm, 10mm]), c: 1mm)` |
 | round only the vertical edges | `edges(s, dir: "z", r: 1mm)` passed as `edges:` | `fillet(s, r: 1mm, edges: edges(s, dir: "z"))` |
 | radius that changes along height | `variable_fillet` | `variable_fillet(s, 0.5mm, 2mm, from: 0mm, to: 10mm)` |
-| write text | `text2d`, then `extrude` / `emboss` / `engrave` | `text2d("FORMA", size: 8mm, align: "center")` |
+| write text | `text2d`, then `extrude` / `emboss` / `engrave` | `text2d("SLOTH", size: 8mm, align: "center")` |
 | engrave a shape into a face | `engrave` (cut) / `emboss` (raise) | `engrave(box(20mm), circle(d: 8mm), frame: frame([0mm, 0mm, 20mm]), depth: 0.8mm, cell: 0.5mm)` |
 | carve a seam line | `panel_cut` (alias `groove_along`) | `panel_cut(box(20mm), path([[-10mm, 0mm, 20mm], [10mm, 0mm, 20mm]]), width: 1mm, depth: 0.6mm, cell: 0.5mm)` |
 | screw hole, nut, insert | `use std::fasteners;` then `screw_hole("M3", depth: 3mm)` | see `fastener`, `nut_trap`, `heat_insert_hole` |
@@ -62,16 +62,16 @@ Full list: `forma docs` or `forma builtins --json`. Always pass units (`10mm`, `
 | bridges over 10 mm and floating bodies | `P0003`, `P0008` | reorient with `print { orient: "auto" }`, lower to z = 0, add support |
 
 > Guida rapida per iniziare. Approfondimenti, operandi, SDF, colore, assemblaggi e diagnostici in `docs/language-full.md`.
-> Reference completa dei 238 builtin in `docs/reference.md` (`forma docs` oppure `forma builtins --json`).
+> Reference completa dei 238 builtin in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
 
 ---
 
-## 1. Struttura di un file `.forma`
+## 1. Struttura di un file `.sloth`
 
-Un file valido inizia con il pragma di versione `forma 1.2;`, seguito da import, parametri, funzioni e uno o più blocchi esportabili (`part`, `assembly`, `plate`).
+Un file valido inizia con il pragma di versione `sloth 1.2;`, seguito da import, parametri, funzioni e uno o più blocchi esportabili (`part`, `assembly`, `plate`).
 
-```forma
-forma 1.2;
+```sloth
+sloth 1.2;
 use std::fasteners::*;
 
 meta {
@@ -99,7 +99,7 @@ part Bracket() {
 
 ## 2. Tipi e unità di misura
 
-Forma verifica le dimensioni fisiche a tempo di compilazione (`Length`, `Area`, `Volume`, `Angle`, `Mass`). Un numero senza unità su un parametro dimensionale genera `FRM-E4012` (fa eccezione lo `0` letterale).
+Sloth verifica le dimensioni fisiche a tempo di compilazione (`Length`, `Area`, `Volume`, `Angle`, `Mass`). Un numero senza unità su un parametro dimensionale genera `FRM-E4012` (fa eccezione lo `0` letterale).
 
 | Tipo | Esempi | Note |
 | --- | --- | --- |
@@ -128,6 +128,6 @@ Forma verifica le dimensioni fisiche a tempo di compilazione (`Length`, `Area`, 
 
 ## 10. Flusso di lavoro consigliato
 
-1. **Verifica statica:** `forma check file.forma --fix` controlla sintassi, tipi, unità e applica le correzioni automatiche sicure.
-2. **Stima e build:** `forma build file.forma --export stl,3mf,png` genera le mesh, il report DFAM (`report.json`) e l'anteprima ortografica.
-3. **Ispezione rapida:** `forma preview file.forma --cutaway z=5mm` permette di verificare sezioni interne e spessori.
+1. **Verifica statica:** `sloth check file.sloth --fix` controlla sintassi, tipi, unità e applica le correzioni automatiche sicure.
+2. **Stima e build:** `sloth build file.sloth --export stl,3mf,png` genera le mesh, il report DFAM (`report.json`) e l'anteprima ortografica.
+3. **Ispezione rapida:** `sloth preview file.sloth --cutaway z=5mm` permette di verificare sezioni interne e spessori.

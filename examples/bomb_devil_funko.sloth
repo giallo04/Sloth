@@ -1,0 +1,364 @@
+sloth 1.2;
+
+meta {
+    title: "Bomb Devil (Reze) - Funko Pop Unico",
+    intent: "Modello unico ad alta fedelta' scolpito in SDF con testa scura, dentatura centrata e fiamme radiali"
+};
+
+process {
+    material: "pla",
+    supports: "allow",
+    bodies: "multiple",
+    min_wall: 0.2mm
+};
+
+const BOMB_MAIN   = hex("#2e3740");
+const BOMB_DARK   = hex("#1d2329");
+const TOOTH_WHITE = hex("#dfe2e6");
+const SKIN_TONE   = hex("#f5d5c0");
+const SHIRT_WHITE = hex("#f0f2f5");
+const FUSE_GREY   = hex("#555961");
+const STRAP_BROWN = hex("#453329");
+const ROCK_DARK   = hex("#32241d");
+const BLAST_YEL   = hex("#f7e33b");
+const BLAST_ORG   = hex("#f57414");
+const BLAST_CORE  = hex("#ffae24");
+
+fn build_head_shell() -> Field {
+    let front_dome = move(field_ellipsoid(radii: [25mm, 24mm, 25.5mm]), by: [9mm, 0mm, 0mm]);
+    let rear_taper = taper(
+        move(field_ellipsoid(radii: [30mm, 23.5mm, 24.5mm]), by: [-4mm, 0mm, 0.5mm]),
+        scale_end: 0.72,
+        over: 45mm
+    );
+    let body_core = front_dome + rear_taper;
+
+    let muzzle_rim = move(
+        rotate(field_torus(major: 11.5mm, minor: 1.4mm), by: [0deg, 90deg, 0deg]),
+        by: [31.5mm, 0mm, -1mm]
+    );
+    let muzzle_cap = move(
+        rotate(field_cylinder(3.5mm, r: 10.5mm), by: [0deg, 90deg, 0deg]),
+        by: [31.8mm, 0mm, -1mm]
+    );
+    let front_detail = muzzle_rim + muzzle_cap;
+
+    let tail_collar = move(
+        rotate(field_cylinder(8mm, r: 8.2mm), by: [0deg, 90deg, 0deg]),
+        by: [-32.5mm, 0mm, 1.5mm]
+    );
+    let fin_blade = move(
+        field_cone(a: [0mm, 0mm, 0mm], b: [-14mm, 0mm, 16mm], r1: 3.2mm, r2: 0.55mm),
+        by: [-31mm, 0mm, 5.5mm]
+    );
+    let fins = rotate(
+        polar_pattern(rotate(fin_blade, by: [0deg, -90deg, 0deg]), count: 6),
+        by: [0deg, 90deg, 0deg]
+    );
+    let tail_group = tail_collar + fins;
+
+    let clasp_base = move(
+        rotate(field_box([4.2mm, 6.2mm, 1.8mm]), by: [0deg, -16deg, 0deg]),
+        by: [-5mm, 0mm, 24.6mm]
+    );
+    let brow_ridge = move(
+        rotate(field_torus(major: 8.5mm, minor: 2.0mm), by: [78deg, 15deg, 0deg]),
+        by: [7mm, -21.8mm, 2.5mm]
+    );
+    let jaw = move(
+        rotate(field_ellipsoid(radii: [20mm, 16mm, 6.8mm]), by: [0deg, 4deg, 0deg]),
+        by: [11mm, -3mm, -19.2mm]
+    );
+    let face_details = (clasp_base + brow_ridge) + jaw;
+
+    let full = (body_core + front_detail) + (tail_group + face_details);
+
+    let ring_cut_1 = move(
+        rotate(field_torus(major: 24.4mm, minor: 0.95mm), by: [0deg, 90deg, 0deg]),
+        by: [-2mm, 0mm, 0.2mm]
+    );
+    let ring_cut_2 = move(
+        rotate(field_torus(major: 21.2mm, minor: 0.95mm), by: [0deg, 90deg, 0deg]),
+        by: [-14mm, 0mm, 0.6mm]
+    );
+    let eye_hollow = move(
+        field_ellipsoid(radii: [7.2mm, 5.0mm, 6.2mm]),
+        by: [7mm, -22.5mm, 1.0mm]
+    );
+    let mouth_opening = move(
+        field_ellipsoid(radii: [21mm, 19mm, 7.8mm]),
+        by: [15mm, -9mm, -12.0mm]
+    );
+
+    let cuts = (ring_cut_1 + ring_cut_2) + (eye_hollow + mouth_opening);
+    full - cuts
+}
+
+fn build_teeth_refined() -> Solid {
+    let upper = for i in 0..8 {
+        let a = (i - 3.5) * 11.5deg;
+        let x = 7.0mm + 16.5mm * cos(a);
+        let y = -5.5mm - 16.5mm * sin(a + 48deg);
+        let t = rounded_box([3.3mm, 2.6mm, 4.1mm], r: 0.55mm, align: "center");
+        paint(move(rotate(t, by: [0deg, 0deg, -a - 15deg]), by: [x, y, -9.2mm]), color: TOOTH_WHITE)
+    };
+
+    let lower = for i in 0..8 {
+        let a = (i - 3.5) * 11.5deg;
+        let x = 6.8mm + 16.0mm * cos(a);
+        let y = -5.2mm - 15.8mm * sin(a + 48deg);
+        let t = rounded_box([3.1mm, 2.4mm, 3.6mm], r: 0.5mm, align: "center");
+        paint(move(rotate(t, by: [0deg, 0deg, -a - 15deg]), by: [x, y, -13.4mm]), color: TOOTH_WHITE)
+    };
+
+    union(upper) + union(lower)
+}
+
+fn make_head() -> Solid {
+    let mesh = paint_cavity(
+        paint(field_to_solid(build_head_shell(), cell: 0.7mm), color: BOMB_MAIN),
+        color: BOMB_DARK
+    );
+    let combined = mesh + build_teeth_refined();
+    move(rotate(combined, by: [8deg, 20deg, -18deg]), by: [2.5mm, -1mm, 63mm])
+}
+
+fn make_body_organic() -> Solid {
+    let neck_f = paint(
+        field_capsule(a: [0mm, 0mm, 41mm], b: [0.5mm, -0.5mm, 49mm], r: 3.1mm),
+        color: BOMB_MAIN
+    );
+    let upper_torso_f = paint(
+        taper(
+            move(field_ellipsoid(radii: [6.8mm, 4.8mm, 7.5mm]), by: [0mm, 0mm, 38.5mm]),
+            scale_end: 1.15,
+            over: 14mm
+        ),
+        color: SHIRT_WHITE
+    );
+    let collar_f = paint(
+        move(rotate(field_torus(major: 3.9mm, minor: 0.85mm), by: [18deg, 0deg, 0deg]), by: [0mm, -0.6mm, 42.2mm]),
+        color: SHIRT_WHITE
+    );
+    let waist_f = paint(
+        move(field_ellipsoid(radii: [6.4mm, 4.6mm, 6.2mm]), by: [0mm, 0mm, 31.8mm]),
+        color: BOMB_MAIN
+    );
+
+    let arm_skin_r = paint(
+        field_capsule(a: [-5.5mm, -0.2mm, 40.0mm], b: [-11.5mm, -1.4mm, 38.8mm], r: 2.15mm),
+        color: SKIN_TONE
+    );
+    let arm_skin_l = paint(
+        field_capsule(a: [5.5mm, -0.2mm, 40.0mm], b: [11.5mm, -1.0mm, 39.0mm], r: 2.15mm),
+        color: SKIN_TONE
+    );
+    let glove_r_f = paint(
+        field_capsule(a: [-11.0mm, -1.3mm, 38.9mm], b: [-22.5mm, -2.8mm, 37.8mm], r: 2.35mm),
+        color: BOMB_MAIN
+    );
+    let glove_l_f = paint(
+        field_capsule(a: [11.0mm, -1.0mm, 39.0mm], b: [22.5mm, -2.2mm, 38.4mm], r: 2.35mm),
+        color: BOMB_MAIN
+    );
+
+    let upper_field = ((neck_f + upper_torso_f) + (collar_f + waist_f))
+                    + ((arm_skin_r + glove_r_f) + (arm_skin_l + glove_l_f));
+
+    let pelvis_f = paint(
+        move(field_ellipsoid(radii: [6.8mm, 4.9mm, 4.2mm]), by: [0mm, -0.2mm, 25.5mm]),
+        color: BOMB_DARK
+    );
+    let short_l_f = paint(
+        field_capsule(a: [3.1mm, -0.4mm, 25.5mm], b: [3.4mm, -1.6mm, 21.5mm], r: 3.3mm),
+        color: BOMB_DARK
+    );
+    let short_r_f = paint(
+        field_capsule(a: [-3.1mm, -0.4mm, 25.5mm], b: [-5.4mm, -3.2mm, 22.0mm], r: 3.3mm),
+        color: BOMB_DARK
+    );
+    let thigh_l_f = paint(
+        field_capsule(a: [3.4mm, -1.6mm, 21.5mm], b: [3.8mm, -2.6mm, 16.5mm], r: 2.65mm),
+        color: SKIN_TONE
+    );
+    let sock_l_f = paint(
+        field_capsule(a: [3.8mm, -2.6mm, 16.5mm], b: [3.9mm, -3.0mm, 7.5mm], r: 2.55mm),
+        color: BOMB_MAIN
+    );
+    let thigh_r_f = paint(
+        field_capsule(a: [-5.4mm, -3.2mm, 22.0mm], b: [-7.2mm, -5.6mm, 18.8mm], r: 2.65mm),
+        color: SKIN_TONE
+    );
+    let sock_r_f = paint(
+        field_capsule(a: [-7.2mm, -5.6mm, 18.8mm], b: [-4.4mm, -3.6mm, 11.8mm], r: 2.55mm),
+        color: BOMB_MAIN
+    );
+
+    let lower_field = (pelvis_f + (short_l_f + short_r_f))
+                    + ((thigh_l_f + sock_l_f) + (thigh_r_f + sock_r_f));
+
+    let body_mesh = paint_cavity(
+        field_to_solid(upper_field + lower_field, cell: 0.65mm),
+        color: BOMB_DARK
+    );
+
+    let bow_center = paint(move(sphere(r: 0.9mm, align: "center"), by: [0mm, -5.1mm, 40.3mm]), color: BOMB_DARK);
+    let bow_l = paint(move(rotate(rounded_box([2.4mm, 0.9mm, 1.3mm], r: 0.3mm, align: "center"), by: [0deg, 24deg, 8deg]), by: [-1.2mm, -5.0mm, 40.1mm]), color: BOMB_DARK);
+    let bow_r = paint(move(rotate(rounded_box([2.4mm, 0.9mm, 1.3mm], r: 0.3mm, align: "center"), by: [0deg, -24deg, -8deg]), by: [1.2mm, -5.0mm, 40.1mm]), color: BOMB_DARK);
+    let bow = (bow_center + bow_l) + bow_r;
+
+    let corset_laces = for i in 0..4 {
+        let z = 29.5mm + i * 1.4mm;
+        let ring = move(rotate(torus(major_r: 5.8mm, minor_r: 0.42mm, align: "center"), by: [8deg, -6deg, i * 15deg]), by: [0mm, 0mm, z]);
+        paint(ring, color: FUSE_GREY)
+    };
+
+    let cuff_r = paint(move(rotate(torus(major_r: 2.35mm, minor_r: 0.45mm, align: "center"), by: [0deg, 82deg, 8deg]), by: [-11.2mm, -1.3mm, 38.9mm]), color: FUSE_GREY);
+    let cuff_l = paint(move(rotate(torus(major_r: 2.35mm, minor_r: 0.45mm, align: "center"), by: [0deg, -82deg, -8deg]), by: [11.2mm, -1.0mm, 39.0mm]), color: FUSE_GREY);
+    let sock_rim_l = paint(move(torus(major_r: 2.6mm, minor_r: 0.42mm, align: "center"), by: [3.8mm, -2.6mm, 16.5mm]), color: BOMB_DARK);
+    let sock_rim_r = paint(move(rotate(torus(major_r: 2.6mm, minor_r: 0.42mm, align: "center"), by: [32deg, -18deg, 0deg]), by: [-7.2mm, -5.6mm, 18.8mm]), color: BOMB_DARK);
+    let trims = (cuff_r + cuff_l) + (sock_rim_l + sock_rim_r);
+
+    let fingers_r = for f in 0..4 {
+        let ang = (f - 1.5) * 20deg;
+        let fg = capsule(h: 3.8mm, d: 1.0mm, align: "center");
+        paint(move(rotate(fg, by: [0deg, 84deg, ang]), by: [-24.0mm, -3.0mm, 37.8mm + (f - 1.5) * 0.85mm]), color: BOMB_MAIN)
+    };
+    let fingers_l = for f in 0..4 {
+        let ang = (f - 1.5) * 20deg;
+        let fg = capsule(h: 3.8mm, d: 1.0mm, align: "center");
+        paint(move(rotate(fg, by: [0deg, -84deg, -ang]), by: [24.0mm, -2.4mm, 38.4mm + (f - 1.5) * 0.85mm]), color: BOMB_MAIN)
+    };
+    let hands = union(fingers_r) + union(fingers_l);
+
+    let shoe_l = paint(
+        move(rounded_box([4.8mm, 8.0mm, 3.4mm], r: 1.4mm, align: "center"), by: [3.9mm, -4.4mm, 6.2mm]),
+        color: STRAP_BROWN
+    );
+    let shoe_r = paint(
+        move(rotate(rounded_box([4.6mm, 7.6mm, 3.2mm], r: 1.3mm, align: "center"), by: [-32deg, 12deg, 0deg]), by: [-4.4mm, -4.8mm, 10.2mm]),
+        color: STRAP_BROWN
+    );
+    let shoes = shoe_l + shoe_r;
+
+    ((body_mesh + bow) + (union(corset_laces) + trims)) + (hands + shoes)
+}
+
+fn make_apron() -> Solid {
+    let belt = paint(
+        move(
+            scale(cylinder(h: 2.3mm, d: 13.0mm, align: "center"), by: [1.0, 0.76, 1.0]),
+            by: [0mm, -0.2mm, 27.6mm]
+        ),
+        color: STRAP_BROWN
+    );
+
+    let apron_curve = spline([
+        [0.5mm, -5.2mm, 27.0mm],
+        [4.5mm, -6.2mm, 20.5mm],
+        [12.5mm, -5.5mm, 16.8mm],
+        [22.5mm, -4.2mm, 18.0mm],
+        [32.5mm, -3.2mm, 20.4mm]
+    ], segments: 14);
+
+    let strands = for s in 0..6 {
+        let off = (s - 2.5) * 0.85mm;
+        let rope = pipe(apron_curve, r: 0.5mm, cell: 0.6mm);
+        paint(move(rope, by: [0mm, off, s * 0.24mm]), color: FUSE_GREY)
+    };
+
+    let ties_pts = [
+        [2.2mm, -5.6mm, 23.8mm],
+        [7.8mm, -5.8mm, 18.4mm],
+        [14.8mm, -5.0mm, 16.9mm],
+        [21.2mm, -4.3mm, 17.8mm],
+        [27.8mm, -3.6mm, 19.2mm]
+    ];
+    let ties = map(ties_pts, |pt| {
+        let band = rounded_box([1.6mm, 6.2mm, 2.0mm], r: 0.35mm, align: "center");
+        paint(move(rotate(band, by: [0deg, -14deg, 8deg]), by: pt), color: STRAP_BROWN)
+    });
+
+    (belt + union(strands)) + union(ties)
+}
+
+fn make_base() -> Solid {
+    let core_pool = paint(
+        move(cylinder(h: 2.4mm, r: 15.5mm, align: "bottom"), by: [0mm, -1mm, 0mm]),
+        color: BLAST_YEL
+    );
+
+    let blades = for i in 0..8 {
+        let ang = i * 45deg + 10deg;
+        let dist = 6.5mm + (i % 3) * 3.0mm;
+        let h_b = 9.5mm + (i % 3) * 4.2mm;
+        let spike = cylinder(h: h_b, r: 3.4mm, r2: 0.3mm, align: "bottom");
+        let tilted = rotate(spike, by: [22deg, 0deg, ang]);
+        let placed = move(tilted, by: [dist * cos(ang), dist * sin(ang), 1.5mm]);
+        paint(placed, color: BLAST_YEL)
+    };
+
+    let trail_path = spline([
+        [-5.2mm, -2.2mm, 3.0mm],
+        [-11.8mm, -1.2mm, 11.2mm],
+        [-11.2mm, 0.4mm, 19.8mm],
+        [-6.4mm, 1.4mm, 24.8mm]
+    ], segments: 14);
+    let energy_arc = paint(
+        pipe(trail_path, rx: 1.5mm, ry: 3.1mm, rx_end: 0.35mm, ry_end: 0.75mm, cell: 0.65mm),
+        color: BLAST_YEL
+    );
+
+    let rocks = for r_idx in 0..7 {
+        let a = r_idx * 51deg + 18deg;
+        let rad = 13.8mm + (r_idx % 2) * 2.4mm;
+        let rx = 2.8mm + (r_idx % 3) * 1.1mm;
+        let rz = 3.4mm + (r_idx % 2) * 1.8mm;
+        let rock_f = field_ellipsoid(radii: [rx, rx * 0.78, rz]);
+        let rock_s = field_to_solid(rock_f, cell: 0.85mm);
+        let placed = move(rotate(rock_s, by: [18deg, -14deg, a]), by: [rad * cos(a), rad * sin(a), 2.4mm]);
+        paint(placed, color: if r_idx % 2 == 0 { STRAP_BROWN } else { ROCK_DARK })
+    };
+
+    (core_pool + energy_arc) + (union(blades) + union(rocks))
+}
+
+fn make_effects() -> Solid {
+    let orb = paint(
+        move(sphere(r: 5.5mm, align: "center"), by: [-27.5mm, -3.2mm, 37.8mm]),
+        color: BLAST_CORE
+    );
+
+    // Punte arancioni radiali ben sporgenti dal centro della sfera
+    let flames = for s in 0..8 {
+        let theta = s * 45deg;
+        let flare = cylinder(h: 6.5mm, r: 1.6mm, r2: 0.25mm, align: "bottom");
+        let oriented = rotate(flare, by: [0deg, 90deg, theta]);
+        let placed = move(
+            oriented,
+            by: [-27.5mm + 4.2mm * cos(theta), -3.2mm + 4.2mm * sin(theta), 37.8mm + ((s % 3) - 1) * 2.2mm]
+        );
+        paint(placed, color: BLAST_ORG)
+    };
+
+    let star_rays = for k in 0..6 {
+        let a = k * 60deg;
+        let ray = cylinder(h: 5.6mm, r: 1.35mm, r2: 0.15mm, align: "bottom");
+        let oriented = rotate(ray, by: [a, 90deg, 0deg]);
+        paint(move(oriented, by: [26.8mm, -2.5mm, 38.4mm]), color: BLAST_YEL)
+    };
+    let star_hub = paint(
+        move(sphere(r: 2.0mm, align: "center"), by: [26.8mm, -2.5mm, 38.4mm]),
+        color: BLAST_YEL
+    );
+
+    (orb + union(flames)) + (star_hub + union(star_rays))
+}
+
+part BombDevil() {
+    print { orient: "as-modeled", bodies: "multiple" };
+
+    let upper_body = make_head() + make_body_organic();
+    let lower_body = (make_apron() + make_base()) + make_effects();
+    upper_body + lower_body
+}

@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "division by zero",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 13,

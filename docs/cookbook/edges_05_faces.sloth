@@ -1,0 +1,5 @@
+sloth 1.2;
+part Faces_chamfer() {
+    let b = box([20mm, 20mm, 10mm], align: "center");
+    chamfer(b, c: 1.5mm, faces: faces(b, dir: "z"), quality: "draft")
+}

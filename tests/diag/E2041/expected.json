@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "at most one `print` block is allowed per `part`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 4,
           "col": 5,

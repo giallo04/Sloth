@@ -1,5 +1,0 @@
-forma 1.2;
-// field_worley: corpo poroso ottenuto sottraendo un campo cellulare.
-part Porous() {
-    field_to_solid(field_box([10mm, 10mm, 10mm]) - (field_worley(4mm, seed: 1, r: 1.2mm)), quality: "draft")
-}

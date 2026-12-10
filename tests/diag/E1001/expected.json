@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "NUL byte in source",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 11,

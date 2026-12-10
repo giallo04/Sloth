@@ -5,7 +5,7 @@
       "severity": "warning",
       "message": "`A` has colors but STL cannot store them; the colors are not exported (use `--export 3mf`)",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 1,
           "col": 1,

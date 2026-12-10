@@ -1,6 +1,6 @@
-# Forma: reference dei builtin (generata)
+# Sloth: reference dei builtin (generata)
 
-Generata da `forma builtins --json` con `scripts\gen-language-ref.ps1`: **non modificare a mano**. Il registro ha 244 builtin. Per esempi e per modulo: `forma docs [--topic ...]`.
+Generata da `sloth builtins --json` con `scripts\gen-language-ref.ps1`: **non modificare a mano**. Il registro ha 244 builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.
 
 ## std::core
 
@@ -482,7 +482,7 @@ ellipse(size?: Vec2, ry?: Length; rx?: Length, segments?: Int) -> Shape2
 helix(r: Length, pitch: Length, turns: Num; segments?: Int) -> Any
     3D helix around Z, starting at [r, 0, 0].
 mesh(path: Str, scale?: Num, unit?: Str) -> Solid
-    Import a closed STL or OBJ file (path relative to the .forma file) as a solid.
+    Import a closed STL or OBJ file (path relative to the .sloth file) as a solid.
 ngon(n: Int, d?: Length; r?: Length, circumscribed?: Bool) -> Shape2
     Regular polygon with n >= 3 sides; give d or r (never both).
 offset_path(path: Any, delta: Length; join?: Str, up?: Any, segments?: Int) -> Any

@@ -1,0 +1,18 @@
+[package]
+name = "sloth-kernel-manifold"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Backend GeometryKernel basato su Manifold (WASM, wasm32-wasi) eseguito con wasmtime"
+
+[dependencies]
+sloth-spatial.workspace = true
+sloth-ir.workspace = true
+sloth-kernel.workspace = true
+# Usa solo l'API stabile (Engine/Module/Store/Linker/Memory/TypedFunc).
+# Niente WASI, component model, Winch: solo Cranelift e runtime.
+wasmtime = { version = "51", default-features = false, features = ["cranelift", "runtime", "std"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,4 @@
+sloth 1.2;
+part Wavy_bar() {
+    wave(box([6mm, 6mm, 30mm]), amp: 1.5mm, period: 10mm, quality: "draft")
+}

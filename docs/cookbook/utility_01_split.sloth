@@ -1,0 +1,5 @@
+sloth 1.2;
+part Half_block() {
+    let b = box([30mm, 20mm, 12mm], align: "center");
+    split(b, 2mm, side: "above")
+}

@@ -1,0 +1,5 @@
+sloth 1.2;
+// curve_deform: un cilindro piegato lungo un percorso 3D.
+part Curved() {
+    field_to_solid(curve_deform(field_cylinder(r: 2.5mm, h: 12mm), path([[0mm, 0mm, 0mm], [4mm, 0mm, 6mm], [8mm, 0mm, 12mm]])), cell: 0.5mm)
+}

@@ -3,9 +3,9 @@
     {
       "code": "FRM-E5320",
       "severity": "error",
-      "message": "the mesh path must be relative to the .forma file and must not contain `..`",
+      "message": "the mesh path must be relative to the .sloth file and must not contain `..`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 5,
@@ -18,7 +18,7 @@
         }
       },
       "labels": [],
-      "help": "mesh file not readable or path not allowed: use a path relative to the .forma file, without `..`",
+      "help": "mesh file not readable or path not allowed: use a path relative to the .sloth file, without `..`",
       "fixes": [],
       "data": {},
       "stack": []

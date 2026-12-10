@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "artifact `A` exceeds triangle limit (5040 > 10)",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 1,
           "col": 1,
@@ -18,7 +18,7 @@
         }
       },
       "labels": [],
-      "help": "triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in forma.toml)",
+      "help": "triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in sloth.toml)",
       "fixes": [],
       "data": {},
       "stack": []

@@ -22,7 +22,7 @@ jobs:
         run: cargo install cargo-fuzz --locked
       - name: Fuzz lexer
         run: |
-          cd crates/forma-syntax/fuzz
+          cd crates/sloth-syntax/fuzz
           cargo +nightly fuzz run fuzz_lexer -- \
             -max_total_time=${{ github.event.inputs.max_total_time || 300 }} \
             -dict=lexer.dict
@@ -31,5 +31,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fuzz-crashes
-          path: crates/forma-syntax/fuzz/artifacts/
+          path: crates/sloth-syntax/fuzz/artifacts/
           if-no-files-found: ignore

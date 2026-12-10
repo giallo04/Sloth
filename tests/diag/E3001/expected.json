@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "undefined name `foo`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 15,
@@ -25,7 +25,7 @@
           "applicability": "machine",
           "edits": [
             {
-              "file": "bad.forma",
+              "file": "bad.sloth",
               "start": {
                 "offset": 36
               },

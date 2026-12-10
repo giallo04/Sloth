@@ -1,0 +1,2 @@
+sloth 1.0;
+let s = "a\qb";

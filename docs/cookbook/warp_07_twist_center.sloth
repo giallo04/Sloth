@@ -1,0 +1,4 @@
+sloth 1.2;
+part Twisted_in_place() {
+    twist(box([8mm, 8mm, 30mm]), angle: 90deg, over: 30mm, center: "auto", quality: "draft")
+}

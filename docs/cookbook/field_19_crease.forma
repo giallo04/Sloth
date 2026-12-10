@@ -1,5 +1,0 @@
-forma 1.2;
-// crease: incide uno spigolo netto lungo il piano z=0 di una sfera.
-part Creased() {
-    field_to_solid(crease(field_sphere(r: 6mm), field_plane(normal: [0, 0, 1]), 1mm, width: 1.5mm), cell: 0.5mm)
-}

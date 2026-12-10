@@ -1,4 +1,0 @@
-forma 1.2;
-part A() {
-    extrude(circle(r: 5mm), h: 5mm, twist: 10mm)
-}

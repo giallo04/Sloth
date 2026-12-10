@@ -24,7 +24,7 @@ if (git status --porcelain crates docs) {
 }
 
 # ---------- 1) i18n.rs: tre voci di catalogo ----------
-$i = (Resolve-Path ".\crates\forma-diag\src\i18n.rs").Path
+$i = (Resolve-Path ".\crates\sloth-diag\src\i18n.rs").Path
 $t = [System.IO.File]::ReadAllText($i, $utf8)
 if ($t -match 'FRM-E4052') { Rollback "i18n.rs contiene gia' E4052" }
 
@@ -41,8 +41,8 @@ $nuove = @'
         ),
         e(
             "FRM-E8001",
-            "invalid command-line option or environment value (for example `FORMA_KERNEL` must be `auto` or `manifold`): read the message for the accepted values",
-            "opzione da riga di comando o valore d'ambiente non valido (per esempio `FORMA_KERNEL` deve essere `auto` o `manifold`): leggi il messaggio per i valori accettati",
+            "invalid command-line option or environment value (for example `SLOTH_KERNEL` must be `auto` or `manifold`): read the message for the accepted values",
+            "opzione da riga di comando o valore d'ambiente non valido (per esempio `SLOTH_KERNEL` deve essere `auto` o `manifold`): leggi il messaggio per i valori accettati",
         ),
 '@
 $rx = [regex]'(?s)(\r?\n)(    \];\r?\n\r?\n    /// Cerca la voce di un codice)'
@@ -51,7 +51,7 @@ $t = $rx.Replace($t, { param($m) $m.Groups[1].Value + $nuove.TrimEnd() + $m.Grou
 [System.IO.File]::WriteAllText($i, $t, $utf8)
 
 # ---------- 2) main.rs: costanti + eprintln ----------
-$m = (Resolve-Path ".\crates\forma-cli\src\main.rs").Path
+$m = (Resolve-Path ".\crates\sloth-cli\src\main.rs").Path
 $t = [System.IO.File]::ReadAllText($m, $utf8)
 $n1 = ([regex]::Matches($t, 'error\[FRM-E8001\]')).Count
 $n2 = ([regex]::Matches($t, 'error\[FRM-E7002\]')).Count
@@ -65,7 +65,7 @@ $t = $rxMain.Replace($t, { param($x) $consts + $x.Value }, 1)
 "main.rs: $n1 x E8001, $n2 x E7002 sostituiti"
 
 # ---------- 3) stdlib.rs: E4052 ----------
-$s = (Resolve-Path ".\crates\forma-eval\src\stdlib.rs").Path
+$s = (Resolve-Path ".\crates\sloth-eval\src\stdlib.rs").Path
 $t = [System.IO.File]::ReadAllText($s, $utf8)
 $a = 'Err("`pm` cannot be negative (E4052)".into())'
 $b = 'Err("`plus` and `minus` cannot be negative (E4052)".into())'
@@ -76,7 +76,7 @@ $t = $t.TrimEnd() + "`n`n/// Codice del catalogo per tolleranze negative.`nconst
 [System.IO.File]::WriteAllText($s, $t, $utf8)
 
 # ---------- 4) test e build ----------
-RunCargo "test forma-diag" @("test","-p","forma-diag") 'test result|FAILED|panicked|^error'
+RunCargo "test sloth-diag" @("test","-p","sloth-diag") 'test result|FAILED|panicked|^error'
 
 $m36 = Get-ChildItem .\crates -Recurse -Filter m36_diag_docs.rs | Select-Object -First 1
 if ($m36) {
@@ -84,7 +84,7 @@ if ($m36) {
   RunCargo "m36_diag_docs" @("test","-p",$crate,"--test","m36_diag_docs") 'test result|FAILED|panicked|^error'
 }
 
-RunCargo "build forma-cli" @("build","--release","-p","forma-cli") 'Finished|^error'
+RunCargo "build sloth-cli" @("build","--release","-p","sloth-cli") 'Finished|^error'
 
 # ---------- 5) STATUS + commit ----------
 $p = ".\docs\STATUS.md"
@@ -96,7 +96,7 @@ $nota = @'
 - Aggiunte al catalogo `i18n.rs` le voci `E4052` (tolleranze negative), `E7002` (file non leggibile), `E8001` (opzione/ambiente CLI non valido).
 - I tre codici sono ora emessi tramite costanti (`CODE_TOL_NEGATIVE`, `CODE_READ_FAILED`, `CODE_CLI_CONFIG`) per soddisfare `every_registered_code_is_emitted_somewhere`.
 - `E7002`/`E8001` restano stampati con `eprintln!` dal CLI, non come `Diagnostic`: non compaiono in `--json` (da fare: helper `cli_error`).
-- Verificato: `cargo test -p forma-diag`, `m36_diag_docs` (se presente) e build release di `forma-cli`. Suite completa non eseguita.
+- Verificato: `cargo test -p sloth-diag`, `m36_diag_docs` (se presente) e build release di `sloth-cli`. Suite completa non eseguita.
 '@
 Set-Content $p ($st.TrimEnd() + "`r`n" + $nota) -Encoding UTF8 -NoNewline
 

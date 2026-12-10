@@ -3,9 +3,9 @@
     {
       "code": "FRM-E3413",
       "severity": "error",
-      "message": "`use \"lib.forma\"` accepts only the plain form `use \"path\";`",
+      "message": "`use \"lib.sloth\"` accepts only the plain form `use \"path\";`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 1,
@@ -18,7 +18,7 @@
         }
       },
       "labels": [],
-      "help": "write `use \"path.forma\";`: every `fn` and `const` of the file becomes available; `as`, name lists and `::*` are not supported for files",
+      "help": "write `use \"path.sloth\";`: every `fn` and `const` of the file becomes available; `as`, name lists and `::*` are not supported for files",
       "fixes": [],
       "data": {},
       "stack": []

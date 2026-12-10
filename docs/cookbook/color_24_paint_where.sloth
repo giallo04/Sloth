@@ -1,0 +1,5 @@
+sloth 1.2;
+// paint_where: una macchia blu su una sfera color pelle.
+part Face() {
+    field_to_solid(paint_where(paint(field_sphere(r: 8mm), color: rgb(255, 220, 190)), move(field_sphere(r: 2mm), by: [0mm, -8mm, 0mm]), color: rgb(0, 0, 255)), cell: 1mm)
+}

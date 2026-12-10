@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "invalid string escape `\\q`",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 11,

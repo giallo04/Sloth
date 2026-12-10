@@ -5,7 +5,7 @@
       "severity": "error",
       "message": "`union` cannot mix `body` and `void` solids",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 5,

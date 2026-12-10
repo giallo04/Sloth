@@ -3,9 +3,9 @@
     {
       "code": "FRM-E1007",
       "severity": "error",
-      "message": "operator `&` does not exist in Forma",
+      "message": "operator `&` does not exist in Sloth",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 11,
@@ -26,9 +26,9 @@
     {
       "code": "FRM-E1007",
       "severity": "error",
-      "message": "operator `^` does not exist in Forma",
+      "message": "operator `^` does not exist in Sloth",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 3,
           "col": 11,
@@ -49,9 +49,9 @@
     {
       "code": "FRM-E1007",
       "severity": "error",
-      "message": "operator `++` does not exist in Forma",
+      "message": "operator `++` does not exist in Sloth",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 4,
           "col": 10,

@@ -5,7 +5,7 @@
       "severity": "warning",
       "message": "unknown printer `ender-3`, falling back to a 256 mm cube build volume",
       "span": {
-        "file": "bad.forma",
+        "file": "bad.sloth",
         "start": {
           "line": 2,
           "col": 20,

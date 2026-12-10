@@ -1,7 +1,0 @@
-forma 1.2;
-// Due blob di colore diverso fusi con smooth_union: il confine fra i colori cade dove le distanze si uguagliano.
-part Blobs() {
-    let a = paint(move(field_sphere(r: 3mm), by: [-2mm, 0mm, 0mm]), color: rgb(255, 0, 0));
-    let b = paint(move(field_sphere(r: 3mm), by: [2mm, 0mm, 0mm]), color: rgb(0, 0, 255));
-    field_to_solid(smooth_union(a, b, k: 2mm), cell: 0.5mm)
-}

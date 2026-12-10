@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 use sloth_geom2::Region;
 use sloth_kernel::loft::loft_regions;
 

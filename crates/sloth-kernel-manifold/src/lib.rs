@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Backend `GeometryKernel` basato su Manifold (M-00).
 //!
 //! Nessun fallback BSP: un errore del backend e' un `KernelError::Backend`.

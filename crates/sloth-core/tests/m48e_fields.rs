@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-48e: `linear_pattern`, `symmetric` su `Field` e `lattice` graduato.
 
 use sloth_core::{BuildOptions, BuildOutput, build_source};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Ponte verso `manifold.wasm` (wasm32-wasi, API C di Manifold, single-thread).
 //!
 //! Il modulo importa solo `fd_close`, `fd_seek`, `fd_write` (stdio di libc): li forniamo come

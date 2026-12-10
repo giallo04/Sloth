@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-36 fase 16: ritorni tipizzati delle misure nel registro.
 
 use sloth_builtins::find_all;

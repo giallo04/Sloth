@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-35: `examples/vase_handle.sloth` end-to-end (revolve + pipe + blend).
 //!
 //! Rapidi (circa 4 s in release): entrano nel gate.

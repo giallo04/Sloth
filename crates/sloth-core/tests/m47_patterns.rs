@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-47: `hex_pattern`, `spherical_pattern`, `scatter_surface`, `surface_pattern`.
 
 use sloth_core::{BuildOptions, build_source};

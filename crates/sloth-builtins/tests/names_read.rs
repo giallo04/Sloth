@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-36: ogni nome di parametro dichiarato nel registro deve comparire come stringa
 //! letterale nei sorgenti di `sloth-eval`; altrimenti nessun builtin puo' leggerlo.
 

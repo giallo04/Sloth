@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Simboli della libreria standard v1.2 (Â§9).
 
 pub const PRELUDE_BUILTINS: &[&str] = &[

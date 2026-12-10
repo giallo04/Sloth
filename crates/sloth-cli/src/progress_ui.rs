@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Avanzamento animato e watchdog per `sloth build`.
 //!
 //! Il build gira in un processo figlio (stesso eseguibile, `SLOTH_UI_CHILD=1`) con stdout e

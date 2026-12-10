@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Fabbrica di kernel geometrici: un kernel nuovo per ogni artefatto.
 
 use sloth_kernel::GeometryKernel;

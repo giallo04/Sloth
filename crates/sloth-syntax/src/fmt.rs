@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Formatter canonico idempotente per Sloth v1.2 (§7.10).
 
 use crate::ast::*;

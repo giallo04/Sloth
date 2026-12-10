@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-31a: `refine(s, max_edge)`.
 
 use sloth_core::{BuildOptions, BuildOutput, build_source};

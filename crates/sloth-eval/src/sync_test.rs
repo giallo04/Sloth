@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Verifica che la tabella `UNIMPLEMENTED` corrisponda esattamente ai builtin noti al resolver
 //! e ancora mancanti nel runtime.
 

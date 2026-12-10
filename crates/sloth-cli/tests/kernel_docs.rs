@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! La guida non deve citare un kernel `fallback` selezionabile: la CLI accetta solo auto|manifold.
 
 const GUIDE: &str = include_str!("../../../docs/language-full.md");

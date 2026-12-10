@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Test per 4H-1 (`anchors`, `has_anchor`, `ground`, `place_on`, `rotate_to`, `look_at`)
 //! e `offset_path` con `join:` e `Path3`.
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-56 (Blocco 2): operazioni sui percorsi, metaball, skin_path, field_skeleton e curve_deform.
 
 use sloth_core::{BuildOptions, build_source};

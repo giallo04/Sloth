@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! i18n per i diagnostici: traduzioni italiane (§14, NFR-13).
 //!
 //! Solo resa testuale: il JSON resta in inglese (i consumer machine usano

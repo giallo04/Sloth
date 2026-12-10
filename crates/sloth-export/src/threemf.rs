@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Esportazione 3MF (M-41a): archivio ZIP stored con `3D/3dmodel.model`.
 //! Il colore per triangolo (`Mesh::regions`, `0xRRGGBBAA`) diventa una `basematerials`
 //! con i valori distinti in ordine crescente; i triangoli senza colore (regione 0)

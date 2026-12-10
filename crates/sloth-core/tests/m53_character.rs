@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-53: `examples/character_chibi.sloth` come criterio di accettazione (colore da campo, 3MF).
 
 use sloth_core::{BuildOptions, build_source};

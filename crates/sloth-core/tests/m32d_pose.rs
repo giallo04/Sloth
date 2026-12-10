@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-32d: `armature` e `pose` (posa a scheletro su `Sdf::Skin`).
 //!
 //! Copre: identita' con posa nulla, effetto geometrico, determinismo, mesh chiusa,

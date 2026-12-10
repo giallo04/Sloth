@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! `--format json` su `fmt`, `estimate`, `preview`: gli errori CLI escono come diagnostici.
 
 use std::process::Command;

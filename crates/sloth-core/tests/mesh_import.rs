@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Test end-to-end del builtin `mesh` (M-26).
 
 use sloth_core::{BuildOptions, build_source};

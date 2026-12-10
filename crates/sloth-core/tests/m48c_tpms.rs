@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-48c: famiglie TPMS di `lattice` (`kind`).
 
 use sloth_core::{BuildOptions, BuildOutput, build_source};

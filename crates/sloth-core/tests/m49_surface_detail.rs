@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-49 (Blocco 2): `panel_cut`/`groove_along`, `emboss`/`engrave`, `heightmap` e `stamp`.
 
 use sloth_core::{BuildOptions, build_source};

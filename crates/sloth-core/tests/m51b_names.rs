@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-51b: nomi di builtin usabili come variabili; `fn`/`part` con nome di builtin restano `E3005`.
 
 use sloth_core::{BuildOptions, BuildOutput, build_source};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! `revolve`, `sweep` e `loft` accettano profili con parti che si toccano in un punto:
 //! i pezzi sono ingranditi di 0,005 mm e uniti, senza mesh aperte.
 

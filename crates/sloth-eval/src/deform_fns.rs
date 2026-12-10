@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-32: FFD, `warp` da funzione utente, armature e posa a scheletro.
 //!
 //! Il kernel (`Sdf::Ffd`, `Sdf::Skin`) e l'IR (`FieldFfd`, `FieldSkin`) ricevono solo dati:

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Builtin solidi di M-25 (sotto-commit C2, gruppi D ed E): `trim`, `project`, `slice(Solid)`,
 //! `rounded_box`, `chamfer_box`, `center_of_mass`, `component_count`, `contains`,
 //! `overlap_volume`, `no_overlap`, `min_distance`.

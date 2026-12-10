@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-54: percorsi chiusi e `quality:` su `pipe(r_end:)`, sezione ellittica su `pipe` e `field_tube`.
 
 use sloth_core::{BuildOptions, build_source};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Valori runtime, ruoli `body`/`void`, `Frame`, `Dim` e matrici di Sloth v1.2 (§6.5, §6.6, §10.1).
 
 use sloth_ir::{Mat4, NodeId};

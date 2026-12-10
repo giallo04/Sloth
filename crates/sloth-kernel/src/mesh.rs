@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Rappresentazione mesh triangolare e metriche topologiche/geometriche (M-07).
 
 use serde::{Deserialize, Serialize};

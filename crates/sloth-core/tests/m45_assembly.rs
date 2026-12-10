@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-45 (Blocco 2): `mate_coaxial`, `mate_coplanar`, `check_interferences`.
 
 use sloth_core::{BuildOptions, build_source};

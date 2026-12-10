@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Bounding box analitico dall'IR, senza tassellare né eseguire booleane (O(nodi)).
 //!
 //! Semantica (da riportare nella spec, perché alcune regole sono *limiti superiori*):

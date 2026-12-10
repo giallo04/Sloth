@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-33: `thicken` e `offset` smistato per tipo (Solid -> grow/shrink).
 //! I diagnostici DFAM (`-P0`) non riguardano la geometria e si ignorano.
 

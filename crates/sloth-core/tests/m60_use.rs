@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-60: `use "file.sloth";` (include piatto di file utente).
 
 use sloth_core::{BuildOptions, CheckOutput, build_source, check_source};

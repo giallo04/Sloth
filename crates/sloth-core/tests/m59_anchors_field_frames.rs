@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-59: Ancore su Field (`anchor`, `with_anchor`, `attach`), `rotate`/`scale` con `pivot:`/`center:`,
 //! `instances(target, frames)` e `path_pattern` controllabile (`step:`, `up:`, `scale_range:`, `jitter:`, `seed:`).
 

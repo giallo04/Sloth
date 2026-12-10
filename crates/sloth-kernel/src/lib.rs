@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Kernel geometrico e tassellazione per Sloth (M-07, §20 fallback nativo).
 
 pub mod bounds;

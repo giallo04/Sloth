@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-58: Risoluzione adattiva (`detail`, `adaptive_curvature`) e cache sottografi SDF.
 
 use sloth_core::{BuildOptions, build_source};

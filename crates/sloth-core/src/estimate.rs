@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-62: stima (senza meshing) di griglia e triangoli dei nodi `FToSolid`.
 
 use sloth_ir::{IrArena, IrOp};

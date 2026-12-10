@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-44d: `faces:` come selettore di `fillet` e `chamfer`.
 
 use sloth_core::{BuildOptions, BuildOutput, build_source};

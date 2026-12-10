@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Esportazione glTF binario (GLB 2.0, M-41/M-43).
 //!
 //! Una `mesh` per parte, una `primitive` per regione colore (le regioni senza colore usano il

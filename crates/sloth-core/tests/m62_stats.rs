@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-62: tempi per fase (`BuildOutput.stats`).
 
 use sloth_core::{BuildOptions, build_source};

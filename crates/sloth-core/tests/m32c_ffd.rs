@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-32c: `ffd` (free-form deformation) e `warp` da funzione utente.
 //!
 //! Copre: identita' con offset nulli, effetto geometrico, determinismo, mesh chiusa e i

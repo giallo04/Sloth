@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-64: `text2d` (rendering deterministico di font vettoriale in Shape2 + extrude/engrave).
 
 use sloth_core::{BuildOptions, build_source};

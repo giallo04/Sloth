@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-52d: `paint_decal` su `Field` e `Solid` + spezzatura adattiva dei confini.
 
 use sloth_core::{BuildOptions, build_source};

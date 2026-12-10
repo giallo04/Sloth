@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Nodi dell'Intermediate Representation geometrica (CSG DAG) di Sloth (M-06).
 
 use crate::hash::{IrHash, IrHasher};

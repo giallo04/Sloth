@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Esportazione PLY ASCII (M-41c1). Il colore per triangolo (`Mesh::regions`,
 //! `0xRRGGBBAA`) diventa il colore della faccia (`red green blue alpha`). Una mesh
 //! senza colore non ha le proprieta' di colore; in una mesh parzialmente colorata i

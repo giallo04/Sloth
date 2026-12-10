@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Feature meccaniche, fastener e custodie (M-10, §9.4–§9.6).
 //!
 //! Convenzione dei void: ogni feature è costruita nell'origine, con l'imbocco a `z = 0`

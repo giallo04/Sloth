@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 #![no_main]
 //! Fuzz target per `sloth_syntax::lex` (M-02).
 //!

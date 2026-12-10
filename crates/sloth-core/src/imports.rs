@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-60: `use "percorso.sloth";` (include piatto di file utente).
 //!
 //! L'espansione e' testuale e avviene prima del parsing: ogni `use "file";` di primo livello

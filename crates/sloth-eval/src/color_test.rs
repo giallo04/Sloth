@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-40b1: `rgb`, `hex`, `paint`, `material`.
 
 use crate::stdlib::{EvalArg, EvalContext, ProcessParams, call_builtin};

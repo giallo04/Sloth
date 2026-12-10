@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-43: `max_colors` (regola DFAM P0011) esposto da `process`, `print` e `DfamConfig`.
 
 use sloth_core::{BuildOptions, BuildOutput, build_source};

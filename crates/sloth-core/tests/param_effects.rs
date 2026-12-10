@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-36: ogni parametro opzionale dichiarato nel registro deve cambiare il risultato.
 //! Ogni caso: (etichetta, espressione base, espressione con il parametro).
 //! Un caso che fallisce = firma sbagliata, parametro ignorato o valore alternativo mal scelto.

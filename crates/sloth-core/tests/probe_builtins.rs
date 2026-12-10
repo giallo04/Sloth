@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Sonda dei builtin (M-25). Il file elenca una `part` per funzione.
 
 use sloth_core::{BuildOptions, build_source};

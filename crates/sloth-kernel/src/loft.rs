@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 #![allow(clippy::needless_range_loop)]
 //! M-29: loft fra sezioni 2D lungo +Z.
 //!

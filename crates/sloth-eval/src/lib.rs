@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Evaluator AST -> IR deduplicata con BLAKE3 per Sloth v1.2 (M-08 / M-20).
 
 mod color_space;

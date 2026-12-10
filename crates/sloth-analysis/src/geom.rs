@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Geometria di supporto: triangoli precalcolati, regioni, inviluppi convessi.
 
 use crate::Region;

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-54b: `field_cone` (cono arrotondato).
 
 use sloth_core::{BuildOptions, build_source};

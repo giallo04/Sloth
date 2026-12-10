@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-37 / M-17: `sloth docs --bundle` e `sloth calibrate`.
 
 use std::process::Command;

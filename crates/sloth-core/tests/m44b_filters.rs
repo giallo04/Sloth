@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-44b: filtri di posizione (`above`, `below`, `pos_axis`) per `edges`.
 
 use sloth_core::{BuildOptions, BuildOutput, build_source};

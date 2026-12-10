@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-30: `blend` end-to-end (r cambia il risultato, determinismo, errori, `auto` = `manifold`).
 //! I diagnostici DFAM (`-P0`) non riguardano la geometria e si ignorano.
 

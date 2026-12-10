@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-61a: funzioni su liste (`concat`, `flatten`, `zip`, `enumerate`, `sort`, `min/max(list)`)
 //! e helper polari (`polar`, `cylindrical`).
 

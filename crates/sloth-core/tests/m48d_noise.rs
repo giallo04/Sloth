@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-48d: campi di rumore (`field_noise`, `field_worley`).
 
 use sloth_core::{BuildOptions, BuildOutput, build_source};

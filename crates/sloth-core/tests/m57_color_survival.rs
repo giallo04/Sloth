@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-57: le regioni di colore di un Field dipinto sopravvivono ai nodi trasformazione/warp.
 
 use sloth_core::{BuildOptions, build_source};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Encoder PNG minimale e deterministico (RGB 8 bit, deflate a blocchi "stored").
 
 use crate::zip::crc32;

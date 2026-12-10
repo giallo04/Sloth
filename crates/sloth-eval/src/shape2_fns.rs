@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Costruttori 2D (`Shape2`) e operazioni 2D/estrusione/rivoluzione (M-25, fasi 2d e 2f).
 
 use crate::stdlib::{EvalArg, EvalContext, auto_segments, get_arg, req_f64};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-36/M-21: ogni codice del catalogo diagnostici e' documentato in `docs/language-full.md`
 //! o in `docs/reference.md`, e ogni codice documentato esiste nel catalogo o nel lexer.
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Diagnostici strutturati JSON-first (spec §14.2, ADR-08).
 //!
 //! Il tipo [`Diagnostic`] è la fonte unica: JSON, resa testuale e schema ne derivano.

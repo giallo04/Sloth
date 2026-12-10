@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Collegamento tra `sloth-analysis` e la pipeline: soglie di processo (Â§11.1), override
 //! `sloth.toml [dfam]` (Â§12, Â§14.4) e conversione dei rilievi in `Diagnostic` `FRM-P*`.
 

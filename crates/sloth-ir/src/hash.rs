@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Hashing strutturale deterministico BLAKE3 per l'IR geometrico di Sloth (M-06).
 
 use serde::{Deserialize, Serialize};

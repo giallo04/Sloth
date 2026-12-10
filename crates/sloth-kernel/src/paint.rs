@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Operazioni di colorazione per triangolo su `Mesh` (M-52d, M-42).
 
 use crate::field::{Sdf, value_noise, worley_f1};

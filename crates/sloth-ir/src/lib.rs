@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! IR geometrica e hash-consing BLAKE3 per Sloth (M-06).
 
 pub mod hash;

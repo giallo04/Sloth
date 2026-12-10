@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-49: Superfici parametriche spessorate (`patch`: Coons da 4 curve o Bezier su griglia).
 
 use crate::KernelError;

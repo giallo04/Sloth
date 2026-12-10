@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Sintassi di Sloth: lexer (M-02), parser, AST e formatter (M-03).
 
 pub mod ast;

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-54d: `sweep(..., guide:)` con guide rail.
 
 use sloth_core::{BuildOptions, build_source};

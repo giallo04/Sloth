@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! G-6 per i Field: un token di ancora sconosciuto elenca i token validi.
 
 use std::process::Command;

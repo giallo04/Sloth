@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-30/M-33: `lattice`, `displace`, `grow`, `shrink`, `hollow(method: "offset")` end-to-end.
 //! I diagnostici DFAM (`-P0`) non riguardano la geometria e si ignorano.
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-49 (Blocco 1): `patch` (Coons & Bezier) e `thread` (filettatura ISO/custom).
 
 use sloth_core::{BuildOptions, build_source};

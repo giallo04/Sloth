@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Builtin `mesh(path, scale, unit)`: importa un solido chiuso da STL/OBJ (M-26).
 //!
 //! Il percorso e' relativo alla cartella del file `.sloth` e non puo' uscirne. Il nodo IR creato

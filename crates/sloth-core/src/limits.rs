@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Configurazione e validazione dei limiti di esecuzione (`[limits]` e `--limit`, M-20).
 
 use sloth_eval::EvalOptions;

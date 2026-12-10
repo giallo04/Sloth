@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Lettura di mesh STL (binario e ASCII) e OBJ per il builtin `mesh` (M-26).
 //!
 //! Il modulo e' puro: lavora su byte e non tocca il file system. Il risultato e' deterministico:

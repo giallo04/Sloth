@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Registro unico dei builtin (M-36, fase 1).
 //!
 //! Per ora e' solo dati: nessun altro crate lo consuma, ma `sloth-eval` verifica che i nomi

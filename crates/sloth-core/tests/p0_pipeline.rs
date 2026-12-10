@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Suite di test end-to-end per i moduli P0 (M-03..M-08, M-11, M-15) e Milestone M1..M2 + M-13/M-14.
 
 use sloth_core::{BuildOptions, build_source, check_source, format_source};

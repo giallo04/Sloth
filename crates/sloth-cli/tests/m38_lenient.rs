@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-38: flag `--dfam` e `--lenient` del CLI (parsing e accettazione).
 
 use std::path::{Path, PathBuf};

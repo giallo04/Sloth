@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Albero sintattico astratto (AST) di Sloth v1.2 (§8).
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

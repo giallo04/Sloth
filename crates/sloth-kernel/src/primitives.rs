@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Generazione parametrica 2-manifold delle primitive base (M-07).
 
 use crate::mesh::{Mesh, Vec3};

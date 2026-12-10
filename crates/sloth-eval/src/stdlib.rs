@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Libreria standard runtime di Sloth v1.2 (§9, §10.6, §11).
 
 use crate::value::*;

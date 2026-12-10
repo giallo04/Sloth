@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-46: Operazioni 2D avanzate (`fillet2d`, `chamfer2d`, `minkowski2d`, `voronoi2d`, `hatch`, `svg_path`).
 
 use sloth_core::{BuildOptions, build_source};

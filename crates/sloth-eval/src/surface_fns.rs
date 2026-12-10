@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-49: Operazioni superficiali, timbri/heightmap, panel lines, emboss/engrave.
 
 use crate::stdlib::{EvalArg, EvalContext, get_arg, resolve_field_solid};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-50: Interrogazione spaziale (`bbox(Field)`, `closest_point`, `distance_between`,
 //! `intersects`, `ray_cast`, `section_area`, `min_wall`), proiezione geodetica (`project_path`)
 //! e analisi fisica (`inertia_tensor`, `balance_check`).

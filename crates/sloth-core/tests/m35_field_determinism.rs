@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-35 (parziale): determinismo end-to-end del layer Field.
 //!
 //! I diagnostici DFAM (`FRM-P*`) riguardano la stampabilita' e non la geometria: qui si

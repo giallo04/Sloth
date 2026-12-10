@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Documentation and examples for every builtin (M-36 phase 14, M-22).
 //!
 //! `DOCS` is the single source of the one-line description and of the minimal example of each

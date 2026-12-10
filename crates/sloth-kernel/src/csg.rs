@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Operazioni booleane CSG 3D (BSP bilanciato + filtro AABB per-componente) e Convex Hull 3D (M-07).
 
 use crate::mesh::{Aabb, Mesh, Vec3};

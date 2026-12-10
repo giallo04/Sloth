@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Campo SDF + marching tetrahedra deterministico (nato come spike M-30a).
 //!
 //! `IrOp::FToSolid` valuta il sottografo di campo `F*` e ne estrae la superficie `campo = 0`.

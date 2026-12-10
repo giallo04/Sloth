@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Realizzazione dei nodi IR 2D in `Region` canoniche (condivisa dai due backend).
 
 use crate::KernelError;

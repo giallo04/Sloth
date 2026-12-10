@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-61: il formatter e' idempotente e produce sorgente valido per spread, `match` e lambda.
 
 use sloth_core::{BuildOptions, build_source, format_source};

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Token del lessico Sloth (spec §6.3, §8.2).
 
 /// Le 27 parole chiave (§6.3). `step` e `copies` sono contestuali e restano identificatori.

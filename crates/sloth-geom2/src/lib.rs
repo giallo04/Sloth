@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Strato Shape2 (M-25, fase 2a): regioni piane in forma canonica.
 //!
 //! Le coordinate sono quantizzate su una griglia intera di 1e-6 mm (`GRID`

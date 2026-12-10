@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Query spaziali deterministiche su mesh triangolari (M-30).
 //!
 //! BVH con punto piu' vicino, distanza con segno (pseudonormali con peso angolare,

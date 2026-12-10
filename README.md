@@ -14,7 +14,7 @@ Source in, print-ready geometry out: STL, 3MF, OBJ, PLY, GLB, PNG.
 [![Rust](https://img.shields.io/badge/built%20with-Rust-orange?logo=rust)](https://www.rust-lang.org/)
 [![Status](https://img.shields.io/badge/status-pre--release-blue)](docs/STATUS.md)
 [![Deterministic](https://img.shields.io/badge/output-deterministic-brightgreen)](#why-sloth)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-AGPL--3.0--only%20%7C%20Commercial-blue)](LICENSE)
 
 [Quick start](#quick-start) ·
 [Features](#features) ·
@@ -120,6 +120,26 @@ More in [`examples/`](examples/) and [`docs/cookbook/`](docs/cookbook/). Every c
 - [`docs/reference.md`](docs/reference.md): builtin reference, generated from the registry.
 - [`docs/STATUS.md`](docs/STATUS.md): module status and known debt.
 
+## Architecture
+
+Sloth is organized as a modular Rust workspace (`crates/sloth-*`):
+
+```text
+.sloth source
+  └─▶ sloth-syntax (lexer, parser, formatter)
+        └─▶ sloth-resolve (name resolution)
+              └─▶ sloth-typeck (units & type checking)
+                    └─▶ sloth-eval (stdlib, 2D/3D evaluation -> sloth-ir)
+                          └─▶ sloth-kernel / sloth-kernel-manifold (mesh & SDF realization)
+                                └─▶ sloth-analysis (DFAM, orientation, plate packing)
+                                      └─▶ sloth-export (STL, 3MF, OBJ, PLY, GLB, PNG)
+```
+
+- `sloth-core`: end-to-end compiler pipeline, caching, and parallel artifact builds.
+- `sloth-cli`: the `sloth` command-line tool.
+- `sloth-mcp`: Model Context Protocol server for LLM/IDE integration.
+- `sloth-builtins`, `sloth-diag`, `sloth-units`, `sloth-geom2`, `sloth-spatial`: shared registry, i18n diagnostics, dimensional analysis, 2D geometry, and spatial math.
+
 ## Configuration
 
 `sloth.toml` supports `[dfam]` (including `max_colors`), `[limits]`, `[kernel]` and `[export]` (for example `formats = "3mf,obj"`). See the sample [`sloth.toml`](sloth.toml). Command-line flags always take precedence.
@@ -138,8 +158,11 @@ Pre-release and under active development. Expect breaking changes until the firs
 
 ## Contributing
 
-Issues and pull requests are welcome. Good first contributions: new cookbook recipes, better diagnostic help text, and DFAM rules.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Because Sloth is dual-licensed, external contributions require a prior written agreement with the author before submission or acceptance.
 
 ## License
 
-Licensed under the [Apache-2.0 License](LICENSE).
+Sloth is available under a dual-licensing model:
+
+- **Open Source:** GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE).
+- **Commercial License:** Available separately from **[NOME]** (**[CONTATTO]**) for use cases incompatible with `AGPL-3.0-only`. See [COMMERCIAL.md](COMMERCIAL.md).

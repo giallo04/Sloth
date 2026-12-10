@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Esportazione STL binario e `report.json` deterministico per Sloth v1.2 (M-11).
 
 pub mod font;

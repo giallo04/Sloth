@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Tipi statici, ruoli `body`/`void` e compatibilità di Sloth v1.2 (§6.5, §7.4).
 
 use sloth_units::Dim;

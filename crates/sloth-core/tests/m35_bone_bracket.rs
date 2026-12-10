@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! M-35: `examples/bone_bracket.sloth` end-to-end (campi + lattice + taglio).
 //!
 //! Test LENTI (griglia 0.8 mm, ~130k triangoli): `#[ignore]`. Eseguirli in release:

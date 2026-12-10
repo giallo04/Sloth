@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 [NOME]
+
 //! Type checker statico, algebra dimensionale e ruoli `body`/`void` (M-05, v1.2).
 
 pub mod types;

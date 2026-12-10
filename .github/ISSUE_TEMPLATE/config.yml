@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Commercial Licensing & Inquiries
+    url: mailto:gianluca.5grana@gmail.com
+    about: Inquiries regarding commercial licenses incompatible with AGPL-3.0-only (see COMMERCIAL.md).
+  - name: Language & Builtin Documentation
+    url: https://github.com/giallo04/forma/blob/main/docs/language.md
+    about: Check the short guide, intent index, and common traps before opening an issue.

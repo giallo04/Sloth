@@ -1,0 +1,46 @@
+name: Feature / Builtin Request
+description: Propose a new language feature, builtin, DFAM rule, or CLI/MCP improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Language Syntax / Type System
+        - Standard Library Builtin (2D / 3D / SDF / Assembly)
+        - DFAM Printability Rule
+        - Export Format / Preview
+        - CLI / MCP Server / LLM Ergonomics
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case & Motivation
+      description: What 3D-modeling or printability problem does this solve? Why is it hard or verbose with current builtins?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed `.sloth` Syntax / Signature
+      description: Show how you envision using this feature in `.sloth` code (including units, named arguments, and return type).
+      render: sl
+      placeholder: |
+        sloth 1.2;
+
+        // Example usage of the proposed builtin or syntax
+    validations:
+      required: false
+
+  - type: textarea
+    id: determinism_dfam
+    attributes:
+      label: Determinism & Printability Considerations
+      description: Any thoughts on deterministic output, manifold guarantees, or DFAM checks?
+    validations:
+      required: false

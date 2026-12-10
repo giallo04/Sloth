@@ -1,0 +1,68 @@
+name: Bug Report
+description: Report a compiler, kernel, DFAM, CLI, or MCP server bug with a minimal .sloth reproduction.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **Sloth**! Please provide a minimal, deterministic `.sloth` snippet so we can reproduce it cleanly.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Area
+      options:
+        - Front-end (syntax, resolve, typeck)
+        - Evaluator / IR (sloth-eval, sloth-ir)
+        - Geometry Kernel (Manifold Wasm / SDF fields)
+        - DFAM & Mesh Analysis (sloth-analysis)
+        - Export & Preview (STL, 3MF, OBJ, PLY, GLB, PNG)
+        - CLI / MCP Server (sloth-cli, sloth-mcp)
+        - Documentation / Diagnostics
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal `.sloth` Reproduction
+      description: Paste the smallest self-contained `.sloth` file that triggers the issue.
+      render: sl
+      placeholder: |
+        sloth 1.2;
+
+        part Repro() {
+            box(size: [10mm, 10mm, 10mm])
+        }
+    validations:
+      required: true
+
+  - type: textarea
+    id: command_output
+    attributes:
+      label: Command & Diagnostic Output
+      description: Paste the exact command run (e.g., `sloth check`, `sloth build --format json`) and full output/error codes (`FRM-*`).
+      render: text
+      placeholder: |
+        $ sloth build repro.sloth
+        repro.sloth:1:1: error[FRM-E9900]: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Rust toolchain (`rustc -V`), and Sloth commit/version (`sloth --version`).
+      placeholder: "Windows 11 / Ubuntu 24.04, rustc 1.86.0, sloth 1.2.0 (commit abc1234)"
+    validations:
+      required: true

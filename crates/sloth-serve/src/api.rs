@@ -60,8 +60,16 @@ struct FixReq {
 }
 
 async fn project_info(State(st): St) -> Json<Value> {
-    let name = st.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    Json(json!({ "name": name, "files": project::list_files(&st.root), "initial": st.initial }))
+    let name = st
+        .root
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Json(json!({
+        "name": name,
+        "files": project::list_files(&st.root),
+        "initial": st.initial
+    }))
 }
 
 async fn read_file(State(st): St, Query(q): Query<PathQuery>) -> Result<Json<Value>, ApiError> {
@@ -74,6 +82,7 @@ async fn read_file(State(st): St, Query(q): Query<PathQuery>) -> Result<Json<Val
 
 async fn write_file(State(st): St, Json(req): Json<WriteReq>) -> Result<Json<Value>, ApiError> {
     let full = project::resolve(&st.root, &req.path)?;
+    st.record_self_write(&req.path, req.content.as_bytes());
     tokio::fs::write(&full, req.content)
         .await
         .map_err(|e| ApiError::internal(format!("cannot save: {e}")))?;
@@ -95,28 +104,45 @@ async fn fix(State(st): St, Json(req): Json<FixReq>) -> Result<Json<Value>, ApiE
         return Err(ApiError::not_found("no such file"));
     }
     let _guard = st.build_lock.lock().await;
-    st.compiler.fix(&st.root, &req.path).await.map_err(ApiError::internal)?;
+    st.compiler
+        .fix(&st.root, &req.path)
+        .await
+        .map_err(ApiError::internal)?;
     let content = tokio::fs::read_to_string(&full)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
+    st.record_self_write(&req.path, content.as_bytes());
     Ok(Json(json!({ "content": content })))
 }
 
-async fn events(State(st): St) -> Sse<impl Stream<Item = Result<axum::response::sse::Event, Infallible>>> {
+async fn events(
+    State(st): St,
+) -> Sse<impl Stream<Item = Result<axum::response::sse::Event, Infallible>>> {
     let stream = BroadcastStream::new(st.events.subscribe())
         .filter_map(|m| m.ok().map(|ev| Ok::<_, Infallible>(ev.to_sse())));
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
 /// Serves a GLB written by a build. Only `<hex key>/<name>.glb` is reachable.
-async fn model(State(st): St, AxPath((key, name)): AxPath<(String, String)>) -> Result<Response, ApiError> {
+async fn model(
+    State(st): St,
+    AxPath((key, name)): AxPath<(String, String)>,
+) -> Result<Response, ApiError> {
     let key_ok = !key.is_empty() && key.bytes().all(|b| b.is_ascii_hexdigit());
-    let name_ok = name.ends_with(".glb") && !name.starts_with('.') && !name.contains(['/', '\\', '\0']);
+    let name_ok =
+        name.ends_with(".glb") && !name.starts_with('.') && !name.contains(['/', '\\', '\0']);
     if !key_ok || !name_ok {
         return Err(ApiError::bad("invalid model path"));
     }
     let bytes = tokio::fs::read(st.out_root.join(&key).join(&name))
         .await
         .map_err(|_| ApiError::not_found("no such model"))?;
-    Ok(([(header::CONTENT_TYPE, "model/gltf-binary"), (header::CACHE_CONTROL, "no-cache")], bytes).into_response())
+    Ok((
+        [
+            (header::CONTENT_TYPE, "model/gltf-binary"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        bytes,
+    )
+        .into_response())
 }

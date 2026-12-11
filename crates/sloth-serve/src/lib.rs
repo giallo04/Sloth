@@ -17,8 +17,9 @@ use anyhow::{bail, Context, Result};
 use clap::Args;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::PathBuf;
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, Notify};
 
 /// First port tried when none is given. Unassigned by IANA and not used by the
 /// usual dev servers (3000, 5173, 8000, 8080).
@@ -38,12 +39,17 @@ pub struct ServeArgs {
 }
 
 pub fn run_blocking(args: ServeArgs) -> Result<()> {
-    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(run(args))
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(run(args))
 }
 
 pub async fn run(args: ServeArgs) -> Result<()> {
     let target = args.path.clone().unwrap_or_else(|| PathBuf::from("."));
-    let target = target.canonicalize().with_context(|| format!("cannot open {}", target.display()))?;
+    let target = target
+        .canonicalize()
+        .with_context(|| format!("cannot open {}", target.display()))?;
     let (root, initial) = if target.is_file() {
         if target.extension().and_then(|e| e.to_str()) != Some("sloth") {
             bail!("{} is not a .sloth file", target.display());
@@ -56,8 +62,10 @@ pub async fn run(args: ServeArgs) -> Result<()> {
 
     let (std_listener, port) = bind(args.port)?;
     let token = format!("{:032x}", rand::random::<u128>());
+
+    cleanup_stale_temp_dirs();
     let out_root = std::env::temp_dir().join(format!("sloth-serve-{}-{port}", std::process::id()));
-    std::fs::create_dir_all(&out_root)?;
+    tokio::fs::create_dir_all(&out_root).await?;
 
     let (events, _) = broadcast::channel(64);
     let st = Arc::new(state::AppState {
@@ -66,7 +74,7 @@ pub async fn run(args: ServeArgs) -> Result<()> {
         token: token.clone(),
         allowed_hosts: vec![format!("127.0.0.1:{port}"), format!("localhost:{port}")],
         out_root: out_root.clone(),
-        // Same binary: `sloth serve` runs `sloth check` / `sloth build` as subprocesses.
+        // Same binary: `sloth serve` runs `sloth build` as a subprocess.
         // `SLOTH_BIN` overrides it (standalone dev binary, tests).
         compiler: compiler::Compiler::new(match std::env::var_os("SLOTH_BIN") {
             Some(p) => PathBuf::from(p),
@@ -74,10 +82,12 @@ pub async fn run(args: ServeArgs) -> Result<()> {
         }),
         events,
         build_lock: tokio::sync::Mutex::new(()),
+        build_gen: AtomicU64::new(0),
+        cancel_notify: Notify::new(),
         session: Mutex::new(state::Session::default()),
     });
 
-    let (wtx, wrx) = mpsc::unbounded_channel();
+    let (wtx, wrx) = mpsc::unbounded_channel::<watch::WatchItem>();
     let _watcher = watch::start(&root, wtx).context("cannot watch the project folder")?;
     tokio::spawn(watch::task(st.clone(), wrx));
 
@@ -92,8 +102,26 @@ pub async fn run(args: ServeArgs) -> Result<()> {
     axum::serve(listener, api::router(st))
         .with_graceful_shutdown(shutdown_signal())
         .await?;
-    let _ = std::fs::remove_dir_all(&out_root);
+    let _ = tokio::fs::remove_dir_all(&out_root).await;
     Ok(())
+}
+
+/// Removes orphaned `sloth-serve-<pid>-<port>` temp folders older than 24h.
+fn cleanup_stale_temp_dirs() {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+    for entry in rd.flatten() {
+        let name = entry.file_name();
+        let Some(s) = name.to_str() else { continue };
+        if !s.starts_with("sloth-serve-") || s.starts_with("sloth-serve-test-") {
+            continue;
+        }
+        if let Ok(meta) = entry.metadata() {
+            if meta.is_dir() && meta.modified().is_ok_and(|m| m < cutoff) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
 }
 
 /// Loopback only. Without `--port`, tries 7340..7360 and then lets the OS pick.

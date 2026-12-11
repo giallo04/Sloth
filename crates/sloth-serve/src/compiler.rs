@@ -28,6 +28,7 @@ pub struct BuildResult {
     pub diagnostics: Vec<Value>,
     pub parts: Vec<Part>,
     pub elapsed_ms: u64,
+    pub cancelled: bool,
 }
 
 pub struct Compiler {
@@ -50,7 +51,8 @@ impl Compiler {
             .kill_on_drop(true)
             .spawn()
             .map_err(|e| format!("cannot start {}: {e}", self.exe.display()))?;
-        // On timeout the future is dropped, which drops the child and kills it.
+
+        // On timeout or cancellation the future is dropped, which drops and kills the child.
         match tokio::time::timeout(timeout, child.wait_with_output()).await {
             Ok(Ok(o)) => Ok(o),
             Ok(Err(e)) => Err(e.to_string()),
@@ -58,7 +60,7 @@ impl Compiler {
         }
     }
 
-    /// `sloth check` first (fast, front end only), then `sloth build` to GLB.
+    /// Runs `sloth build` directly (which already executes frontend check + evaluation + meshing).
     /// Never fails: problems become diagnostics.
     pub async fn build(
         &self,
@@ -69,29 +71,22 @@ impl Compiler {
         opts: &Resolved,
     ) -> BuildResult {
         let t0 = Instant::now();
-        let done = |diagnostics: Vec<Value>, parts: Vec<Part>| BuildResult {
+        let done = |diagnostics: Vec<Value>, parts: Vec<Part>, cancelled: bool| BuildResult {
             path: rel.to_string(),
             diagnostics,
             parts,
             elapsed_ms: t0.elapsed().as_millis() as u64,
+            cancelled,
         };
 
-        // `sloth check <file> --format json` (docs/cli.md)
-        let mut check: Vec<String> = vec!["check".into(), rel.to_string(), "--format".into(), "json".into()];
-        check.extend(opts.common.iter().cloned());
-        let out = match self.run(root, &check, opts.timeout).await {
-            Ok(o) => o,
-            Err(e) => return done(vec![internal(&e)], vec![]),
-        };
-        let mut diags = collect_diags(&String::from_utf8_lossy(&out.stdout));
-        diags.extend(collect_diags(&String::from_utf8_lossy(&out.stderr)));
-        if has_error(&diags) {
-            return done(dedupe(diags), vec![]);
-        }
-
-        let _ = std::fs::remove_dir_all(out_dir);
-        if let Err(e) = std::fs::create_dir_all(out_dir) {
-            return done(vec![internal(&format!("cannot create output folder: {e}"))], vec![]);
+        let staging_dir = out_dir.with_extension("staging");
+        let _ = tokio::fs::remove_dir_all(&staging_dir).await;
+        if let Err(e) = tokio::fs::create_dir_all(&staging_dir).await {
+            return done(
+                vec![internal(&format!("cannot create staging folder: {e}"))],
+                vec![],
+                false,
+            );
         }
 
         // `sloth build <file> --out <dir> --export glb --format json` (docs/cli.md)
@@ -99,7 +94,7 @@ impl Compiler {
             "build".into(),
             rel.to_string(),
             "--out".into(),
-            out_dir.to_string_lossy().into_owned(),
+            staging_dir.to_string_lossy().into_owned(),
             "--export".into(),
             "glb".into(),
             "--format".into(),
@@ -107,38 +102,70 @@ impl Compiler {
         ];
         args.extend(opts.common.iter().cloned());
         args.extend(opts.args.iter().cloned());
+
         let out = match self.run(root, &args, opts.timeout).await {
             Ok(o) => o,
-            Err(e) => return done(dedupe(with(diags, internal(&e))), vec![]),
+            Err(e) => {
+                let _ = tokio::fs::remove_dir_all(&staging_dir).await;
+                return done(vec![internal(&e)], vec![], false);
+            }
         };
+
         let stdout = String::from_utf8_lossy(&out.stdout);
         let stderr = String::from_utf8_lossy(&out.stderr);
-        diags.extend(collect_diags(&stdout));
+        let mut diags = collect_diags(&stdout);
         diags.extend(collect_diags(&stderr));
-        let parts = find_parts(out_dir, key);
         let mut diags = dedupe(diags);
+
+        let parts = find_parts(&staging_dir, key).await;
+
         if !out.status.success() && !has_error(&diags) && parts.is_empty() {
-            let tail: String = stderr.trim().chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect();
-            diags.push(internal(&format!("sloth build failed ({}). {tail}", out.status)));
+            let tail: String = stderr
+                .trim()
+                .chars()
+                .rev()
+                .take(600)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            diags.push(internal(&format!(
+                "sloth build failed ({}). {tail}",
+                out.status
+            )));
         }
-        done(diags, parts)
+
+        // Atomic directory swap so readers never see partial GLB files.
+        if !parts.is_empty() || !has_error(&diags) {
+            let _ = tokio::fs::remove_dir_all(out_dir).await;
+            if let Err(e) = tokio::fs::rename(&staging_dir, out_dir).await {
+                diags.push(internal(&format!("cannot finalize output folder: {e}")));
+            }
+        } else {
+            let _ = tokio::fs::remove_dir_all(&staging_dir).await;
+        }
+
+        done(diags, parts, false)
     }
 
     /// `sloth check --fix`: applies every fix the compiler marks `machine`.
     pub async fn fix(&self, root: &Path, rel: &str) -> Result<(), String> {
         let args = vec!["check".to_string(), rel.to_string(), "--fix".into()];
-        self.run(root, &args, Duration::from_secs(60)).await.map(|_| ())
+        self.run(root, &args, Duration::from_secs(60))
+            .await
+            .map(|_| ())
     }
 }
 
-fn with(mut v: Vec<Value>, d: Value) -> Vec<Value> {
-    v.push(d);
-    v
-}
-
 fn internal(msg: &str) -> Value {
-    json!({ "code": "SERVE-E0001", "severity": "error", "message": msg,
-            "help": null, "span": { "line": 1, "col": 1, "end_col": null }, "fix": null })
+    json!({
+        "code": "SERVE-E0001",
+        "severity": "error",
+        "message": msg,
+        "help": null,
+        "span": { "line": 1, "col": 1, "end_col": null },
+        "fix": null
+    })
 }
 
 fn has_error(d: &[Value]) -> bool {
@@ -148,54 +175,76 @@ fn has_error(d: &[Value]) -> bool {
 fn dedupe(d: Vec<Value>) -> Vec<Value> {
     let mut seen = HashSet::new();
     d.into_iter()
-        .filter(|x| seen.insert(format!("{}|{}|{}|{}", x["code"], x["message"], x["span"]["line"], x["span"]["col"])))
+        .filter(|x| {
+            seen.insert(format!(
+                "{}|{}|{}|{}",
+                x["code"], x["message"], x["span"]["line"], x["span"]["col"]
+            ))
+        })
         .collect()
 }
 
 /// Every `*.glb` in the output folder is a part; stats come from `report.json` when present.
-fn find_parts(out_dir: &Path, key: &str) -> Vec<Part> {
-    let report: Value = std::fs::read_to_string(out_dir.join("report.json"))
+async fn find_parts(out_dir: &Path, key: &str) -> Vec<Part> {
+    let report: Value = tokio::fs::read_to_string(out_dir.join("report.json"))
+        .await
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or(Value::Null);
-    let mut names: Vec<String> = std::fs::read_dir(out_dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".glb"))
-        .collect();
+
+    let mut names = Vec::new();
+    if let Ok(mut rd) = tokio::fs::read_dir(out_dir).await {
+        while let Ok(Some(e)) = rd.next_entry().await {
+            if let Ok(name) = e.file_name().into_string() {
+                if name.ends_with(".glb") {
+                    names.push(name);
+                }
+            }
+        }
+    }
     names.sort();
-    names
-        .into_iter()
-        .filter_map(|file| {
-            let bytes = std::fs::read(out_dir.join(&file)).ok()?;
+
+    let mut parts = Vec::with_capacity(names.len());
+    for file in names {
+        if let Ok(bytes) = tokio::fs::read(out_dir.join(&file)).await {
             let name = file.trim_end_matches(".glb").to_string();
             let (triangles, volume_mm3, size_mm) = stats(&report, &name);
-            Some(Part {
+            parts.push(Part {
                 glb: format!("/api/models/{key}/{}", pct(&file)),
                 hash: blake3::hash(&bytes).to_hex().as_str()[..16].to_string(),
                 name,
                 triangles,
                 volume_mm3,
                 size_mm,
-            })
-        })
-        .collect()
+            });
+        }
+    }
+    parts
 }
 
 fn stats(report: &Value, name: &str) -> (Option<u64>, Option<f64>, Option<[f64; 3]>) {
     let list = ["parts", "objects", "items"]
         .iter()
         .find_map(|k| report.get(k).and_then(Value::as_array));
-    let Some(item) = list.and_then(|l| l.iter().find(|p| p.get("name").and_then(Value::as_str) == Some(name))) else {
+    let Some(item) = list.and_then(|l| {
+        l.iter()
+            .find(|p| p.get("name").and_then(Value::as_str) == Some(name))
+    }) else {
         return (None, None, None);
     };
-    let triangles = ["triangles", "triangle_count", "tris"].iter().find_map(|k| item.get(k)?.as_u64());
-    let volume = ["volume_mm3", "volume"].iter().find_map(|k| item.get(k)?.as_f64());
+    let triangles = ["triangles", "triangle_count", "tris"]
+        .iter()
+        .find_map(|k| item.get(k)?.as_u64());
+    let volume = ["volume_mm3", "volume"]
+        .iter()
+        .find_map(|k| item.get(k)?.as_f64());
     let size = ["size_mm", "size", "bbox_size"].iter().find_map(|k| {
         let a = item.get(k)?.as_array()?;
-        Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?])
+        Some([
+            a.first()?.as_f64()?,
+            a.get(1)?.as_f64()?,
+            a.get(2)?.as_f64()?,
+        ])
     });
     (triangles, volume, size)
 }
@@ -204,7 +253,9 @@ fn stats(report: &Value, name: &str) -> (Option<u64>, Option<f64>, Option<[f64; 
 fn pct(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
             _ => format!("%{b:02X}"),
         })
         .collect()
@@ -247,7 +298,13 @@ fn normalize(v: &Value) -> Option<Value> {
         .or_else(|| o.get("level"))
         .and_then(Value::as_str)
         .map(str::to_lowercase)
-        .unwrap_or_else(|| if code.contains("-E") { "error".into() } else { "warning".into() });
+        .unwrap_or_else(|| {
+            if code.contains("-E") {
+                "error".into()
+            } else {
+                "warning".into()
+            }
+        });
     let severity = if sev.starts_with("err") {
         "error"
     } else if sev.starts_with("warn") {
@@ -272,8 +329,12 @@ fn span(o: &Map<String, Value>) -> (u64, u64, Option<u64>) {
     let get = |v: &Value, ks: &[&str]| ks.iter().find_map(|k| v.get(*k)?.as_u64());
     let sp = o.get("span").filter(|s| s.is_object()).unwrap_or(&top);
     let start = sp.get("start").filter(|s| s.is_object()).unwrap_or(sp);
-    let line = get(start, &["line"]).or_else(|| get(&top, &["line"])).unwrap_or(1);
-    let col = get(start, &["col", "column"]).or_else(|| get(&top, &["col", "column"])).unwrap_or(1);
+    let line = get(start, &["line"])
+        .or_else(|| get(&top, &["line"]))
+        .unwrap_or(1);
+    let col = get(start, &["col", "column"])
+        .or_else(|| get(&top, &["col", "column"]))
+        .unwrap_or(1);
     let end_col = match sp.get("end").filter(|e| e.is_object()) {
         Some(e) if get(e, &["line"]).unwrap_or(line) == line => get(e, &["col", "column"]),
         Some(_) => None,
@@ -288,12 +349,23 @@ mod tests {
 
     #[test]
     fn reads_flat_and_nested_spans() {
-        let a = collect_diags(r#"[{"code":"FRM-E4012","severity":"error","message":"m","span":{"line":3,"col":16,"end_col":18},"fix":{"description":"insert mm"}}]"#);
+        let a = collect_diags(
+            r#"[{"code":"FRM-E4012","severity":"error","message":"m","span":{"line":3,"col":16,"end_col":18},"fix":{"description":"insert mm"}}]"#,
+        );
         assert_eq!(a[0]["span"]["line"], 3);
         assert_eq!(a[0]["span"]["end_col"], 18);
         assert_eq!(a[0]["fix"]["description"], "insert mm");
-        let b = collect_diags(r#"{"diagnostics":[{"code":"FRM-P0002","level":"Warning","message":"x","span":{"start":{"line":1,"column":2},"end":{"line":1,"column":9}}}]}"#);
-        assert_eq!((b[0]["severity"].as_str(), b[0]["span"]["col"].as_u64(), b[0]["span"]["end_col"].as_u64()), (Some("warning"), Some(2), Some(9)));
+        let b = collect_diags(
+            r#"{"diagnostics":[{"code":"FRM-P0002","level":"Warning","message":"x","span":{"start":{"line":1,"column":2},"end":{"line":1,"column":9}}}]}"#,
+        );
+        assert_eq!(
+            (
+                b[0]["severity"].as_str(),
+                b[0]["span"]["col"].as_u64(),
+                b[0]["span"]["end_col"].as_u64()
+            ),
+            (Some("warning"), Some(2), Some(9))
+        );
     }
 
     #[test]

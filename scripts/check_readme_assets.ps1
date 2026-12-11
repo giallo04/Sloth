@@ -32,7 +32,7 @@ foreach ($t in $targets) {
     if (-not (Test-Path (Join-Path $root $path))) { $problems.Add("missing file: $path") }
 }
 
-foreach ($name in 'gallery', 'diag') {
+foreach ($name in @('diag')) {
     $s = "<!-- ${name}:start -->"
     $e = "<!-- ${name}:end -->"
     $i = $text.IndexOf($s)

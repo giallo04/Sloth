@@ -1,0 +1,868 @@
+sloth 1.2;
+
+meta {
+    title: "RX-0 Unicorn Gundam - Diver City Statue (v11 Reference Match)",
+    intent: "Unicorn Mode replica matched to the Diver City statue photos: white mask with dark visor, long tapered horn, unicorn shoulder emblem, large knee drums, big backpack nozzles, V-splayed beam sabers and oversized mechanical hands. Front = -Y, up = +Z.",
+    author: "Sloth",
+    version: "11.5"
+};
+
+process {
+    printer: "bambu-a1",
+    material: "pla",
+    quality: "standard",
+    nozzle: 0.4mm,
+    layer: 0.2mm,
+    min_wall: 0.85mm,
+    max_bridge: 10mm,
+    overhang: 45deg,
+    supports: "forbid",
+    bodies: "single",
+    max_colors: 5
+};
+
+// ---------------------------------------------------------------
+// PARAMETERS
+// height = body reference scale; the horn tip reaches about 1.06 x height
+// ---------------------------------------------------------------
+param height: Length = 200mm in 120mm..=240mm step 2mm;
+param groove: Num = 1.10 in 1.00..=1.35 step 0.05;
+param plinth_h: Num = 2.0 in 1.2..=4.0 step 0.2;
+param use_colors: Bool = true;
+
+const k: Num = height / 200mm;
+
+// ---------------------------------------------------------------
+// 5-COLOUR PALETTE (Diver City Unicorn Mode)
+// ---------------------------------------------------------------
+fn mk_white(s: Solid) -> Solid {
+    if use_colors { paint(s, color: hex("#F4F6F9")) } else { s }
+}
+
+fn mk_dark(s: Solid) -> Solid {
+    if use_colors { paint(s, color: hex("#1E222B")) } else { s }
+}
+
+fn mk_navy(s: Solid) -> Solid {
+    if use_colors { paint(s, color: hex("#2B354A")) } else { s }
+}
+
+fn mk_grey(s: Solid) -> Solid {
+    if use_colors { paint(s, color: hex("#9AA3B2")) } else { s }
+}
+
+fn mk_red(s: Solid) -> Solid {
+    if use_colors { paint(s, color: hex("#D63646")) } else { s }
+}
+
+// ---------------------------------------------------------------
+// GEOMETRY PRIMITIVES (units in mm at 200 mm height)
+// ---------------------------------------------------------------
+fn u(v: Num) -> Length {
+    v * k * 1mm
+}
+
+fn blk(sx: Num, sy: Num, sz: Num, x: Num, y: Num, z: Num) -> Solid {
+    move(box([u(sx), u(sy), u(sz)], align: "center"), by: [u(x), u(y), u(z)])
+}
+
+fn blk_rot(sx: Num, sy: Num, sz: Num, x: Num, y: Num, z: Num, rx: Num, ry: Num, rz: Num) -> Solid {
+    move(
+        rotate(box([u(sx), u(sy), u(sz)], align: "center"), by: [rx * 1deg, ry * 1deg, rz * 1deg]),
+        by: [u(x), u(y), u(z)]
+    )
+}
+
+fn cbx(sx: Num, sy: Num, sz: Num, x: Num, y: Num, z: Num, c: Num) -> Solid {
+    hull([
+        blk(sx - 2.0 * c, sy - 2.0 * c, sz, x, y, z),
+        blk(sx - 2.0 * c, sy, sz - 2.0 * c, x, y, z),
+        blk(sx, sy - 2.0 * c, sz - 2.0 * c, x, y, z)
+    ])
+}
+
+fn cylz(d: Num, h: Num, x: Num, y: Num, z: Num) -> Solid {
+    move(cylinder(h: u(h), d: u(d), segments: 24), by: [u(x), u(y), u(z)])
+}
+
+fn cylx(d: Num, h: Num, x: Num, y: Num, z: Num) -> Solid {
+    move(
+        rotate(cylinder(h: u(h), d: u(d), align: "center", segments: 24), by: [0deg, 90deg, 0deg]),
+        by: [u(x), u(y), u(z)]
+    )
+}
+
+fn cone_bell(d_base: Num, d_mouth: Num, h: Num, x: Num, y: Num, z: Num, rx: Num, ry: Num) -> Solid {
+    let bell = cylinder(h: u(h), d: u(d_base), d2: u(d_mouth), align: "center", segments: 24);
+    move(rotate(bell, by: [rx * 1deg, ry * 1deg, 0deg]), by: [u(x), u(y), u(z)])
+}
+
+// Minimum 1.25 mm vertex node to guarantee wall thickness >= 0.85 mm everywhere
+fn pnt(x: Num, y: Num, z: Num) -> Solid {
+    blk(1.25, 1.25, 1.25, x, y, z)
+}
+
+fn oct(z: Num, cx: Num, cy: Num, hx: Num, hy: Num, cx_cut: Num, cy_cut: Num) -> List<Solid> {
+    [
+        pnt(cx - hx + cx_cut, cy - hy, z),
+        pnt(cx + hx - cx_cut, cy - hy, z),
+        pnt(cx + hx, cy - hy + cy_cut, z),
+        pnt(cx + hx, cy + hy - cy_cut, z),
+        pnt(cx + hx - cx_cut, cy + hy, z),
+        pnt(cx - hx + cx_cut, cy + hy, z),
+        pnt(cx - hx, cy + hy - cy_cut, z),
+        pnt(cx - hx, cy - hy + cy_cut, z)
+    ]
+}
+
+fn trap_oct(z: Num, cx: Num, cy: Num, hx_front: Num, hx_back: Num, hy: Num, c: Num) -> List<Solid> {
+    [
+        pnt(cx - hx_front + c, cy - hy, z),
+        pnt(cx + hx_front - c, cy - hy, z),
+        pnt(cx + hx_front, cy - hy + c, z),
+        pnt(cx + hx_back, cy + hy - c, z),
+        pnt(cx + hx_back - c, cy + hy, z),
+        pnt(cx - hx_back + c, cy + hy, z),
+        pnt(cx - hx_back, cy + hy - c, z),
+        pnt(cx - hx_front, cy - hy + c, z)
+    ]
+}
+
+// ---------------------------------------------------------------
+// MODULE 1: LEGS, FEET, LARGE KNEE DRUMS & CALF ARMOR
+// ---------------------------------------------------------------
+fn leg(s: Num) -> Solid {
+    // 1. Foot: navy sole slab anchored into plinth with white armor on toe, instep and heel
+    let z_sole = plinth_h - 0.5;
+    let foot_sole = hull(
+        trap_oct(z_sole, 0.0, -3.5, 9.8, 10.4, 21.2, 1.4)
+        + trap_oct(z_sole + 5.0, 0.0, -3.5, 9.4, 10.0, 20.7, 1.4)
+    );
+    let foot_toe = hull(
+        trap_oct(z_sole + 3.2, 0.0, -18.5, 7.8, 9.4, 6.6, 1.4)
+        + trap_oct(z_sole + 7.8, 0.0, -16.5, 6.2, 8.2, 5.4, 1.4)
+    ) - blk(1.5, 14.0, 3.6, 0.0, -21.5, z_sole + 6.4);
+    let foot_instep = hull(
+        oct(z_sole + 3.2, 0.0, -8.5, 6.8, 7.4, 1.4, 1.4)
+        + oct(z_sole + 10.5, 0.0, -7.5, 6.0, 6.5, 1.4, 1.4)
+    );
+    let foot_heel = hull(
+        oct(z_sole + 3.2, 0.0, 11.8, 8.8, 6.2, 1.6, 1.4)
+        + oct(z_sole + 11.6, 0.0, 12.6, 7.8, 5.4, 1.6, 1.4)
+    );
+    let foot_navy = move(
+        rotate(foot_sole, by: [0deg, 0deg, s * -10deg]),
+        by: [u(s * 29.5), 0mm, 0mm]
+    );
+    let foot_white = move(
+        rotate(foot_toe + foot_instep + foot_heel, by: [0deg, 0deg, s * -10deg]),
+        by: [u(s * 29.5), 0mm, 0mm]
+    );
+
+    // Flared ankle armor guard (<= 45 deg flare from foot base)
+    let ankle_guard = hull(
+        trap_oct(5.5, s * 29.4, -3.8, 6.4, 7.4, 8.2, 1.6)
+        + trap_oct(10.5, s * 29.1, -3.8, 9.6, 10.6, 11.4, 2.0)
+        + trap_oct(17.8, s * 28.4, -3.4, 10.8, 11.8, 12.4, 2.2)
+    ) - blk_rot(13.0, 2.4, groove, s * 28.8, -15.2, 13.2, 0.0, 0.0, s * -10.0);
+
+    let ankle_side_l = hull(
+        oct(8.0, s * 29.0 - 7.0, -1.5, 1.6, 4.2, 0.5, 0.8)
+        + oct(11.5, s * 29.0 - 9.4, -1.5, 1.6, 4.8, 0.5, 0.8)
+        + oct(17.0, s * 29.0 - 9.4, -1.5, 1.6, 4.6, 0.5, 0.8)
+    );
+    let ankle_side_r = hull(
+        oct(8.0, s * 29.0 + 7.0, -1.5, 1.6, 4.2, 0.5, 0.8)
+        + oct(11.5, s * 29.0 + 9.4, -1.5, 1.6, 4.8, 0.5, 0.8)
+        + oct(17.0, s * 29.0 + 9.4, -1.5, 1.6, 4.6, 0.5, 0.8)
+    );
+
+    // 2. Lower leg: solid structural core + outer armor plates so horizontal groove never severs the leg
+    let shin_core = hull(
+        trap_oct(13.5, s * 28.5, -1.0, 7.0, 8.4, 9.0, 1.8)
+        + trap_oct(30.0, s * 26.5, -1.8, 8.2, 9.8, 10.4, 2.0)
+        + trap_oct(47.0, s * 24.2, -2.5, 8.8, 10.4, 11.0, 2.0)
+    );
+    let shin = shin_core + (hull(
+        trap_oct(14.0, s * 28.5, -1.0, 8.2, 9.8, 10.4, 2.0)
+        + trap_oct(30.0, s * 26.5, -1.8, 9.6, 11.4, 12.2, 2.4)
+        + trap_oct(46.5, s * 24.2, -2.5, 10.2, 12.0, 12.6, 2.4)
+    ) - blk(26.0, 30.0, groove, s * 26.5, -1.8, 30.5));
+
+    let shin_ridge = hull(
+        oct(15.5, s * 28.5, -10.4, 4.2, 2.8, 1.0, 0.8)
+        + oct(43.5, s * 24.2, -14.6, 5.0, 3.4, 1.2, 1.0)
+    );
+
+    // Front shin flap overlapping the ankle with <= 45 deg ramp
+    let shin_flare = hull(
+        oct(11.5, s * 28.8, -9.8, 7.4, 2.4, 1.2, 0.8)
+        + oct(21.0, s * 28.0, -13.4, 6.8, 2.4, 1.2, 0.8)
+        + oct(30.0, s * 26.6, -12.4, 4.6, 2.0, 1.0, 0.8)
+    );
+
+    let shin_side_outer = hull(
+        oct(14.5, s * 34.0, -1.5, 2.4, 8.0, 0.6, 1.0)
+        + oct(18.0, s * 35.8, -1.5, 2.4, 8.0, 0.6, 1.0)
+        + oct(42.0, s * 33.2, -2.0, 2.4, 8.5, 0.6, 1.0)
+    );
+    let shin_side_vent = blk(2.4, 5.0, 11.0, s * 36.0, -1.5, 27.0);
+
+    let calf_main = hull(
+        oct(12.5, s * 28.8, 5.8, 6.8, 3.5, 1.4, 1.0)
+        + oct(19.5, s * 28.5, 11.6, 8.2, 5.4, 1.6, 1.2)
+        + oct(43.0, s * 24.2, 13.5, 8.6, 6.0, 1.6, 1.2)
+    );
+    let calf_wing_in = hull(
+        oct(16.0, s * 28.5 - 5.6, 9.0, 2.6, 5.6, 0.8, 1.0)
+        + oct(20.0, s * 28.5 - 6.4, 10.0, 2.6, 5.6, 0.8, 1.0)
+        + oct(40.5, s * 24.2 - 7.2, 12.0, 2.8, 6.0, 0.8, 1.0)
+    );
+    let calf_wing_out = hull(
+        oct(16.0, s * 28.5 + 5.6, 9.0, 2.6, 5.6, 0.8, 1.0)
+        + oct(20.0, s * 28.5 + 6.4, 10.0, 2.6, 5.6, 0.8, 1.0)
+        + oct(40.5, s * 24.2 + 7.2, 12.0, 2.8, 6.0, 0.8, 1.0)
+    );
+    let calf_spine_grey = hull(
+        oct(16.5, s * 27.5, 12.4, 2.6, 2.4, 0.6, 0.5)
+        + oct(22.5, s * 27.2, 16.4, 2.8, 2.4, 0.6, 0.5)
+        + oct(39.5, s * 24.2, 18.4, 3.0, 2.4, 0.6, 0.5)
+    );
+
+    // 3. Knee: large side rotary drums, grey hubs and pointed knee shield
+    let knee_core = cbx(18.5, 20.5, 15.5, s * 23.2, -2.8, 48.0, 2.5);
+    let knee_shield = hull(
+        oct(38.5, s * 23.6, -10.2, 7.4, 3.5, 1.6, 1.0)
+        + oct(44.5, s * 23.5, -14.6, 8.4, 4.2, 1.8, 1.2)
+        + oct(54.8, s * 22.2, -15.6, 7.6, 4.0, 1.8, 1.2)
+        + oct(61.0, s * 21.6, -13.0, 5.6, 3.0, 1.5, 1.0)
+    ) - blk(8.5, 2.6, 5.5, s * 22.8, -19.3, 49.5);
+
+    let knee_drum_dark = cylx(13.6, 27.0, s * 23.4, 0.5, 48.0);
+    let knee_cap_grey = cylx(6.6, 28.2, s * 23.4, 0.5, 48.0);
+
+    // 4. Thigh with exposed dark inner frame connected solidly into pelvis
+    let thigh_core = hull(
+        trap_oct(50.5, s * 22.8, -1.5, 8.0, 8.8, 9.0, 2.2)
+        + trap_oct(74.0, s * 18.5, -1.0, 8.8, 9.6, 9.8, 2.2)
+        + trap_oct(100.0, s * 13.5, -0.5, 9.4, 10.2, 10.2, 2.4)
+    );
+    let thigh = thigh_core + (hull(
+        trap_oct(51.0, s * 22.8, -1.5, 9.4, 10.4, 10.6, 2.8)
+        + trap_oct(74.0, s * 18.5, -1.0, 10.4, 11.2, 11.4, 2.8)
+        + trap_oct(99.5, s * 13.8, -0.5, 11.0, 11.8, 11.8, 3.0)
+    ) - blk(28.0, 32.0, 3.6, s * 15.4, -0.8, 90.0));
+
+    let thigh_frame = cbx(21.0, 20.5, 12.0, s * 14.0, -0.8, 92.0, 2.0);
+    let hip_joint_axle = cylx(15.0, 28.0, s * 11.5, -0.5, 95.5);
+
+    let thigh_front = hull(
+        oct(55.5, s * 21.4, -10.2, 7.0, 2.8, 1.2, 0.8)
+        + oct(60.0, s * 21.3, -13.0, 7.6, 2.8, 1.2, 0.8)
+        + oct(84.0, s * 17.2, -12.2, 7.6, 2.8, 1.2, 0.8)
+    );
+
+    let thigh_outer = hull(
+        oct(58.5, s * 29.4, -1.0, 2.6, 7.2, 0.8, 1.2)
+        + oct(63.0, s * 31.4, -1.0, 2.6, 7.6, 0.8, 1.2)
+        + oct(86.0, s * 27.8, -0.5, 2.6, 8.0, 0.8, 1.2)
+    );
+
+    // 5. Hip skirts anchored into the pelvis (<= 45 deg self-supporting slopes)
+    let front_skirt = hull(
+        trap_oct(81.5, s * 14.4, -17.8, 9.4, 10.0, 2.4, 1.2)
+        + trap_oct(98.0, s * 10.5, -12.5, 8.6, 9.2, 3.5, 1.2)
+        + trap_oct(104.5, s * 9.5, -10.5, 8.4, 9.0, 3.8, 1.2)
+    );
+
+    let front_skirt_pad = hull(
+        oct(84.5, s * 14.0, -18.0, 5.8, 2.0, 0.8, 0.5)
+        + oct(99.5, s * 10.3, -14.2, 5.2, 2.0, 0.8, 0.5)
+    );
+
+    let rear_skirt = hull(
+        trap_oct(81.0, s * 14.4, 18.0, 9.8, 9.2, 2.4, 1.2)
+        + trap_oct(98.0, s * 10.5, 12.5, 9.0, 8.4, 3.5, 1.2)
+        + trap_oct(104.5, s * 9.5, 10.5, 8.8, 8.2, 3.8, 1.2)
+    );
+
+    let rear_skirt_pad = hull(
+        oct(83.5, s * 14.0, 18.4, 5.6, 2.0, 0.8, 0.5)
+        + oct(99.0, s * 10.3, 14.2, 5.0, 2.0, 0.8, 0.5)
+    );
+
+    let side_skirt = hull(
+        oct(80.0, s * 29.4, 0.0, 2.8, 11.4, 1.0, 1.5)
+        + oct(96.0, s * 21.5, 0.0, 7.8, 12.2, 1.2, 1.5)
+        + oct(102.0, s * 19.5, 0.0, 7.5, 11.5, 1.2, 1.5)
+    ) + hull(
+        oct(82.0, s * 30.8, -0.5, 2.0, 7.8, 0.6, 1.0)
+        + oct(95.5, s * 27.4, -0.5, 2.0, 8.4, 0.6, 1.0)
+    );
+
+    let white = foot_white + ankle_guard + ankle_side_l + ankle_side_r
+        + shin + shin_ridge + shin_flare + shin_side_outer
+        + calf_main + calf_wing_in + calf_wing_out
+        + knee_core + knee_shield + thigh + thigh_front + thigh_outer
+        + front_skirt + front_skirt_pad + rear_skirt + rear_skirt_pad + side_skirt;
+
+    let dark = cbx(15.5, 17.5, 6.5, s * 28.8, -1.0, 11.0, 1.4)
+        + knee_drum_dark
+        + cylx(7.0, 19.5, s * 28.8, -1.5, 11.5)
+        + thigh_frame
+        + hip_joint_axle
+        + shin_side_vent
+        + cbx(17.0, 15.5, 8.5, s * 12.0, 0.0, 96.0, 1.5);
+
+    let grey = calf_spine_grey + knee_cap_grey;
+
+    let red = blk_rot(4.0, 2.6, 1.15, s * 31.0, -5.0, 84.0, 0.0, s * 14.0, 0.0)
+        + blk(4.8, 2.6, 1.15, s * 27.2, -14.7, 36.0);
+
+    mk_white(white)
+        + mk_navy(foot_navy)
+        + mk_dark(dark)
+        + mk_grey(grey)
+        + mk_red(red)
+}
+
+// ---------------------------------------------------------------
+// MODULE 2: TORSO (V-Taper, Louvred Intakes, Abdomen Plate, Codpiece)
+// ---------------------------------------------------------------
+fn torso() -> Solid {
+    // Tapered lower pelvis bridge connecting left and right inner thighs at <= 45 deg
+    let pelvis = hull(
+        oct(82.0, 0.0, 0.0, 9.5, 8.0, 1.8, 1.8)
+        + oct(91.5, 0.0, 0.0, 16.5, 11.5, 2.8, 2.2)
+        + oct(99.5, 0.0, 0.0, 17.5, 12.5, 3.0, 2.4)
+        + oct(106.5, 0.0, 0.0, 15.5, 11.5, 2.8, 2.2)
+    );
+    let waist_trim = cbx(32.0, 24.5, 3.0, 0.0, 0.0, 107.0, 1.0);
+
+    let codpiece_main = hull(
+        trap_oct(83.0, 0.0, -10.5, 4.0, 5.6, 4.4, 1.2)
+        + trap_oct(87.5, 0.0, -14.8, 4.2, 6.2, 5.6, 1.2)
+        + trap_oct(98.0, 0.0, -17.0, 5.0, 7.0, 6.6, 1.5)
+        + trap_oct(106.5, 0.0, -13.0, 5.8, 7.4, 5.6, 1.5)
+    );
+    let codpiece_tip = hull([
+        blk(4.6, 3.2, 1.4, 0.0, -15.6, 88.5),
+        cbx(6.6, 4.8, 8.2, 0.0, -19.0, 96.0, 1.2)
+    ]);
+    let codpiece_vent = blk(5.0, 3.6, 4.2, 0.0, -19.5, 92.2);
+
+    let rear_pelvis = hull(
+        oct(85.5, 0.0, 9.5, 6.8, 3.6, 1.4, 1.0)
+        + oct(90.5, 0.0, 13.0, 7.4, 4.0, 1.5, 1.0)
+        + oct(105.0, 0.0, 12.0, 8.4, 4.4, 1.5, 1.0)
+    );
+
+    let abdomen_low = hull(
+        oct(105.5, 0.0, 0.0, 12.4, 10.0, 2.4, 2.0)
+        + oct(113.8, 0.0, 0.0, 13.2, 10.6, 2.5, 2.0)
+    );
+    let abdomen_up = hull(
+        oct(112.6, 0.0, 0.0, 13.8, 10.8, 2.5, 2.0)
+        + oct(120.5, 0.0, 0.0, 15.4, 12.0, 2.8, 2.2)
+    );
+    let abdomen_plate = hull(
+        oct(105.0, 0.0, -9.5, 5.0, 2.6, 1.0, 0.8)
+        + oct(113.0, 0.0, -11.2, 6.2, 2.6, 1.0, 0.8)
+        + oct(120.0, 0.0, -12.2, 7.4, 2.6, 1.0, 0.8)
+    );
+
+    // Chest V-taper kept at <= 43 deg flare from waist to shoulders
+    let chest_core = hull(
+        trap_oct(118.5, 0.0, 0.0, 16.5, 15.5, 12.5, 3.0)
+        + trap_oct(134.5, 0.0, -0.5, 26.8, 24.0, 15.6, 3.5)
+        + trap_oct(147.0, 0.0, -1.0, 27.6, 24.6, 15.8, 3.5)
+        + trap_oct(151.5, 0.0, -1.0, 21.6, 20.0, 13.2, 3.0)
+    );
+
+    // Forward-jutting central cockpit hatch with <= 45 deg lower slope
+    let sternum = hull(
+        trap_oct(119.0, 0.0, -12.8, 4.6, 6.8, 3.4, 1.2)
+        + trap_oct(135.0, 0.0, -19.0, 7.0, 9.0, 4.6, 1.5)
+        + trap_oct(149.0, 0.0, -16.0, 5.6, 7.6, 4.0, 1.2)
+    );
+
+    let chest_frames = union(for s in [-1.0, 1.0] {
+        let brow = hull(
+            oct(144.5, s * 21.8, -15.6, 5.8, 3.0, 1.0, 0.8)
+            + oct(150.0, s * 14.2, -15.0, 7.4, 3.2, 1.2, 0.8)
+            + oct(152.0, s * 11.2, -10.2, 4.8, 5.4, 1.2, 1.0)
+        );
+        let lower_lip = hull(
+            oct(128.5, s * 16.0, -14.4, 8.8, 2.8, 1.0, 0.8)
+            + oct(134.5, s * 17.2, -17.6, 9.0, 2.6, 1.0, 0.8)
+        );
+        let collar_wall = hull(
+            oct(149.0, s * 10.2, -2.0, 2.6, 9.2, 0.8, 1.2)
+            + oct(155.5, s * 11.5, -1.5, 2.4, 7.8, 0.8, 1.2)
+        );
+        brow + lower_lip + collar_wall
+    });
+
+    // Dark chest intakes with grey louvres embedded cleanly into intake backing
+    let chest_intakes = union(for s in [-1.0, 1.0] {
+        hull(
+            oct(134.5, s * 16.2, -16.0, 7.0, 2.6, 0.8, 0.6)
+            + oct(144.0, s * 16.0, -14.4, 7.0, 2.6, 0.8, 0.6)
+        )
+    });
+    let intake_louvres = union(for s in [-1.0, 1.0] {
+        blk(11.0, 2.8, 1.15, s * 16.2, -17.4, 137.5)
+            + blk(11.0, 2.8, 1.15, s * 16.1, -16.8, 140.8)
+    });
+
+    let white = pelvis + waist_trim + codpiece_main + codpiece_tip + rear_pelvis
+        + abdomen_plate + chest_core + sternum + chest_frames;
+
+    let neck = cylz(10.2, 10.0, 0.0, 0.0, 150.0);
+    let dark = abdomen_low + abdomen_up + neck + codpiece_vent + chest_intakes;
+
+    let red = blk(3.6, 2.6, 1.15, 0.0, -22.5, 142.0)
+        + blk(4.0, 2.6, 1.15, 0.0, -19.3, 101.5);
+
+    mk_white(white) + mk_dark(dark) + mk_grey(intake_louvres) + mk_red(red)
+}
+
+// ---------------------------------------------------------------
+// MODULE 3: SHOULDERS, EMBLEM, GAUNTLETS, ELBOWS & HANDS
+// ---------------------------------------------------------------
+fn hand(s: Num) -> Solid {
+    // Polso inclinato (-42 deg) che esce dritto dal polsino dell'avambraccio
+    let wrist_plug = move(
+        rotate(cylinder(h: u(9.5), d: u(9.2), align: "center", segments: 24), by: [-42deg, 0deg, 0deg]),
+        by: [u(s * 46.5), u(-25.4), u(95.0)]
+    );
+
+    let palm_local = cbx(7.6, 11.4, 11.4, 0.0, 0.0, -4.2, 1.2);
+    let dorsal_local = cbx(3.4, 10.6, 10.2, s * 3.2, 0.2, -4.0, 0.8);
+
+    let fingers_local = union(for i in 0..4 {
+        let yf = -4.1 + (i * 1.0) * 2.75;
+        let p1 = blk_rot(2.6, 2.4, 6.2, s * 1.3, yf, -9.8, 0.0, s * -14.0, 0.0);
+        let p2 = blk_rot(4.0, 2.3, 2.8, s * -0.3, yf, -12.0, 0.0, s * 22.0, 0.0);
+        p1 + p2
+    });
+
+    // Pollice sul lato anteriore (-Y) rivolto verso il corpo
+    let thumb_local = blk_rot(3.0, 3.0, 6.2, s * -2.0, -4.8, -4.6, -22.0, s * -16.0, 0.0)
+        + blk_rot(2.8, 2.8, 4.4, s * -2.7, -5.8, -7.2, -14.0, s * -32.0, 0.0);
+
+    // -38 deg su X porta le dita in avanti (-Y, verso sinistra nella vista laterale) seguendo il flusso dell'avambraccio
+    let hand_dark = rotate(palm_local + fingers_local + thumb_local, by: [-38deg, s * 6deg, s * 8deg]);
+    let hand_white = rotate(dorsal_local, by: [-38deg, s * 6deg, s * 8deg]);
+
+    let hand_scaled = scale(
+        mk_dark(hand_dark) + mk_white(hand_white),
+        by: 1.25,
+        pivot: [0mm, 0mm, 0mm]
+    );
+
+    mk_dark(wrist_plug) + move(hand_scaled, by: [u(s * 46.6), u(-26.8), u(93.8)])
+}
+
+// Red unicorn-head emblem on the left shoulder (+X)
+fn shoulder_emblem() -> Solid {
+    let badge = blk(9.6, 2.6, 9.6, 45.0, -13.7, 147.0);
+    let head_neck = hull([
+        pnt(45.2, -14.8, 143.2),
+        pnt(48.4, -14.8, 143.2),
+        pnt(48.4, -14.8, 146.6),
+        pnt(47.6, -14.8, 148.6),
+        pnt(47.4, -14.8, 150.8),
+        pnt(46.0, -14.8, 149.4),
+        pnt(44.8, -14.8, 149.0),
+        pnt(43.6, -14.8, 148.0),
+        pnt(44.6, -14.8, 145.6)
+    ]);
+    let snout = hull([
+        pnt(44.8, -14.8, 149.0),
+        pnt(43.6, -14.8, 148.0),
+        pnt(41.2, -14.8, 145.8),
+        pnt(42.0, -14.8, 144.6),
+        pnt(44.6, -14.8, 145.6)
+    ]);
+    let horn_relief = hull([
+        pnt(43.8, -14.8, 147.8),
+        pnt(44.8, -14.8, 148.9),
+        pnt(41.8, -14.8, 151.1),
+        pnt(41.1, -14.8, 150.5)
+    ]);
+
+    mk_red(badge) + mk_white(head_neck + snout + horn_relief)
+}
+
+fn arm(s: Num) -> Solid {
+    // 1. Canted shoulder pauldron with <= 45 deg lower ramp into torso/bicep
+    let pauldron_main = hull(
+        trap_oct(121.0, s * 28.5, -0.5, 6.0, 7.0, 7.6, 1.8)
+        + trap_oct(131.5, s * 36.5, -0.5, 10.4, 11.4, 12.0, 2.8)
+        + trap_oct(141.5, s * 39.5, -0.5, 13.0, 14.0, 14.0, 3.2)
+        + trap_oct(153.0, s * 41.5, -0.5, 12.0, 13.0, 13.2, 3.0)
+        + trap_oct(158.5, s * 39.0, -0.5, 8.0, 9.0, 10.0, 2.5)
+    );
+
+    let pauldron_skirt = hull(
+        oct(121.5, s * 39.5, -0.5, 2.8, 9.6, 1.0, 1.5)
+        + oct(135.0, s * 46.2, -0.5, 3.4, 11.8, 1.0, 1.5)
+    );
+
+    let pauldron_wing = hull(
+        oct(129.0, s * 43.0, -0.5, 3.4, 9.8, 1.2, 1.5)
+        + oct(144.0, s * 52.0, -0.5, 4.4, 11.8, 1.2, 1.5)
+        + oct(154.0, s * 50.5, -0.5, 3.2, 9.5, 1.0, 1.5)
+    );
+
+    let shoulder_peak = cbx(8.5, 14.0, 5.5, s * 31.0, 0.5, 155.5, 1.5);
+
+    let shoulder_vent = blk(10.0, 2.8, 4.0, s * 37.5, -13.2, 136.5);
+    let shoulder_louvre = blk(8.4, 2.6, 1.15, s * 37.5, -13.7, 136.5);
+
+    // 2. Bicep
+    let bicep = hull(
+        oct(134.0, s * 37.5, -0.5, 8.2, 8.4, 2.0, 2.0)
+        + oct(117.0, s * 45.5, -3.5, 8.4, 8.6, 2.0, 2.0)
+    );
+
+    // 3. Boxy white forearm gauntlet with <= 45 deg transition from elbow/cuff
+    let forearm_core = hull(
+        oct(118.0, s * 45.5, -3.5, 8.8, 9.0, 2.2, 2.2)
+        + oct(108.0, s * 46.5, -13.5, 9.4, 9.4, 2.4, 2.4)
+        + oct(96.0, s * 46.5, -24.0, 8.2, 8.4, 2.0, 2.0)
+    );
+
+    let gauntlet_white = hull(
+        oct(117.0, s * 50.2, -5.5, 10.0, 10.0, 2.0, 2.0)
+        + oct(98.5, s * 50.8, -21.0, 10.0, 9.8, 2.0, 2.0)
+    );
+
+    let gauntlet_inlay = hull(
+        oct(116.0, s * 51.8, -13.0, 5.0, 2.4, 0.8, 0.6)
+        + oct(104.0, s * 52.2, -24.0, 5.0, 2.4, 0.8, 0.6)
+    );
+
+    let cuff_white = hull(
+        oct(100.0, s * 46.8, -22.2, 9.6, 9.6, 2.0, 2.0)
+        + oct(94.5, s * 46.5, -25.4, 9.0, 9.0, 1.8, 1.8)
+    );
+
+    let tonfa_white = hull(
+        oct(115.0, s * 59.6, -7.5, 3.0, 4.4, 0.8, 0.8)
+        + oct(98.0, s * 59.0, -21.0, 2.8, 4.0, 0.8, 0.8)
+    );
+
+    let white = pauldron_main + pauldron_skirt + pauldron_wing + shoulder_peak
+        + bicep + forearm_core + gauntlet_white + cuff_white + tonfa_white;
+
+    let shoulder_drum = cylx(13.0, 14.0, s * 28.0, -0.5, 138.0);
+    let elbow_drum = cylx(11.0, 18.5, s * 46.0, -3.0, 117.5);
+    let elbow_cap_grey = cylx(6.2, 19.6, s * 46.0, -3.0, 117.5);
+
+    let wing_vent_grey = blk_rot(3.8, 10.5, 8.2, s * 53.8, -0.5, 142.0, 0.0, s * -16.0, 0.0);
+
+    let shoulder_mark = if s > 0.0 {
+        shoulder_emblem()
+    } else {
+        mk_red(blk(4.0, 2.6, 1.15, -45.0, -13.7, 147.0))
+    };
+
+    mk_white(white)
+        + mk_grey(gauntlet_inlay + elbow_cap_grey + wing_vent_grey + shoulder_louvre)
+        + mk_dark(shoulder_drum + elbow_drum + shoulder_vent)
+        + shoulder_mark
+        + hand(s)
+}
+
+// ---------------------------------------------------------------
+// MODULE 4: NAVY BACKPACK, VERNIER NOZZLES & BEAM SABERS
+// ---------------------------------------------------------------
+fn backpack() -> Solid {
+    // Tapered base from upper back so backpack climbs at <= 45 deg
+    let pack_core = hull(
+        oct(107.0, 0.0, 8.5, 12.0, 3.0, 2.0, 1.0)
+        + oct(119.0, 0.0, 14.5, 18.5, 5.5, 2.5, 1.2)
+        + oct(127.0, 0.0, 17.8, 22.0, 7.5, 3.2, 1.8)
+        + oct(142.0, 0.0, 18.2, 21.0, 7.2, 3.2, 1.8)
+        + oct(149.0, 0.0, 15.2, 17.0, 5.0, 2.5, 1.2)
+    );
+
+    let center_pod = hull(
+        oct(112.0, 0.0, 14.0, 4.2, 3.4, 1.2, 1.0)
+        + oct(118.0, 0.0, 18.5, 4.6, 3.8, 1.4, 1.2)
+        + oct(134.0, 0.0, 22.8, 6.6, 5.2, 1.6, 1.4)
+        + oct(147.0, 0.0, 20.2, 5.4, 4.2, 1.4, 1.2)
+    );
+
+    let side_pods = union(for s in [-1.0, 1.0] {
+        hull(
+            oct(119.5, s * 12.5, 16.5, 4.6, 2.8, 1.2, 1.0)
+            + oct(125.5, s * 13.5, 22.0, 5.0, 3.0, 1.2, 1.0)
+            + oct(131.0, s * 14.5, 24.0, 6.2, 3.8, 1.4, 1.2)
+            + oct(146.0, s * 13.5, 20.5, 5.4, 3.8, 1.4, 1.2)
+        )
+    });
+
+    // Large lower nozzles point down and back; upper verniers are smaller
+    let nozzles_grey = union(for s in [-1.0, 1.0] {
+        let upper_bell = cone_bell(5.2, 6.8, 5.2, s * 14.8, 23.6, 133.4, -132.0, s * -8.0);
+        let lower_bell = cone_bell(8.4, 11.5, 10.6, s * 10.5, 23.6, 117.4, -132.0, s * -8.0);
+        upper_bell + lower_bell
+    });
+
+    // Seated deeply inside the lower nozzle throat so it forms one connected solid
+    let nozzle_cores = union(for s in [-1.0, 1.0] {
+        cone_bell(8.6, 8.6, 5.2, s * 10.5, 24.2, 116.8, -132.0, s * -8.0)
+    });
+
+    // Self-supporting braces under the lower nozzles
+    let nozzle_braces = union(for s in [-1.0, 1.0] {
+        hull([
+            blk(3.6, 3.6, 2.0, s * 10.8, 23.8, 110.4),
+            blk(3.6, 3.6, 3.6, s * 9.5, 13.5, 98.5)
+        ])
+    });
+
+    // Long beam saber hilts splayed outward in a V
+    let sabers_white = union(for s in [-1.0, 1.0] {
+        let clamp = blk_rot(6.2, 6.6, 10.4, s * 13.0, 20.0, 146.0, -10.0, s * 14.0, 0.0);
+        let hilt_raw = cylinder(h: u(30.0), d: u(4.6), align: "center", segments: 16);
+        let hilt = move(rotate(hilt_raw, by: [-10deg, s * 14deg, 0deg]), by: [u(s * 16.1), u(22.6), u(158.3)]);
+        clamp + hilt
+    });
+    let saber_caps_grey = union(for s in [-1.0, 1.0] {
+        let cap_raw = cylinder(h: u(3.6), d: u(4.2), align: "center", segments: 16);
+        move(rotate(cap_raw, by: [-10deg, s * 14deg, 0deg]), by: [u(s * 19.9), u(25.4), u(173.6)])
+    });
+
+    mk_navy(pack_core + center_pod + side_pods)
+        + mk_white(sabers_white)
+        + mk_grey(saber_caps_grey + nozzles_grey)
+        + mk_dark(nozzle_cores + nozzle_braces)
+}
+
+// ---------------------------------------------------------------
+// MODULE 5: RX-0 UNICORN MODE HEAD (white mask, dark visor, long horn)
+// ---------------------------------------------------------------
+fn head() -> Solid {
+    // 1. Inner skull, set back so the white mask stays in front
+    let skull_core = hull(
+        trap_oct(152.0, 0.0, 0.8, 5.4, 6.6, 5.8, 2.0)
+        + trap_oct(161.5, 0.0, 1.4, 6.6, 8.6, 6.6, 2.6)
+        + trap_oct(168.0, 0.0, 1.0, 7.0, 8.2, 7.0, 2.6)
+        + trap_oct(171.5, 0.0, 1.0, 5.0, 6.2, 5.8, 2.0)
+    );
+
+    // 2. Helmet crown and nape armor (clean >= 1.1 mm seams)
+    let helmet_upper = hull(
+        trap_oct(163.5, 0.0, 0.8, 8.4, 9.6, 8.8, 2.8)
+        + trap_oct(168.5, 0.0, 1.2, 7.6, 8.8, 8.2, 2.8)
+        + trap_oct(172.2, 0.0, 2.0, 5.2, 6.6, 6.2, 2.2)
+    ) - blk(22.0, 22.0, 1.1, 0.0, 1.0, 167.2)
+- blk(1.1, 22.0, 14.0, 0.0, 1.0, 169.5)
+- blk(10.4, 8.0, 1.8, 0.0, -8.0, 163.9);
+
+    let helmet_rear_skirt = hull(
+        trap_oct(152.0, 0.0, 1.5, 6.2, 7.4, 6.0, 2.2)
+        + trap_oct(163.5, 0.0, 1.8, 8.4, 9.6, 7.6, 2.6)
+    ) - blk(22.0, 16.0, 1.1, 0.0, 3.5, 159.0);
+
+    // 3. Temple cowls and vulcan pods
+    let temple_cowls = union(for s in [-1.0, 1.0] {
+        let cowl_plate = hull([
+            pnt(s * 3.2, -7.8, 167.8),
+            pnt(s * 6.8, -5.8, 167.2),
+            pnt(s * 7.2, 2.8, 167.8),
+            pnt(s * 3.0, 4.2, 168.5),
+            pnt(s * 2.8, -5.2, 172.6),
+            pnt(s * 5.6, -3.8, 171.8),
+            pnt(s * 5.8, 3.2, 172.2),
+            pnt(s * 2.6, 4.2, 172.8)
+        ]);
+        let vulcan = blk_rot(2.0, 3.4, 2.0, s * 5.4, -6.2, 169.4, -12.0, 0.0, s * -14.0);
+        cowl_plate + vulcan
+    });
+
+    // 4. Brow hood and nose bridge
+    let brow_hood = hull([
+        pnt(-8.4, -5.6, 165.6),
+        pnt(8.4, -5.6, 165.6),
+        pnt(0.0, -11.4, 164.8),
+        pnt(-8.6, -3.8, 168.6),
+        pnt(8.6, -3.8, 168.6),
+        pnt(0.0, -10.2, 168.2)
+    ]);
+
+    let nose_bridge = hull([
+        pnt(-1.2, -10.2, 162.6),
+        pnt(1.2, -10.2, 162.6),
+        pnt(0.0, -11.4, 162.6),
+        pnt(-1.4, -9.2, 166.2),
+        pnt(1.4, -9.2, 166.2),
+        pnt(0.0, -11.0, 166.0)
+    ]);
+
+    // 5. White faceplate with clean 1.1 mm recessed mouth vents
+    let faceplate = hull([
+        pnt(-4.8, -7.4, 162.4),
+        pnt(4.8, -7.4, 162.4),
+        pnt(0.0, -11.0, 162.4),
+        pnt(-3.2, -7.2, 156.4),
+        pnt(3.2, -7.2, 156.4),
+        pnt(0.0, -10.2, 156.4),
+        pnt(-4.8, -4.5, 162.4),
+        pnt(4.8, -4.5, 162.4),
+        pnt(-3.2, -4.5, 156.4),
+        pnt(3.2, -4.5, 156.4)
+    ])
+- blk(4.4, 2.0, 1.1, 0.0, -10.6, 160.4)
+- blk(3.8, 2.0, 1.1, 0.0, -10.3, 158.2);
+
+    // 6. Cheek and jawline armor
+    let cheek_armor = union(for s in [-1.0, 1.0] {
+        let upper_cheek = hull([
+            pnt(s * 4.8, -7.5, 162.6),
+            pnt(s * 8.8, -3.6, 164.6),
+            pnt(s * 8.4, -0.4, 164.6),
+            pnt(s * 3.8, -7.2, 160.2),
+            pnt(s * 8.4, -3.4, 160.8),
+            pnt(s * 8.0, -0.4, 160.8)
+        ]);
+        let lower_jaw = hull([
+            pnt(s * 3.6, -7.2, 160.2),
+            pnt(s * 8.2, -3.2, 160.8),
+            pnt(s * 7.8, 0.4, 160.8),
+            pnt(s * 2.8, -6.8, 155.8),
+            pnt(s * 7.2, -2.8, 156.2),
+            pnt(s * 6.8, 0.4, 156.2)
+        ]) - blk_rot(1.1, 2.2, 4.5, s * 6.3, -4.9, 158.6, 0.0, 0.0, s * 28.0);
+        upper_cheek + lower_jaw
+    });
+
+    // 7. Ear pods (tapered <= 45 deg at bottom) and rear camera
+    let ear_pods = union(for s in [-1.0, 1.0] {
+        let pod = hull([
+            pnt(s * 7.2, -2.4, 156.8),
+            pnt(s * 8.2, -2.0, 157.2),
+            pnt(s * 8.0, 2.0, 157.2),
+            pnt(s * 7.0, 2.4, 156.8),
+            pnt(s * 8.0, -3.2, 159.8),
+            pnt(s * 10.2, -2.4, 160.5),
+            pnt(s * 10.0, 2.6, 160.5),
+            pnt(s * 7.8, 3.2, 159.8),
+            pnt(s * 7.8, -2.8, 166.5),
+            pnt(s * 9.8, -2.0, 166.2),
+            pnt(s * 9.6, 2.4, 166.2),
+            pnt(s * 7.6, 3.0, 166.5)
+        ]);
+        let ear_vents = blk(2.0, 3.6, 1.1, s * 10.1, 0.0, 161.8)
+            + blk(2.0, 3.6, 1.1, s * 10.1, 0.0, 164.2);
+        pod - ear_vents
+    });
+
+    let rear_camera = hull(
+        oct(167.5, 0.0, 8.2, 2.6, 1.8, 0.7, 0.5)
+        + oct(172.8, 0.0, 7.2, 2.2, 1.6, 0.6, 0.5)
+    );
+
+    // 8. Central sensor crest and horn collar
+    let crest = hull(
+        oct(171.2, 0.0, -1.0, 2.6, 7.4, 0.8, 1.0)
+        + oct(175.0, 0.0, -3.2, 2.2, 6.2, 0.7, 0.9)
+    );
+
+    let horn_collar = hull(
+        oct(167.6, 0.0, -8.4, 2.5, 3.2, 0.8, 0.8)
+        + oct(174.4, 0.0, -7.2, 2.3, 3.6, 0.7, 0.8)
+    );
+    let forehead_sensor = blk_rot(2.4, 2.2, 2.2, 0.0, -10.4, 171.2, -16.0, 0.0, 0.0);
+
+    // 9. Long tapered three-stage blade horn
+    let horn_s1 = hull([
+        pnt(-1.9, -4.8, 173.8),
+        pnt(1.9, -4.8, 173.8),
+        pnt(0.0, -10.4, 173.8),
+        pnt(-1.4, -6.4, 186.0),
+        pnt(1.4, -6.4, 186.0),
+        pnt(0.0, -11.2, 186.0)
+    ]);
+    let horn_s2 = hull([
+        pnt(-1.15, -6.4, 186.0),
+        pnt(1.15, -6.4, 186.0),
+        pnt(0.0, -10.8, 186.0),
+        pnt(-0.8, -7.8, 199.0),
+        pnt(0.8, -7.8, 199.0),
+        pnt(0.0, -11.0, 199.0)
+    ]);
+    let horn_s3 = hull([
+        pnt(-0.65, -7.8, 199.0),
+        pnt(0.65, -7.8, 199.0),
+        pnt(0.0, -10.6, 199.0),
+        pnt(-0.50, -9.2, 212.0),
+        pnt(0.50, -9.2, 212.0),
+        pnt(0.0, -10.4, 212.0)
+    ]);
+
+    // 10. Chin guard (tapered <= 45 deg into neck) and dark visor slit
+    let chin_guard = hull([
+        pnt(-2.2, -7.4, 156.4),
+        pnt(2.2, -7.4, 156.4),
+        pnt(0.0, -10.2, 156.2),
+        pnt(-1.6, -3.5, 151.2),
+        pnt(1.6, -3.5, 151.2),
+        pnt(0.0, -5.5, 151.5)
+    ]);
+
+    let visor = hull([
+        pnt(-5.4, -6.6, 162.9),
+        pnt(5.4, -6.6, 162.9),
+        pnt(0.0, -10.2, 162.9),
+        pnt(-5.4, -6.6, 165.2),
+        pnt(5.4, -6.6, 165.2),
+        pnt(0.0, -10.2, 165.2),
+        pnt(-5.4, -4.0, 164.0),
+        pnt(5.4, -4.0, 164.0)
+    ]);
+
+    let white_head = helmet_upper + helmet_rear_skirt + temple_cowls
+        + brow_hood + nose_bridge + faceplate + cheek_armor + chin_guard
+        + ear_pods + rear_camera + crest + horn_collar
+        + horn_s1 + horn_s2 + horn_s3;
+
+    mk_white(white_head)
+        + mk_dark(skull_core + visor + forehead_sensor)
+}
+
+// ---------------------------------------------------------------
+// FULL MODEL
+// ---------------------------------------------------------------
+part UnicornGundam {
+    print {
+        orient: "as-modeled",
+        supports: "forbid",
+        bodies: "single",
+        material: "pla",
+        layer: 0.2mm,
+        min_wall: 0.85mm,
+        max_bridge: 10mm,
+        overhang: 45deg,
+        max_colors: 5
+    };
+
+    let plinth = mk_grey(blk(104.0, 58.0, plinth_h, 0.0, -4.0, plinth_h / 2.0));
+
+    let model = plinth
+        + leg(-1.0) + leg(1.0)
+        + torso()
+        + backpack()
+        + arm(-1.0) + arm(1.0)
+        + head();
+
+    expect component_count(model) == 1, "the model must be one connected body";
+    inspect "volume", volume(model);
+    inspect "mass", mass(model);
+
+    model
+}

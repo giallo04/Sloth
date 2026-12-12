@@ -1,0 +1,206 @@
+sloth 1.2;
+
+// ---------------------------------------------------------------------------
+//  "THIS IS FINE" - Claude Code edition  (v3.1)
+//
+//  The Claude Code mascot sits behind a tiny desk, arms resting on it,
+//  wearing a very calm forced smile, with a laptop running `>_` and a
+//  rubber debugging duck, while the whole scene burns.
+//  Speech bubble: "0 TESTS FAILED".  Plaque on the base: "I DELETED THE TESTS".
+//
+//  Front = -y. Base is 100 mm wide, about 77 mm tall.
+//  Multi-colour: export with  sloth build claude_this_is_fine.sloth --export 3mf
+//  (6 colours: black, orange, slate blue, white, red, yellow.)
+//
+//  Change the jokes with:
+//    --set line1="LGTM" --set line2="SHIPPED" --set plaque="WORKS ON MY MACHINE"
+//  Base text width is about 0.96 x plaque_size x number of characters; it must
+//  stay under ~58 mm. For a longer plaque lower plaque_size, e.g. 2.5mm.
+// ---------------------------------------------------------------------------
+
+meta {
+    title: "Claude Code - This Is Fine",
+    intent: "Desk toy: the Claude Code mascot calmly coding while everything burns",
+    author: "Claude",
+    version: "3.1"
+};
+
+process {
+    printer: "generic-256",
+    material: "pla",
+    quality: "standard",
+    nozzle: 0.4mm,
+    layer: 0.2mm
+};
+
+// ---- Jokes you can edit ----------------------------------------------------
+param line1: Str = "0 TESTS";
+param line2: Str = "FAILED";
+param plaque: Str = "I DELETED THE TESTS";
+param plaque_size: Length = 3mm;
+
+// ---- Palette ---------------------------------------------------------------
+const C_BLACK: Str = "#1B1B1F";
+const C_ORANGE: Str = "#E4703B";
+const C_DESK: Str = "#4F6D8F";
+const C_WHITE: Str = "#F4F1EA";
+const C_RED: Str = "#E5361B";
+const C_YELLOW: Str = "#FFC61A";
+
+// ---- Helpers ---------------------------------------------------------------
+
+// Coloured box: x, y = centre in XY, z = bottom.
+fn tf_block(sz: Vec3<Length>, x: Length, y: Length, z: Length, col: Str) -> Solid {
+    paint(move(box(sz), by: [x, y, z]), color: hex(col))
+}
+
+// Flame silhouette in the XY plane (y = height). Roughly 22 x 33 units, 1 unit = s.
+fn tf_flame_profile(s: Length) -> Shape2 {
+    polygon([
+        [-10 * s, -1 * s],
+        [10 * s, -1 * s],
+        [11 * s, 10 * s],
+        [7 * s, 16 * s],
+        [9 * s, 24 * s],
+        [3 * s, 18 * s],
+        [2 * s, 32 * s],
+        [-3 * s, 20 * s],
+        [-6 * s, 26 * s],
+        [-9 * s, 14 * s],
+        [-11 * s, 8 * s]
+    ])
+}
+
+// Standing flame (red outside, yellow core sticking out in front), sunk into the base.
+fn tf_fire(x: Length, y: Length, s: Length) -> Solid {
+    let outer = paint(extrude(tf_flame_profile(s), h: 3mm), color: hex(C_RED));
+    let inner = paint(extrude(tf_flame_profile(s * 0.55), h: 3.8mm), color: hex(C_YELLOW));
+    move(rotate(outer + inner, by: [90deg, 0deg, 0deg]), by: [x, y, 4mm])
+}
+
+// Centred vector text, extruded. sw = stroke width.
+fn tf_text(txt: Str, sz: Length, sw: Length, h: Length) -> Solid {
+    extrude(text2d(txt, size: sz, stroke: sw, align: "center"), h: h)
+}
+
+// One raised black line of text on the front face of the bubble.
+fn tf_bubble_line(txt: Str, z: Length) -> Solid {
+    paint(
+        move(rotate(tf_text(txt, 6.5mm, 1.4mm, 1.2mm), by: [90deg, 0deg, 0deg]), by: [0mm, 4.4mm, z]),
+        color: hex(C_BLACK)
+    )
+}
+
+// ---- The model -------------------------------------------------------------
+part ClaudeThisIsFine() {
+
+    // Charred base + small plaque, well inside the disc edge
+    let ground = paint(cylinder(h: 4mm, d: 100mm), color: hex(C_BLACK));
+    let plate_text = paint(
+        move(tf_text(plaque, plaque_size, plaque_size * 0.22, 1mm), by: [0mm, -37mm, 3.6mm]),
+        color: hex(C_WHITE)
+    );
+
+    // ---- Mascot (Claude Code sprite): wide block torso, two tall narrow eyes,
+    //      square arms at the sides of the lower half, four little feet.
+    let torso = tf_block([34mm, 18mm, 22.5mm], 0mm, 6mm, 7.5mm, C_ORANGE);
+    let eye_l = tf_block([3mm, 1.4mm, 6.5mm], -8.5mm, -3mm, 22mm, C_BLACK);
+    let eye_r = tf_block([3mm, 1.4mm, 6.5mm], 8.5mm, -3mm, 22mm, C_BLACK);
+    let arm_l = tf_block([6mm, 6mm, 6mm], -19.7mm, 3mm, 12mm, C_ORANGE);
+    let arm_r = tf_block([6mm, 6mm, 6mm], 19.7mm, 3mm, 12mm, C_ORANGE);
+    let foot_1 = tf_block([4mm, 6mm, 4mm], -13mm, 6mm, 4mm, C_ORANGE);
+    let foot_2 = tf_block([4mm, 6mm, 4mm], -7mm, 6mm, 4mm, C_ORANGE);
+    let foot_3 = tf_block([4mm, 6mm, 4mm], 7mm, 6mm, 4mm, C_ORANGE);
+    let foot_4 = tf_block([4mm, 6mm, 4mm], 13mm, 6mm, 4mm, C_ORANGE);
+    // Forced "this is fine" smile: flat bar with both corners pushed up (pixel style)
+    let mouth_bar = tf_block([9mm, 1.2mm, 1.6mm], 0mm, -3mm, 18.2mm, C_BLACK);
+    let mouth_l = tf_block([1.6mm, 1.2mm, 2.2mm], -5mm, -3mm, 19mm, C_BLACK);
+    let mouth_r = tf_block([1.6mm, 1.2mm, 2.2mm], 5mm, -3mm, 19mm, C_BLACK);
+
+    // ---- Desk in a contrasting colour: slab extends under the mascot so the arms rest on it
+    let desk_top = tf_block([52mm, 29mm, 2mm], 0mm, -6.5mm, 10mm, C_DESK);
+    let desk_a = tf_block([3mm, 3mm, 6.2mm], -23mm, -18.5mm, 4mm, C_DESK);
+    let desk_b = tf_block([3mm, 3mm, 6.2mm], 23mm, -18.5mm, 4mm, C_DESK);
+    let desk_c = tf_block([3mm, 3mm, 6.2mm], -23mm, 5.5mm, 4mm, C_DESK);
+    let desk_d = tf_block([3mm, 3mm, 6.2mm], 23mm, 5.5mm, 4mm, C_DESK);
+
+    // ---- Laptop: base, hinge barrel, tilted lid with an orange ">_" prompt on the back
+    let laptop_base = tf_block([20mm, 10mm, 1.2mm], 0mm, -12mm, 12mm, C_WHITE);
+    let hinge = paint(
+        move(rotate(cylinder(h: 20mm, d: 2.2mm), by: [0deg, 90deg, 0deg]), by: [-10mm, -16.4mm, 13.2mm]),
+        color: hex(C_WHITE)
+    );
+    let lid_plate = tf_block([20mm, 1.2mm, 8mm], 0mm, -16.4mm, 12.9mm, C_WHITE);
+    let chevron = extrude(
+        polygon([[-3mm, 3mm], [-1.2mm, 3mm], [2mm, 0mm], [-1.2mm, -3mm], [-3mm, -3mm], [0mm, 0mm]]),
+        h: 0.8mm
+    );
+    let underscore = extrude(
+        polygon([[2.5mm, -3mm], [7mm, -3mm], [7mm, -4.2mm], [2.5mm, -4.2mm]]),
+        h: 0.8mm
+    );
+    let prompt = paint(
+        move(rotate(union([chevron, underscore]), by: [90deg, 0deg, 0deg]), by: [-2mm, -16.7mm, 16.9mm]),
+        color: hex(C_ORANGE)
+    );
+    let lid = rotate(
+        union([lid_plate, prompt]),
+        by: [14deg, 0deg, 0deg],
+        pivot: [0mm, -17mm, 13.0mm]
+    );
+
+    // ---- Coffee mug (the dog has one, so do we)
+    let mug_solid = cylinder(h: 8mm, d: 8mm)
+        + move(rotate(torus(2.2mm, 0.7mm), by: [90deg, 0deg, 0deg]), by: [4.2mm, 0.7mm, 4mm]);
+    let mug = move(
+        paint(mug_solid - move(cylinder(h: 8mm, d: 6mm), by: [0mm, 0mm, 1.5mm]), color: hex(C_WHITE)),
+        by: [17mm, -10mm, 12mm]
+    );
+
+    // ---- Rubber debugging duck (every dev's real pair programmer)
+    let duck_body = tf_block([7mm, 6mm, 4mm], -17mm, -12mm, 12mm, C_YELLOW);
+    let duck_head = tf_block([4mm, 4mm, 4mm], -17mm, -13.5mm, 15.6mm, C_YELLOW);
+    let duck_beak = tf_block([2.4mm, 2mm, 1.2mm], -17mm, -16mm, 16.6mm, C_ORANGE);
+    let duck_eye_l = tf_block([1mm, 0.8mm, 1mm], -18.1mm, -15.5mm, 17.7mm, C_BLACK);
+    let duck_eye_r = tf_block([1mm, 0.8mm, 1mm], -15.9mm, -15.5mm, 17.7mm, C_BLACK);
+
+    // ---- Speech bubble with a black cartoon outline (like the original meme).
+    // The tall tail (45 degrees) lands on the mascot's head and holds the bubble
+    // up, so no supports are needed.
+    // White layer: front face at y = 4. Black outline layer sits behind it, front face at y = 5.
+    let tail_white = extrude(
+        polygon([[-2mm, 0mm], [2mm, 0mm], [24mm, 22mm], [-24mm, 22mm]]),
+        h: 3mm
+    );
+    let tail_white_placed = move(rotate(tail_white, by: [90deg, 0deg, 0deg]), by: [0mm, 7mm, 29mm]);
+    let plate_white = extrude(rect([56mm, 24mm], align: "center", r: 5mm), h: 3mm);
+    let plate_white_placed = move(rotate(plate_white, by: [90deg, 0deg, 0deg]), by: [0mm, 7mm, 62mm]);
+    let bubble_white = paint(tail_white_placed + plate_white_placed, color: hex(C_WHITE));
+
+    let tail_black = extrude(
+        polygon([[-4mm, 0mm], [4mm, 0mm], [27mm, 23.5mm], [-27mm, 23.5mm]]),
+        h: 3mm
+    );
+    let tail_black_placed = move(rotate(tail_black, by: [90deg, 0deg, 0deg]), by: [0mm, 8mm, 28mm]);
+    let plate_black = extrude(rect([61mm, 29mm], align: "center", r: 7.5mm), h: 3mm);
+    let plate_black_placed = move(rotate(plate_black, by: [90deg, 0deg, 0deg]), by: [0mm, 8mm, 62mm]);
+    let bubble_black = paint(tail_black_placed + plate_black_placed, color: hex(C_BLACK));
+
+    // ---- The whole scene is on fire
+    let f_back = tf_fire(0mm, 36mm, 1.5mm);
+    let f_back_l = tf_fire(-28mm, 24mm, 1.1mm);
+    let f_back_r = tf_fire(26mm, 24mm, 1.2mm);
+    let f_front_l = tf_fire(-33mm, -22mm, 0.9mm);
+    let f_front_r = tf_fire(32mm, -20mm, 1.0mm);
+
+    union([
+        ground, plate_text,
+        f_back, f_back_l, f_back_r, f_front_l, f_front_r,
+        torso, eye_l, eye_r, arm_l, arm_r, foot_1, foot_2, foot_3, foot_4,
+        mouth_bar, mouth_l, mouth_r,
+        desk_top, desk_a, desk_b, desk_c, desk_d,
+        laptop_base, hinge, lid, mug,
+        duck_body, duck_head, duck_beak, duck_eye_l, duck_eye_r,
+        bubble_black, bubble_white, tf_bubble_line(line1, 67.5mm), tf_bubble_line(line2, 56.5mm)
+    ])
+}

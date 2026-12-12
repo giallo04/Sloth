@@ -40,7 +40,7 @@ impl Compiler {
         Self { exe }
     }
 
-    async fn run(&self, cwd: &Path, args: &[String], timeout: Duration) -> Result<Output, String> {
+    pub async fn run(&self, cwd: &Path, args: &[String], timeout: Duration) -> Result<Output, String> {
         let child = Command::new(&self.exe)
             .args(args)
             .current_dir(cwd)

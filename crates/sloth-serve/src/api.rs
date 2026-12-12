@@ -4,7 +4,7 @@
 use crate::compiler::BuildResult;
 use crate::error::ApiError;
 use crate::state::{run_build, AppState};
-use crate::{assets, guard, options, project};
+use crate::{assets, guard, options, project, tools};
 use axum::extract::{DefaultBodyLimit, Path as AxPath, Query, State};
 use axum::http::header;
 use axum::response::sse::{KeepAlive, Sse};
@@ -28,6 +28,8 @@ pub fn router(st: Arc<AppState>) -> Router {
         .route("/api/build", post(build))
         .route("/api/fix", post(fix))
         .route("/api/events", get(events))
+        .route("/api/run", post(tools::run))
+        .route("/api/files/{job}/{*name}", get(tools::download))
         .route("/api/models/{key}/{name}", get(model))
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(middleware::from_fn_with_state(st.clone(), guard::guard))

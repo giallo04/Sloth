@@ -11,6 +11,7 @@ mod guard;
 mod options;
 mod project;
 mod state;
+mod tools;
 mod watch;
 
 use anyhow::{bail, Context, Result};

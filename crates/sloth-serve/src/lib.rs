@@ -77,10 +77,7 @@ pub async fn run(args: ServeArgs) -> Result<()> {
         out_root: out_root.clone(),
         // Same binary: `sloth serve` runs `sloth build` as a subprocess.
         // `SLOTH_BIN` overrides it (standalone dev binary, tests).
-        compiler: compiler::Compiler::new(match std::env::var_os("SLOTH_BIN") {
-            Some(p) => PathBuf::from(p),
-            None => std::env::current_exe()?,
-        }),
+        compiler: compiler::Compiler::new(sloth_bin()?),
         events,
         build_lock: tokio::sync::Mutex::new(()),
         build_gen: AtomicU64::new(0),
@@ -159,4 +156,19 @@ async fn shutdown_signal() {
     {
         let _ = tokio::signal::ctrl_c().await;
     }
+}
+
+/// The `sloth` executable used to run build, check and the other commands.
+fn sloth_bin() -> Result<PathBuf> {
+    if let Some(p) = std::env::var_os("SLOTH_BIN") {
+        return Ok(PathBuf::from(p));
+    }
+    let me = std::env::current_exe()?;
+    if me.file_stem().is_some_and(|n| n == "sloth-serve") {
+        let name = format!("sloth{}", std::env::consts::EXE_SUFFIX);
+        let sibling = me.with_file_name(&name);
+        // Falls back to PATH when `sloth` is not next to this binary.
+        return Ok(if sibling.is_file() { sibling } else { PathBuf::from(name) });
+    }
+    Ok(me)
 }

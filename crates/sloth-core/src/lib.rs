@@ -519,6 +519,16 @@ fn build_single_target(
                 });
             }
         }
+        if opts.export_glb {
+            extra.push(BuiltFile {
+                file_name: format!("{}.glb", art.ir.name),
+                bytes: encode_glb(&[ExportPart {
+                    name: &art.ir.name,
+                    mesh: &combined,
+                    material: None,
+                }]),
+            });
+        }
         return match encode_stl_binary(&combined, COMPILER_VERSION, &art.ir.name) {
             Ok(bytes) => ItemBuildResult {
                 extra,

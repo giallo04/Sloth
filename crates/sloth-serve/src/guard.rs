@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use std::sync::Arc;
 
 const COOKIE_NAME: &str = "sloth_session";
-const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; \
+const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; \
 worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
@@ -31,7 +31,7 @@ pub async fn guard(State(st): State<Arc<AppState>>, req: Request, next: Next) ->
         if let Some(q_tok) = query_token(&req) {
             if ct_eq(q_tok.as_bytes(), st.token.as_bytes()) {
                 let mut resp = Redirect::to("/").into_response();
-                let cookie = format!("{COOKIE_NAME}={}; Path=/; HttpOnly; SameSite=Strict", st.token);
+                let cookie = format!("{COOKIE_NAME}={}; Path=/; HttpOnly; SameSite=Lax", st.token);
                 if let Ok(val) = HeaderValue::from_str(&cookie) {
                     resp.headers_mut().insert(header::SET_COOKIE, val);
                 }

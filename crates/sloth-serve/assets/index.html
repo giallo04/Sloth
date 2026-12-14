@@ -488,7 +488,11 @@ function showPart() {
     $('#stats').innerHTML = ''; dl.hidden = true; return;
   }
   $('#vmsg').hidden = true;
-  const next = p.glb + (p.hash ? (p.glb.includes('?') ? '&' : '?') + 'h=' + encodeURIComponent(p.hash) : '');
+  const params = new URLSearchParams();
+  if (p.hash) params.set('h', p.hash);
+  if (token) params.set('token', token);
+  const qs = params.toString();
+  const next = p.glb + (qs ? (p.glb.includes('?') ? '&' : '?') + qs : '');
   if (mv.dataset.s !== next) { mv.dataset.s = next; mv.setAttribute('src', next); }
   dl.href = p.glb; dl.download = p.name + '.glb'; dl.hidden = false;
   const st = [

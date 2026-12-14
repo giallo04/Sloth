@@ -4,7 +4,7 @@
 use clap::Parser;
 
 #[derive(Parser)]
-#[command(name = "sloth-serve", version)]
+#[command(name = "sloth", version)]
 struct Cli {
     #[command(flatten)]
     serve: sloth_serve::ServeArgs,

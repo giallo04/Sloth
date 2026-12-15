@@ -530,56 +530,15 @@ Specifica: da scrivere (`docs/specs/forme-parametriche.md`), che assorbe [`docs/
 
 ### M4. Ciclo chiuso e strumenti per persone e agenti (L)
 
-Specifica: [`docs/specs/strumenti-ispezione-agenti.md`](docs/specs/strumenti-ispezione-agenti.md) (da estendere).
-
-Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta). Sculta è GPL-3.0: si prendono le **idee**, mai il codice (D-13), per non compromettere la licenza commerciale di Sloth.
-
-- [ ] D1 `ref`, D2 `sloth trace`, D3 `sloth compare`, D5 selezione nello studio, D6 `patch`.
-- [ ] E3 `sloth compress`; E4 MCP con sessioni transazionali.
-- [ ] `sloth inspect`: fori, piani, simmetrie, spessore minimo; selettori semantici con nomi stabili (bordo superiore, bordo esterno).
-- [ ] Lint di assemblaggio: grafo dei contatti (intersezione, contatto, gioco, separati).
-- [ ] Grammatica per generazione vincolata (GBNF) generata dal parser.
-- [ ] D4 `sloth fit` (Could; solo se la validazione su B-03 è positiva).
-- [ ] Distribuzione WASM/npm: studio di fattibilità. Import glTF, export STEP, disegni SVG: valutare dopo M3.
-
-**Uscita:** un benchmark pubblico e riproducibile di almeno 30 compiti, con **foto-a-modello** e **correzioni locali**, che misura tasso di successo, token, numero di iterazioni e distanza dal riferimento, a confronto con la 1.x; miglioramento misurato su tutte e quattro. L'esecuzione usa semi e più ripetizioni: si riporta la distribuzione, non una singola prova.
-
-### M5. Kit semantici (M)
-
-Specifica: da scrivere (`docs/specs/kit-semantici.md`).
-
-- [ ] `std::anatomy`: `eye`, `brow`, `nose`, `lips`, `ear`, `hand`, `hair`, con `canon()` e landmark.
-- [ ] `std::mech`: scatole con coperchio e viti agli angoli, supporti, cerniere, incastri a scatto, ganci, pannelli forati.
-- [ ] `std::character`: busto, abiti, accessori.
-- [ ] Ogni kit è scritto in Sloth, compilato dalla CI e misurato sui banchi.
-
-**Uscita:** B-01, B-02, B-04 e B-05 agli obiettivi "con il kit" (≤ 25 e ≤ 30 token per organo; mano ≤ 120; cappello ≤ 250 con IoU ≥ 0,95); B-08 ≤ 40 e B-09 ≤ 30 token con `std::mech`.
-
-### M6. Standard 2.0 (L)
-
-Specifica: [`docs/specs/standard-2-0.md`](docs/specs/standard-2-0.md) (era M5).
-
-- Specifica formale del linguaggio (grammatica, tipi, semantica) e suite di conformità; grammatica, Language Card e GBNF generate dalla stessa fonte.
-- Politica di versionamento, deprecazione e compatibilità.
-- Language server ed estensione per editor.
-- Documentazione principale in inglese, traduzioni separate (D-15).
-- Release firmate, SBOM, binari per le tre piattaforme, budget di prestazioni in CI.
-- Modello di governance e processo di proposta (RFC).
-
-**Uscita:** un'implementazione o uno strumento terzo supera la suite di conformità usando solo la specifica.
-
-## Ordine e dipendenze
-
-```
-M0 ──► M1 ──┐
- │          ├──► M3 ──► M4 ──┐
- └──► M2 ───┘     │          ├──► M6
-                  └──► M5 ───┘
+```bash
+cargo build --release -p sloth-cli -p sloth-serve
+target/release/sloth-serve examples/mech_statue.sloth
 ```
 
-- M2 e M1 procedono in parallelo. Il meshing adattivo (M3, passo 1) parte appena chiude M1, senza aspettare M2.
-- M3 usa `sym`, `soft` e le unità implicite di M2, ma i prototipi 1.x non aspettano nessuno.
-- M4 usa la grammatica di M2 e le forme di M3; M5 solo le forme di M3.
+<p align="center">
+  <img src="docs/img/serve.png" alt="Sloth interactive browser studio (sloth-serve): .sloth source editor on the left, live 3D viewport on the right, and real-time DFAM diagnostics and mesh metrics at the bottom" width="100%"><br>
+  <sub><code>sloth-serve</code> editing <a href="examples/mech_statue.sloth"><code>examples/mech_statue.sloth</code></a> (heroic mech statue, 12,543 triangles, deterministic hash and live DFAM checks). More recipes in <a href="examples/"><code>examples/</code></a> and <a href="docs/cookbook/"><code>docs/cookbook/</code></a>.</sub>
+</p>
 
 ## Rilasci intermedi
 

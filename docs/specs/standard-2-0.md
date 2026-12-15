@@ -1,11 +1,11 @@
-# M5. Standard 2.0
+# M6. Standard 2.0
 
 | | |
 |---|---|
 | **Status** | Ready for build (US-01, US-02, US-06); le altre storie partono dopo M2 |
 | **Owner** | Manutentore del progetto (D-06) |
 | **Platforms** | Desktop (Linux, Windows, macOS) ed editor di testo (language server) |
-| **Milestone** | M5 della [Roadmap](../../Roadmap.md) |
+| **Milestone** | M6 della [Roadmap](../../Roadmap.md) |
 | **Last updated** | 15 dicembre 2026 |
 
 Stato di partenza in [baseline.md](baseline.md). La 2.0 può rompere la compatibilità (D-01).

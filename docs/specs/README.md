@@ -5,32 +5,34 @@ Una specifica per ogni traguardo della [Roadmap](../../Roadmap.md), tutte nel fo
 Si parte da qui:
 
 1. [baseline.md](baseline.md): lo stato di partenza **misurato**, con i comandi per riprodurlo.
-2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-17`). Le regole delle specifiche rimandano a questi identificatori.
+2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-31`). Le regole delle specifiche rimandano a questi identificatori.
 3. Le specifiche, nell'ordine di dipendenza.
 
 | Traguardo | Specifica | Storie (Must) | Criteri | Misura di uscita (da baseline) |
 |---|---|---|---|---|
 | M0 Fondamenta | [fondamenta.md](fondamenta.md) | 7 (4) | 16 | 20 esecuzioni verdi su 3 sistemi; 0 differenze tra documenti, aiuto e codice |
 | M1 Mesh sempre chiuse | [mesh-chiuse.md](mesh-chiuse.md) | 8 (6) | 20 | 0 parti aperte su 73 (oggi 2); 100.000 modelli generati senza mesh difettosa esportata |
-| M2 Linguaggio conciso | [linguaggio-conciso.md](linguaggio-conciso.md) | 7 (3) | 19 | −30% di token mediani (oggi 55 cookbook, 1.035 esempi) a geometria identica |
-| M3 Alta fedeltà | [alta-fedelta.md](alta-fedelta.md) | 6 (3) | 23 | testa di baseline a 0,2 mm in 60 s e 2 GB; tre banchi di prova con soglie in CI |
-| M4 Strumenti per persone e agenti | [strumenti-ispezione-agenti.md](strumenti-ispezione-agenti.md) | 7 (4) | 23 | benchmark pubblico di almeno 30 compiti con miglioramento misurato |
-| M5 Standard 2.0 | [standard-2-0.md](standard-2-0.md) | 9 (5) | 28 | un'implementazione di terzi supera la suite di conformità |
+| M2 Sintassi 2.0 e operazioni a intento | [linguaggio-conciso.md](linguaggio-conciso.md) (da riscrivere) | 7 (3) | 19 | −40% di token sulla mediana di ogni dominio, a geometria identica |
+| M3 Forme parametriche e superfici | [alta-fedelta.md](alta-fedelta.md) (solo il passo 1; `forme-parametriche.md` da scrivere) | 6 (3) | 23 | testa di baseline a 0,2 mm in 60 s e 2 GB; B-01, B-02 e B-03 ai token obiettivo |
+| M4 Ciclo chiuso e strumenti per persone e agenti | [strumenti-ispezione-agenti.md](strumenti-ispezione-agenti.md) (da estendere) | 7 (4) | 23 | benchmark pubblico di almeno 30 compiti con miglioramento misurato |
+| M5 Kit semantici | `kit-semantici.md` (da scrivere) | — | — | banchi agli obiettivi "con il kit" |
+| M6 Standard 2.0 | [standard-2-0.md](standard-2-0.md) | 9 (5) | 28 | un'implementazione di terzi supera la suite di conformità |
 
 **Totale:** 44 storie, 129 criteri di accettazione.
 
 ## Ordine di lavoro e dipendenze
 
 ```
-M0 ──► M1 ──► M3 ──┐
- │      │           ├──► M5
- └──► M2 ──► M4 ────┘
+M0 ──► M1 ──┐
+ │          ├──► M3 ──► M4 ──┐
+ └──► M2 ───┘     │          ├──► M6
+                  └──► M5 ───┘
 ```
 
 - M0 prima di tutto: senza CI affidabile non si misura nessun criterio.
-- M1 prima di M3: nessuna nuova superficie senza garanzia di chiusura.
-- M2 e M1 possono procedere in parallelo; M4 usa l'uscita di M1 e la grammatica di M2.
-- M5 chiude: la specifica descrive il linguaggio quando M2 e M3 sono stabili.
+- M2 e M1 procedono in parallelo; il meshing adattivo (M3, passo 1) parte appena chiude M1.
+- M4 usa la grammatica di M2 e le forme di M3; M5 solo le forme di M3.
+- M6 chiude: la specifica descrive il linguaggio quando M2 e M3 sono stabili.
 
 ## Stato
 
@@ -38,10 +40,11 @@ M0 ──► M1 ──► M3 ──┐
 |---|---|---|
 | M0 | Pronto, in parte fatto (CI corretta, documentazione allineata) | 15 dic 2026 |
 | M1 | Pronto per l'implementazione | 15 dic 2026 |
-| M2 | Pronto (fase A); fase B dopo RFC | 15 dic 2026 |
-| M3 | Pronto (passo 1) | 15 dic 2026 |
-| M4 | Pronto | 15 dic 2026 |
-| M5 | Pronto (specifica, suite, release) | 15 dic 2026 |
+| M2 | Specifica da riscrivere sulla nuova roadmap | 16 dic 2026 |
+| M3 | Pronto (passo 1); il resto da scrivere | 16 dic 2026 |
+| M4 | Pronto, da estendere | 16 dic 2026 |
+| M5 | Specifica da scrivere | 16 dic 2026 |
+| M6 | Pronto (specifica, suite, release) | 16 dic 2026 |
 
 Tutte le specifiche attendono la revisione del manutentore (ultima casella di "Ready for build").
 

@@ -8,7 +8,7 @@ Sloth 2.0 deve essere radicalmente più conciso e più fedele di 1.x: sintassi s
 PRIMA DI TOCCARE CODICE, RICOSTRUISCI LO STATO (non fidarti della memoria, leggi il repo)
 1. `git log --oneline -20` e `git status`.
 2. Leggi `Roadmap.md` (o `ROADMAP.md`, se esiste), `CHANGELOG.md`, `docs/specs/README.md`, `docs/specs/decisioni.md`, `docs/specs/baseline.md` e `docs/specs/idiomi.md`. Quest'ultimo ha la sezione "Stato" con ciò che è fatto, ciò che non è verificato e il prossimo passo.
-3. Leggi la specifica del traguardo in corso in `docs/specs/` (M0 fondamenta, M1 mesh chiuse, M2 linguaggio conciso, M3 alta fedeltà, M4 strumenti, M5 standard).
+3. Leggi la specifica del traguardo in corso in `docs/specs/` (M0 fondamenta, M1 mesh chiuse, M2 sintassi 2.0, M3 forme parametriche, M4 strumenti, M5 kit semantici, M6 standard).
 4. Se una di queste cose manca o è in contrasto con altre, dillo e chiedi: non inventare.
 5. Riassumimi in 10 righe: dove siamo, cosa propone la documentazione come prossimo passo, cosa è ancora "non verificato". Poi proponi il piano della sessione e aspetta il mio via, a meno che io abbia già dato un compito preciso.
 

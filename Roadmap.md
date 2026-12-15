@@ -1,6 +1,8 @@
 # Sloth: Roadmap verso la 2.0
 
-Aggiornata al 14 dicembre 2026. Ogni traguardo si chiude solo quando il suo **criterio di uscita** è misurato in CI, non quando il codice è scritto.
+Aggiornata al 15 dicembre 2026. Ogni traguardo si chiude solo quando il suo **criterio di uscita** è misurato in CI, non quando il codice è scritto.
+
+Documenti collegati: lo [stato di partenza misurato](docs/specs/baseline.md), il [registro delle decisioni](docs/specs/decisioni.md) e una [specifica per ogni traguardo](docs/specs/README.md) (44 storie, 129 criteri di accettazione).
 
 ## Obiettivo
 
@@ -10,13 +12,15 @@ Fare di Sloth un linguaggio di modellazione affidabile (ogni file esportato è u
 
 | Area | Stato attuale |
 |---|---|
-| Chiusura mesh | Una mesh con al massimo 32 bordi aperti e nessuno spigolo non-manifold viene **esportata** con un semplice avviso |
+| Chiusura mesh | Una mesh con al massimo 32 bordi aperti e nessuno spigolo non-manifold viene **esportata** con un semplice avviso. Misurato su 72 file (11 esempi e 61 ricette): 71 parti chiuse su 73, **2 aperte** (`mech_statue`, `gallery_low_poly_penguin`, 9 bordi liberi ciascuna) |
 | Campi organici | Estrazione deterministica a marching tetrahedra su griglia di celle; limite predefinito di 8 milioni di celle |
 | Dettaglio | Testa di 80 × 90 × 110 mm: a celle da 0,8 mm produce 381.756 triangoli (STL di 19 MB, circa 5 s). A 0,4 mm servono circa 14 milioni di celle, a 0,2 mm circa 110 milioni: entrambi oltre il limite predefinito |
 | Concisione | La sintassi a metodi (`x.move(...).paint(...)`) e `smooth_union([...])` esistono già, ma gli esempi quasi non le usano. `[10, 10, 10]mm` non è accettato |
-| Esempi rimossi | Cinque non si compilavano (`jotaro_ex/`, `bomb_devil_funko`), due erano banali o producevano mesh con bordi aperti |
+| Esempi rimossi | Cinque non si compilavano (`jotaro_ex/`, `bomb_devil_funko`), due erano banali o producevano mesh con bordi aperti. Quello con un personaggio di terzi è stato rinominato `mech_statue` (geometria invariata) |
 | Studio web | `sloth-serve` è un binario separato; il sottocomando `sloth serve` non è collegato |
 | CLI | Parsing e testi di aiuto scritti a mano, quindi soggetti a divergere |
+| CI | Matrice Linux e Windows (il commento dichiara anche macOS, che non c'è); il job `manifold` è ridondante |
+| Diagnostica | 106 codici distinti con il prefisso `FRM-`, resto del vecchio nome |
 
 ## Principi
 
@@ -31,10 +35,12 @@ L'ordine è di dipendenza. Taglia relativa: S, M, L, XL.
 
 ### M0. Fondamenta (S)
 
+Specifica: [`docs/specs/fondamenta.md`](docs/specs/fondamenta.md).
+
 - [x] Formattazione, licenze consentite e dipendenza ritirata che bloccavano la CI.
 - [x] Rimozione di file obsoleti ed esempi rotti; documentazione allineata ai binari.
 - [ ] CI verde confermata su GitHub, incluso il job Windows; branch `main` protetto.
-- [ ] Ripristinare macOS nella matrice (il determinismo dichiarato va provato).
+- [ ] Ripristinare macOS nella matrice (il determinismo dichiarato va provato; su `main` e nelle release se il costo su ogni modifica non è accettabile).
 - [ ] Sostituire il job `manifold`, ridondante perché la feature è attiva di default.
 - [ ] Collegare `sloth serve` alla CLI.
 - [ ] Generare parsing e aiuto della CLI da un'unica definizione.
@@ -47,15 +53,17 @@ L'ordine è di dipendenza. Taglia relativa: S, M, L, XL.
 
 Specifica: [`docs/specs/mesh-chiuse.md`](docs/specs/mesh-chiuse.md).
 
-- Eliminare la tolleranza dei 32 bordi aperti: l'esportazione di una mesh aperta resta possibile solo su richiesta esplicita.
-- Individuare e correggere le cause dei bordi aperti (estrazione dei campi, unione con booleane, `lattice`, deformazioni), partendo dagli esempi rimossi come casi di regressione (recuperabili dalla storia git).
+- Eliminare la tolleranza dei 32 bordi aperti (D-03): l'esportazione di una mesh difettosa resta possibile solo con `--allow-open-mesh` (D-07).
+- Individuare e correggere le cause dei bordi aperti (estrazione dei campi, unione con booleane, `lattice`, deformazioni), partendo dai due file aperti noti (`examples/mech_statue.sloth`, `docs/cookbook/gallery_low_poly_penguin.sloth`) e dagli esempi rimossi, recuperabili dalla storia git.
 - Controllare anche auto-intersezioni, orientamento e triangoli degeneri.
 - Test a proprietà e fuzzing su alberi di operazioni generati automaticamente.
-- Esportazione atomica: o tutti i file di una build, o nessuno.
+- Esportazione atomica: o tutti i file di una build, o nessuno (D-04). Le auto-intersezioni bloccano come i bordi aperti (D-05).
 
-**Uscita:** 100% di esempi e cookbook chiusi in modalità rigorosa; almeno 100.000 modelli generati senza una sola mesh aperta esportata.
+**Uscita:** 0 parti aperte su 73 (oggi 2) in modalità rigorosa; almeno 100.000 modelli generati senza una sola mesh difettosa esportata.
 
 ### M2. Linguaggio conciso (M)
+
+Specifica: [`docs/specs/linguaggio-conciso.md`](docs/specs/linguaggio-conciso.md). La 2.0 può rompere la compatibilità (D-01).
 
 Primo passo, senza cambiare il linguaggio: riscrivere guida ed esempi con metodi e liste.
 
@@ -67,7 +75,7 @@ let hand = paint(move(field_sphere(r: 2.8mm), by: [14mm, -2.5mm, 16.5mm]), color
 let hand = field_sphere(r: 2.8mm).move(by: [14mm, -2.5mm, 16.5mm]).paint(color: skin);
 ```
 
-Poi, proposte per `sloth 2.0` (**non ancora valide**, da approvare con una nota di progetto ciascuna):
+Poi, proposte per `sloth 2.0` (**non ancora valide**, da approvare con una RFC ciascuna):
 
 | Proposta | Esempio |
 |---|---|
@@ -77,9 +85,11 @@ Poi, proposte per `sloth 2.0` (**non ancora valide**, da approvare con una nota 
 | Primitive uniche per solidi e campi | `sphere` al posto di `field_sphere`, deciso dal tipo atteso |
 | Conversione automatica del campo restituito da `part` | niente `field_to_solid(...)` finale |
 
-**Uscita:** almeno 30% di token in meno sulla mediana del cookbook, a geometria identica (stesso hash o distanza entro tolleranza); `sloth fmt` migra i file 1.x.
+**Uscita:** almeno 30% di token in meno sulla mediana del cookbook (oggi 55) e degli esempi (oggi 1.035), a geometria identica (stesso hash o distanza entro tolleranza); `sloth fmt --migrate` converte il 100% dei file 1.x.
 
 ### M3. Alta fedeltà (XL)
+
+Specifica: [`docs/specs/alta-fedelta.md`](docs/specs/alta-fedelta.md).
 
 Un volto al livello di Michelangelo non è raggiungibile con la sola composizione di primitive: servono superfici controllabili e un meshing che concentri il dettaglio dove serve. L'obiettivo va raggiunto a gradini misurabili, non promesso.
 
@@ -99,7 +109,9 @@ Un volto al livello di Michelangelo non è raggiungibile con la sola composizion
 
 ### M4. Strumenti per persone e agenti (L)
 
-Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta). Sculta è GPL-3.0: si prendono le **idee**, mai il codice, per non compromettere la licenza commerciale di Sloth.
+Specifica: [`docs/specs/strumenti-ispezione-agenti.md`](docs/specs/strumenti-ispezione-agenti.md).
+
+Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta). Sculta è GPL-3.0: si prendono le **idee**, mai il codice (D-13), per non compromettere la licenza commerciale di Sloth.
 
 | Capacità | In Sloth oggi | Da fare |
 |---|---|---|
@@ -116,6 +128,8 @@ Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta). Sculta è GPL-
 
 ### M5. Standard 2.0 (L)
 
+Specifica: [`docs/specs/standard-2-0.md`](docs/specs/standard-2-0.md).
+
 - Specifica formale del linguaggio (grammatica, tipi, semantica) e suite di conformità.
 - Politica di versionamento, deprecazione e compatibilità.
 - Language server ed estensione per editor.
@@ -130,7 +144,8 @@ Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta). Sculta è GPL-
 | Rischio | Contromisura |
 |---|---|
 | La fedeltà artistica è un problema di ricerca | Gradini misurabili in M3; rivalutare dopo il primo |
-| Esempi basati su personaggi di terzi (Unicorn Gundam nel README) | Sostituire con modelli originali prima di un uso commerciale |
+| Esempi basati su personaggi di terzi | Risolto per l'esempio del README: rinominato e ripulito dai riferimenti al marchio (D-02). Revisione di ogni nuovo esempio prima di pubblicarlo |
+| Nome "Sloth" in conflitto con marchi esistenti | Verifica e parere legale prima della 2.0 (D-11) |
 | Un solo manutentore | Specifica, test di conformità e revisione obbligatoria |
 | Modifiche di sintassi che rompono i file esistenti | Versione del linguaggio e migrazione automatica |
 
@@ -138,9 +153,15 @@ Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta). Sculta è GPL-
 
 Dal vecchio registro di sviluppo, rimosso (resta nella storia git). Da riverificare prima di lavorarci: messaggi generici per operazioni tra numeri e solidi, alcuni errori della CLI non emessi come diagnostica strutturata, casi limite dell'unione 2D in `revolve`, `sweep` e `loft`.
 
-## Decisioni da prendere
+## Decisioni
 
-1. La 2.0 può rompere la compatibilità con `sloth 1.x`?
-2. Il bersaglio resta la stampa 3D o si estende a grafica e animazione (UV, texture, rig)? M3 cambia molto.
-3. Manifold in WebAssembly resta il motore di riferimento?
-4. Quali nomi e loghi si possono usare pubblicamente (verifica del marchio "Sloth")?
+Registro completo in [`docs/specs/decisioni.md`](docs/specs/decisioni.md).
+
+| # | Decisione | Stato |
+|---|---|---|
+| 1 | La 2.0 può rompere la compatibilità con `sloth 1.x` (D-01), con migrazione automatica e 12 mesi di supporto 1.x (D-08) | Decisa; D-08 proposta |
+| 2 | Il bersaglio resta la stampa 3D; UV, texture e rig fuori dalla 2.0 (D-09) | Proposta |
+| 3 | Manifold in WebAssembly resta il motore di riferimento, con comportamento definito dalla suite di conformità (D-10) | Proposta |
+| 4 | Verifica del marchio "Sloth" prima della 2.0 (D-11) | Proposta |
+
+Le proposte restano in vigore finché il manutentore non le cambia e non bloccano nessuna storia "Must" fino al traguardo che le usa.

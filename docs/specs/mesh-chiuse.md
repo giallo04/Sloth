@@ -14,7 +14,7 @@ Le regole che richiedono una scelta rimandano al [registro delle decisioni](deci
 Chi modella con Sloth ottiene file che rappresentano solidi chiusi, pronti da stampare. Quando il modello non può produrne, lo viene a sapere con chiarezza e non riceve un file difettoso per sbaglio.
 
 ## 2. Feature Story
-- **Problem today** — Una mesh con al massimo 32 bordi liberi viene esportata con un semplice avviso (`FRM-W9900`). Oggi succede a 2 parti su 73 tra esempi e ricette, tra cui la figura mostrata nel README. Le auto-intersezioni, l'orientamento e i triangoli degeneri non sono controllati.
+- **Problem today** — Una mesh con al massimo 32 bordi liberi viene esportata con un semplice avviso (`FRM-W9900`). Alla baseline succedeva a 2 parti su 73 (dopo D-17 ne resta 1) tra esempi e ricette, tra cui la figura mostrata nel README. Le auto-intersezioni, l'orientamento e i triangoli degeneri non sono controllati.
 - **What changes** — La chiusura diventa una garanzia: un file difettoso esce solo se richiesto esplicitamente (D-03, D-05, D-07).
 - **Success measures** — 0 parti aperte su 73 nei file del repository; nessun file difettoso esportato su almeno 100.000 modelli generati; ogni difetto indica la parte e, quando è noto, la zona.
 

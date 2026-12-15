@@ -111,7 +111,7 @@ Token lessicali con un lessicatore semplice (identificatori, numeri, stringhe, p
 
 | Area | Stato attuale |
 |---|---|
-| Chiusura mesh | Una mesh con al massimo 32 bordi aperti e nessuno spigolo non-manifold viene **esportata** con un semplice avviso. Misurato su 72 file (11 esempi e 61 ricette): 71 parti chiuse su 73, **2 aperte** (`mech_statue`, `gallery_low_poly_penguin`, 9 bordi liberi ciascuna) |
+| Chiusura mesh | Una mesh con al massimo 32 bordi aperti e nessuno spigolo non-manifold viene **esportata** con un semplice avviso. Misurato su 72 file (11 esempi e 61 ricette): 71 parti chiuse su 73, **2 aperte** (`mech_statue`, `gallery_low_poly_penguin`, 9 bordi liberi ciascuna). Dopo D-17 le parti chiuse sono 72 su 73 |
 | Campi organici | Estrazione deterministica a marching tetrahedra su griglia di celle; limite predefinito di 8 milioni di celle |
 | Dettaglio | Testa di 80 × 90 × 110 mm: a celle da 0,8 mm produce 381.756 triangoli (STL di 19 MB, circa 5 s). A 0,4 mm servono circa 14 milioni di celle, a 0,2 mm circa 110 milioni: entrambi oltre il limite predefinito |
 | Concisione | Token mediani: 55 per ricetta del cookbook, 1.035 per esempio completo. La sintassi a metodi esiste già (56 catene contro 279 chiamate annidate negli esempi). `[10, 10, 10]mm` non è accettato |
@@ -483,12 +483,12 @@ Specifica: [`docs/specs/fondamenta.md`](docs/specs/fondamenta.md).
 Specifica: [`docs/specs/mesh-chiuse.md`](docs/specs/mesh-chiuse.md).
 
 - Eliminare la tolleranza dei 32 bordi aperti (D-03): l'esportazione di una mesh difettosa resta possibile solo con `--allow-open-mesh` (D-07).
-- Individuare e correggere le cause dei bordi aperti (estrazione dei campi, unione con booleane, `lattice`, deformazioni), partendo dai due file aperti noti (`examples/mech_statue.sloth`, `tests/regressions/open_mesh/pinguino_nodi.sloth`, vedi D-17) e dagli esempi rimossi, recuperabili dalla storia git.
+- Individuare e correggere le cause dei bordi aperti (estrazione dei campi, unione con booleane, `lattice`, deformazioni), partendo dal file ancora aperto (`examples/mech_statue.sloth`), dal caso di regressione `tests/regressions/open_mesh/pinguino_nodi.sloth` (vedi D-17) e dagli esempi rimossi, recuperabili dalla storia git.
 - Controllare anche auto-intersezioni, orientamento e triangoli degeneri.
 - Test a proprietà e fuzzing su alberi di operazioni generati automaticamente.
 - Esportazione atomica: o tutti i file di una build, o nessuno (D-04). Le auto-intersezioni bloccano come i bordi aperti (D-05).
 
-**Uscita:** 0 parti aperte su 73 (oggi 2) in modalità rigorosa; almeno 100.000 modelli generati senza una sola mesh difettosa esportata.
+**Uscita:** 0 parti aperte su 73 (oggi 1) in modalità rigorosa; almeno 100.000 modelli generati senza una sola mesh difettosa esportata.
 
 ### M2. Sintassi 2.0 e operazioni a intento (M)
 
@@ -497,7 +497,9 @@ Specifica: [`docs/specs/linguaggio-conciso.md`](docs/specs/linguaggio-conciso.md
 - [ ] **Fase 0, senza cambiare il linguaggio:** riscrivere guida ed esempi con metodi e liste; prima versione del minatore di idiomi come script in `scripts/` (E6), eseguita su cookbook, esempi e cartelle locali.
 - [ ] **Registro degli idiomi** (`docs/specs/idiomi.md`): ogni idioma sopra soglia (D-28) ha una RFC o un rifiuto motivato.
 - [ ] **Audit dei moduli `std::*`:** una scheda per ciascuno degli 11 moduli (idiomi, forma breve, token prima e dopo, builtin eliminati, argomenti mediani).
-- [ ] Vincite rapide in una 1.x minore: `hull(punti)` direttamente da una lista di punti (la mascotte oggi crea sfere da 0,3 mm solo per farne l'involucro); `loft` lungo un percorso e con ricampionamento automatico; `sloth tokens`.
+- [x] Vincita rapida: `hull(punti)` direttamente da una lista di punti (D-17).
+- [x] Vincita rapida: `sloth tokens` con conteggio lessicale (i token BPE restano da fare).
+- [ ] Vincite rapide rimaste, in una 1.x minore: `loft` lungo un percorso e con ricampionamento automatico.
 - [ ] A1 unità implicite. A2 catena canonica con `at`/`color` in linea. A3 `#colore`. A4 `sym`. A5 `soft`. A8 tabelle compatte. A9 default coerenti.
 - [ ] **O1 rampe, O2 selettori, O3 relazioni, O4 fori, tasche, gusci e incisioni a intento, O5 `repeat`, O6 deformazioni, O8 default derivati** (O7 è Could).
 - [ ] A6 `Shape` unificato (dopo il prototipo e la RFC; se la RFC lo boccia resta il resto).
@@ -506,7 +508,7 @@ Specifica: [`docs/specs/linguaggio-conciso.md`](docs/specs/linguaggio-conciso.md
 - [ ] `sloth fmt --migrate` e dichiarazione `sloth 2.0;`.
 - [ ] E1 Language Card e E2 `sloth tokens` / `check --stats`.
 
-**Uscita:** almeno **40% di token in meno** sulla mediana di **ogni dominio** dei banchi (B-06 e B-08…B-13), del cookbook (oggi 55) e degli esempi (oggi 1.035), a geometria identica (stesso hash o distanza entro tolleranza); obiettivo esteso 50%. Nessun banco peggiora; la mediana degli argomenti espliciti per chiamata è ≤ 2; ogni modulo `std::*` ha la sua scheda di audit; `FRM-E4012` non esiste più; `sloth fmt --migrate` converte il 100% dei file 1.x; le trappole di A9 hanno una diagnostica che propone la forma corretta.
+**Uscita:** almeno **40% di token in meno** sulla mediana di **ogni dominio** dei banchi (B-06 e B-08…B-13), del cookbook (oggi 55) e degli esempi (oggi 1.035), a geometria identica (stesso hash o distanza entro tolleranza, salvo D-17); obiettivo esteso 50%. Nessun banco peggiora; la mediana degli argomenti espliciti per chiamata è ≤ 2; ogni modulo `std::*` ha la sua scheda di audit; `FRM-E4012` non esiste più; `sloth fmt --migrate` converte il 100% dei file 1.x; le trappole di A9 hanno una diagnostica che propone la forma corretta.
 
 ### M3. Forme parametriche e superfici (XL)
 

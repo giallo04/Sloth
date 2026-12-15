@@ -145,12 +145,12 @@ The studio is a separate binary, `sloth-serve`: live code editing, 3D preview, m
 
 ```bash
 cargo build --release -p sloth-cli -p sloth-serve
-target/release/sloth-serve examples/unicorn_gundam.sloth
+target/release/sloth-serve examples/mech_statue.sloth
 ```
 
 <p align="center">
   <img src="docs/img/serve.png" alt="Sloth interactive browser studio (sloth-serve): .sloth source editor on the left, live 3D viewport on the right, and real-time DFAM diagnostics and mesh metrics at the bottom" width="100%"><br>
-  <sub><code>sloth-serve</code> editing <a href="examples/unicorn_gundam.sloth"><code>examples/unicorn_gundam.sloth</code></a> (RX-0 Unicorn Gundam, 11,656 triangles, deterministic hash and live DFAM checks). More recipes in <a href="examples/"><code>examples/</code></a> and <a href="docs/cookbook/"><code>docs/cookbook/</code></a>.</sub>
+  <sub><code>sloth-serve</code> editing <a href="examples/mech_statue.sloth"><code>examples/mech_statue.sloth</code></a> (heroic mech statue, 12,543 triangles, deterministic hash and live DFAM checks). More recipes in <a href="examples/"><code>examples/</code></a> and <a href="docs/cookbook/"><code>docs/cookbook/</code></a>.</sub>
 </p>
 
 ## CLI

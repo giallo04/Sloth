@@ -1,8 +1,8 @@
 sloth 1.2;
 
 meta {
-    title: "RX-0 Unicorn Gundam - Odaiba Statue (Destroy Mode, Multi-Layer Replica)",
-    intent: "Destroy Mode replica of the Diver City statue: split gold V-fin, exposed Psycho-Frame in recessed windows under proud white plates, white ceramic armor hulls over dark inner frame bands, navy backpack with vernier bells and sabers, on a stepped octagonal plinth. Front = -Y, up = +Z.",
+    title: "Heroic Mech Statue - Display Model (Multi-Layer)",
+    intent: "Display model of a heroic mech statue: split gold crest, exposed core-frame in recessed windows under proud white plates, white ceramic armor hulls over dark inner frame bands, navy backpack with vernier bells and sabers, on a stepped octagonal plinth. Front = -Y, up = +Z.",
     author: "Sloth",
     version: "13.5"
 };
@@ -29,7 +29,7 @@ const k: Num = H / 197mm;
 const PLINTH_H: Length = 12mm * k;
 
 // ---------------------------------------------------------------
-// 8-COLOUR PALETTE (Odaiba Destroy Mode)
+// 8-COLOUR PALETTE (display model)
 // ---------------------------------------------------------------
 fn mk_white(s: Solid) -> Solid {   // c_white_main
     if use_colors { paint(s, color: hex("#F4F6F9")) } else { s }
@@ -43,7 +43,7 @@ fn mk_frame(s: Solid) -> Solid {   // c_frame
     if use_colors { paint(s, color: hex("#363A42")) } else { s }
 }
 
-fn mk_psy(s: Solid) -> Solid {     // c_psycho
+fn mk_cfr(s: Solid) -> Solid {     // c_cframe
     if use_colors { paint(s, color: hex("#E62958")) } else { s }
 }
 
@@ -159,20 +159,20 @@ fn trap_oct(z: Num, cx: Num, cy: Num, hx_front: Num, hx_back: Num, hy: Num, c: N
 }
 
 // ---------------------------------------------------------------
-// RECESS HELPERS (Psycho-Frame windows)
+// RECESS HELPERS (Core-Frame windows)
 // n = +1 : face looks toward -Y (front), inward is +Y
 // n = -1 : face looks toward +Y (rear),  inward is -Y
 // ---------------------------------------------------------------
-fn psy_cut(n: Num, sx: Num, sz: Num, x: Num, yf: Num, z: Num, d: Num) -> Solid {
+fn cfr_cut(n: Num, sx: Num, sz: Num, x: Num, yf: Num, z: Num, d: Num) -> Solid {
     blk(sx, d + 1.0, sz, x, yf + n * (d - 1.0) / 2.0, z)
 }
 
-fn psy_fill(n: Num, sx: Num, sz: Num, x: Num, yf: Num, z: Num, d: Num, r: Num) -> Solid {
+fn cfr_fill(n: Num, sx: Num, sz: Num, x: Num, yf: Num, z: Num, d: Num, r: Num) -> Solid {
     blk(sx, d + 1.6 - r, sz, x, yf + n * (r + d + 1.6) / 2.0, z)
 }
 
 // ---------------------------------------------------------------
-// MODULE 0: STEPPED OCTAGONAL ODAIBA PLINTH (0.68H x 0.52H x 12 mm)
+// MODULE 0: STEPPED OCTAGONAL DISPLAY PLINTH (0.68H x 0.52H x 12 mm)
 // ---------------------------------------------------------------
 fn plinth() -> Solid {
     let tier_a = hull(
@@ -243,13 +243,13 @@ fn leg(s: Num) -> Solid {
     ) - blk(30.0, 34.0, groove, s * 20.2, -1.6, 30.5);
     let shin_dark_band = cbx(21.0, 22.8, 2.6, s * 20.2, -1.6, 30.5, 0.8);
 
-    // Front ridge + flap share ONE recessed Psycho-Frame channel
+    // Front ridge + flap share ONE recessed Core-Frame channel
     let shin_chan_cut = blk(3.2, 3.0, 22.0, s * 19.8, -15.2, 31.0);
     let shin_ridge = hull(
         oct(16.0, s * 20.6, -11.8, 4.4, 2.8, 1.0, 0.8)
         + oct(46.0, s * 19.0, -11.8, 5.0, 2.8, 1.0, 0.9)
     ) - shin_chan_cut;
-    let shin_channel_psy = blk(3.2, 2.6, 22.0, s * 19.8, -13.2, 31.0);
+    let shin_channel_cfr = blk(3.2, 2.6, 22.0, s * 19.8, -13.2, 31.0);
 
     // Front flap overlapping the ankle (<= 45 deg ramp)
     let shin_flare = hull(
@@ -266,16 +266,16 @@ fn leg(s: Num) -> Solid {
     );
     let shin_side_vent = blk(2.4, 5.0, 10.0, s * 32.3, -1.6, 27.0);
 
-    // Calf pod with two recessed rear Psycho-Frame windows flanking the spine
-    let calf_win_cut = psy_cut(-1.0, 4.4, 12.0, s * 25.8, 19.0, 43.0, 1.8)
-        + psy_cut(-1.0, 4.4, 12.0, s * 14.0, 19.0, 43.0, 1.8);
+    // Calf pod with two recessed rear Core-Frame windows flanking the spine
+    let calf_win_cut = cfr_cut(-1.0, 4.4, 12.0, s * 25.8, 19.0, 43.0, 1.8)
+        + cfr_cut(-1.0, 4.4, 12.0, s * 14.0, 19.0, 43.0, 1.8);
     let calf_main = hull(
         oct(14.0, s * 20.6, 6.4, 6.6, 3.6, 1.4, 1.0)
         + oct(21.0, s * 20.4, 11.8, 8.0, 5.4, 1.6, 1.2)
         + oct(54.0, s * 19.2, 13.6, 8.2, 5.8, 1.6, 1.2)
     ) - calf_win_cut;
-    let calf_psy = psy_fill(-1.0, 4.4, 12.0, s * 25.8, 19.0, 43.0, 1.8, 0.85)
-        + psy_fill(-1.0, 4.4, 12.0, s * 14.0, 19.0, 43.0, 1.8, 0.85);
+    let calf_cfr = cfr_fill(-1.0, 4.4, 12.0, s * 25.8, 19.0, 43.0, 1.8, 0.85)
+        + cfr_fill(-1.0, 4.4, 12.0, s * 14.0, 19.0, 43.0, 1.8, 0.85);
     let calf_spine = hull(
         oct(30.0, s * 20.2, 17.6, 2.4, 1.8, 0.6, 0.5)
         + oct(52.0, s * 19.2, 19.6, 2.6, 1.8, 0.6, 0.5)
@@ -293,7 +293,7 @@ fn leg(s: Num) -> Solid {
     );
     let knee_drum = drumx(10.0, 21.0, s * 18.8, 0.0, 62.0);
     let knee_hub = drumx(5.6, 22.4, s * 18.8, 0.0, 62.0);
-    let knee_back_psy = blk(9.0, 3.8, 7.5, s * 18.8, 8.2, 62.0);
+    let knee_back_cfr = blk(9.0, 3.8, 7.5, s * 18.8, 8.2, 62.0);
 
     // ---- 5. Thigh: core bridges cleanly across the z=88 groove into the pelvis
     let thigh_core = hull(
@@ -306,8 +306,8 @@ fn leg(s: Num) -> Solid {
         + trap_oct(82.0, s * 16.0, -1.0, 9.6, 10.4, 10.8, 2.6)
         + trap_oct(99.5, s * 12.6, -0.5, 10.0, 10.8, 11.2, 2.8)
     ) - blk(32.0, 34.0, groove, s * 15.0, -0.8, 88.0)
-      - psy_cut(-1.0, 8.2, 9.0, s * 16.4, 10.4, 81.0, 1.8);
-    let thigh_rear_psy = psy_fill(-1.0, 8.2, 9.0, s * 16.4, 10.4, 81.0, 1.8, 0.85);
+      - cfr_cut(-1.0, 8.2, 9.0, s * 16.4, 10.4, 81.0, 1.8);
+    let thigh_rear_cfr = cfr_fill(-1.0, 8.2, 9.0, s * 16.4, 10.4, 81.0, 1.8, 0.85);
     let thigh_dark_band = cbx(21.4, 23.0, 2.6, s * 15.0, -0.8, 88.0, 0.8);
 
     let thigh_front = hull(
@@ -315,15 +315,15 @@ fn leg(s: Num) -> Solid {
         + oct(77.0, s * 17.2, -11.6, 7.2, 2.6, 1.2, 0.8)
         + oct(94.0, s * 14.0, -11.4, 7.2, 2.6, 1.2, 0.8)
     ) - blk(3.0, 3.0, 18.0, s * 15.7, -14.7, 85.0);
-    let thigh_front_psy = blk(3.0, 2.6, 18.0, s * 15.7, -12.7, 85.0);
+    let thigh_front_cfr = blk(3.0, 2.6, 18.0, s * 15.7, -12.7, 85.0);
 
-    // Outer plate follows the ~7.8 deg thigh slope; Psycho-Frame insert seats inside thigh_outer
+    // Outer plate follows the ~7.8 deg thigh slope; Core-Frame insert seats inside thigh_outer
     let thigh_outer = hull(
         oct(72.0, s * 28.8, -1.0, 1.8, 7.0, 0.8, 1.2)
         + oct(78.0, s * 28.2, -1.0, 1.8, 7.4, 0.8, 1.2)
         + oct(94.0, s * 25.8, -0.5, 1.8, 7.6, 0.8, 1.2)
     ) - blk_rot(4.0, 4.0, 16.0, s * 29.6, -1.0, 85.0, 0.0, s * -7.8, 0.0);
-    let thigh_side_psy = blk_rot(2.4, 4.0, 16.0, s * 26.8, -1.0, 85.0, 0.0, s * -7.8, 0.0);
+    let thigh_side_cfr = blk_rot(2.4, 4.0, 16.0, s * 26.8, -1.0, 85.0, 0.0, s * -7.8, 0.0);
 
     // ---- 6. Hip skirts hinged outward 12-18 deg, anchored deeply into the pelvis
     let front_skirt = hull(
@@ -354,7 +354,7 @@ fn leg(s: Num) -> Solid {
         + oct(105.0, s * 26.2, -0.5, 1.8, 8.2, 0.6, 1.0)
     );
 
-    // Psycho-Frame trim flush with the lower skirt bevel (no 0.11mm step)
+    // Core-Frame trim flush with the lower skirt bevel (no 0.11mm step)
     let skirt_trim = blk(14.0, 4.2, 2.2, s * 13.0, -15.6, 97.4)
         + blk(14.0, 4.2, 2.2, s * 13.0, 15.8, 97.4);
 
@@ -367,14 +367,14 @@ fn leg(s: Num) -> Solid {
 
     let frm = calf_vern + calf_spine + knee_drum + shin_dark_band + thigh_dark_band + shin_side_vent;
 
-    let psy = shin_channel_psy + thigh_front_psy + thigh_side_psy + knee_back_psy + skirt_trim
-        + calf_psy + thigh_rear_psy;
+    let cfr = shin_channel_cfr + thigh_front_cfr + thigh_side_cfr + knee_back_cfr + skirt_trim
+        + calf_cfr + thigh_rear_cfr;
 
     mk_white(white)
         + mk_alt(alt)
         + mk_navy(foot_navy)
         + mk_frame(frm)
-        + mk_psy(psy)
+        + mk_cfr(cfr)
         + mk_gold(calf_core)
 }
 
@@ -412,20 +412,20 @@ fn torso() -> Solid {
         + oct(114.0, 0.0, 12.0, 8.4, 4.4, 1.5, 1.0)
     );
 
-    // Unified abdomen core with spaced horizontal Psycho-Frame rib windows (no thin septum)
+    // Unified abdomen core with spaced horizontal Core-Frame rib windows (no thin septum)
     let abdomen_core = hull(
         oct(111.0, 0.0, 0.0, 12.0, 9.5, 2.2, 1.8)
         + oct(119.5, 0.0, 0.0, 13.0, 10.2, 2.4, 2.0)
         + oct(126.0, 0.0, 0.0, 14.0, 11.0, 2.6, 2.0)
     ) - union(for s in [-1.0, 1.0] {
-        psy_cut(1.0, 5.8, 1.5, s * 8.0, -10.3, 112.8, 1.8)
-            + psy_cut(1.0, 5.8, 1.5, s * 8.0, -10.9, 119.2, 1.8)
-            + psy_cut(1.0, 5.8, 1.5, s * 8.0, -11.3, 122.6, 1.8)
+        cfr_cut(1.0, 5.8, 1.5, s * 8.0, -10.3, 112.8, 1.8)
+            + cfr_cut(1.0, 5.8, 1.5, s * 8.0, -10.9, 119.2, 1.8)
+            + cfr_cut(1.0, 5.8, 1.5, s * 8.0, -11.3, 122.6, 1.8)
     });
-    let abdomen_psy = union(for s in [-1.0, 1.0] {
-        psy_fill(1.0, 5.8, 1.5, s * 8.0, -10.3, 112.8, 1.8, 0.8)
-            + psy_fill(1.0, 5.8, 1.5, s * 8.0, -10.9, 119.2, 1.8, 0.8)
-            + psy_fill(1.0, 5.8, 1.5, s * 8.0, -11.3, 122.6, 1.8, 0.8)
+    let abdomen_cfr = union(for s in [-1.0, 1.0] {
+        cfr_fill(1.0, 5.8, 1.5, s * 8.0, -10.3, 112.8, 1.8, 0.8)
+            + cfr_fill(1.0, 5.8, 1.5, s * 8.0, -10.9, 119.2, 1.8, 0.8)
+            + cfr_fill(1.0, 5.8, 1.5, s * 8.0, -11.3, 122.6, 1.8, 0.8)
     });
     let abdomen_plate = hull(
         oct(105.0, 0.0, -9.5, 3.6, 2.6, 1.0, 0.8)
@@ -436,7 +436,7 @@ fn torso() -> Solid {
 
     // Broad chest with 45 deg lower flare
     let chest_band_cuts = union(for s in [-1.0, 1.0] {
-        psy_cut(1.0, 12.0, 3.4, s * 11.2, -14.0, 132.4, 2.6)
+        cfr_cut(1.0, 12.0, 3.4, s * 11.2, -14.0, 132.4, 2.6)
     });
     let chest_core = hull(
         trap_oct(121.0, 0.0, 0.0, 13.5, 13.0, 11.0, 2.8)
@@ -444,8 +444,8 @@ fn torso() -> Solid {
         + trap_oct(147.0, 0.0, -1.0, 24.4, 22.4, 14.6, 3.4)
         + trap_oct(151.5, 0.0, -1.0, 19.0, 17.4, 12.4, 3.0)
     ) - chest_band_cuts;
-    let chest_band_psy = union(for s in [-1.0, 1.0] {
-        psy_fill(1.0, 12.0, 3.4, s * 11.2, -14.0, 132.4, 2.6, 0.9)
+    let chest_band_cfr = union(for s in [-1.0, 1.0] {
+        cfr_fill(1.0, 12.0, 3.4, s * 11.2, -14.0, 132.4, 2.6, 0.9)
     });
 
     // Canted pec plates with two well-spaced louvre vents (no 0.15mm thin wall at top bevel)
@@ -455,13 +455,13 @@ fn torso() -> Solid {
             + oct(139.0, s * 14.0, -16.9, 8.8, 3.4, 1.4, 1.2)
             + oct(145.6, s * 14.2, -16.2, 8.6, 3.0, 1.4, 1.2)
         );
-        let pec_cuts = psy_cut(1.0, 9.4, 1.4, s * 15.0, -20.8, 139.0, 1.6)
-            + psy_cut(1.0, 9.4, 1.4, s * 15.0, -20.4, 142.2, 1.6);
+        let pec_cuts = cfr_cut(1.0, 9.4, 1.4, s * 15.0, -20.8, 139.0, 1.6)
+            + cfr_cut(1.0, 9.4, 1.4, s * 15.0, -20.4, 142.2, 1.6);
         pec_body - pec_cuts
     });
     let pec_vent_fill = union(for s in [-1.0, 1.0] {
-        psy_fill(1.0, 9.4, 1.4, s * 15.0, -20.8, 139.0, 1.6, 0.8)
-            + psy_fill(1.0, 9.4, 1.4, s * 15.0, -20.4, 142.2, 1.6, 0.8)
+        cfr_fill(1.0, 9.4, 1.4, s * 15.0, -20.8, 139.0, 1.6, 0.8)
+            + cfr_fill(1.0, 9.4, 1.4, s * 15.0, -20.4, 142.2, 1.6, 0.8)
     });
 
     // Crimson cockpit hatch + emerald gem
@@ -490,7 +490,7 @@ fn torso() -> Solid {
         + oct(156.0, 0.0, 9.0, 9.0, 2.6, 2.2, 1.0)
     );
 
-    // Clavicle Psycho-Frame windows
+    // Clavicle Core-Frame windows
     let clav_windows = union(for s in [-1.0, 1.0] {
         blk(6.4, 8.0, 1.8, s * 15.6, -5.0, 152.1)
     });
@@ -500,19 +500,19 @@ fn torso() -> Solid {
     let white = pelvis + waist_trim + codpiece_main + chest_core + pec_plates;
     let alt = rear_pelvis + abdomen_plate + chest_frames + collar_back;
     let frm = abdomen_core + pec_vent_fill;
-    let psy = cockpit_hatch + abdomen_psy + chest_band_psy + clav_windows;
+    let cfr = cockpit_hatch + abdomen_cfr + chest_band_cfr + clav_windows;
 
     mk_white(white)
         + mk_alt(alt)
         + mk_frame(frm)
-        + mk_psy(psy)
+        + mk_cfr(cfr)
         + mk_gold(gold_v)
         + mk_sensor(chest_gem)
         + mk_navy(neck)
 }
 
 // ---------------------------------------------------------------
-// MODULE 3: ARMS (pauldron with exposed Psycho-Frame, elbow drum,
+// MODULE 3: ARMS (pauldron with exposed Core-Frame, elbow drum,
 // gauntlet with tonfa rail, mechanical fist)
 // ---------------------------------------------------------------
 fn hand(s: Num) -> Solid {
@@ -558,16 +558,16 @@ fn arm(s: Num) -> Solid {
         + trap_oct(154.0, s * 37.2, -0.5, 11.4, 12.2, 12.4, 3.0)
         + trap_oct(159.0, s * 36.0, -0.5, 7.6, 8.6, 9.2, 2.4)
     ) - blk(4.6, 16.0, 5.2, s * 35.5, -0.5, 158.0)
-      - psy_cut(1.0, 9.0, 3.6, s * 36.0, -14.0, 148.8, 2.2)
-      - psy_cut(1.0, 9.6, 4.4, s * 36.0, -13.0, 136.8, 2.2)
+      - cfr_cut(1.0, 9.0, 3.6, s * 36.0, -14.0, 148.8, 2.2)
+      - cfr_cut(1.0, 9.6, 4.4, s * 36.0, -13.0, 136.8, 2.2)
       - blk(20.0, 2.4, 1.3, s * 36.0, -13.6, 143.0);
-    let shoulder_psy_top = blk(4.6, 16.0, 4.2, s * 35.5, -0.5, 156.4);
-    let shoulder_front_psy = psy_fill(1.0, 9.0, 3.6, s * 36.0, -14.0, 148.8, 2.2, 0.85);
-    let shoulder_vent = psy_fill(1.0, 9.6, 4.4, s * 36.0, -13.0, 136.8, 2.2, 0.85);
-    let vent_slats = psy_fill(1.0, 9.6, 1.3, s * 36.0, -13.0, 135.7, 2.2, 0.4)
-        + psy_fill(1.0, 9.6, 1.3, s * 36.0, -13.0, 137.9, 2.2, 0.4);
+    let shoulder_cfr_top = blk(4.6, 16.0, 4.2, s * 35.5, -0.5, 156.4);
+    let shoulder_front_cfr = cfr_fill(1.0, 9.0, 3.6, s * 36.0, -14.0, 148.8, 2.2, 0.85);
+    let shoulder_vent = cfr_fill(1.0, 9.6, 4.4, s * 36.0, -13.0, 136.8, 2.2, 0.85);
+    let vent_slats = cfr_fill(1.0, 9.6, 1.3, s * 36.0, -13.0, 135.7, 2.2, 0.4)
+        + cfr_fill(1.0, 9.6, 1.3, s * 36.0, -13.0, 137.9, 2.2, 0.4);
 
-    // Skirt, wing, and wing Psycho-Frame fuse into pauldron_main
+    // Skirt, wing, and wing Core-Frame fuse into pauldron_main
     let pauldron_skirt = hull(
         oct(124.0, s * 35.0, -0.5, 8.5, 9.4, 1.0, 1.5)
         + oct(136.0, s * 39.0, -0.5, 10.0, 11.0, 1.0, 1.5)
@@ -577,7 +577,7 @@ fn arm(s: Num) -> Solid {
         + oct(144.0, s * 42.0, -0.5, 11.4, 11.4, 1.2, 1.5)
         + oct(154.0, s * 41.5, -0.5, 9.6, 9.0, 1.0, 1.5)
     );
-    let wing_psy = blk_rot(4.2, 9.0, 9.0, s * 51.0, -0.5, 140.5, 0.0, s * 25.0, 0.0);
+    let wing_cfr = blk_rot(4.2, 9.0, 9.0, s * 51.0, -0.5, 140.5, 0.0, s * 25.0, 0.0);
 
     let shoulder_drum = drumx(12.0, 24.0, s * 30.0, -0.5, 140.0);
 
@@ -589,7 +589,7 @@ fn arm(s: Num) -> Solid {
     let elbow_drum = drumx(9.5, 16.0, s * 41.0, -3.0, 117.0);
     let elbow_cap = drumx(5.6, 17.0, s * 41.0, -3.0, 117.0);
 
-    // ---- 3. Forearm gauntlet (~30 deg forward bend), outer plate with Psycho-Frame inlay, tonfa rail
+    // ---- 3. Forearm gauntlet (~30 deg forward bend), outer plate with Core-Frame inlay, tonfa rail
     let forearm_core = hull(
         oct(118.0, s * 41.0, -3.0, 7.6, 7.8, 2.0, 2.0)
         + oct(108.0, s * 40.8, -8.8, 8.0, 8.2, 2.2, 2.2)
@@ -602,7 +602,7 @@ fn arm(s: Num) -> Solid {
         blk(2.8, 3.0, 2.6, s * 47.2, -13.6, 114.0),
         blk(2.8, 3.0, 2.6, s * 47.0, -19.6, 103.0)
     ]);
-    let gauntlet_psy = hull([
+    let gauntlet_cfr = hull([
         blk(2.8, 2.6, 2.6, s * 47.2, -11.8, 114.0),
         blk(2.8, 2.6, 2.6, s * 47.0, -17.9, 103.0)
     ]);
@@ -619,12 +619,12 @@ fn arm(s: Num) -> Solid {
     let white = pauldron_main + bicep + forearm_core + gauntlet_white + cuff_white;
     let alt = pauldron_skirt + pauldron_wing + tonfa_white + elbow_cap + vent_slats;
     let frm = shoulder_drum + elbow_drum + shoulder_vent;
-    let psy = shoulder_psy_top + shoulder_front_psy + wing_psy + gauntlet_psy;
+    let cfr = shoulder_cfr_top + shoulder_front_cfr + wing_cfr + gauntlet_cfr;
 
     mk_white(white)
         + mk_alt(alt)
         + mk_frame(frm)
-        + mk_psy(psy)
+        + mk_cfr(cfr)
         + hand(s)
 }
 
@@ -641,14 +641,14 @@ fn backpack() -> Solid {
         + oct(146.0, 0.0, 18.2, 20.2, 9.0, 3.0, 1.6)
         + oct(154.0, 0.0, 15.6, 15.6, 6.6, 2.4, 1.2)
     );
-    // Centre spine pod carries a recessed Psycho-Frame strip
+    // Centre spine pod carries a recessed Core-Frame strip
     let center_pod = hull(
         oct(110.0, 0.0, 12.0, 4.2, 3.2, 1.2, 1.0)
         + oct(120.0, 0.0, 19.0, 4.6, 3.8, 1.4, 1.2)
         + oct(136.0, 0.0, 24.6, 6.6, 5.2, 1.6, 1.4)
         + oct(148.0, 0.0, 22.2, 5.4, 4.2, 1.4, 1.2)
-    ) - psy_cut(-1.0, 4.0, 8.4, 0.0, 30.4, 137.0, 2.2);
-    let pack_psy = psy_fill(-1.0, 4.0, 8.4, 0.0, 30.4, 137.0, 2.2, 1.1);
+    ) - cfr_cut(-1.0, 4.0, 8.4, 0.0, 30.4, 137.0, 2.2);
+    let pack_cfr = cfr_fill(-1.0, 4.0, 8.4, 0.0, 30.4, 137.0, 2.2, 1.1);
     let side_pods = union(for s in [-1.0, 1.0] {
         hull(
             oct(114.0, s * 11.0, 14.0, 4.2, 2.6, 1.2, 1.0)
@@ -692,11 +692,11 @@ fn backpack() -> Solid {
         + mk_white(sabers_white)
         + mk_gold(saber_caps + nozzle_cores)
         + mk_frame(nozzles + nozzle_braces)
-        + mk_psy(pack_psy)
+        + mk_cfr(pack_cfr)
 }
 
 // ---------------------------------------------------------------
-// MODULE 5: HEAD (white faceted helmet, emerald sensors, split gold V-fin)
+// MODULE 5: HEAD (white faceted helmet, emerald sensors, split gold crest)
 // ---------------------------------------------------------------
 fn head() -> Solid {
     // Inner skull
@@ -830,7 +830,7 @@ fn head() -> Solid {
         pnt(1.6, -3.5, 151.2),
         pnt(0.0, -5.5, 151.5)
     ]);
-    let chin_psy = blk(2.0, 2.4, 3.0, 0.0, -7.8, 155.2);
+    let chin_cfr = blk(2.0, 2.4, 3.0, 0.0, -7.8, 155.2);
 
     // Dark visor slit overlapping brow_hood (eliminates 0.20mm visor/brow gap)
     let visor = hull([
@@ -855,9 +855,9 @@ fn head() -> Solid {
     let head_white = move(white_head, by: [0mm, 0mm, u(-3.0)]);
     let head_dark = move(skull_core + visor, by: [0mm, 0mm, u(-3.0)]);
     let head_sensors = move(eyes_set + forehead_sensor, by: [0mm, 0mm, u(-3.0)]);
-    let head_psy = move(chin_psy, by: [0mm, 0mm, u(-3.0)]);
+    let head_cfr = move(chin_cfr, by: [0mm, 0mm, u(-3.0)]);
 
-    // Split V-fin
+    // Split crest
     let fin_roots = union(for s in [-1.0, 1.0] {
         hull([
             pnt(s * 5.0, -9.8, 165.0),
@@ -897,14 +897,14 @@ fn head() -> Solid {
     mk_white(head_white + fin_roots)
         + mk_frame(head_dark)
         + mk_sensor(head_sensors)
-        + mk_psy(head_psy)
+        + mk_cfr(head_cfr)
         + mk_gold(fin_blades + horn_base)
 }
 
 // ---------------------------------------------------------------
 // FULL MODEL
 // ---------------------------------------------------------------
-part UnicornGundam() {
+part MechStatue() {
     print {
         orient: "as-modeled",
         supports: "allow",

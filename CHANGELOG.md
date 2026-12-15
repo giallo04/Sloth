@@ -8,12 +8,15 @@ All notable changes to this project will be documented in this file.
 - Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
 
 ### Changed
+- Renamed the README showcase example (a third-party character) to `mech_statue.sloth` (part `MechStatue`) and removed third-party trademark references; geometry is unchanged. README triangle count corrected to 12,543.
 - Documentation and CLI help aligned with the binaries (`sloth-serve`, export formats, build options).
 - Fixed double-encoded UTF-8 in Italian diagnostics.
 - Renamed project, CLI binary, language header (`sloth 1.2;`), file extension (`.sloth`), configuration (`sloth.toml`), and workspace crates (`sloth-*`) from Forma to Sloth.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- `docs/specs/`: measured baseline, decision log and one 14-section specification per roadmap milestone (M0-M5).
+- `scripts/measure_baseline.py`: reproducible measurement of mesh closure, triangles, build time and token counts over all examples and cookbook recipes.
 - `sloth-serve` web studio backend (`compiler` subprocess runner for `check`/`build --export glb`/`--fix` and validated UI `options` schema).
 - Spatial and anchor builtins (`anchors`, `has_anchor`, `ground`, `place_on`, `rotate_to`, `look_at`).
 - `offset_path` support for `join: "miter" | "bevel" | "round"` (with `segments:`) and `Path3` (with optional `up:`).

@@ -35,7 +35,7 @@ fn build_help_exits_zero_and_lists_flags() {
 #[test]
 fn every_subcommand_answers_help() {
     for c in [
-        "build", "check", "estimate", "fmt", "schema", "builtins", "docs",
+        "build", "check", "estimate", "fmt", "tokens", "schema", "builtins", "docs",
     ] {
         let (code, out) = run(&[c, "--help"]);
         assert_eq!(code, 0, "{c}");

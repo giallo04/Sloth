@@ -25,6 +25,7 @@ USAGE:
     sloth estimate <file.sloth> [--set N=V] [--limit N=V]   (stima celle/triangoli, = build --dry-run)
     sloth preview <file.sloth> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>] [--zoom <f>] [--size <px>] [--turntable <N>] [--set k=v]... [--out <dir>]
     sloth fmt <file.sloth> [--check] [--lang en|it]
+    sloth tokens <file.sloth|dir>... [--items] [--top <N>] [--format text|json]   (costo in token lessicali)
     sloth schema [diagnostic|report]
     sloth builtins [--json]
     sloth docs [--topic <module>] [--format md|json] [--bundle min|full]
@@ -204,6 +205,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
 }
 
 mod progress_ui;
+mod tokens;
 
 const CODE_READ_FAILED: &str = "E7002";
 const CODE_CLI_CONFIG: &str = "E8001";
@@ -244,6 +246,7 @@ fn real_main() -> ExitCode {
         "estimate" => cmd_estimate(&args[1..]),
         "preview" => cmd_preview(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
+        "tokens" => cmd_tokens(&args[1..], default_json),
         "schema" => cmd_schema(&args[1..]),
         "builtins" => cmd_builtins(&args[1..]),
         "docs" => cmd_docs(&args[1..]),
@@ -1185,6 +1188,117 @@ fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
     ExitCode::from(res.exit_code)
 }
 
+fn cmd_tokens(args: &[String], default_json: bool) -> ExitCode {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    let mut show_items = false;
+    let mut top: Option<usize> = None;
+    let mut json_format = default_json;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--items" => show_items = true,
+            "--top" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<usize>().ok()) {
+                    Some(n) => top = Some(n),
+                    None => {
+                        eprintln!("`--top` expects a number");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            "--format" => {
+                i += 1;
+                match args.get(i).map(String::as_str) {
+                    Some("json") => json_format = true,
+                    Some("text") => json_format = false,
+                    _ => {
+                        eprintln!("`--format` expects `text` or `json`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            p => paths.push(PathBuf::from(p)),
+        }
+        i += 1;
+    }
+    if paths.is_empty() {
+        eprintln!("missing input `.sloth` file or directory");
+        return ExitCode::from(2);
+    }
+    let mut files = Vec::new();
+    for p in &paths {
+        if let Err(e) = tokens::collect_files(p, &mut files) {
+            cli_error(
+                CODE_READ_FAILED,
+                format!("failed to read `{}`: {e}", p.display()),
+                &p.display().to_string(),
+                json_format,
+            );
+            return ExitCode::from(4);
+        }
+    }
+    let mut rows = Vec::new();
+    for f in &files {
+        let src = match fs::read_to_string(f) {
+            Ok(s) => s,
+            Err(e) => {
+                cli_error(
+                    CODE_READ_FAILED,
+                    format!("failed to read `{}`: {e}", f.display()),
+                    &f.display().to_string(),
+                    json_format,
+                );
+                return ExitCode::from(4);
+            }
+        };
+        let total = tokens::count_tokens(&src);
+        let mut its = if show_items {
+            tokens::items(&src)
+        } else {
+            Vec::new()
+        };
+        if let Some(n) = top {
+            its.sort_by(|a, b| b.tokens.cmp(&a.tokens).then_with(|| a.name.cmp(&b.name)));
+            its.truncate(n);
+        }
+        rows.push((f.display().to_string(), total, its));
+    }
+    let grand: usize = rows.iter().map(|r| r.1).sum();
+    if json_format {
+        let files_json: Vec<serde_json::Value> = rows
+            .iter()
+            .map(|(name, total, its)| {
+                let mut v = serde_json::json!({ "file": name, "tokens": total });
+                if show_items {
+                    v["items"] = its
+                        .iter()
+                        .map(|i| serde_json::json!({ "name": i.name, "tokens": i.tokens }))
+                        .collect();
+                }
+                v
+            })
+            .collect();
+        let doc = serde_json::json!({ "files": files_json, "total": grand });
+        println!("{}", serde_json::to_string_pretty(&doc).unwrap_or_default());
+    } else {
+        for (name, total, its) in &rows {
+            println!("{total:>8}  {name}");
+            for it in its {
+                println!("{:>8}    {}", it.tokens, it.name);
+            }
+        }
+        if rows.len() > 1 {
+            println!("{grand:>8}  total ({} files)", rows.len());
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 fn cmd_fmt(args: &[String]) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut check_only = false;
@@ -1543,6 +1657,9 @@ fn help_for(cmd: &str) -> Option<&'static str> {
         }
         "fmt" => {
             "sloth fmt <file.sloth>\n\nFormatta il sorgente.\n\n  --check                esce con 1 se il file non e' formattato\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
+        }
+        "tokens" => {
+            "sloth tokens <file.sloth|dir>... [options]\n\nConta i token lessicali (identificatori, numeri, stringhe, punteggiatura; commenti esclusi),\ncon la stessa regola di scripts/measure_baseline.py. Le cartelle sono lette ricorsivamente.\n\nOpzioni:\n  --items                dettaglio per elemento di primo livello (fn, part, let, ...)\n  --top <N>              con --items, solo i N elementi piu' costosi per file\n  --format text|json     formato di uscita (default: SLOTH_FORMAT)\n  -h, --help             mostra questo aiuto\n"
         }
         "schema" => {
             "sloth schema\n\nStampa lo schema JSON dei report.\n\n  -h, --help             mostra questo aiuto\n"

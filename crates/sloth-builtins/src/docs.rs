@@ -919,8 +919,8 @@ pub static DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "hull",
-        "Convex hull of a non-empty list of solids or of 2D profiles (Shape2).",
-        r#"hull([box(5mm), move(box(5mm), by: [10mm, 0mm, 0mm])])"#,
+        "Convex hull of a non-empty list of solids, of 2D profiles (Shape2) or of 3D points (Vec3<Length>).",
+        r#"hull([[0mm, 0mm, 0mm], [10mm, 0mm, 0mm], [0mm, 10mm, 0mm], [0mm, 0mm, 10mm]])"#,
     ),
     (
         "path",

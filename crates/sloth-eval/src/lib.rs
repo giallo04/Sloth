@@ -9,6 +9,7 @@ mod color_test;
 mod core_fns;
 mod deform_fns;
 pub mod features;
+mod hull3;
 pub mod kernel_factory;
 mod mesh_fn;
 mod mesh_io;

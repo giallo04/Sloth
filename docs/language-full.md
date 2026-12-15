@@ -263,7 +263,7 @@ part Plug() {
 
 ### Operazioni, spigoli, facce, superfici e mesh
 
-- **Booleane e inviluppo:** `union(lista)`, `intersection(lista)`, `hull(lista)` (lista non vuota di solidi o di `Shape2`; per i solidi il risultato non conserva ancore né `print`). Non esiste `xor`: in 3D usare `extrude(a - b, h: h) + extrude(b - a, h: h)`. `cutter(s)` rende `s` un utensile `void`.
+- **Booleane e inviluppo:** `union(lista)`, `intersection(lista)`, `hull(lista)` (lista non vuota di solidi, di `Shape2` o di punti `Vec3<Length>`; per i solidi il risultato non conserva ancore né `print`). `hull([[x, y, z], ...])` costruisce direttamente il solido convesso di una nuvola di punti (almeno 4, non complanari): i punti interni o sulle facce vengono scartati, quindi per una forma sfaccettata non servono più cubetti-nodo né helper come `sfaccettato`. Non esiste `xor`: in 3D usare `extrude(a - b, h: h) + extrude(b - a, h: h)`. `cutter(s)` rende `s` un utensile `void`.
 - **Trasformazioni:** `move(s, by:)`, `rotate(s, by:, pivot:, center:)` (`Rz·Ry·Rx`), `rotate_about(s, angle, axis, pivot:)`, `scale(s, by:, pivot:, center:)`, `mirror(s, normal, offset:)`, `symmetric(s, axis:, offset:)`.
 - **Selettori di spigoli e facce:**
   - `edges(s, angle:, dir:, kind:, r:, above:, below:, pos_axis:, within_min:, within_max:)`: seleziona gli spigoli vivi (`angle` minimo tra normali) come `Field` di capsule di raggio `r`; filtrabile per direzione (`"any"|"x"|"y"|"z"`), tipo (`"any"|"convex"|"concave"`) e bounding box (`within_min`/`within_max`).

@@ -2232,6 +2232,21 @@ fn call_builtin_inner(
                 }
                 return Ok(Value::Field(acc));
             }
+            if name == "hull" && items[0].as_vec3().is_some() && items[0].as_solid().is_none() {
+                let mut pts = Vec::with_capacity(items.len());
+                for item in items {
+                    pts.push(
+                        item.as_vec3()
+                            .ok_or("E4010: `hull` cannot mix points with other types")?,
+                    );
+                }
+                let h = crate::hull3::convex_hull(&pts).map_err(|e| format!("E5310: {e}"))?;
+                let node = ctx.arena.intern(sloth_ir::IrOp::Polyhedron {
+                    vertices: h.vertices,
+                    triangles: h.triangles,
+                });
+                return Ok(Value::Solid(SolidVal::body(node)));
+            }
             if items[0].as_shape2().is_some() {
                 if name == "hull" {
                     let mut regs = Vec::with_capacity(items.len());

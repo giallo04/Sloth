@@ -310,7 +310,7 @@ heightmap(source: Any; width?: Length, height?: Length, depth?: Length, base?: L
 hex(s: Str) -> Color
     Color from a "#RRGGBB" or "#RRGGBBAA" string.
 hull(l: List) -> Solid
-    Convex hull of a non-empty list of solids or of 2D profiles (Shape2).
+    Convex hull of a non-empty list of solids, of 2D profiles (Shape2) or of 3D points (Vec3<Length>).
 inflate(target: Field, mask: Field, amount: Length; falloff?: Length) -> Field
     Localized inflation of a `Field` where `mask <= 0`, smoothly decaying over `falloff` (default `2mm`).
 instances(target: Solid, frames: List; k?: Length) -> Solid

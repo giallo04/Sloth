@@ -1118,7 +1118,15 @@ impl<'a> TypeChecker<'a> {
             "anchors" => Ty::List(Box::new(Ty::Str)),
             "has_anchor" => Ty::Bool,
             "union" | "hull" | "intersection" => {
-                if let Some((_, Ty::List(inner), _)) = arg_tys.first() {
+                if fn_name == "hull"
+                    && let Some((_, Ty::List(inner), _)) = arg_tys.first()
+                    && matches!(**inner, Ty::Vec3(_))
+                {
+                    if let Some((_, _, Some(expr))) = bound_arg(&fn_name, &arg_tys, "l") {
+                        self.check_point_units(expr);
+                    }
+                    Ty::Solid(SolidRole::Body)
+                } else if let Some((_, Ty::List(inner), _)) = arg_tys.first() {
                     (**inner).clone()
                 } else {
                     Ty::Solid(SolidRole::Body)

@@ -2,7 +2,7 @@
 
 use crate::state::AppState;
 use axum::extract::{Request, State};
-use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use std::sync::Arc;
@@ -13,13 +13,21 @@ style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'
 worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 pub async fn guard(State(st): State<Arc<AppState>>, req: Request, next: Next) -> Response {
-    let host = req.headers().get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("");
+    let host = req
+        .headers()
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or("");
     if !st.allowed_hosts.iter().any(|a| a == host) {
         return (StatusCode::FORBIDDEN, "unexpected Host header").into_response();
     }
 
     if !matches!(*req.method(), Method::GET | Method::HEAD) {
-        if let Some(o) = req.headers().get(header::ORIGIN).and_then(|o| o.to_str().ok()) {
+        if let Some(o) = req
+            .headers()
+            .get(header::ORIGIN)
+            .and_then(|o| o.to_str().ok())
+        {
             if o != format!("http://{host}") {
                 return (StatusCode::FORBIDDEN, "cross-origin request").into_response();
             }
@@ -52,9 +60,18 @@ pub async fn guard(State(st): State<Arc<AppState>>, req: Request, next: Next) ->
 
 fn apply_security_headers(mut resp: Response) -> Response {
     let h = resp.headers_mut();
-    h.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(CSP));
-    h.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
-    h.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(CSP),
+    );
+    h.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
     resp
 }
 
@@ -67,7 +84,11 @@ fn query_token(req: &Request) -> Option<String> {
 }
 
 fn extract_token(req: &Request) -> Option<String> {
-    if let Some(h) = req.headers().get("x-sloth-token").and_then(|v| v.to_str().ok()) {
+    if let Some(h) = req
+        .headers()
+        .get("x-sloth-token")
+        .and_then(|v| v.to_str().ok())
+    {
         return Some(h.to_string());
     }
     if let Some(q) = query_token(req) {

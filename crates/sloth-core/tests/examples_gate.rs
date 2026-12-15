@@ -52,12 +52,6 @@ fn examples_gate_every_example_passes_check() {
 fn examples_gate_every_example_builds_without_errors() {
     let mut problems = Vec::new();
     for path in examples() {
-        if path
-            .file_name()
-            .is_some_and(|n| n == "bomb_devil_funko.sloth")
-        {
-            continue;
-        }
         let name = path.to_string_lossy().to_string();
         let src = std::fs::read_to_string(&path).unwrap();
         let opts = BuildOptions {
@@ -73,18 +67,4 @@ fn examples_gate_every_example_builds_without_errors() {
         }
     }
     assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
-}
-
-#[test]
-#[ignore = "limite noto del kernel: bomb_devil_funko.sloth da E9900 (133 spigoli di bordo su field_to_solid a cell: 0.65mm + unione BSP di capsule sovrapposte)"]
-fn examples_gate_bomb_devil_funko_known_e9900() {
-    let path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/bomb_devil_funko.sloth");
-    let src = std::fs::read_to_string(&path).unwrap();
-    let opts = BuildOptions {
-        allow_open_mesh: false,
-        ..BuildOptions::default()
-    };
-    let out = build_source(&path.to_string_lossy(), &src, &opts);
-    assert_eq!(out.exit_code, 0, "{:?}", out.diagnostic_report.diagnostics);
 }

@@ -119,4 +119,4 @@ Tutte producono mesh 2-manifold con winding uscente.
 • UnsupportedOp oggi copre op come Fillet; il backend Manifold dovrebbe gestirle o restituire lo stesso errore.
 • Mesh usa f64, Manifold usa f32/f64 a seconda del binding: attenzione alla conversione e alle tolleranze.
 • Piccoli punti di costo osservati: Transform clona sempre la mesh figlia; Intersection con figlio unico clona; RegionIndex::build clona boxes ad ogni livello; Intersection vuota non viene memorizzata in cache.
-• Rust: Option::is_none_or richiede ≥ 1.82 (compatibile con la toolchain fissata a 1.89 indicata in STATUS.md).
+• Rust: Option::is_none_or richiede ≥ 1.82.

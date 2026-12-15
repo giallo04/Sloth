@@ -20,7 +20,7 @@ fn print_usage() {
 {COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
 
 USAGE:
-    sloth build <file.sloth> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,png]
+    sloth build <file.sloth> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,glb,png]
     sloth check <file.sloth> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     sloth estimate <file.sloth> [--set N=V] [--limit N=V]   (stima celle/triangoli, = build --dry-run)
     sloth preview <file.sloth> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>] [--zoom <f>] [--size <px>] [--turntable <N>] [--set k=v]... [--out <dir>]
@@ -1527,7 +1527,7 @@ fn cmd_calibrate(args: &[String]) -> ExitCode {
 fn help_for(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
         "build" => {
-            "sloth build <file.sloth> [options]\n\nCompila le parti del file ed esporta STL.\n\nOpzioni:\n  -o, --out <dir>        cartella di output (default: out)\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite (max_steps, max_triangles, max_cells, ...)\n  -j, --jobs <n>         numero di worker\n  --export <formati>     stl, 3mf, obj, ply\n  --lenient              export permissivo\n  --allow-open-mesh      esporta anche mesh non chiuse\n  --stats                tempi per fase e picco triangoli su stderr\n  --deny-warnings        i warning diventano errori\n  --dry-run              solo stima (come `sloth estimate`)\n  -h, --help             mostra questo aiuto\n"
+            "sloth build <file.sloth> [options]\n\nCompila le parti del file ed esporta STL.\n\nOpzioni:\n  -o, --out <dir>        cartella di output (default: out)\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite (max_steps, max_triangles, max_cells, ...)\n  -j, --jobs <n>         numero di worker\n  --export <formati>     stl, 3mf, obj, ply, glb, png\n  --only <A,B>           compila solo queste parti\n  --kernel <k>           auto|manifold\n  --format <f>           text|json\n  --lang <l>             en|it\n  --dfam <CODICE=livello> severita' di una regola DFAM\n  --lenient              export permissivo\n  --allow-open-mesh      esporta anche mesh non chiuse\n  --stats                tempi per fase e picco triangoli su stderr\n  --deny-warnings        i warning diventano errori\n  --dry-run              solo stima (come `sloth estimate`)\n  -h, --help             mostra questo aiuto\n"
         }
         "calibrate" => {
             "sloth calibrate [--printer <id>] [--out <file.sloth>]\n\nGenera un file .sloth di calibrazione (fori, perni, ponti, sbalzi).\n"

@@ -116,6 +116,14 @@ backend = "auto"      # auto|manifold
 formats = "stl,3mf"
 ```
 
+## Web studio
+
+```
+sloth-serve [PATH] [-p PORT] [--no-open]
+```
+
+The studio runs the `sloth` binary taken from `SLOTH_BIN`, from its own folder or from the `PATH`. `PATH` is a `.sloth` file or a project folder (default: current folder). The port defaults to the first free one from 7340. There is no `sloth serve` subcommand yet.
+
 ## MCP server
 
 `sloth-mcp` lets an LLM client (any client that speaks the Model Context Protocol) check, build and preview Sloth files. Build it with `cargo build --release -p sloth-mcp`; it talks JSON-RPC 2.0 on stdio, one message per line. It finds the compiler through `SLOTH_BIN`, next to its own executable, or on the `PATH`.

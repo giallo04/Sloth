@@ -3,16 +3,16 @@
 
 use crate::compiler::BuildResult;
 use crate::error::ApiError;
-use crate::state::{run_build, AppState};
+use crate::state::{AppState, run_build};
 use crate::{assets, guard, options, project, tools};
 use axum::extract::{DefaultBodyLimit, Path as AxPath, Query, State};
 use axum::http::header;
 use axum::response::sse::{KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{middleware, Json, Router};
+use axum::{Json, Router, middleware};
 use serde::Deserialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::convert::Infallible;
 use std::sync::Arc;
 use tokio_stream::wrappers::BroadcastStream;

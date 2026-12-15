@@ -2,7 +2,7 @@
 //! `assets/model-viewer.min.js` is served at `/assets/model-viewer.min.js`.
 
 use axum::extract::Path;
-use axum::http::{header, StatusCode};
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rust_embed::RustEmbed;
 
@@ -26,7 +26,10 @@ fn serve(path: &str) -> Response {
         Some(f) => {
             let mime = mime_guess::from_path(path).first_or_octet_stream();
             (
-                [(header::CONTENT_TYPE, mime.essence_str().to_string()), (header::CACHE_CONTROL, "no-cache".into())],
+                [
+                    (header::CONTENT_TYPE, mime.essence_str().to_string()),
+                    (header::CACHE_CONTROL, "no-cache".into()),
+                ],
                 f.data.into_owned(),
             )
                 .into_response()

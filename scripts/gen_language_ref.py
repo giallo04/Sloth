@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rigenera docs/reference.md dal registro dei builtin (equivalente portabile di gen-language-ref.ps1).
+"""Rigenera docs/reference.md dal registro dei builtin .
 
 Uso: python3 scripts/gen_language_ref.py   (richiede `cargo`)
 """

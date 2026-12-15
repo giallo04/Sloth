@@ -4,15 +4,15 @@
 use crate::error::ApiError;
 use crate::state::AppState;
 use crate::{options, project};
+use axum::Json;
 use axum::extract::{Path as AxPath, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 static JOB: AtomicU64 = AtomicU64::new(1);
@@ -63,7 +63,11 @@ fn opt(a: &mut Vec<String>, flag: &str, v: &str) -> Result<(), String> {
 
 /// `a=1; b=2` becomes a repeated flag. `;` keeps commas usable inside values.
 fn pairs(a: &mut Vec<String>, flag: &str, text: &str) -> Result<(), String> {
-    for p in text.split([';', '\n']).map(str::trim).filter(|p| !p.is_empty()) {
+    for p in text
+        .split([';', '\n'])
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+    {
         if !p.contains('=') {
             return Err(format!("`{p}` must look like name=value"));
         }
@@ -141,7 +145,9 @@ fn args(r: &Req, out: &str) -> Result<Vec<String>, String> {
 }
 
 fn files(dir: &Path, base: &Path, out: &mut Vec<String>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     for e in rd.flatten() {
         if e.path().is_dir() {
             files(&e.path(), base, out);
@@ -155,8 +161,8 @@ pub async fn run(
     State(st): State<Arc<AppState>>,
     Json(mut req): Json<Req>,
 ) -> Result<Json<Value>, ApiError> {
-    let needs_file =
-        ["build", "check", "estimate", "preview", "fmt", "calibrate"].contains(&req.command.as_str());
+    let needs_file = ["build", "check", "estimate", "preview", "fmt", "calibrate"]
+        .contains(&req.command.as_str());
     if needs_file {
         let full = project::resolve(&st.root, &req.path)?;
         if req.command == "calibrate" {
@@ -176,7 +182,12 @@ pub async fn run(
 
     // Build and check honour what was chosen in the Options dialog.
     if matches!(req.command.as_str(), "build" | "check") {
-        let opts = st.session.lock().unwrap_or_else(|e| e.into_inner()).opts.clone();
+        let opts = st
+            .session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .opts
+            .clone();
         let chosen = options::resolve(&opts).map_err(ApiError::bad)?;
         argv.extend(chosen.common);
         if req.command == "build" {
@@ -211,14 +222,21 @@ pub async fn download(
     State(st): State<Arc<AppState>>,
     AxPath((job, name)): AxPath<(u64, String)>,
 ) -> Result<Response, ApiError> {
-    if !Path::new(&name).components().all(|c| matches!(c, Component::Normal(_))) {
+    if !Path::new(&name)
+        .components()
+        .all(|c| matches!(c, Component::Normal(_)))
+    {
         return Err(ApiError::bad("invalid file path"));
     }
     let bytes = tokio::fs::read(st.out_root.join("jobs").join(job.to_string()).join(&name))
         .await
         .map_err(|_| ApiError::not_found("no such file"))?;
     let mime = mime_guess::from_path(&name).first_or_octet_stream();
-    Ok(([(header::CONTENT_TYPE, mime.essence_str().to_string())], bytes).into_response())
+    Ok((
+        [(header::CONTENT_TYPE, mime.essence_str().to_string())],
+        bytes,
+    )
+        .into_response())
 }
 
 #[cfg(test)]
@@ -231,10 +249,23 @@ mod tests {
 
     #[test]
     fn builds_flags_and_rejects_injection() {
-        let r = req(json!({"command":"build","path":"./a.sloth","export":["stl","3mf"],"set":"n=2; v=[1,2]"}));
+        let r = req(
+            json!({"command":"build","path":"./a.sloth","export":["stl","3mf"],"set":"n=2; v=[1,2]"}),
+        );
         assert_eq!(
             args(&r, "o").unwrap(),
-            ["build", "./a.sloth", "--out", "o", "--export", "stl,3mf", "--set", "n=2", "--set", "v=[1,2]"]
+            [
+                "build",
+                "./a.sloth",
+                "--out",
+                "o",
+                "--export",
+                "stl,3mf",
+                "--set",
+                "n=2",
+                "--set",
+                "v=[1,2]"
+            ]
         );
         assert!(args(&req(json!({"command":"build","only":"--out"})), "o").is_err());
         assert!(args(&req(json!({"command":"serve"})), "o").is_err());

@@ -29,6 +29,7 @@ An arrow means "uses". Edges already implied by a longer path are left out, so `
 | Crate | Role |
 |---|---|
 | `sloth-cli` | The `sloth` binary. |
+| `sloth-serve` | The `sloth-serve` binary: local web studio. It runs the `sloth` binary as a subprocess (`SLOTH_BIN`). |
 | `sloth-mcp` | Model Context Protocol server: JSON-RPC 2.0 on stdio. It runs the `sloth` binary as a subprocess and does not link the compiler. |
 | `sloth-core` | End-to-end pipeline, parallel builds, open-mesh classification. |
 | `sloth-syntax` | Lexer, parser, AST, formatter. The lexer is fuzzed weekly in CI. |
@@ -68,7 +69,7 @@ Fields (`field_*`, `lattice`, `pose`, `warp`, ...) are sampled on a grid. `sloth
 ## Documentation from the registry
 
 - `sloth builtins --json` and `sloth docs` read `sloth-builtins`.
-- [`reference.md`](reference.md) is regenerated with `scripts/gen-language-ref.ps1` (or `scripts/gen_language_ref.py`).
+- [`reference.md`](reference.md) is regenerated with `scripts/gen_language_ref.py`.
 - A test checks that every builtin in the registry appears in [`language-full.md`](language-full.md) and that the guide states the right count.
 - `sloth docs --bundle min|full` prints the guide as one text for an LLM; `sloth-mcp` serves the same texts as `sloth://llms-min.txt` and `sloth://llms-full.txt`.
 

@@ -2,7 +2,7 @@
 //! additions/removals, and rebuilds while ignoring self-writes from the API.
 
 use crate::project;
-use crate::state::{run_build, AppState, Ev};
+use crate::state::{AppState, Ev, run_build};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -16,8 +16,7 @@ pub struct WatchItem {
 }
 
 fn relevant(p: &Path) -> bool {
-    p.extension().is_some_and(|e| e == "sloth")
-        || p.file_name().is_some_and(|n| n == "sloth.toml")
+    p.extension().is_some_and(|e| e == "sloth") || p.file_name().is_some_and(|n| n == "sloth.toml")
 }
 
 /// Starts watching `root`. Keep the returned watcher alive.
@@ -29,7 +28,10 @@ pub fn start(root: &Path, tx: UnboundedSender<WatchItem>) -> notify::Result<Reco
         }
         let tree_mutated = matches!(ev.kind, EventKind::Create(_) | EventKind::Remove(_));
         for p in ev.paths.into_iter().filter(|p| relevant(p)) {
-            let _ = tx.send(WatchItem { path: p, tree_mutated });
+            let _ = tx.send(WatchItem {
+                path: p,
+                tree_mutated,
+            });
         }
     })?;
     w.watch(root, RecursiveMode::Recursive)?;
@@ -81,10 +83,12 @@ pub async fn task(st: Arc<AppState>, mut rx: UnboundedReceiver<WatchItem>) {
 
         let (target, opts) = {
             let s = st.session.lock().unwrap_or_else(|e| e.into_inner());
-            let t = s
-                .current
-                .clone()
-                .or_else(|| external_rels.iter().find(|r| r.ends_with(".sloth")).cloned());
+            let t = s.current.clone().or_else(|| {
+                external_rels
+                    .iter()
+                    .find(|r| r.ends_with(".sloth"))
+                    .cloned()
+            });
             (t, s.opts.clone())
         };
 

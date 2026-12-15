@@ -4,12 +4,12 @@ use crate::compiler::{BuildResult, Compiler};
 use crate::error::ApiError;
 use crate::{options, project};
 use axum::response::sse::Event;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio::sync::{broadcast, Notify};
+use tokio::sync::{Notify, broadcast};
 
 #[derive(Clone)]
 pub enum Ev {
@@ -27,7 +27,10 @@ impl Ev {
             Ev::TreeChanged => ("tree_changed", json!({})),
             Ev::Build(r) => ("build", serde_json::to_value(r).unwrap_or(Value::Null)),
         };
-        Event::default().event(name).json_data(data).unwrap_or_default()
+        Event::default()
+            .event(name)
+            .json_data(data)
+            .unwrap_or_default()
     }
 }
 

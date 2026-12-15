@@ -6,13 +6,22 @@
 //! out-of-range numbers are rejected, so no arbitrary argument ever reaches
 //! the subprocess.
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::time::Duration;
 
 pub enum Kind {
     Bool(bool),
-    Enum { default: &'static str, values: &'static [&'static str] },
-    Num { default: f64, min: f64, max: f64, unit: &'static str, int: bool },
+    Enum {
+        default: &'static str,
+        values: &'static [&'static str],
+    },
+    Num {
+        default: f64,
+        min: f64,
+        max: f64,
+        unit: &'static str,
+        int: bool,
+    },
 }
 
 pub struct Opt {
@@ -38,7 +47,13 @@ pub const OPTS: &[Opt] = &[
         group: "Build",
         label: "Parallel jobs",
         help: "0 uses the compiler default.",
-        kind: Kind::Num { default: 0.0, min: 0.0, max: 256.0, unit: "", int: true },
+        kind: Kind::Num {
+            default: 0.0,
+            min: 0.0,
+            max: 256.0,
+            unit: "",
+            int: true,
+        },
         flag: Some("--jobs"),
         prefix: "",
         common: false,
@@ -48,7 +63,10 @@ pub const OPTS: &[Opt] = &[
         group: "Build",
         label: "Geometry kernel",
         help: "`auto` is Manifold.",
-        kind: Kind::Enum { default: "auto", values: &["auto", "manifold"] },
+        kind: Kind::Enum {
+            default: "auto",
+            values: &["auto", "manifold"],
+        },
         flag: Some("--kernel"),
         prefix: "",
         common: false,
@@ -58,7 +76,10 @@ pub const OPTS: &[Opt] = &[
         group: "Build",
         label: "Message language",
         help: "`auto` follows SLOTH_LANG.",
-        kind: Kind::Enum { default: "auto", values: &["auto", "en", "it"] },
+        kind: Kind::Enum {
+            default: "auto",
+            values: &["auto", "en", "it"],
+        },
         flag: Some("--lang"),
         prefix: "",
         common: true,
@@ -68,7 +89,13 @@ pub const OPTS: &[Opt] = &[
         group: "Build",
         label: "Time limit",
         help: "The studio stops a build that runs longer.",
-        kind: Kind::Num { default: 120.0, min: 5.0, max: 900.0, unit: "s", int: true },
+        kind: Kind::Num {
+            default: 120.0,
+            min: 5.0,
+            max: 900.0,
+            unit: "s",
+            int: true,
+        },
         flag: None,
         prefix: "",
         common: false,
@@ -108,7 +135,13 @@ pub const OPTS: &[Opt] = &[
         group: "Limits",
         label: "Max triangles",
         help: "0 keeps the value from sloth.toml.",
-        kind: Kind::Num { default: 0.0, min: 0.0, max: 1e10, unit: "", int: true },
+        kind: Kind::Num {
+            default: 0.0,
+            min: 0.0,
+            max: 1e10,
+            unit: "",
+            int: true,
+        },
         flag: Some("--limit"),
         prefix: "max_triangles=",
         common: false,
@@ -118,7 +151,13 @@ pub const OPTS: &[Opt] = &[
         group: "Limits",
         label: "Max field cells",
         help: "0 keeps the value from sloth.toml.",
-        kind: Kind::Num { default: 0.0, min: 0.0, max: 1e10, unit: "", int: true },
+        kind: Kind::Num {
+            default: 0.0,
+            min: 0.0,
+            max: 1e10,
+            unit: "",
+            int: true,
+        },
         flag: Some("--limit"),
         prefix: "max_cells=",
         common: false,
@@ -140,7 +179,13 @@ pub fn schema_json() -> Value {
                 f["default"] = (*default).into();
                 f["values"] = json!(values);
             }
-            Kind::Num { default, min, max, unit, .. } => {
+            Kind::Num {
+                default,
+                min,
+                max,
+                unit,
+                ..
+            } => {
                 f["type"] = "number".into();
                 f["default"] = (*default).into();
                 f["min"] = (*min).into();
@@ -177,7 +222,10 @@ fn emit(o: &Opt, value: Option<String>, common: &mut Vec<String>, args: &mut Vec
 
 /// Validates the values sent by the browser and turns them into CLI arguments.
 pub fn resolve(input: &Map<String, Value>) -> Result<Resolved, String> {
-    if let Some(k) = input.keys().find(|k| !OPTS.iter().any(|o| o.key == k.as_str())) {
+    if let Some(k) = input
+        .keys()
+        .find(|k| !OPTS.iter().any(|o| o.key == k.as_str()))
+    {
         return Err(format!("unknown option `{k}`"));
     }
     let (mut common, mut args) = (Vec::new(), Vec::new());
@@ -186,13 +234,17 @@ pub fn resolve(input: &Map<String, Value>) -> Result<Resolved, String> {
         let Some(v) = input.get(o.key) else { continue };
         match &o.kind {
             Kind::Bool(d) => {
-                let b = v.as_bool().ok_or_else(|| format!("`{}` must be true or false", o.label))?;
+                let b = v
+                    .as_bool()
+                    .ok_or_else(|| format!("`{}` must be true or false", o.label))?;
                 if b != *d {
                     emit(o, None, &mut common, &mut args);
                 }
             }
             Kind::Enum { default, values } => {
-                let s = v.as_str().ok_or_else(|| format!("`{}` must be text", o.label))?;
+                let s = v
+                    .as_str()
+                    .ok_or_else(|| format!("`{}` must be text", o.label))?;
                 if !values.contains(&s) {
                     return Err(format!("`{}` has no value `{s}`", o.label));
                 }
@@ -200,21 +252,37 @@ pub fn resolve(input: &Map<String, Value>) -> Result<Resolved, String> {
                     emit(o, Some(s.to_string()), &mut common, &mut args);
                 }
             }
-            Kind::Num { default, min, max, int, .. } => {
-                let n = v.as_f64().ok_or_else(|| format!("`{}` must be a number", o.label))?;
+            Kind::Num {
+                default,
+                min,
+                max,
+                int,
+                ..
+            } => {
+                let n = v
+                    .as_f64()
+                    .ok_or_else(|| format!("`{}` must be a number", o.label))?;
                 if n < *min || n > *max || (*int && n.fract() != 0.0) {
                     return Err(format!("`{}` is out of range ({min} to {max})", o.label));
                 }
                 if o.key == TIMEOUT_KEY {
                     timeout = Duration::from_secs(n as u64);
                 } else if n != *default {
-                    let text = if *int { (n as i64).to_string() } else { n.to_string() };
+                    let text = if *int {
+                        (n as i64).to_string()
+                    } else {
+                        n.to_string()
+                    };
                     emit(o, Some(text), &mut common, &mut args);
                 }
             }
         }
     }
-    Ok(Resolved { common, args, timeout })
+    Ok(Resolved {
+        common,
+        args,
+        timeout,
+    })
 }
 
 #[cfg(test)]
@@ -234,7 +302,16 @@ mod tests {
     #[test]
     fn changed_values_become_flags() {
         let r = resolve(&m(json!({"jobs":4,"lenient":true,"lang":"it","deny_warnings":true,"max_triangles":500000,"timeout_s":30}))).unwrap();
-        assert_eq!(r.args, ["--jobs", "4", "--lenient", "--limit", "max_triangles=500000"]);
+        assert_eq!(
+            r.args,
+            [
+                "--jobs",
+                "4",
+                "--lenient",
+                "--limit",
+                "max_triangles=500000"
+            ]
+        );
         assert_eq!(r.common, ["--lang", "it", "--deny-warnings"]);
         assert_eq!(r.timeout.as_secs(), 30);
     }

@@ -4,7 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [1.2.0] - Unreleased
 
+### Removed
+- Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
+
 ### Changed
+- Documentation and CLI help aligned with the binaries (`sloth-serve`, export formats, build options).
+- Fixed double-encoded UTF-8 in Italian diagnostics.
 - Renamed project, CLI binary, language header (`sloth 1.2;`), file extension (`.sloth`), configuration (`sloth.toml`), and workspace crates (`sloth-*`) from Forma to Sloth.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 

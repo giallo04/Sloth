@@ -1,4 +1,4 @@
-//! `sloth serve`: a local web studio (editor, 3D preview, diagnostics) on 127.0.0.1.
+//! `sloth-serve`: a local web studio (editor, 3D preview, diagnostics) on 127.0.0.1.
 //!
 //! Wire it into `sloth-cli` with a `Serve(sloth_serve::ServeArgs)` subcommand that
 //! calls [`run_blocking`].
@@ -14,13 +14,13 @@ mod state;
 mod tools;
 mod watch;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::Args;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
-use tokio::sync::{broadcast, mpsc, Notify};
+use tokio::sync::{Notify, broadcast, mpsc};
 
 /// First port tried when none is given. Unassigned by IANA and not used by the
 /// usual dev servers (3000, 5173, 8000, 8080).
@@ -75,7 +75,7 @@ pub async fn run(args: ServeArgs) -> Result<()> {
         token: token.clone(),
         allowed_hosts: vec![format!("127.0.0.1:{port}"), format!("localhost:{port}")],
         out_root: out_root.clone(),
-        // Same binary: `sloth serve` runs `sloth build` as a subprocess.
+        // The studio runs `sloth build` as a subprocess.
         // `SLOTH_BIN` overrides it (standalone dev binary, tests).
         compiler: compiler::Compiler::new(sloth_bin()?),
         events,
@@ -92,7 +92,10 @@ pub async fn run(args: ServeArgs) -> Result<()> {
     std_listener.set_nonblocking(true)?;
     let listener = tokio::net::TcpListener::from_std(std_listener)?;
     let url = format!("http://127.0.0.1:{port}/?token={token}");
-    eprintln!("Sloth Studio: {url}\nServing {} (Ctrl+C to stop)", root.display());
+    eprintln!(
+        "Sloth Studio: {url}\nServing {} (Ctrl+C to stop)",
+        root.display()
+    );
     if !args.no_open {
         let _ = webbrowser::open(&url);
     }
@@ -106,7 +109,9 @@ pub async fn run(args: ServeArgs) -> Result<()> {
 
 /// Removes orphaned `sloth-serve-<pid>-<port>` temp folders older than 24h.
 fn cleanup_stale_temp_dirs() {
-    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
     let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
     for entry in rd.flatten() {
         let name = entry.file_name();
@@ -126,7 +131,9 @@ fn cleanup_stale_temp_dirs() {
 fn bind(port: Option<u16>) -> Result<(TcpListener, u16)> {
     let candidates: Vec<u16> = match port {
         Some(p) => vec![p],
-        None => (DEFAULT_PORT..DEFAULT_PORT + PORT_TRIES).chain([0]).collect(),
+        None => (DEFAULT_PORT..DEFAULT_PORT + PORT_TRIES)
+            .chain([0])
+            .collect(),
     };
     for p in candidates {
         if let Ok(l) = TcpListener::bind((Ipv4Addr::LOCALHOST, p)) {
@@ -141,7 +148,7 @@ fn bind(port: Option<u16>) -> Result<(TcpListener, u16)> {
 async fn shutdown_signal() {
     #[cfg(unix)]
     {
-        use tokio::signal::unix::{signal, SignalKind};
+        use tokio::signal::unix::{SignalKind, signal};
         match signal(SignalKind::terminate()) {
             Ok(mut term) => tokio::select! {
                 _ = tokio::signal::ctrl_c() => {}
@@ -168,7 +175,11 @@ fn sloth_bin() -> Result<PathBuf> {
         let name = format!("sloth{}", std::env::consts::EXE_SUFFIX);
         let sibling = me.with_file_name(&name);
         // Falls back to PATH when `sloth` is not next to this binary.
-        return Ok(if sibling.is_file() { sibling } else { PathBuf::from(name) });
+        return Ok(if sibling.is_file() {
+            sibling
+        } else {
+            PathBuf::from(name)
+        });
     }
     Ok(me)
 }

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Local web studio for Sloth: `sloth serve`"
+description = "Local web studio for Sloth: `sloth-serve`"
 
 [dependencies]
 anyhow = "1"

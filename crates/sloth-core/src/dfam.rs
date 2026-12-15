@@ -9,7 +9,7 @@ use sloth_analysis::{DfamParams, Finding, Level};
 use sloth_diag::{Diagnostic, Severity, SourceFile};
 use std::collections::BTreeMap;
 
-/// SeveritÃ  configurabile di una regola (`off|info|warning|error`).
+/// Severità configurabile di una regola (`off|info|warning|error`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DfamSeverity {
     Off,
@@ -30,7 +30,7 @@ impl DfamSeverity {
     }
 }
 
-/// Sezione `[dfam]` di `sloth.toml`: codice (`"P0004"`, anche `"FRM-P0004"`) â†’ severitÃ .
+/// Sezione `[dfam]` di `sloth.toml`: codice (`"P0004"`, anche `"FRM-P0004"`) → severità.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DfamConfig {
     overrides: BTreeMap<String, DfamSeverity>,
@@ -44,7 +44,7 @@ impl DfamConfig {
     }
 
     /// Imposta una regola. Ritorna `Err` con il messaggio da riportare come E8xxx se il codice
-    /// non Ã¨ `P0001`â€“`P0011` o il valore non Ã¨ valido.
+    /// non è `P0001`–`P0011` o il valore non è valido.
     pub fn set(&mut self, code: &str, value: &str) -> Result<(), String> {
         let code = code.trim();
         if code == "max_colors" {
@@ -89,7 +89,7 @@ impl DfamConfig {
     }
 }
 
-/// Stampanti built-in (Â§11.1): volume di stampa XÃ—YÃ—Z in mm.
+/// Stampanti built-in (§11.1): volume di stampa X×Y×Z in mm.
 fn build_volume(printer: &str) -> Option<[f64; 3]> {
     Some(match printer {
         "bambu-a1-mini" => [180.0, 180.0, 180.0],
@@ -114,7 +114,7 @@ fn material_limits(material: &str) -> Option<(f64, f64)> {
 
 /// Soglie di analisi dal processo del sorgente. Profili sconosciuti ricadono su
 /// `generic-256` / `generic`: la loro validazione (E8xxx) spetta alla configurazione, non qui.
-/// Le impostazioni `print { â€¦ }` (Â§7.8) sovrascrivono poi i campi interessati.
+/// Le impostazioni `print { … }` (§7.8) sovrascrivono poi i campi interessati.
 pub fn params_for(printer: &str, material: &str, nozzle: f64) -> DfamParams {
     let bv = build_volume(printer).unwrap_or([256.0, 256.0, 256.0]);
     let (overhang, bridge) = material_limits(material).unwrap_or((45.0, 8.0));
@@ -198,7 +198,7 @@ fn findings_to_diagnostics_raw(
                 "measured": f.measured,
                 "threshold": f.threshold,
             }));
-        // `Diagnostic::new` deduce `Warning` da ogni codice `P`: la severitÃ  reale va impostata qui.
+        // `Diagnostic::new` deduce `Warning` da ogni codice `P`: la severità reale va impostata qui.
         d.severity = severity;
         out.push(d);
     }

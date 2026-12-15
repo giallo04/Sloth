@@ -47,7 +47,7 @@ impl Lang {
 }
 
 /// Restituisce `(message, help)` localizzati per `lang`; fallback all'inglese
-/// del diagnostico quando non c'Ã¨ una traduzione registrata per il `code`.
+/// del diagnostico quando non c'è una traduzione registrata per il `code`.
 pub fn localize(d: &Diagnostic, lang: Lang) -> (String, String) {
     if lang == Lang::En {
         return (d.message.clone(), d.help.clone());
@@ -98,7 +98,7 @@ fn lookup_it(code: &str) -> (Option<&'static str>, Option<&'static str>) {
         ),
         "FRM-E9910" => (
             Some("funzione della libreria standard non ancora implementata nel runtime"),
-            Some("Ã¨ un limite del compilatore, non del modello: vedi STATUS.md (M-25)"),
+            Some("è un limite del compilatore, non del modello: vedi Roadmap.md"),
         ),
 
         "FRM-W5201" => (Some("precondizione `expect` non soddisfatta"), None),
@@ -107,7 +107,7 @@ fn lookup_it(code: &str) -> (Option<&'static str>, Option<&'static str>) {
     }
 }
 
-/// Tag di severitÃ  nella lingua scelta (in inglese resta l'identitÃ ).
+/// Tag di severità nella lingua scelta (in inglese resta l'identità).
 pub fn severity_str(lang: Lang, s: Severity) -> &'static str {
     match (lang, s) {
         (Lang::En, Severity::Error) => "error",

@@ -15,7 +15,7 @@ praticamente nullo):
     cd crates/sloth-syntax/fuzz
     cargo fuzz run --sanitizer=none fuzz_lexer -- -max_total_time=300 -dict=lexer.dict
 
-5 minuti senza crash = M-02 DONE (come da `STATUS.md`, sprint 1).
+5 minuti senza crash = M-02 DONE.
 
 ## Corpus
 

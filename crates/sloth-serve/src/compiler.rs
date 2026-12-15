@@ -5,7 +5,7 @@
 
 use crate::options::Resolved;
 use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
@@ -40,7 +40,12 @@ impl Compiler {
         Self { exe }
     }
 
-    pub async fn run(&self, cwd: &Path, args: &[String], timeout: Duration) -> Result<Output, String> {
+    pub async fn run(
+        &self,
+        cwd: &Path,
+        args: &[String],
+        timeout: Duration,
+    ) -> Result<Output, String> {
         let child = Command::new(&self.exe)
             .args(args)
             .current_dir(cwd)
@@ -56,7 +61,10 @@ impl Compiler {
         match tokio::time::timeout(timeout, child.wait_with_output()).await {
             Ok(Ok(o)) => Ok(o),
             Ok(Err(e)) => Err(e.to_string()),
-            Err(_) => Err(format!("build stopped after {} s (time limit)", timeout.as_secs())),
+            Err(_) => Err(format!(
+                "build stopped after {} s (time limit)",
+                timeout.as_secs()
+            )),
         }
     }
 
@@ -292,7 +300,10 @@ fn from_value(v: &Value) -> Vec<Value> {
 /// `{code, severity, message, help, span:{line,col,end_col}, fix}`.
 fn normalize(v: &Value) -> Option<Value> {
     let o = v.as_object()?;
-    let code = o.get("code").or_else(|| o.get("id")).and_then(Value::as_str)?;
+    let code = o
+        .get("code")
+        .or_else(|| o.get("id"))
+        .and_then(Value::as_str)?;
     let sev = o
         .get("severity")
         .or_else(|| o.get("level"))
@@ -312,7 +323,11 @@ fn normalize(v: &Value) -> Option<Value> {
     } else {
         "info"
     };
-    let text = |ks: &[&str]| ks.iter().find_map(|k| o.get(*k)?.as_str()).map(String::from);
+    let text = |ks: &[&str]| {
+        ks.iter()
+            .find_map(|k| o.get(*k)?.as_str())
+            .map(String::from)
+    };
     let (line, col, end_col) = span(o);
     Some(json!({
         "code": code,
@@ -370,7 +385,8 @@ mod tests {
 
     #[test]
     fn reads_json_lines_and_ignores_noise() {
-        let d = collect_diags("compiling...\n{\"code\":\"FRM-W9900\",\"message\":\"open\"}\nnot json");
+        let d =
+            collect_diags("compiling...\n{\"code\":\"FRM-W9900\",\"message\":\"open\"}\nnot json");
         assert_eq!(d.len(), 1);
         assert_eq!(d[0]["severity"], "warning");
     }

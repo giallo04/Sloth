@@ -1,6 +1,6 @@
 # Sloth: reference dei builtin (generata)
 
-Generata da `sloth builtins --json` con `scripts\gen-language-ref.ps1`: **non modificare a mano**. Il registro ha 244 builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.
+Generata da `sloth builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. Il registro ha 244 builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.
 
 ## std::core
 

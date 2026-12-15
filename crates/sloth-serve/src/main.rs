@@ -1,5 +1,5 @@
 //! Standalone entry point for development: `SLOTH_BIN=path/to/sloth cargo run -- <folder>`.
-//! In the product the same code runs as `sloth serve`.
+//! A `sloth serve` subcommand is not wired into `sloth-cli` yet.
 
 use clap::Parser;
 

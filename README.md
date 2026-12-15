@@ -11,7 +11,7 @@ Source in, print-ready geometry out: STL, 3MF, OBJ, PLY, GLB, PNG.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/giallo04/sloth/ci.yml?style=flat-square&label=CI)](https://github.com/giallo04/sloth/actions)
 [![Rust](https://img.shields.io/badge/built%20with-Rust-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
-[![Status](https://img.shields.io/badge/status-pre--release-blue?style=flat-square)](docs/STATUS.md)
+[![Status](https://img.shields.io/badge/status-pre--release-blue?style=flat-square)](Roadmap.md)
 [![Deterministic](https://img.shields.io/badge/output-deterministic-brightgreen?style=flat-square)](#why-sloth)
 [![Export](https://img.shields.io/badge/export-STL_%7C_3MF_%7C_OBJ_%7C_PLY_%7C_GLB-F2AA5E?style=flat-square&labelColor=8C6548)](#features)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--only%20%7C%20Commercial-blue?style=flat-square)](LICENSE)
@@ -136,23 +136,27 @@ That recipe is `docs/cookbook/mascot_sloth.sloth`, compiled by the test suite on
 | **Mesh and topology** | `refine`, `smooth`, `simplify`, `repair_mesh`, `fill_hole`, `bridge`, `wrap`, `minkowski`, `separate_components` |
 | **Assemblies** | `attach`, `mate_coaxial`, `mate_coplanar`, `check_interferences`, `no_overlap` |
 | **Export** | `stl`, `3mf` (multi-object plate), `obj`, `ply`, `glb`, `png`, plus `report.json` |
-| **Preview & Studio** | `sloth serve` (interactive browser studio), `sloth preview` (views, cutaway, zoom, turntable) |
+| **Preview & Studio** | `sloth-serve` (local browser studio), `sloth preview` (views, cutaway, zoom, turntable) |
 | **DFAM** | per-rule severity: `--dfam P0008=warning`, `[dfam]` in `sloth.toml`, `--lenient`, `--deny-warnings` |
 
 ## Interactive Studio
 
-Run `sloth serve` to launch the local browser studio with live code editing, instant 3D preview, mesh metrics, inline DFAM diagnostics, and one-click GLB export.
+The studio is a separate binary, `sloth-serve`: live code editing, 3D preview, mesh metrics, inline DFAM diagnostics and GLB export on `127.0.0.1`. It runs the `sloth` binary as a subprocess, taken from `SLOTH_BIN`, from its own folder or from the `PATH`:
+
+```bash
+cargo build --release -p sloth-cli -p sloth-serve
+target/release/sloth-serve examples/unicorn_gundam.sloth
+```
 
 <p align="center">
-  <img src="docs/img/serve.png" alt="Sloth interactive browser studio (sloth serve): .sloth source editor on the left, live 3D viewport on the right, and real-time DFAM diagnostics and mesh metrics at the bottom" width="100%"><br>
-  <sub><code>sloth serve</code> editing <a href="examples/unicorn_gundam.sloth"><code>examples/unicorn_gundam.sloth</code></a> (RX-0 Unicorn Gundam, 11,656 triangles, deterministic hash and live DFAM checks). More recipes in <a href="examples/"><code>examples/</code></a> and <a href="docs/cookbook/"><code>docs/cookbook/</code></a>.</sub>
+  <img src="docs/img/serve.png" alt="Sloth interactive browser studio (sloth-serve): .sloth source editor on the left, live 3D viewport on the right, and real-time DFAM diagnostics and mesh metrics at the bottom" width="100%"><br>
+  <sub><code>sloth-serve</code> editing <a href="examples/unicorn_gundam.sloth"><code>examples/unicorn_gundam.sloth</code></a> (RX-0 Unicorn Gundam, 11,656 triangles, deterministic hash and live DFAM checks). More recipes in <a href="examples/"><code>examples/</code></a> and <a href="docs/cookbook/"><code>docs/cookbook/</code></a>.</sub>
 </p>
 
 ## CLI
 
 | Command | Purpose |
 |---|---|
-| `sloth serve` | Launch the interactive browser studio (editor, live 3D viewport, diagnostics, GLB export) |
 | `sloth build` | Compile and export parts |
 | `sloth check [--fix]` | Front-end diagnostics (syntax, names, types, units) without building geometry |
 | `sloth estimate` | Estimate cells and triangles (`build --dry-run`) |
@@ -161,6 +165,7 @@ Run `sloth serve` to launch the local browser studio with live code editing, ins
 | `sloth calibrate` | Generate a calibration print (holes, pegs, bridges, overhangs) |
 | `sloth docs [--bundle min\|full]` | LLM-ready documentation from the registry |
 | `sloth builtins --json`, `sloth schema` | Machine-readable reference |
+| `sloth-serve` | Local browser studio (separate binary) |
 | `sloth-mcp` | MCP server on stdio: `check`, `build`, `estimate`, `preview`, `docs` |
 
 Every option, `sloth.toml` and exit codes: [docs/cli.md](docs/cli.md).
@@ -174,7 +179,7 @@ Every option, `sloth.toml` and exit codes: [docs/cli.md](docs/cli.md).
 - [`docs/diagnostics.md`](docs/diagnostics.md): codes, text and JSON output, DFAM checks.
 - [`docs/architecture.md`](docs/architecture.md): pipeline, crates, determinism.
 - [`docs/cookbook/`](docs/cookbook/): small recipes, each one built by the test suite.
-- [`docs/STATUS.md`](docs/STATUS.md): development log and known debt (Italian).
+- [`Roadmap.md`](Roadmap.md): known limitations and development plan (Italian).
 
 ## Architecture
 
@@ -185,7 +190,7 @@ Every option, `sloth.toml` and exit codes: [docs/cli.md](docs/cli.md).
   <sub>Crates of the workspace; an arrow means "uses". Source: <a href="docs/diagrams/crates.puml"><code>docs/diagrams/crates.puml</code></a>.</sub>
 </p>
 
-Sloth is a Rust workspace of 17 crates (`crates/sloth-*`). The front end (`sloth-syntax`, `sloth-resolve`, `sloth-typeck`) checks the program without geometry; `sloth-eval` turns it into a hash-consed IR; the kernel (Manifold as WebAssembly, plus SDF fields) makes meshes; `sloth-analysis` and `sloth-export` check and write them; `sloth-core` drives it all. Details and the determinism guarantees in [docs/architecture.md](docs/architecture.md).
+Sloth is a Rust workspace of 18 crates (`crates/sloth-*`). The front end (`sloth-syntax`, `sloth-resolve`, `sloth-typeck`) checks the program without geometry; `sloth-eval` turns it into a hash-consed IR; the kernel (Manifold as WebAssembly, plus SDF fields) makes meshes; `sloth-analysis` and `sloth-export` check and write them; `sloth-core` drives it all. Details and the determinism guarantees in [docs/architecture.md](docs/architecture.md).
 
 ## Configuration
 
@@ -209,7 +214,7 @@ scripts/check_readme_assets.ps1    # every link, image and anchor in this README
 
 ## Status
 
-Public beta. The language (`sloth 1.2`), CLI, MCP server and export formats are feature-complete for everyday 3D-printable modeling; minor breaking changes may still occur before `1.0`. Track progress and known debt in [docs/STATUS.md](docs/STATUS.md).
+Public beta (`sloth 1.2`). The language, CLI, MCP server and export formats cover everyday 3D-printable modeling, but breaking changes may still occur. Meshes are not yet guaranteed to be watertight: see the known limitations and the plan in [Roadmap.md](Roadmap.md).
 
 ## Contributing
 

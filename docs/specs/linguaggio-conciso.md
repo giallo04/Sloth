@@ -124,6 +124,7 @@ N/A — funzionalità a piattaforma singola.
 | BR-03 | La versione del linguaggio sta nella prima riga (`sloth 2.0;`); un compilatore 2.x legge anche `sloth 1.x;` con avviso | US-06 | Desktop | D-01 |
 | BR-04 | Una proposta entra nella 2.0 solo con una RFC accettata, esempi prima/dopo e misura dei token risparmiati | US-02..US-05 | Desktop | D-06 |
 | BR-05 | La metrica è quella di `scripts/measure_baseline.py` (token lessicali, commenti esclusi) | tutte | Desktop | — |
+| BR-06 | La geometria di riferimento è quella successiva a D-17: i tre file che usavano `sfaccettato` sono l'unica eccezione alla geometria identica rispetto alla baseline | US-01 | Desktop | D-17 |
 
 Le proposte, con il risparmio atteso sul caso tipico:
 
@@ -179,4 +180,4 @@ Nessuna questione blocca una storia "Must".
 **Done**
 - [ ] Behaviour matches every acceptance criterion
 - [ ] User-facing wording matches §9
-- [ ] **Exit criterion:** mediana dei token del cookbook e degli esempi ridotta di almeno il 30% rispetto a 55 e 1.035; geometria identica per tutti i 72 file; `sloth fmt --migrate` converte il 100% dei file 1.x del repository.
+- [ ] **Exit criterion:** mediana dei token del cookbook e degli esempi ridotta di almeno il 30% rispetto a 55 e 1.035; geometria identica per tutti i 72 file (salvo D-17); `sloth fmt --migrate` converte il 100% dei file 1.x del repository.

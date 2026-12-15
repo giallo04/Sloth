@@ -5,7 +5,7 @@ Una specifica per ogni traguardo della [Roadmap](../../Roadmap.md), tutte nel fo
 Si parte da qui:
 
 1. [baseline.md](baseline.md): lo stato di partenza **misurato**, con i comandi per riprodurlo.
-2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-16`). Le regole delle specifiche rimandano a questi identificatori.
+2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-17`). Le regole delle specifiche rimandano a questi identificatori.
 3. Le specifiche, nell'ordine di dipendenza.
 
 | Traguardo | Specifica | Storie (Must) | Criteri | Misura di uscita (da baseline) |

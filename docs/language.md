@@ -119,7 +119,7 @@ Sloth verifica le dimensioni fisiche a tempo di compilazione (`Length`, `Area`, 
 - **Primitive 3D:** `box(size, align:)`, `cylinder(h, d:)`, `sphere(d:)`, `torus(major_r, minor_r)`, `capsule(h, d:)`, `rounded_box(size, r:)`, `chamfer_box(size, c:)`.
 - **Profili 2D:** `rect([w, h], r:)`, `circle(d:)`, `ellipse(rx:, ry:)`, `ngon(n, d:)`, `polygon(punti, holes:)`, `slot2d(length, width)`, `text2d(text, size:)`.
 - **Da 2D a 3D:** `extrude(profilo, h:, twist:, scale:)`, `revolve(profilo, angle:)`, `sweep(profilo, path)`, `pipe(path, d:)`, `loft(sezioni, h:)`.
-- **Booleane:** `a + b` (unione tra solidi dello stesso ruolo), `a - b` (differenza/taglio), `union([...])`, `intersection([...])`, `hull([...])`.
+- **Booleane:** `a + b` (unione tra solidi dello stesso ruolo), `a - b` (differenza/taglio), `union([...])`, `intersection([...])`, `hull([...])` (lista di solidi, di `Shape2` o di punti `[x, y, z]`: con i punti restituisce il solido convesso, almeno 4 non complanari).
 - **Trasformazioni:** `move(s, by:)`, `rotate(s, by: [rx, ry, rz])`, `rotate_about(s, angle, axis, pivot:)`, `scale(s, by:)`, `mirror(s, normal)`.
 - **Finiture e fori:** `fillet(s, r:)`, `chamfer(s, c:)`, `hollow(s, wall:, open:)`, `hole(d, depth)`, `screw_hole("M3", depth:)`, `drill(target, at, d, depth:)`.
 - **Pattern:** `linear_pattern(s, count, step)`, `polar_pattern(s, count, angle:)`, `grid_pattern(s, nx:, ny:, dx:, dy:)`.

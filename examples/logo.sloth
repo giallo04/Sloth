@@ -21,14 +21,9 @@ const c_arancione = hex("#e3903d");
 const c_ocra = hex("#f0ae63");
 const c_occhi_naso = hex("#362315");
 
-fn sfaccettato(punti: List<Vec3<Length>>) -> Solid {
-    let nodi = map(punti, |p| move(sphere(d: 0.3mm, segments: 4), by: p));
-    hull(nodi)
-}
-
 fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_zampa_chiara: Color) -> Solid {
     // 1. Spicchio centrale del busto (sloth la "V" centrale che scende tra le gambe)
-    let busto_centro = sfaccettato([
+    let busto_centro = hull([
         [-0.15mm, -13mm, 42mm],
         [-0.15mm, -20mm, 25mm],
         [-0.15mm, -14mm, 3.5mm],
@@ -42,7 +37,7 @@ fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_za
     ]).paint(color: col_principale);
 
     // 2. Spalla e fianco marrone scuro che avvolge il busto
-    let fianco = sfaccettato([
+    let fianco = hull([
         [7mm, -12mm, 42mm],
         [14.5mm, -4mm, 42mm],
         [9mm, 11mm, 42mm],
@@ -56,7 +51,7 @@ fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_za
     ]).paint(color: col_fianco);
 
     // 3. Rombo arancione/ocra sul petto (ben proporzionato e incastonato)
-    let rombo = sfaccettato([
+    let rombo = hull([
         [-0.15mm, -16.2mm, 38mm],
         [-0.15mm, -20.8mm, 25mm],
         [-0.15mm, -16.2mm, 11mm],
@@ -65,7 +60,7 @@ fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_za
     ]).paint(color: col_petto);
 
     // 4. Zampa laterale bassa (sporge sul fianco in basso con taglio netto)
-    let zampa = sfaccettato([
+    let zampa = hull([
         [11mm, -9mm, 0.15mm],
         [20.5mm, -7mm, 0.15mm],
         [15.5mm, -15.5mm, 0.15mm],
@@ -75,7 +70,7 @@ fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_za
     ]).paint(color: col_fianco);
 
     // 5. Faccia anteriore chiara della zampa (il trapezio marrone chiaro in basso a lato)
-    let zampa_chiara = sfaccettato([
+    let zampa_chiara = hull([
         [15.5mm, -15.5mm, 0.15mm],
         [20.5mm, -7mm, 0.15mm],
         [21.2mm, -12.5mm, 9.5mm],
@@ -84,7 +79,7 @@ fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_za
     ]).paint(color: col_zampa_chiara);
 
     // 6. Artiglio laterale singolo rivolto verso l'alto-esterno
-    let artiglio_lat = sfaccettato([
+    let artiglio_lat = hull([
         [16.6mm, -13.5mm, 9mm],
         [21.2mm, -12.5mm, 9mm],
         [22.5mm, -13.5mm, 16.5mm],
@@ -96,7 +91,7 @@ fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_za
 
 fn meta_testa(col_calotta: Color, col_faccia: Color) -> Solid {
     // Calotta cranica larga, paffuta agli zigomi e con fronte pronunciata a "V"
-    let calotta_sup = sfaccettato([
+    let calotta_sup = hull([
         [-0.15mm, -6mm, 78mm],
         [-0.15mm, -17.5mm, 67mm],
         [-0.15mm, -22.5mm, 55mm],
@@ -108,7 +103,7 @@ fn meta_testa(col_calotta: Color, col_faccia: Color) -> Solid {
     ]).paint(color: col_calotta);
 
     // Guance inferiori che rientrano verso il collo
-    let calotta_inf = sfaccettato([
+    let calotta_inf = hull([
         [-0.15mm, -22.5mm, 55mm],
         [-0.15mm, -14.5mm, 41.5mm],
         [-0.15mm, 15mm, 57mm],
@@ -119,7 +114,7 @@ fn meta_testa(col_calotta: Color, col_faccia: Color) -> Solid {
     ]).paint(color: col_calotta);
 
     // Maschera facciale chiara (il centro scende a "V" sotto la fronte fino al naso!)
-    let maschera = sfaccettato([
+    let maschera = hull([
         [-0.15mm, -20.2mm, 61.5mm], // punto centrale sotto la "V" della fronte
         [-0.15mm, -23.1mm, 54.5mm], // dietro il naso
         [-0.15mm, -15.1mm, 42mm],   // mento
@@ -130,7 +125,7 @@ fn meta_testa(col_calotta: Color, col_faccia: Color) -> Solid {
     ]).paint(color: col_faccia);
 
     // Macchia scura diagonale intorno all'occhio
-    let contorno_occhio = sfaccettato([
+    let contorno_occhio = hull([
         [5.8mm, -20.6mm, 60.5mm],
         [15.2mm, -14.5mm, 61mm],
         [21.4mm, -10.8mm, 55mm],
@@ -159,7 +154,7 @@ part Bradipo() {
     let testa_sx = mirror(meta_testa(c_marrone_chiaro, c_beige), normal: [1, 0, 0]);
 
     // Naso smussato e largo (non appuntito come un becco)
-    let naso = sfaccettato([
+    let naso = hull([
         [-3.8mm, -22.2mm, 54.2mm],
         [3.8mm, -22.2mm, 54.2mm],
         [-2.2mm, -24.2mm, 53.5mm],
@@ -170,7 +165,7 @@ part Bradipo() {
     ]).paint(color: c_occhi_naso);
 
     // Artigli inferiori a punta triangolare allungata (appoggiati su una base piatta interna)
-    let artiglio_inf_dx = sfaccettato([
+    let artiglio_inf_dx = hull([
         [0.4mm, -13.5mm, 4.2mm],
         [5.6mm, -12mm, 4.2mm],
         [2.4mm, -16.5mm, 0.15mm],

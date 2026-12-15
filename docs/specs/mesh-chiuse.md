@@ -109,7 +109,7 @@ Ciclo di vita coperto: creare (US-01), vedere (US-02), modificare (US-03), annul
 
 | AC | Type | Given | When | Then |
 |---|---|---|---|---|
-| AC-01 | Happy path | `examples/mech_statue.sloth` e `docs/cookbook/gallery_low_poly_penguin.sloth` | li compilo | entrambe le parti sono chiuse e i file sono nel test di regressione |
+| AC-01 | Happy path | `examples/mech_statue.sloth` e `tests/regressions/open_mesh/pinguino_nodi.sloth` (D-17) | li compilo | entrambe le parti sono chiuse e i file sono nel test di regressione |
 | AC-02 | Happy path | un generatore di alberi di operazioni (primitive, booleane, `lattice`, deformazioni, campi) | la CI ne compila almeno 10.000 per esecuzione | nessuna mesh aperta esportata |
 | AC-03 | Something goes wrong | un albero generato che produce una mesh difettosa | la CI lo trova | il caso è ridotto al minimo e salvato in `tests/regressions/` |
 

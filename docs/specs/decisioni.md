@@ -22,6 +22,7 @@ Ultimo aggiornamento: 15 dicembre 2026.
 | D-14 | Il prefisso dei codici diagnostici passa da `FRM-` (resto del vecchio nome) a `SLO-` nella 2.0. Nella 1.x i vecchi codici restano validi; la 2.0 li accetta come alias per un ciclo di rilascio. | Proposta | Baseline: 106 codici `FRM-` | M0, M5 |
 | D-15 | La documentazione principale è in inglese; l'italiano è una traduzione mantenuta a parte con un controllo di allineamento in CI. | Proposta | Roadmap (M5) | M5 |
 | D-16 | L'estrazione dei campi (`field_*`) passa a meshing adattivo; la griglia densa resta come modalità `--mesher grid` per riprodurre i risultati 1.x. | Proposta | M3 | M3 |
+| D-17 | Eccezione alla geometria identica di M2: in `logo.sloth`, `mascot_sloth.sloth` e `gallery_low_poly_penguin.sloth` l'helper `sfaccettato` (sferette da 0,3 mm) è sostituito da `hull(punti)` senza compensare il gonfiore. Volume tra −2,9% e −3,1%, superficie spostata di circa 0,11-0,14 mm. | Eseguita | Manutentore, 15 dic 2026 | M1, M2 (US-01) |
 
 ## Come si cambia una decisione
 

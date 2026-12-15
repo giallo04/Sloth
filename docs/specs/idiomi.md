@@ -6,6 +6,8 @@ Rigenerare: `python3 scripts/mine_idioms.py --top 25` (anche su cartelle proprie
 
 ## Misura di partenza (15 dicembre 2026)
 
+Storica: presa prima di D-17 e con il minatore che contava anche le definizioni `fn nome(...)` come chiamate (corretto in seguito).
+
 ```text
 72 file, 27946 token; chiamate ripetute (>= 2), per costo totale
 
@@ -38,50 +40,48 @@ helper locali ricorrenti (candidati a builtin o a idioma di std):
 
 ## Letture
 
-- **`hull` pesa il 15,5% del corpus** e, con `union`, `move` e `paint`, supera la metà del costo. Sono le operazioni da scrivere in forma più corta.
-- **`sfaccettato`, `oct`, `trap_oct`, `blk`, `pnt`** sono helper locali ricorrenti: ogni file se li riscrive per costruire volumi convessi da punti o da nodi. È la prova che manca un modo diretto di dire "il volume convesso di questi punti".
-- **Prima correzione applicata:** `hull([[x, y, z], ...])` accetta una lista di punti `Vec3<Length>` e restituisce il solido convesso (CHANGELOG 1.2.0). I punti interni o sulle facce vengono scartati da soli, quindi non servono più i cubetti-nodo. Gli esempi esistenti non sono stati riscritti: la geometria resta identica finché non lo si decide per file.
+- **`hull` è la voce più costosa** e, con `union`, `move` e `paint`, copre il **40,1%** del corpus di partenza contando una sola volta le chiamate annidate (le percentuali della tabella si sovrappongono e non si sommano).
+- **`sfaccettato`, `oct`, `trap_oct`, `blk`, `pnt`** sono helper locali ricorrenti per costruire volumi convessi da punti o da nodi.
+- **Il costo di `sfaccettato` era negli argomenti, non nell'helper:** `sfaccettato(x)` e `hull(x)` valgono gli stessi token. Toglierlo ha risparmiato solo le tre definizioni (156 token, 0,6% del corpus).
 
 ## Stato al 15 dicembre 2026
 
-Fatto (patch `sloth-fase0`):
+Fatto:
 
-- `hull([[x, y, z], ...])` accetta punti `Vec3<Length>` (`crates/sloth-eval/src/hull3.rs`): involucro convesso deterministico; punti interni o sulle facce scartati; meno di 4 punti o tutti complanari danno `E5310`; punti quasi coincidenti fusi (entro 1e-6 dell'estensione).
-- `sloth tokens <file|dir>... [--items] [--top N] [--format text|json]`: stessa regola di `scripts/measure_baseline.py` (verificata identica su 72 file).
-- `scripts/mine_idioms.py`: classifica le chiamate ripetute e gli helper locali per costo.
+- `hull([[x, y, z], ...])` da punti `Vec3<Length>` (`crates/sloth-eval/src/hull3.rs`), `sloth tokens`, `scripts/mine_idioms.py`.
+- Minatore: le definizioni `fn` non contano più come chiamate.
+- Guida LLM (`docs/LLM/prompt.txt`, idioma 4): vertici diretti al posto dei cubetti-nodo.
+- `sfaccettato` sostituito con `hull(punti)` in tre file (D-17).
+- `docs/reference.md` rigenerato dal registro (nessuna differenza); `docs/language.md` cita `hull` sui punti.
 
 Non verificato:
 
-- Suite completa del workspace, `clippy`, `rustfmt` e build con la toolchain 1.100 (provato solo con la 1.97).
-- `docs/reference.md` ritoccato a mano: rigenerarlo con `python3 scripts/gen_language_ref.py`.
-- `docs/language.md` elenca ancora `hull` senza i punti.
+- `cargo test --workspace`, `clippy`, `rustfmt`, toolchain 1.100 (provato con la 1.97, build release senza LTO).
+- Stampa o passaggio in uno slicer dei tre modelli modificati: le punte non sono più arrotondate dalle sferette.
 
-## Prossimo passo: sostituire `sfaccettato` (misurabile)
+### Idioma 4 della guida: stesso solido di prova, due sezioni ottagonali
 
-File che usano l'helper (token misurati con la regola ufficiale):
+| Versione | Token (file completo) | Triangoli | Volume (mm³) | Bbox | Chiusa |
+|---|---:|---:|---:|---|---|
+| Cubetti-nodo (1,6 mm) | 332 | 46 | 85.420 | 135,6 × 103,6 × 6,3 | sì |
+| Punti, con `u()` | 209 (−37%) | 28 | 85.039 (−0,45%) | identico | sì |
 
-| File | Token | Chiamate a `sfaccettato` |
-|---|---:|---:|
-| `examples/logo.sloth` | 1.529 | 14 |
-| `docs/cookbook/gallery_low_poly_penguin.sloth` | 2.526 | 26 |
-| `docs/cookbook/mascot_sloth.sloth` | 1.528 | 14 |
+Senza `u()`, con misure in mm, la versione a punti vale 173 token. Il volume differisce perché i cubetti allargano anche gli smussi.
 
-L'helper attuale è `hull(map(punti, |p| move(sphere(d: 0.3mm, segments: 4), by: p)))`. Le sferette gonfiano il solido di circa 0,15 mm per lato rispetto all'hull dei punti nudi. **La geometria non resta identica**: la differenza attesa è piccola e va misurata, non assunta. Questo vale anche per i file `.expect` delle ricette, che vanno controllati.
-
-Procedura per ogni file:
-
-1. Prima: `sloth tokens <file> --items`; `sloth build <file> --out out_prima --lenient --allow-open-mesh --export stl`; leggere da `report.json` triangoli, `volume_mm3` e `is_closed_manifold` per parte.
-2. Sostituire `sfaccettato(punti)` con `hull(punti)` e togliere la definizione dell'helper (se serve il gonfiore, compensarlo in modo esplicito, non con le sferette).
-3. Dopo: stesse misure in `out_dopo`.
-4. Accettare solo se: mesh ancora chiuse, token in calo, differenza di volume spiegata dal gonfiore (circa superficie × 0,15 mm) e ricette `.expect` ancora verdi (`cargo test -p sloth-cli --test cookbook`, se presente, o `cargo test --workspace`).
-5. Registrare qui sotto la tabella prima/dopo.
-
-Poi, nell'ordine: studiare per `move`/`paint` la forma più corta con `sloth tokens --items`; ripetere `mine_idioms.py` dopo ogni modifica (nessun idioma può peggiorare).
-
-## Tabella prima/dopo (da compilare)
+### Sostituzione di `sfaccettato`: prima e dopo
 
 | File | Token prima | Token dopo | Triangoli prima | Triangoli dopo | Volume prima (mm³) | Volume dopo (mm³) | Chiuse |
 |---|---:|---:|---:|---:|---:|---:|---|
-| `examples/logo.sloth` | 1.529 | | | | | | |
-| `docs/cookbook/gallery_low_poly_penguin.sloth` | 2.526 | | | | | | |
-| `docs/cookbook/mascot_sloth.sloth` | 1.528 | | | | | | |
+| `examples/logo.sloth` | 1.529 | 1.477 | 2.958 | 1.460 | 56.789 | 55.114 (−2,9%) | sì → sì |
+| `docs/cookbook/gallery_low_poly_penguin.sloth` | 2.526 | 2.474 | 2.769 | 1.518 | 23.002 | 22.292 (−3,1%) | **no → sì** |
+| `docs/cookbook/mascot_sloth.sloth` | 1.528 | 1.476 | 2.958 | 1.460 | 56.789 | 55.114 (−2,9%) | sì → sì |
+
+La perdita di volume corrisponde a uno scostamento medio di 0,11-0,14 mm sulla superficie, coerente con sferette di raggio 0,15 mm a 4 segmenti. Componenti connesse invariate (1, 2, 1). Anteprime PNG di logo e pinguino confrontate a vista: indistinguibili in scala.
+
+Corpus intero: 27.946 → 27.790 token; 71 → 72 parti chiuse su 73; triangoli 1.329.668 → 1.325.421; mediane invariate (55 e 1.035).
+
+Il pinguino si chiude perché cambia la geometria in ingresso, **non perché il difetto del motore sia corretto**. Il caso che lo riproduce è conservato in `tests/regressions/open_mesh/pinguino_nodi.sloth` per M1.
+
+## Prossimo passo
+
+RFC (M2, BR-04) per l'unità sul vettore, `[14, -2.5, 16.5]mm`: stima di 987 token in meno (3,5% del corpus di partenza), contando i `mm` ripetuti nei vettori letterali. Richiede `sloth 2.0;`. Da sola non basta per il −30% di M2: dopo la RFC conviene misurare `move`/`paint` (catene di metodi, `at:`, `color:`).

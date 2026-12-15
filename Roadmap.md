@@ -54,7 +54,7 @@ Specifica: [`docs/specs/fondamenta.md`](docs/specs/fondamenta.md).
 Specifica: [`docs/specs/mesh-chiuse.md`](docs/specs/mesh-chiuse.md).
 
 - Eliminare la tolleranza dei 32 bordi aperti (D-03): l'esportazione di una mesh difettosa resta possibile solo con `--allow-open-mesh` (D-07).
-- Individuare e correggere le cause dei bordi aperti (estrazione dei campi, unione con booleane, `lattice`, deformazioni), partendo dai due file aperti noti (`examples/mech_statue.sloth`, `docs/cookbook/gallery_low_poly_penguin.sloth`) e dagli esempi rimossi, recuperabili dalla storia git.
+- Individuare e correggere le cause dei bordi aperti (estrazione dei campi, unione con booleane, `lattice`, deformazioni), partendo dai due file aperti noti (`examples/mech_statue.sloth`, `tests/regressions/open_mesh/pinguino_nodi.sloth`, vedi D-17) e dagli esempi rimossi, recuperabili dalla storia git.
 - Controllare anche auto-intersezioni, orientamento e triangoli degeneri.
 - Test a proprietà e fuzzing su alberi di operazioni generati automaticamente.
 - Esportazione atomica: o tutti i file di una build, o nessuno (D-04). Le auto-intersezioni bloccano come i bordi aperti (D-05).

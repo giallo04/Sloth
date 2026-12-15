@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
 - Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
 
 ### Changed
+- `examples/logo.sloth`, `docs/cookbook/mascot_sloth.sloth` and `docs/cookbook/gallery_low_poly_penguin.sloth` use `hull(points)` instead of the local `sfaccettato` helper (0.3 mm node spheres). **Geometry changes** (volume -2.9% to -3.1%, roughly half the triangles); the penguin part is now closed.
+- LLM guide (`docs/LLM/prompt.txt`): faceted forms are taught as a hull of points instead of a hull of tiny cubes.
+- `scripts/mine_idioms.py` no longer counts `fn` definitions as calls.
 - Renamed the README showcase example (a third-party character) to `mech_statue.sloth` (part `MechStatue`) and removed third-party trademark references; geometry is unchanged. README triangle count corrected to 12,543.
 - Documentation and CLI help aligned with the binaries (`sloth-serve`, export formats, build options).
 - Fixed double-encoded UTF-8 in Italian diagnostics.

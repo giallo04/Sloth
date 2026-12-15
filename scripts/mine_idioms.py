@@ -22,6 +22,7 @@ import argparse, collections, glob, json, os, re, statistics, sys
 TOKEN_RE = re.compile(r'[A-Za-z_][A-Za-z_0-9]*|\d+\.?\d*|"[^"]*"|[^\sA-Za-z_0-9]')
 CALL_RE = re.compile(r'\b([A-Za-z_][A-Za-z_0-9]*)\s*\(')
 NAMED_RE = re.compile(r'^\s*([A-Za-z_][A-Za-z_0-9]*)\s*:')
+DEF_RE = re.compile(r'\bfn\s+$')
 KEYWORDS = {"if", "for", "while", "match", "fn", "part", "let", "return", "in", "else", "sloth"}
 
 
@@ -60,7 +61,8 @@ def calls(src):
     out = []
     for m in CALL_RE.finditer(src):
         name = m.group(1)
-        if name in KEYWORDS:
+        # `fn nome(...)` e' una definizione, non una chiamata.
+        if name in KEYWORDS or DEF_RE.search(src, max(0, m.start() - 16), m.start()):
             continue
         i, depth, in_str = m.end(), 1, False
         while i < len(src) and depth:

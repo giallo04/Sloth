@@ -91,7 +91,7 @@ const ...                   // derived from params
 fn component_x(...) -> Solid { ... }   // one fn per logical part, descriptive names, no recursion
 part ObjectName { ...; assume/expect/assert/inspect...; <final expression without ;> }
 
-Conventions: one comment per block with the spec ID (// P2.1 mounting hole, source M); build each part at its own logical origin, then position it with move/attach/place_on; unions: overlap solids that must fuse by ≥ 0.05 mm for simple joins and by ≥ one wall/node thickness for structural joints, and subtractions with over-extrusion (≈1 mm beyond the face) to avoid coincident faces and non-manifold meshes (E9900); never fuse by two tangent coplanar faces.
+Conventions: one comment per block with the spec ID (// P2.1 mounting hole, source M); build each part at its own logical origin, then position it with move/attach/place_on; unions: overlap solids that must fuse by ≥ 0.05 mm for simple joins and by ≥ one wall thickness for structural joints, and subtractions with over-extrusion (≈1 mm beyond the face) to avoid coincident faces and non-manifold meshes (E9900); never fuse by two tangent coplanar faces.
 
 In-file self-checks (the "programmatic verifier", more precise than visual feedback alone):
 
@@ -188,17 +188,18 @@ fn cbx(sx: Num, sy: Num, sz: Num, x: Num, y: Num, z: Num, c: Num) -> Solid {
     ])
 }
 
-4. Faceted forms as a hull of vertex nodes. Tiny cubes are the vertices; hull of a list of nodes (or of concatenated lists with +) gives any convex faceted volume, stacked per cross-section for tapers and bevels. The node size sets the minimum wall.
+4. Faceted forms as a hull of points. hull([[x, y, z], ...]) takes Vec3<Length> points and returns the convex solid through them exactly (at least 4, not coplanar; interior points are dropped). Never build vertices from tiny cubes or spheres: it costs tokens and inflates the solid. Stack cross-sections for tapers and bevels by concatenating point lists with +. Points are the true surface, so keep every feature at least min_wall thick yourself.
 
 sloth
-fn pnt(x: Num, y: Num, z: Num) -> Solid {
-    blk(1.60, 1.60, 1.60, x, y, z)
-}
-fn oct(z: Num, cx: Num, cy: Num, hx: Num, hy: Num, cx_cut: Num, cy_cut: Num) -> List<Solid> {
-    [ pnt(cx - hx + cx_cut, cy - hy, z), pnt(cx + hx - cx_cut, cy - hy, z), /* ...8 corners... */ ]
+// octagonal cross-section: half-widths hx, hy, corner cuts a, b
+fn oct(z: Length, hx: Length, hy: Length, a: Length, b: Length) -> List<Vec3<Length>> {
+    let ring = [[a - hx, -hy], [hx - a, -hy], [hx, b - hy], [hx, hy - b], [hx - a, hy], [a - hx, hy], [-hx, hy - b], [-hx, b - hy]];
+    map(ring, |p| [p.x, p.y, z])
 }
 // stacked sections: list + list, then one hull
-hull(oct(0.80, 0.0, 0.0, 67.0, 51.0, 13.0, 12.0) + oct(5.5, 0.0, 0.0, 66.0, 50.0, 13.0, 12.0))
+hull(oct(u(0.0), u(67.8), u(51.8), u(13.0), u(12.0)) + oct(u(6.3), u(66.8), u(50.8), u(13.0), u(12.0)))
+// a few irregular vertices: write them directly
+hull([[0mm, 0mm, 0mm], [20mm, 0mm, 0mm], [0mm, 20mm, 0mm], [0mm, 0mm, 20mm]])
 
 Use one hull per convex piece; build concave shapes as a union of convex hulls, minus cutters.
 
@@ -273,7 +274,7 @@ part ObjectName() {
 Architecture lessons (apply to any complex object):
 
 One fn per module (plinth, legs, torso, arms, backpack, head), each returning a colored Solid; the part only assembles them. Module-local coordinates in design units, shared origin and axes, so modules snap together without per-module offsets.
-Build every sub-piece seated into its neighbor (overlap of ≥ one node size) so the result is a single connected body; verify with expect component_count(model) == 1.
+Build every sub-piece seated into its neighbor (overlap of ≥ min_wall) so the result is a single connected body; verify with expect component_count(model) == 1.
 Keep slopes ≤ 45° by stacking hull sections instead of one big overhanging hull; sections change by small steps.
 Where a groove or panel line is wanted, subtract a thin blk from the shell, and keep a dark/inner core underneath so the groove reads as depth.
 Add a base/plinth when the object is a figurine or statue; sink the object slightly into it so it fuses.
@@ -292,7 +293,7 @@ FINAL CHECKLIST (must pass before delivering)
 [ ] Proportions numerically verified against the spec (±10 % or the deviation declared).
 [ ] Unions overlapped, subtractions over-extruded; no point contacts/coincident faces.
 [ ] Assumptions in assume; checks in expect/assert/inspect; expect component_count(model) == 1 when a single body is intended.
-[ ] Geometry built with the compile-validated idioms (u() scaling, blk, hull-of-nodes, recess-and-inlay, color wrappers) wherever they apply.
+[ ] Geometry built with the compile-validated idioms (u() scaling, blk, hull-of-points, recess-and-inlay, color wrappers) wherever they apply.
 [ ] Output in the phase 5 format, with no superfluous text.
 SLOTH DOCUMENTATION (single source of truth for syntax and API)
 
@@ -561,7 +562,7 @@ part Plug() {
 
 ### Operazioni, spigoli, facce, superfici e mesh
 
-- **Booleane e inviluppo:** `union(lista)`, `intersection(lista)`, `hull(lista)` (lista non vuota di solidi, di `Shape2` o di punti `Vec3<Length>`; per i solidi il risultato non conserva ancore né `print`). `hull([[x, y, z], ...])` costruisce direttamente il solido convesso di una nuvola di punti (almeno 4, non complanari): i punti interni o sulle facce vengono scartati, quindi per una forma sfaccettata non servono più cubetti-nodo né helper come `sfaccettato`. Non esiste `xor`: in 3D usare `extrude(a - b, h: h) + extrude(b - a, h: h)`. `cutter(s)` rende `s` un utensile `void`.
+- **Booleane e inviluppo:** `union(lista)`, `intersection(lista)`, `hull(lista)` (lista non vuota di solidi, di `Shape2` o di punti `Vec3<Length>`; per i solidi il risultato non conserva ancore né `print`). `hull([[x, y, z], ...])` costruisce direttamente il solido convesso di una nuvola di punti (almeno 4, non complanari): i punti interni o sulle facce vengono scartati, quindi per una forma sfaccettata bastano i vertici, senza cubetti o sferette-nodo (che gonfiano il solido). Non esiste `xor`: in 3D usare `extrude(a - b, h: h) + extrude(b - a, h: h)`. `cutter(s)` rende `s` un utensile `void`.
 - **Trasformazioni:** `move(s, by:)`, `rotate(s, by:, pivot:, center:)` (`Rz·Ry·Rx`), `rotate_about(s, angle, axis, pivot:)`, `scale(s, by:, pivot:, center:)`, `mirror(s, normal, offset:)`, `symmetric(s, axis:, offset:)`.
 - **Selettori di spigoli e facce:**
   - `edges(s, angle:, dir:, kind:, r:, above:, below:, pos_axis:, within_min:, within_max:)`: seleziona gli spigoli vivi (`angle` minimo tra normali) come `Field` di capsule di raggio `r`; filtrabile per direzione (`"any"|"x"|"y"|"z"`), tipo (`"any"|"convex"|"concave"`) e bounding box (`within_min`/`within_max`).

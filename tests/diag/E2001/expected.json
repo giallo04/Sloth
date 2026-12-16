@@ -3,7 +3,7 @@
     {
       "code": "FRM-E2001",
       "severity": "error",
-      "message": "incompatible pragma version `2.0`; compiler supports `1.2`",
+      "message": "incompatible pragma version `3.0`; compiler supports `1.2`",
       "span": {
         "file": "bad.sloth",
         "start": {
@@ -18,7 +18,7 @@
         }
       },
       "labels": [],
-      "help": "accepted versions are `1.0`, `1.1` and `1.2` (same semantics); write `sloth 1.2;` as the first statement",
+      "help": "accepted versions are `1.0`, `1.1`, `1.2` (same semantics) and `2.0` (implicit units); write `sloth 1.2;` as the first statement",
       "fixes": [],
       "data": {},
       "stack": []

@@ -5,7 +5,7 @@ Le specifiche dei traguardi della [Roadmap](../../Roadmap.md) (M3 ne ha due), tu
 Si parte da qui:
 
 1. [baseline.md](baseline.md): lo stato di partenza **misurato**, con i comandi per riprodurlo.
-2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-42`). Le regole delle specifiche rimandano a questi identificatori.
+2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-43`). Le regole delle specifiche rimandano a questi identificatori.
 3. [architettura-to-be.md](architettura-to-be.md): il modello di arrivo dei componenti, con il confronto con lo stato attuale.
 4. Le specifiche, nell'ordine di dipendenza.
 

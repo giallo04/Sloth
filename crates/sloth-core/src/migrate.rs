@@ -88,7 +88,10 @@ fn not_migratable(sf: &SourceFile, at: usize, why: &str) -> Report {
     let span: DiagSpan = sf.span(at as u32, at as u32);
     Report::new(vec![Diagnostic::new(
         "E2007",
-        format!("line {}: cannot migrate automatically ({why})", span.start.line),
+        format!(
+            "line {}: cannot migrate automatically ({why})",
+            span.start.line
+        ),
         span,
     )])
 }
@@ -189,11 +192,12 @@ pub fn migrate_source(file_name: &str, raw_source: &str) -> Result<String, Repor
             }
         }
         // Un `* 1mm` o un conflitto nel testo nuovo: rimetti i suffissi di quell'elemento.
-        let unwanted = inferred
-            .wraps
-            .keys()
-            .map(|k| k.0)
-            .chain(inferred.diagnostics.iter().map(|d| d.span.start.offset as usize));
+        let unwanted = inferred.wraps.keys().map(|k| k.0).chain(
+            inferred
+                .diagnostics
+                .iter()
+                .map(|d| d.span.start.offset as usize),
+        );
         for pos in unwanted {
             let new_item = module
                 .items

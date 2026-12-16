@@ -76,12 +76,12 @@ Writes `<out>/<Part>.png` for each part, or the plate. Default views are `iso,fr
 ## `sloth fmt`, `sloth calibrate`, `sloth docs`
 
 ```text
-sloth fmt <file> [--check] [--format text|json] [--lang en|it]
+sloth fmt <file> [--check] [--migrate] [--format text|json] [--lang en|it]
 sloth calibrate [--printer <id>] [--out <file.sloth>]
 sloth docs [--topic <module>] [--format md|json] [--bundle min|full]
 ```
 
-`fmt --check` reports whether the file is formatted without rewriting it. `calibrate` writes a printable file to tune hole and peg tolerances, bridges and overhangs on your printer. `docs --bundle min|full` prints the guide as one text, ready to paste into an LLM context.
+`fmt --migrate` rewrites a 1.x file as `sloth 2.0;`, removing the `mm` and `deg` suffixes the compiler can infer. `fmt --check` reports whether the file is formatted without rewriting it. `calibrate` writes a printable file to tune hole and peg tolerances, bridges and overhangs on your printer. `docs --bundle min|full` prints the guide as one text, ready to paste into an LLM context.
 
 ## Environment
 

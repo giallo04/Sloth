@@ -40,6 +40,8 @@ enum Sh {
     T(Vec<Sh>),
     L(Box<Sh>),
     R(BTreeMap<String, Sh>),
+    /// Lambda: forme dei parametri e del risultato.
+    F(Vec<Sh>, Box<Sh>),
     None,
 }
 
@@ -72,6 +74,9 @@ struct Binding {
     pure: bool,
 }
 
+/// Parametri (nome, forma, ha un default) e risultato di una `fn` o di un `part`.
+type Signature = (Vec<(String, Sh, bool)>, Sh);
+
 struct Infer<'a> {
     f: &'a SourceFile,
     dialect: &'a dyn Fn(usize) -> FileDialect,
@@ -83,8 +88,10 @@ struct Infer<'a> {
     /// (dichiarazione in un altro file, uso, nome, span dell'uso)
     links: Vec<(usize, usize, String, Span)>,
     scopes: Vec<HashMap<String, Binding>>,
-    fns: HashMap<String, (Vec<(String, Sh, bool)>, Sh)>,
+    fns: HashMap<String, Signature>,
     reported: HashSet<String>,
+    /// Componenti lette da un valore di forma ancora ignota (`v.x` in una lambda).
+    proj: HashMap<usize, BTreeMap<String, Sh>>,
     diags: Vec<Diagnostic>,
 }
 
@@ -145,6 +152,15 @@ fn param_dim(func: &str, param: &str, kind: Kind) -> Option<Dim> {
             Kind::Int | Kind::Num => N,
             _ => None,
         },
+    }
+}
+
+/// Elementi di una lista, scritta per esteso o costruita.
+fn entries(sh: &Sh) -> Vec<Sh> {
+    match sh {
+        Sh::T(x) => x.clone(),
+        Sh::L(e) => vec![(**e).clone()],
+        _ => Vec::new(),
     }
 }
 
@@ -257,10 +273,32 @@ impl<'a> Infer<'a> {
                 }
             }
             (Sh::L(x), Sh::L(y)) => self.unify(x, y),
+            (Sh::F(p, r), Sh::F(q, t)) => {
+                for (a, b) in p.iter().zip(q) {
+                    self.unify(a, b);
+                }
+                self.unify(r, t);
+            }
             (Sh::R(x), Sh::R(y)) => {
                 for (k, v) in x {
                     if let Some(w) = y.get(k) {
                         self.unify(v, w);
+                    }
+                }
+            }
+            (Sh::S(v), Sh::T(x)) | (Sh::T(x), Sh::S(v)) => {
+                for (name, sh) in self.proj.get(v).cloned().unwrap_or_default() {
+                    if let Some(c) = ["x", "y", "z"].iter().position(|k| *k == name)
+                        && let Some(y) = x.get(c)
+                    {
+                        self.unify(&sh, y);
+                    }
+                }
+            }
+            (Sh::S(v), Sh::R(m)) | (Sh::R(m), Sh::S(v)) => {
+                for (name, sh) in self.proj.get(v).cloned().unwrap_or_default() {
+                    if let Some(y) = m.get(&name) {
+                        self.unify(&sh, y);
                     }
                 }
             }
@@ -286,7 +324,7 @@ impl<'a> Infer<'a> {
                     self.demand(p, d, at, hard);
                 }
             }
-            Sh::None => {}
+            Sh::F(..) | Sh::None => {}
         }
     }
 
@@ -387,6 +425,7 @@ impl<'a> Infer<'a> {
                     .map(|(k, v)| (k.clone(), self.import(v, name, at)))
                     .collect(),
             ),
+            Sh::F(p, r) => Sh::F(p.clone(), Box::new(self.import(r, name, at))),
             Sh::None => Sh::None,
         }
     }
@@ -595,6 +634,17 @@ impl<'a> Infer<'a> {
                         x.get(i).cloned().unwrap_or(Sh::None)
                     }
                     Sh::L(e) => *e,
+                    Sh::S(v) => {
+                        if let Some(sh) = self.proj.get(&v).and_then(|m| m.get(&field.name)) {
+                            return sh.clone();
+                        }
+                        let sh = self.scalar();
+                        self.proj
+                            .entry(v)
+                            .or_default()
+                            .insert(field.name.clone(), sh.clone());
+                        sh
+                    }
                     _ => self.scalar(),
                 }
             }
@@ -603,9 +653,7 @@ impl<'a> Infer<'a> {
                 let i = self.expr(index);
                 self.demand(&i, Dim::NUM, index.span, false);
                 match (&t, &index.kind) {
-                    (Sh::T(x), ExprKind::Int(k)) => {
-                        x.get(*k as usize).cloned().unwrap_or(Sh::None)
-                    }
+                    (Sh::T(x), ExprKind::Int(k)) => x.get(*k as usize).cloned().unwrap_or(Sh::None),
                     _ => self.element(&t),
                 }
             }
@@ -672,14 +720,15 @@ impl<'a> Infer<'a> {
                 out
             }
             ExprKind::Lambda { params, body } => {
-                // Valutata senza conoscere gli argomenti: la usa `map` qui sotto.
-                self.lambda(params, body, &[])
+                let (p, r) = self.lambda(params, body, &[]);
+                Sh::F(p, Box::new(r))
             }
         }
     }
 
-    fn lambda(&mut self, params: &[ParamDecl], body: &Expr, args: &[Sh]) -> Sh {
+    fn lambda(&mut self, params: &[ParamDecl], body: &Expr, args: &[Sh]) -> (Vec<Sh>, Sh) {
         self.scopes.push(HashMap::new());
+        let mut shapes = Vec::new();
         for (i, p) in params.iter().enumerate() {
             let want = self.type_shape(&p.ty);
             let got = args.get(i).cloned();
@@ -692,11 +741,12 @@ impl<'a> Infer<'a> {
                 }
                 (w, None) => w,
             };
+            shapes.push(sh.clone());
             self.define(&p.name.name, sh, p.name.span, false);
         }
         let out = self.expr(body);
         self.scopes.pop();
-        out
+        (shapes, out)
     }
 
     fn call(&mut self, callee: &Expr, args: &[CallArg], span: Span) -> Sh {
@@ -737,9 +787,19 @@ impl<'a> Infer<'a> {
                         Some(i) => vec![i.clone(), el.clone()],
                         None => vec![el.clone()],
                     };
-                    self.lambda(params, body, &a)
+                    self.lambda(params, body, &a).1
                 }
-                _ => Sh::None,
+                // Lambda passata per nome.
+                _ => match exprs.last().map(|x| self.expr(x)) {
+                    Some(Sh::F(p, r)) => {
+                        let a = init.iter().cloned().chain([el.clone()]);
+                        for (p, a) in p.iter().zip(a) {
+                            self.unify(p, &a);
+                        }
+                        *r
+                    }
+                    _ => Sh::None,
+                },
             };
             return match (name.as_str(), init) {
                 ("map", _) => Sh::L(Box::new(out)),
@@ -751,8 +811,34 @@ impl<'a> Infer<'a> {
             };
         }
 
-        let shapes: Vec<Sh> = exprs.iter().map(|x| self.expr(x)).collect();
+        let shapes: Vec<Sh> = exprs
+            .iter()
+            .map(|x| match &x.kind {
+                // La funzione di `warp` riceve un punto.
+                ExprKind::Lambda { params, body } if name == "warp" => {
+                    let point = self.vector(Dim::LENGTH, 3, x.span);
+                    let (p, r) = self.lambda(params, body, &[point]);
+                    Sh::F(p, Box::new(r))
+                }
+                _ => self.expr(x),
+            })
+            .collect();
         let at = |i: usize| exprs[i].span;
+
+        // Chiamata di una lambda legata a un nome.
+        if recv.is_none()
+            && let Some(b) = self.lookup(&name)
+            && let Sh::F(params, ret) = b.sh
+        {
+            for (p, a) in params.iter().zip(&shapes) {
+                self.unify(p, a);
+            }
+            return if b.file == self.file_of(span) {
+                *ret
+            } else {
+                self.import(&ret, &name, span)
+            };
+        }
 
         if let Some((params, ret)) = self.fns.get(&name).cloned()
             && sloth_builtins::find_all(&name).next().is_none()
@@ -801,6 +887,50 @@ impl<'a> Infer<'a> {
         };
 
         match name.as_str() {
+            "armature" => {
+                if let Some(bones) = arg("bones") {
+                    for bone in entries(&bones) {
+                        match bone {
+                            Sh::R(m) => {
+                                for k in ["a", "b"] {
+                                    if let Some(v) = m.get(k) {
+                                        self.demand(v, Dim::LENGTH, span, false);
+                                    }
+                                }
+                            }
+                            point => self.demand(&point, Dim::LENGTH, span, false),
+                        }
+                    }
+                }
+                Sh::None
+            }
+            "pose" => {
+                if let Some(pose) = arg("pose") {
+                    let list: Vec<Sh> = match &pose {
+                        Sh::R(m) => m.values().cloned().collect(),
+                        other => entries(other),
+                    };
+                    for entry in list {
+                        let Sh::R(m) = entry else { continue };
+                        for (k, d) in [
+                            ("rotate", Dim::ANGLE),
+                            ("move", Dim::LENGTH),
+                            ("pivot", Dim::LENGTH),
+                        ] {
+                            if let Some(v) = m.get(k) {
+                                self.demand(v, d, span, false);
+                            }
+                        }
+                    }
+                }
+                first
+            }
+            "warp" => {
+                if let Some(Sh::F(_, r)) = arg("f") {
+                    self.demand(&r, Dim::LENGTH, span, false);
+                }
+                first
+            }
             "abs" => first,
             "min" | "max" => {
                 if arg("b").is_some() {
@@ -1162,10 +1292,20 @@ impl<'a> Infer<'a> {
                     "mm"
                 };
                 let sp = self.f.span(at.start as u32, at.end as u32);
+                // MSG-04: proponi il valore scritto nella dichiarazione, se è un letterale.
+                let root = self.find(decl);
+                let lit = (0..self.lits.len()).find_map(|i| {
+                    let (span, v) = self.lits[i];
+                    (self.find(v) == root).then_some(span)
+                });
+                let fix = lit.map_or_else(
+                    || format!("add `{u}`"),
+                    |l| format!("write `{}{u}`", &self.f.text[l.start..l.end]),
+                );
                 self.diags.push(Diagnostic::new(
                     "E4017",
                     format!(
-                        "`{name}` has no unit: write it with `{u}` where it is declared, or annotate its type"
+                        "`{name}` has no unit: {fix} where it is declared, or annotate its type"
                     ),
                     sp,
                 ));
@@ -1202,6 +1342,7 @@ pub fn infer(
         links: Vec::new(),
         scopes: vec![HashMap::new()],
         fns: HashMap::new(),
+        proj: HashMap::new(),
         reported: HashSet::new(),
         diags: Vec::new(),
     };

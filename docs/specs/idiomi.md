@@ -287,3 +287,7 @@ Saldo: 244 builtin − 74 + 14 nuovi = **184**.
 ## Prossimo passo
 
 L'[RFC A1](rfc-a1-unita-implicite.md) è accettata: il prossimo passo è implementarla. La fase 0 vale solo −0,3% lessicale: per il −40% di M2 servono le leve che tolgono costrutti (`.at`/`.color`, fori, `repeat`).
+
+## A1, unità implicite (16 dicembre 2026)
+
+Misura con `scripts/measure_baseline.py` su una copia del corpus passata da `sloth fmt --migrate` (i file del repo restano 1.x): mediana cookbook da 55 a 50 token lessicali, mediana esempi da 1035 a 918. Triangoli e chiusura delle mesh invariati.

@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 - Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
 
 ### Changed
+- `scripts/mine_idioms.py` reports a missing path instead of a Python traceback.
+- `.gitattributes`: the `*.wasm` and `*.gz` rules were merged on one line.
 - Examples, cookbook and guides use method chains (`x.move(...)`, `x.paint(...)`) and `+` for unions. Geometry is unchanged (same `ir_hash` for all 72 files).
 - `examples/logo.sloth`, `docs/cookbook/mascot_sloth.sloth` and `docs/cookbook/gallery_low_poly_penguin.sloth` use `hull(points)` instead of the local `sfaccettato` helper (0.3 mm node spheres). **Geometry changes** (volume -2.9% to -3.1%, roughly half the triangles); the penguin part is now closed.
 - LLM guide (`docs/LLM/prompt.txt`): faceted forms are taught as a hull of points instead of a hull of tiny cubes.

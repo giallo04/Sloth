@@ -138,6 +138,10 @@ def main():
     if not files:
         print("nessun file .sloth trovato", file=sys.stderr)
         return 2
+    missing = [f for f in files if not os.path.exists(f)]
+    if missing:
+        print("percorso inesistente: " + ", ".join(missing), file=sys.stderr)
+        return 1
     total, rows = mine(files)
     rows = [r for r in rows if r["calls"] >= args.min_calls]
     print(f"{len(files)} file, {total} token; chiamate ripetute (>= {args.min_calls}), per costo totale\n")

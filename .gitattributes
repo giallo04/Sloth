@@ -11,4 +11,6 @@
 
 *.stl binary
 *.png binary
-*.wasm binary*.gz binary
+*.wasm binary
+*.gz binary
+

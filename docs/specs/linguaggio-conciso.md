@@ -195,7 +195,7 @@ Chi scrive modelli, a mano o tramite un assistente AI, dichiara intenzioni invec
 |---|---|---|---|---|
 | AC-01 | Happy path | `hull` su una lista di punti | lo compilo | solido convesso chiuso (presente nel repository) |
 | AC-02 | Happy path | `sloth tokens` | lo eseguo | conteggio lessicale come `measure_baseline.py` (presente nel repository) |
-| AC-03 | Happy path | sezioni con numero di punti diverso lungo un percorso | uso `loft` | si ricampionano da sole (da fare) |
+| AC-03 | Happy path | sezioni con numero di punti diverso lungo un percorso | uso `loft` | si ricampionano da sole (presente nel repository) |
 | AC-04 | Something goes wrong | meno di 4 punti, o tutti complanari, in `hull` | lo compilo | errore `E5310` |
 
 ### US-17 — Come assistente AI, ricevo suggerimenti verso la forma breve (E5)

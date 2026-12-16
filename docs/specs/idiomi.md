@@ -65,6 +65,9 @@ Misure della fase 0 (corpus di 72 file):
 
 Nessun file peggiora in token lessicali o BPE. Il registro e le schede di audit qui sotto misurano il corpus **prima** della fase 0.
 
+- US-16 AC-03 (`loft` ricampiona sezioni diverse) era già presente: test `different_vertex_counts_are_resampled`.
+- US-18 AC-02: `mine_idioms.py` nomina il percorso inesistente ed esce con 1, senza traceback.
+
 Non verificato:
 
 - `cargo test --workspace`, `clippy`, `rustfmt`, toolchain 1.100 (provato con la 1.97, build release senza LTO).

@@ -5,6 +5,7 @@
 
 pub mod branding;
 pub mod dfam;
+pub mod migrate;
 mod imports;
 pub mod kernel;
 pub mod limits;
@@ -32,7 +33,7 @@ use sloth_export::{
 use sloth_kernel::{Mesh, Vec3};
 use sloth_resolve::resolve;
 use sloth_syntax::{format_module, normalize_source, parse};
-use sloth_typeck::typecheck;
+use sloth_typeck::{typecheck, units};
 use sloth_units::{lookup_unit, to_canonical};
 use std::collections::{BTreeSet, HashMap};
 
@@ -122,6 +123,7 @@ fn check_pragma_version(
     diags: &mut Vec<Diagnostic>,
 ) {
     if let Some((maj, min, sp)) = version
+        && (maj, min) != (2, 0)
         && (maj != SPEC_VERSION.0 || min > SPEC_VERSION.1)
     {
         diags.push(Diagnostic::new(
@@ -161,6 +163,22 @@ pub fn open_mesh_code(
     }
 }
 
+/// Unità implicite dei file `sloth 2.0;` (RFC A1): il resto della pipeline vede quantità.
+fn apply_dialect(
+    sf: &SourceFile,
+    expansion: &imports::Expansion,
+    module: &mut sloth_syntax::ast::Module,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let (dialects, any) = expansion.dialects(module);
+    if !any {
+        return;
+    }
+    let inferred = units::infer(sf, module, &dialects, &|off| expansion.line_of(off));
+    units::apply(module, &inferred);
+    diags.extend(inferred.diagnostics);
+}
+
 pub fn check_source(
     file_name: &str,
     raw_source: &str,
@@ -178,9 +196,10 @@ pub fn check_source(
     }
     let sf = SourceFile::new(file_name, &expansion.text);
 
-    let parse_out = parse(&sf);
+    let mut parse_out = parse(&sf);
     let mut diagnostics = parse_out.diagnostics;
     check_pragma_version(&sf, parse_out.module.version, &mut diagnostics);
+    apply_dialect(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
 
     let resolve_out = resolve(&sf, &parse_out.module);
     diagnostics.extend(resolve_out.diagnostics);
@@ -804,9 +823,10 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     }
     let sf = SourceFile::new(file_name, &expansion.text);
 
-    let parse_out = parse(&sf);
+    let mut parse_out = parse(&sf);
     let mut diagnostics = parse_out.diagnostics;
     check_pragma_version(&sf, parse_out.module.version, &mut diagnostics);
+    apply_dialect(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
 
     let resolve_out = resolve(&sf, &parse_out.module);
     diagnostics.extend(resolve_out.diagnostics);

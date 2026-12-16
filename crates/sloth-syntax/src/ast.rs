@@ -37,6 +37,8 @@ pub struct DocComment {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Module {
     pub version: Option<(u32, u32, Span)>,
+    /// `unit cm;` di `sloth 2.0;` (RFC A1): unità di lunghezza implicita.
+    pub unit: Option<Ident>,
     pub items: Vec<Item>,
 }
 

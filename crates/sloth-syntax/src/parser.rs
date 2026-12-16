@@ -280,6 +280,8 @@ impl<'a> Parser<'a> {
             );
         }
 
+        let unit = self.parse_unit_pragma(version);
+
         let mut items = Vec::new();
         while !matches!(self.cur().kind, TokenKind::Eof) {
             let docs = self.collect_doc_comments();
@@ -296,7 +298,31 @@ impl<'a> Parser<'a> {
             }
         }
 
-        Module { version, items }
+        Module {
+            version,
+            unit,
+            items,
+        }
+    }
+
+    /// `unit mm;` o `unit cm;`, solo subito dopo l'intestazione `sloth 2.0;`.
+    fn parse_unit_pragma(&mut self, version: Option<(u32, u32, Span)>) -> Option<Ident> {
+        if !matches!(&self.cur().kind, TokenKind::Ident(n) if n == "unit") {
+            return None;
+        }
+        let start = self.cur_span();
+        self.bump();
+        let name = self.parse_ident(false)?;
+        self.expect_semi();
+        if !matches!(version, Some((2, _, _))) {
+            self.err("E2006", "`unit` requires `sloth 2.0;`", start);
+            return None;
+        }
+        if name.name != "mm" && name.name != "cm" {
+            self.err("E2006", "`unit` accepts only `mm` or `cm`", name.span);
+            return None;
+        }
+        Some(name)
     }
 
     fn parse_item(&mut self, docs: Option<DocComment>) -> Option<Item> {

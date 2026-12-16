@@ -197,6 +197,16 @@ pub mod catalog {
             "identificatore pi\u{f9} lungo di 64 caratteri: accorcialo",
         ),
         e(
+            "FRM-E2006",
+            "`unit` goes right after `sloth 2.0;` and accepts only `mm` or `cm`",
+            "`unit` va subito dopo `sloth 2.0;` e accetta solo `mm` o `cm`",
+        ),
+        e(
+            "FRM-E2007",
+            "this file cannot be migrated automatically: keep the unit suffixes and write `sloth 2.0;` by hand",
+            "questo file non si migra in automatico: tieni i suffissi e scrivi `sloth 2.0;` a mano",
+        ),
+        e(
             "FRM-E2010",
             "non-associative operators (e.g. comparisons) cannot be chained: add parentheses",
             "gli operatori non associativi (es. i confronti) non si possono concatenare: aggiungi le parentesi",
@@ -265,6 +275,16 @@ pub mod catalog {
             "FRM-E4051",
             "`tol` takes either `pm` or `plus`/`minus`, not both",
             "`tol` accetta `pm` oppure `plus`/`minus`, non entrambi",
+        ),
+        e(
+            "FRM-E4016",
+            "one name is used with two different quantities: add the unit where it is used or use two names",
+            "lo stesso nome \u{e8} usato con due grandezze diverse: aggiungi l'unit\u{e0} o usa due nomi",
+        ),
+        e(
+            "FRM-E4017",
+            "a number without unit declared in another file: add `mm` or `deg` where it is declared, or annotate its type",
+            "numero senza unit\u{e0} dichiarato in un altro file: aggiungi `mm` o `deg` dove \u{e8} dichiarato, o annota il tipo",
         ),
         e(
             "FRM-E4090",

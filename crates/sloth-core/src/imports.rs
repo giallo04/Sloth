@@ -14,6 +14,7 @@
 use sloth_diag::{Diagnostic, Edit, Severity, SourceFile, Span as DiagSpan};
 use sloth_syntax::ast::{ItemKind, Module, UseSource, UseTarget};
 use sloth_syntax::{normalize_source, parse};
+use sloth_typeck::units::FileDialect;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -48,6 +49,34 @@ impl Expansion {
             diagnostics: Vec::new(),
             files: Vec::new(),
             segments: Vec::new(),
+        }
+    }
+
+    /// Dialetto del file da cui viene l'offset `off` del testo espanso.
+    /// `main` è il modulo ottenuto dal testo espanso (porta l'intestazione del file principale).
+    /// Il secondo valore dice se almeno un file è `sloth 2.0;`.
+    pub fn dialects(&self, main: &Module) -> (impl Fn(usize) -> FileDialect + use<'_>, bool) {
+        let mut all: Vec<FileDialect> = self
+            .files
+            .iter()
+            .enumerate()
+            .map(|(id, f)| dialect_of(id, &parse(f).module))
+            .collect();
+        if all.is_empty() {
+            all.push(dialect_of(0, main));
+        }
+        let any = all.iter().any(|d| d.implicit);
+        (move |off| all[self.locate(off).map_or(0, |s| s.file)], any)
+    }
+
+    /// Riga (nel file originale) dell'offset `off` del testo espanso.
+    pub fn line_of(&self, off: usize) -> u32 {
+        match self.locate(off) {
+            Some(s) => {
+                let orig = s.orig + off.clamp(s.start, s.end) - s.start;
+                self.files[s.file].pos(orig as u32).line
+            }
+            None => SourceFile::new("", self.text.as_str()).pos(off as u32).line,
         }
     }
 
@@ -182,6 +211,11 @@ impl Ctx {
                 let end = skip_semi(&src, sp.end);
                 text = blanked(&src, pragma_start(&src, sp.start), end);
             }
+            if let Some(u) = &module.unit
+                && let Some(start) = src[..u.span.start].rfind("unit")
+            {
+                text = blanked(&text, start, skip_semi(&src, u.span.end));
+            }
             self.check_library_items(idx, &module);
         }
         let mut uses: Vec<UseRef> = module
@@ -308,6 +342,17 @@ impl Ctx {
                 sp,
             ));
         }
+    }
+}
+
+fn dialect_of(id: usize, m: &Module) -> FileDialect {
+    FileDialect {
+        id,
+        implicit: matches!(m.version, Some((2, _, _))),
+        length: match &m.unit {
+            Some(u) if u.name == "cm" => "cm",
+            _ => "mm",
+        },
     }
 }
 

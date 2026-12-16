@@ -24,7 +24,7 @@ USAGE:
     sloth check <file.sloth> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
     sloth estimate <file.sloth> [--set N=V] [--limit N=V]   (stima celle/triangoli, = build --dry-run)
     sloth preview <file.sloth> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>] [--zoom <f>] [--size <px>] [--turntable <N>] [--set k=v]... [--out <dir>]
-    sloth fmt <file.sloth> [--check] [--lang en|it]
+    sloth fmt <file.sloth> [--check] [--migrate] [--lang en|it]
     sloth tokens <file.sloth|dir>... [--items] [--top <N>] [--format text|json]   (costo in token lessicali)
     sloth schema [diagnostic|report]
     sloth builtins [--json]
@@ -1302,6 +1302,7 @@ fn cmd_tokens(args: &[String], default_json: bool) -> ExitCode {
 fn cmd_fmt(args: &[String]) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut check_only = false;
+    let mut migrate = false;
     let mut lang_flag: Option<String> = None;
     let mut json_format = env_json();
 
@@ -1309,6 +1310,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     while i < args.len() {
         match args[i].as_str() {
             "--check" => check_only = true,
+            "--migrate" => migrate = true,
             "--format" => {
                 i += 1;
                 match args.get(i).map(String::as_str) {
@@ -1358,7 +1360,12 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     };
 
     let file_name = path.display().to_string();
-    match format_source(&file_name, &raw) {
+    let formatted = if migrate {
+        sloth_core::migrate::migrate_source(&file_name, &raw)
+    } else {
+        format_source(&file_name, &raw)
+    };
+    match formatted {
         Ok(formatted) => {
             if check_only {
                 if formatted == raw {
@@ -1656,7 +1663,7 @@ fn help_for(cmd: &str) -> Option<&'static str> {
             "sloth preview <file.sloth> [options]\n\nRende un'anteprima PNG deterministica di ogni parte (o piatto) senza scrivere STL.\n\nOpzioni:\n  --part A,B             solo queste parti\n  --view <lista>         viste: iso, front, back, left, right, top, bottom (default: iso,front,top,right)\n  --cutaway x|y|z=<mm>   sezione: tiene il lato <= quota\n  --zoom <f>             ingrandimento (default 1)\n  --size <px>            lato di ogni cella (default 400, 16..2048)\n  --turntable <N>        N fotogrammi di una rotazione completa invece della griglia\n  --smooth <gradi>       soglia normali lisce (default 40, 0 = piatto)\n  --no-legend            niente legenda colori\n  --set NAME=VALUE       sovrascrive un `param`\n  -o, --out <dir>        cartella di output (default: out)\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
         }
         "fmt" => {
-            "sloth fmt <file.sloth>\n\nFormatta il sorgente.\n\n  --check                esce con 1 se il file non e' formattato\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
+            "sloth fmt <file.sloth>\n\nFormatta il sorgente.\n\n  --check                esce con 1 se il file non e' formattato\n  --migrate              porta a `sloth 2.0;` e toglie i suffissi mm/deg ridondanti\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
         }
         "tokens" => {
             "sloth tokens <file.sloth|dir>... [options]\n\nConta i token lessicali (identificatori, numeri, stringhe, punteggiatura; commenti esclusi),\ncon la stessa regola di scripts/measure_baseline.py. Le cartelle sono lette ricorsivamente.\n\nOpzioni:\n  --items                dettaglio per elemento di primo livello (fn, part, let, ...)\n  --top <N>              con --items, solo i N elementi piu' costosi per file\n  --format text|json     formato di uscita (default: SLOTH_FORMAT)\n  -h, --help             mostra questo aiuto\n"

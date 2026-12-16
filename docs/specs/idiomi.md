@@ -99,7 +99,7 @@ Il pinguino si chiude perché cambia la geometria in ingresso, **non perché il 
 
 ## Registro: idiomi sopra la soglia di D-28
 
-Soglia: almeno 20 chiamate oppure almeno 5 file, con costo mediano di almeno 15 token. Misura del 16 dicembre 2026 (72 file, 27.790 token). Gli esiti sono **proposte**: diventano definitivi con la RFC o con l'approvazione del manutentore (D-06).
+Soglia: almeno 20 chiamate oppure almeno 5 file, con costo mediano di almeno 15 token. Misura del 16 dicembre 2026 (72 file, 27.790 token). Gli esiti sono **approvati come direzione** (16 dicembre 2026, delega del manutentore); ogni leva di sintassi richiede comunque la sua RFC (BR-04).
 
 | Idioma | Chiamate | File | Token totali | Esito proposto |
 |---|---:|---:|---:|---|
@@ -123,7 +123,7 @@ Soglia: almeno 20 chiamate oppure almeno 5 file, con costo mediano di almeno 15 
 
 Generate con `python3 scripts/audit_std.py` sul corpus di esempi e ricette; `--check` compila tutte le forme 1.x. Le forme 2.0 sono proposte e **non valide oggi**. Il conteggio dei token è lessicale. "Argomenti espliciti" conta ciò che sta tra le parentesi: nelle chiamate prefisse include il soggetto, nelle catene no.
 
-**Da decidere: il consolidamento non basta per D-21.** Applicando per intero la tabella della roadmap si scende da 244 a 184 builtin visibili, non a 160 o meno. Servono altri 24 nomi (candidati da cercare tra quelli non usati nel corpus) oppure un obiettivo diverso.
+**Limite per D-21:** il consolidamento della roadmap porta da 244 a 184 builtin visibili; 184 è il limite per la 2.0 e 160 un obiettivo non bloccante.
 
 ### `std::core`
 
@@ -284,4 +284,4 @@ Saldo: 244 builtin − 74 + 14 nuovi = **184**.
 
 ## Prossimo passo
 
-Approvare o correggere l'[RFC A1](rfc-a1-unita-implicite.md). La fase 0 vale solo −0,3% lessicale: per il −40% di M2 servono le leve che tolgono costrutti (`.at`/`.color`, fori, `repeat`).
+L'[RFC A1](rfc-a1-unita-implicite.md) è accettata: il prossimo passo è implementarla. La fase 0 vale solo −0,3% lessicale: per il −40% di M2 servono le leve che tolgono costrutti (`.at`/`.color`, fori, `repeat`).

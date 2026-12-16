@@ -166,11 +166,7 @@ N/A — strumento locale senza account né ruoli: chi lo esegue può compiere og
 
 ## 13. Open Questions
 
-Nessuna questione blocca una storia "Must". Q1, Q2, Q3 e Q5 sono risolte da D-06, D-03, D-04 e D-05.
-
-| # | Question | Owner | Blocks | Due |
-|---|---|---|---|---|
-| Q4 | Disegno del pannello diagnostica | Manutentore | nessuna storia (US-02 è completa sul terminale e in JSON) | — |
+Nessuna aperta. Q1, Q2, Q3 e Q5 sono risolte da D-06, D-03, D-04 e D-05; Q4 da D-37.
 
 ## 14. Definition of Ready & Done
 

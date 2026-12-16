@@ -18,7 +18,7 @@ Il sopracciglio è solo il sintomo più visibile. Lo stesso spreco compare in **
 |---|---|---|---|---|
 | 1 | Unità implicite | `[14mm, -2.5mm, 16.5mm]` | `[14, -2.5, 16.5]` | meno token, niente più `E4012` |
 | 2 | Una sola forma di scrittura | `paint(move(field_sphere(r: 2.8mm), by: p), color: c)` | `sphere(2.8).at(p).color(c)` | circa −40% di token lessicali sul caso tipico |
-| 3 | Solido e campo unificati | `field_*`, `smooth_*`, `field_to_solid` | `sphere`, `soft(2) { a + b }` | da 244 a ≤ 160 builtin visibili |
+| 3 | Solido e campo unificati | `field_*`, `smooth_*`, `field_to_solid` | `sphere`, `soft(2) { a + b }` | da 244 a ≤ 184 builtin visibili |
 | 4 | Risoluzione automatica | `cell:` e `quality:` ovunque | scelta dal compilatore, con budget dichiarato | niente parametri di griglia nel codice |
 | 5 | Simmetria dichiarativa | dati scritti due volte | `sym x { ... }` | −50% sui dati simmetrici |
 | 6 | **Rampe universali** | coppie di parametri (`r`/`r_end`, `thickness_end`, `grade_*`, `over`) | `[a, b]` ovunque un valore varia | −30% e meno parametri da ricordare |
@@ -168,7 +168,7 @@ Le soglie di fedeltà si fissano dopo il primo risultato di ogni banco e poi si 
 
 ### A. Sintassi: meno cerimonia, stesso significato (M2)
 
-**A1. Unità implicite.** Il pragma `sloth 2.0;` fissa `mm` e `deg` come unità di file (`unit cm;` per cambiarle). Un numero nudo diventa `Length` o `Angle` **dove il tipo atteso è noto** (argomenti dei builtin, componenti di un vettore posizione). Le dimensioni fisiche restano verificate: non si somma una lunghezza a un angolo. Dove il tipo è ambiguo (`let x = 5; x + 2mm`) il compilatore non indovina: errore con la correzione proposta. Le unità esplicite (`2cm`) restano valide.
+**A1. Unità implicite.** Il pragma `sloth 2.0;` fissa `mm` e `deg` come unità di file (`unit cm;` per cambiarle). Un numero nudo diventa `Length` o `Angle` **dove il tipo atteso è noto** (argomenti dei builtin, componenti di un vettore posizione). Le dimensioni fisiche restano verificate: non si somma una lunghezza a un angolo. Il tipo di un `let` viene dagli usi nello stesso file (`let x = 5; x + 2mm` vale 7 mm); se gli usi sono in conflitto, il compilatore non indovina: errore. Le unità esplicite (`2cm`) restano valide.
 
 **A2. Forma canonica a catena, con modificatori in linea.** La catena si scrive da sinistra a destra, senza parentesi da richiudere: è anche la forma più naturale da generare. Il formattatore converte tutto in questa forma; le forme prefisse (`move(s, by:)`) restano accettate come alias per un ciclo di rilascio.
 
@@ -198,7 +198,7 @@ Il colore per lato (`.color(L: a, R: b)`) è una proposta Could.
 soft(2) { testa + torso + braccia }      // oggi: field_to_solid(smooth_union([...], k: 2mm))
 ```
 
-**A6. Un solo tipo di forma.** `Solid` e `Field` diventano un unico `Shape`: `sphere` vale per entrambi e il compilatore sceglie la rappresentazione (mesh o campo) dall'uso. `part` accetta qualunque `Shape`, quindi sparisce il `field_to_solid(...)` finale. Se la scelta è ambigua: errore che chiede di annotare il tipo, mai una scelta silenziosa. È la leva più rischiosa: si valida con un prototipo prima della RFC.
+**A6. Una sola primitiva per nome.** `sphere` restituisce un campo dove la posizione richiede un `Field`, altrimenti un solido; la conversione da campo a solido è implicita, il contrario mai. Nessun tipo `Shape` unificato (D-20).
 
 **A7. Risoluzione automatica.** Niente `cell:` né `quality:` nel codice comune. Il compilatore ricava la cella dalla più piccola caratteristica dichiarata (larghezza di un `along`, raggio di una sfera) e dal budget di file:
 
@@ -244,7 +244,7 @@ Qui il caso del sopracciglio si generalizza: ogni operazione guadagna la forma b
 | `twist(s, angle: 90deg, over: 20mm)` | `s.twist(90)` (equivale a `[0, 90]` sull'intera estensione) |
 | `gradient(s, from: c1, to: c2, axis: "z")` | `s.color([c1, c2], along: z)` |
 
-La lista diventa rampa per tipo atteso, come i numeri nudi diventano lunghezze (A1). La semantica esatta del punto di partenza (centro o estremo) si fissa in RFC.
+La lista diventa rampa per tipo atteso, come i numeri nudi diventano lunghezze (A1). La rampa parte dall'estremo, non dal centro (D-40).
 
 **O2. Selettori semantici.** Parole al posto dei campi costruiti a mano: `top`, `bottom`, `left`, `right`, `front`, `back`, `vertical`, `horizontal`, `outer`, `inner`, `convex`, `concave`, `@nome`, combinabili con `&`, `|` e `-`. Internamente restano i campi `edges()` e `faces()` di oggi: costo di motore nullo.
 
@@ -377,7 +377,7 @@ let maniglia = along([[0, 0, 0], [40, 0, 30], [80, 0, 0]], shape: ellipse, w: [1
 
 ### C. Superficie e posizionamento (M3)
 
-**C1. Coordinate di superficie.** Una `body` è indirizzabile per costruzione con `(θ, t)`: angolo attorno all'asse e posizione lungo l'asse. Nessun ray casting, nessuna stima in coordinate assolute. Convenzione dell'angolo (θ = 0 sul lato frontale) da fissare in RFC. Le facce di un solido scelte con un selettore (O2) si indirizzano con `(u, v)` locali: `on: top` più `at: (10, 5)`.
+**C1. Coordinate di superficie.** Una `body` è indirizzabile per costruzione con `(θ, t)`: angolo attorno all'asse e posizione lungo l'asse. Nessun ray casting, nessuna stima in coordinate assolute. La convenzione dell'angolo è fissata da D-34 (θ = 0 sul lato frontale). Le facce di un solido scelte con un selettore (O2) si indirizzano con `(u, v)` locali: `on: top` più `at: (10, 5)`.
 
 **C2. Landmark.** Punti nominati che seguono la forma anche dopo le deformazioni: `testa.mark("occhio.L", at: (30, 100))`, usati come `@occhio.L`. `canon(testa)` ne calcola un insieme di partenza dalle proporzioni (linea degli occhi, base del naso, linea della bocca), tutti sovrascrivibili.
 
@@ -496,13 +496,13 @@ Specifica: [`docs/specs/linguaggio-conciso.md`](docs/specs/linguaggio-conciso.md
 
 - [ ] **Fase 0, senza cambiare il linguaggio:** riscrivere guida ed esempi con metodi e liste; prima versione del minatore di idiomi come script in `scripts/` (E6), eseguita su cookbook, esempi e cartelle locali.
 - [ ] **Registro degli idiomi** (`docs/specs/idiomi.md`): ogni idioma sopra soglia (D-28) ha una RFC o un rifiuto motivato.
-- [x] **Audit dei moduli `std::*`:** una scheda per ciascuno degli 11 moduli in [`idiomi.md`](docs/specs/idiomi.md#schede-di-audit-dei-moduli-std) (forme brevi proposte, da approvare).
+- [x] **Audit dei moduli `std::*`:** una scheda per ciascuno degli 11 moduli in [`idiomi.md`](docs/specs/idiomi.md#schede-di-audit-dei-moduli-std) (forme brevi approvate come direzione).
 - [x] Vincita rapida: `hull(punti)` direttamente da una lista di punti (D-17).
 - [x] Vincita rapida: `sloth tokens` con conteggio lessicale (i token BPE li conta `measure_baseline.py`; nel comando restano da fare).
 - [ ] Vincite rapide rimaste, in una 1.x minore: `loft` lungo un percorso e con ricampionamento automatico.
 - [ ] A1 unità implicite. A2 catena canonica con `at`/`color` in linea. A3 `#colore`. A4 `sym`. A5 `soft`. A8 tabelle compatte. A9 default coerenti.
 - [ ] **O1 rampe, O2 selettori, O3 relazioni, O4 fori, tasche, gusci e incisioni a intento, O5 `repeat`, O6 deformazioni, O8 default derivati** (O7 è Could).
-- [ ] A6 `Shape` unificato (dopo il prototipo e la RFC; se la RFC lo boccia resta il resto).
+- [ ] A6 primitiva unica per nome, senza tipo `Shape` (D-20; RFC prima di implementare).
 - [ ] A7 risoluzione automatica (dopo F1).
 - [ ] Consolidamento dei builtin (vedi sotto) e prefisso `SLO-` (D-14).
 - [ ] `sloth fmt --migrate` e dichiarazione `sloth 2.0;`.
@@ -599,7 +599,7 @@ Il valore arriva prima della 2.0:
 
 ## Consolidamento dei builtin
 
-Obiettivo: da 244 a **≤ 160 builtin visibili** (D-21), con gli altri accettati come alias deprecati (`SLO-D0001`). Il conteggio esatto lo fissa ogni RFC. **Attenzione:** la tabella qui sotto, applicata per intero, porta a 184 e non a 160 (vedi [`idiomi.md`](docs/specs/idiomi.md)).
+Obiettivo: da 244 a **≤ 184 builtin visibili** (D-21), con gli altri accettati come alias deprecati (`SLO-D0001`). Scendere a 160 resta auspicabile ma non blocca la 2.0.
 
 | Gruppo | 1.x | 2.0 |
 |---|---|---|
@@ -636,7 +636,7 @@ I builtin di misura, tolleranze, fissaggi e involucri non cambiano.
 | Le scorciatoie nascondono troppo e rendono l'errore opaco | Ogni forma breve ha l'espansione equivalente e il test di equivalenza sull'hash (BR-01 di M2); `sloth check --expand` mostra la forma lunga |
 | `body` non descrive forme concave o non stellate (orecchie, narici) | Sezione `poly`, booleane e `along`; le gabbie di controllo (B7) restano nel piano |
 | Le unità implicite introducono errori silenziosi (10 letto come mm invece di cm) | Pragma `unit` esplicito in testa, tipi sempre verificati, errore sui casi ambigui, `--strict-units` |
-| `Shape` unificato complica l'inferenza | Prototipo e RFC; se la RFC lo boccia restano A1–A5 e il resto della 2.0 non cambia |
+| La primitiva unica confonde solidi e campi | Il tipo dipende solo dalla posizione e dall'annotazione; senza contesto è un solido (D-20) |
 | `fit` e `trace` non riproducibili | Algoritmi senza apprendimento, semi fissi, budget di valutazioni dichiarato, soglie in CI |
 | Benchmark con LLM instabili | Più ripetizioni, semi, riportare la distribuzione; versioni dei modelli registrate |
 | Language Card troppo corta: informazione persa | `sloth docs <argomento>` a richiesta; ogni esempio della card compilato in CI |
@@ -651,28 +651,28 @@ Dal vecchio registro di sviluppo, rimosso (resta nella storia git). Da riverific
 
 ## Decisioni
 
-Registro completo in [`docs/specs/decisioni.md`](docs/specs/decisioni.md). D-01…D-17 erano già registrate; D-18…D-31 arrivano da questa roadmap e sono nel registro come proposte. Le proposte restano in vigore finché il manutentore non le cambia e non bloccano nessuna storia "Must" fino al traguardo che le usa.
+Registro completo in [`docs/specs/decisioni.md`](docs/specs/decisioni.md). D-01…D-17 erano già registrate; D-18…D-31 arrivano da questa roadmap; dal 16 dicembre 2026 sono decise (delega del manutentore), e D-33…D-42 chiudono le questioni aperte delle specifiche.
 
 | # | Decisione | Stato |
 |---|---|---|
-| 1 | La 2.0 può rompere la compatibilità con `sloth 1.x` (D-01), con migrazione automatica e 12 mesi di supporto 1.x (D-08) | Decisa; D-08 proposta |
-| 2 | Il bersaglio resta la stampa 3D; UV, texture e rig fuori dalla 2.0 (D-09) | Proposta |
-| 3 | Manifold in WebAssembly resta il motore di riferimento, con comportamento definito dalla suite di conformità (D-10) | Proposta |
-| 4 | Verifica del marchio "Sloth" prima della 2.0 (D-11) | Proposta |
-| 5 | Le unità sono implicite per file (`mm`, `deg`); i tipi dimensionali restano sempre verificati (D-18) | Proposta |
-| 6 | La forma canonica è la catena a punti; le forme prefisse restano alias per un ciclo di rilascio (D-19) | Proposta |
-| 7 | `Solid` e `Field` si unificano in `Shape`; la rappresentazione la sceglie il compilatore, mai in silenzio (D-20) | Proposta, soggetta a prototipo |
-| 8 | Regola anti-gonfiaggio: una nuova primitiva elimina almeno un builtin o dimostra una resa di almeno 5 volte; obiettivo ≤ 160 builtin visibili (D-21) | Proposta |
-| 9 | La resa si misura con token lessicali e BPE e con i banchi B-01…B-13 in CI (D-22) | Proposta |
-| 10 | `body`, `sil` e `along` sono nel nucleo; i kit anatomici sono in `std::anatomy`, scritti in Sloth (D-23) | Proposta |
-| 11 | La Language Card è ≤ 3.000 token, generata dalla grammatica e compilata in CI (D-24) | Proposta |
-| 12 | Default coerenti: primitive centrate, argomento tondo unico, `ellipse` a raggi, migrazione automatica (D-25) | Proposta |
-| 13 | Le immagini di riferimento non entrano nel repository senza licenza; `ref` punta a file locali (D-26) | Proposta |
-| 14 | `sloth fit` è deterministico, con seme e budget dichiarati, ed è una funzione Could (D-27) | Proposta |
-| 15 | Le forme brevi nascono dal corpus: minatore di idiomi, registro `docs/specs/idiomi.md`, scheda di audit per ognuno degli 11 moduli `std::*` (D-28) | Proposta |
-| 16 | Ogni parametro che varia lungo un asse o un percorso accetta una rampa `[a, b]`: modo unico, niente coppie `x`/`x_end` (D-29) | Proposta |
-| 17 | Selettori semantici e relazioni (`top`, `vertical`, `.on(x.top)`) al posto di campi e frame costruiti a mano (D-30) | Proposta |
-| 18 | Nel caso comune al massimo due argomenti espliciti per chiamata; i tagli sconfinano da soli; `repeat` sostituisce le dieci funzioni di pattern (D-31) | Proposta |
+| 1 | La 2.0 può rompere la compatibilità con `sloth 1.x` (D-01), con migrazione automatica e 12 mesi di supporto 1.x (D-08) | Decisa |
+| 2 | Il bersaglio resta la stampa 3D; UV, texture e rig fuori dalla 2.0 (D-09) | Decisa |
+| 3 | Manifold in WebAssembly resta il motore di riferimento, con comportamento definito dalla suite di conformità (D-10) | Decisa |
+| 4 | Verifica del marchio "Sloth" prima della 2.0 (D-11) | Decisa |
+| 5 | Le unità sono implicite per file (`mm`, `deg`); i tipi dimensionali restano sempre verificati (D-18) | Decisa |
+| 6 | La forma canonica è la catena a punti; le forme prefisse restano alias per un ciclo di rilascio (D-19) | Decisa |
+| 7 | Una sola primitiva per nome, con il tipo dato dalla posizione; nessun tipo `Shape` (D-20) | Decisa |
+| 8 | Regola anti-gonfiaggio: una nuova primitiva elimina almeno un builtin o rende almeno 5 volte; al massimo 184 builtin visibili (D-21) | Decisa |
+| 9 | La resa si misura con token lessicali e BPE e con i banchi B-01…B-13 in CI (D-22) | Decisa |
+| 10 | `body`, `sil` e `along` sono nel nucleo; i kit anatomici sono in `std::anatomy`, scritti in Sloth (D-23) | Decisa |
+| 11 | La Language Card è ≤ 3.000 token, generata dalla grammatica e compilata in CI (D-24) | Decisa |
+| 12 | Default coerenti: primitive centrate, argomento tondo unico, `ellipse` a raggi, migrazione automatica (D-25) | Decisa |
+| 13 | Le immagini di riferimento non entrano nel repository senza licenza; `ref` punta a file locali (D-26) | Decisa |
+| 14 | `sloth fit` è deterministico, con seme e budget dichiarati, ed è una funzione Could (D-27) | Decisa |
+| 15 | Le forme brevi nascono dal corpus: minatore di idiomi, registro `docs/specs/idiomi.md`, scheda di audit per ognuno degli 11 moduli `std::*` (D-28) | Decisa |
+| 16 | Ogni parametro che varia lungo un asse o un percorso accetta una rampa `[a, b]`: modo unico, niente coppie `x`/`x_end` (D-29) | Decisa |
+| 17 | Selettori semantici e relazioni (`top`, `vertical`, `.on(x.top)`) al posto di campi e frame costruiti a mano (D-30) | Decisa |
+| 18 | Nel caso comune al massimo due argomenti espliciti per chiamata; i tagli sconfinano da soli; `repeat` sostituisce le dieci funzioni di pattern (D-31) | Decisa |
 
 ## Impatto sulle specifiche
 

@@ -62,8 +62,14 @@ Chi scrive modelli, a mano o tramite un assistente AI, dichiara intenzioni invec
 |---|---|---|---|---|
 | AC-01 | Happy path | `sloth 2.0;` e `[14, -2.5, 16.5]` dove è atteso un vettore posizione | lo compilo | equivale a `[14mm, -2.5mm, 16.5mm]` |
 | AC-02 | Happy path | `unit cm;` in testa al file | compilo `box(2)` | il lato è 20 mm |
-| AC-03 | Something goes wrong | `let x = 5; x + 2mm` | lo compilo | errore che propone la correzione, senza indovinare il tipo |
+| AC-03 | Something goes wrong | un `let` senza unità usato sia come lunghezza sia come angolo | lo compilo | errore che indica i due usi |
 | AC-04 | Something goes wrong | la somma di una lunghezza e un angolo | lo compilo | errore di dimensioni, come in 1.x |
+| AC-05 | Happy path | `let r = 5; sphere(r: r)` | lo compilo | equivale a `sphere(r: 5mm)` |
+| AC-06 | Happy path | `w * 0.5 + 2` con `w` lunghezza | lo compilo | `2` vale 2 mm, o 2 cm con `unit cm;` |
+| AC-07 | Something goes wrong | una libreria con `const R = 5;` senza usi dimensionali, e un file che la usa come raggio | lo compilo | errore che propone `5mm` nella libreria |
+| AC-08 | Happy path | un file 1.x con suffissi `mm` e `deg` | eseguo `sloth fmt --migrate` | toglie solo i suffissi ridondanti e l'`ir_hash` non cambia |
+| AC-09 | Happy path | `sphere(r: 10 / 2)` | lo compilo | il raggio è 5 mm |
+| AC-10 | Something goes wrong | `let n = 5;` usato come raggio e come estremo di un intervallo | lo compilo | errore che indica i due usi |
 
 ### US-03 — Come maker, scrivo una catena con posizione e colore in linea (A2, A3)
 - **Priority:** Must
@@ -134,7 +140,7 @@ Chi scrive modelli, a mano o tramite un assistente AI, dichiara intenzioni invec
 | AC-04 | Something goes wrong | `repeat` con due layout insieme | lo compilo | errore che chiede di sceglierne uno |
 
 ### US-10 — Come maker, scrivo `sphere` e il linguaggio sceglie solido o campo (A6)
-- **Priority:** Could (la leva più rischiosa, vedi Q1)
+- **Priority:** Could (la leva più rischiosa; forma ristretta da D-20)
 
 | AC | Type | Given | When | Then |
 |---|---|---|---|---|
@@ -184,7 +190,7 @@ Chi scrive modelli, a mano o tramite un assistente AI, dichiara intenzioni invec
 
 | AC | Type | Given | When | Then |
 |---|---|---|---|---|
-| AC-01 | Happy path | i builtin dopo il consolidamento | li conto | al massimo 160 visibili (D-21) |
+| AC-01 | Happy path | i builtin dopo il consolidamento | li conto | al massimo 184 visibili (D-21) |
 | AC-02 | Happy path | un nome deprecato | lo compilo | funziona come alias con l'avviso `SLO-D0001` |
 | AC-03 | Something goes wrong | una nuova primitiva che non elimina builtin e non rende almeno 5 volte | la propongo | la RFC viene respinta (D-21) |
 
@@ -258,7 +264,8 @@ N/A — nessun dato personale. Il corpus privato letto dal minatore non lascia l
 | MSG-01 | US-12 | Questa scrittura richiede `sloth 2.0;`. Esegui `sloth fmt --migrate`. | Terminale e diagnostica | N/A — nessuna versione mobile |
 | MSG-02 | US-12 AC-02 | Riga {n}: non migrabile in automatico ({motivo}). Modifica a mano così: {suggerimento}. | Terminale | N/A — nessuna versione mobile |
 | MSG-03 | US-10 AC-03 | `sphere` è ambigua qui: indica se serve un solido o un campo. | Terminale e diagnostica | N/A — nessuna versione mobile |
-| MSG-04 | US-02 AC-03 | `{nome}` non ha unità e il tipo non è noto: scrivi `{nome}mm` o annota il tipo. | Terminale e diagnostica | N/A — nessuna versione mobile |
+| MSG-04 | US-02 AC-07 | `{nome}` non ha unità: scrivi `{valore}mm` dove è dichiarato, o annota il tipo. | Terminale e diagnostica | N/A — nessuna versione mobile |
+| MSG-05 | US-02 AC-03 | `{nome}` è usato come lunghezza (riga {a}) e come angolo (riga {b}): aggiungi l'unità o usa due nomi. | Terminale e diagnostica | N/A — nessuna versione mobile |
 
 ## 10. Notifications
 N/A — strumento locale senza notifiche.
@@ -272,13 +279,11 @@ N/A — strumento locale senza account né ruoli.
 
 ## 13. Open Questions
 
-| # | Question | Owner | Blocks | Due |
-|---|---|---|---|---|
-| Q1 | Le primitive uniche (US-10) valgono la complessità dell'inferenza? Decide la RFC dopo il prototipo | Manutentore | US-10 (Could) | — |
-| Q2 | Il punto di partenza di una rampa su deformazioni è il centro o l'estremo? | Manutentore | RFC di US-06 | prima della RFC |
-| Q3 | Chiusa in via provvisoria: `o200k_base` (D-32) | Manutentore | — | — |
+Nessuna aperta.
 
-Nessuna questione blocca l'inizio di una storia "Must": Q2 si chiude dentro la RFC di US-06.
+- Q1, chiusa con D-20: la primitiva unica si fa in forma ristretta, senza tipo `Shape` (US-10 resta Could).
+- Q2, chiusa con D-40: la rampa parte dall'estremo, non dal centro.
+- Q3, chiusa con D-32: tokenizer `o200k_base`.
 
 ## 14. Definition of Ready & Done
 

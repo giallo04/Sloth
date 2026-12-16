@@ -142,7 +142,7 @@ Chi modella (un volto, una mano, un albero tornito, una maniglia) descrive la fo
 | AC | Type | Given | When | Then |
 |---|---|---|---|---|
 | AC-01 | Happy path | B-01, B-02, B-03 | la CI gira | token entro l'obiettivo e distanze di Chamfer e Hausdorff entro le soglie |
-| AC-02 | Happy path | il volto con palpebre, labbra e capelli e una scansione libera | lo compilo | distanze entro le soglie, più una revisione scritta di un modellatore |
+| AC-02 | Happy path | il volto con palpebre, labbra e capelli e la mesh di riferimento di D-36 | lo compilo | distanze entro le soglie, più una revisione scritta di un modellatore |
 | AC-03 | Something goes wrong | una modifica che peggiora una distanza oltre l'1% | la CI gira | il job fallisce indicando la misura |
 
 ## 6. User Journey & Screens
@@ -154,7 +154,7 @@ Sbozzo la forma con `body` o `sil` → segno i landmark → aggiungo tratti e ri
 
 | Screen | Stories | Web design | Mobile design | Design status |
 |---|---|---|---|---|
-| Anteprima con mappa di distanza dal riferimento | US-11 | Da fare (Q3) | N/A — nessuna versione mobile | Pending |
+| Anteprima con mappa di distanza dal riferimento | US-11 | Da fare (D-37) | N/A — nessuna versione mobile | Pending |
 
 ### 6.3 Web & Mobile Delivery
 N/A — funzionalità a piattaforma singola.
@@ -174,9 +174,9 @@ N/A — funzionalità a piattaforma singola.
 
 | Field | Description | Personal or sensitive? |
 |---|---|---|
-| Mesh di riferimento (scansione di un volto) | Può ritrarre una persona reale | Yes |
+| Mesh di riferimento (testa sintetica, D-36) | Non ritrae persone reali | No |
 
-Si usa solo una scansione pubblicata con consenso e licenza libera; mai il volto di una persona identificabile senza consenso scritto.
+Si usa solo la testa sintetica di D-36; mai scansioni o volti di persone reali.
 
 ## 9. Messages & Errors
 
@@ -198,14 +198,12 @@ N/A — strumento locale senza account né ruoli.
 
 ## 13. Open Questions
 
-| # | Question | Owner | Blocks | Due |
-|---|---|---|---|---|
-| Q1 | Quale scansione di riferimento con licenza libera usare | Manutentore | US-11 AC-02 | prima del volto |
-| Q2 | Convenzione dell'angolo θ (proposta: 0 sul lato frontale) | Manutentore | RFC di US-04 | prima della RFC |
-| Q3 | Disegno dell'anteprima con la mappa di distanza | Manutentore | nessuna storia | — |
-| Q4 | Forma della sezione `poly` (la roadmap la cita senza definirla) | Manutentore | RFC di US-02 | prima della RFC |
+Nessuna aperta.
 
-Nessuna questione blocca US-01.
+- Q1, chiusa con D-36: testa sintetica CC0 di MakeHuman.
+- Q2, chiusa con D-34: θ = 0 sul lato frontale.
+- Q3, chiusa con D-37: mappa di distanza come livello del viewport.
+- Q4, chiusa con D-35: sezione `poly`.
 
 ## 14. Definition of Ready & Done
 

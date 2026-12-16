@@ -94,7 +94,7 @@ Da sapere prima di usare questi numeri come riferimento:
 | Job `check` (fmt, clippy, test, release, doc, asset del README) | Linux |
 | Job `cross-os` | Linux e Windows. Il commento nel file dice "ubuntu/macos/windows", ma **macOS non c'è** |
 | Job `manifold` | ridondante: la feature è già attiva di default |
-| Job `deny` | attivo; licenze `ISC` e `BSD-3-Clause` consentite in `deny.toml` (scelta di policy da confermare) |
+| Job `deny` | attivo; licenze `ISC` e `BSD-3-Clause` consentite in `deny.toml` (confermate con D-42) |
 | Esecuzione verde su GitHub | da confermare: la lettura dei log non è stata possibile da qui |
 | Test locali con Rust 1.100.0 | 894 passati, 9 ignorati, 0 falliti (misura del 14 dicembre sul ramo di pulizia) |
 

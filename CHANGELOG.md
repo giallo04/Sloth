@@ -22,7 +22,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - `scripts/check_equivalence.py`: checks that rewriting examples and recipes leaves `ir_hash` and part measurements unchanged.
-- Draft RFC for implicit units (`docs/specs/rfc-a1-unita-implicite.md`).
+- Accepted RFC for implicit units (`docs/specs/rfc-a1-unita-implicite.md`, D-18); not implemented yet.
+- All pending decisions and open questions in `docs/specs/` are resolved (D-07 to D-42).
 - Rendering benchmarks `bench/` (B-01 to B-13, listed in `bench/banchi.json`) with a measured 1.x baseline; B-01 to B-03 are read from git history.
 - `scripts/measure_baseline.py` reports lexical and BPE (`o200k_base`, vendored in `scripts/tokenizer/`) tokens per benchmark and per domain, and exits non-zero when a file does not build or a benchmark is missing. It needs `tiktoken==0.14.0` and a full clone.
 - `scripts/audit_std.py` and audit sheets for the 11 `std::*` modules in `docs/specs/idiomi.md`.

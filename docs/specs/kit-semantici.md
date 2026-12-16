@@ -114,13 +114,11 @@ N/A — strumento locale senza account né ruoli.
 
 ## 12. Dependencies & Assumptions
 - **Depends on** — M3 (primitive e landmark); operazioni a intento di M2 per `std::mech` (tramite M3 e la sintassi 2.0); file dei banchi ([Fondamenta](fondamenta.md), US-08).
-- **Assumptions** — i moduli scritti in Sloth si possono distribuire insieme al compilatore (vedi Q1).
+- **Assumptions** — i moduli scritti in Sloth si possono distribuire insieme al compilatore (D-38).
 
 ## 13. Open Questions
 
-| # | Question | Owner | Blocks | Due |
-|---|---|---|---|---|
-| Q1 | Oggi `std::*` contiene builtin scritti in Rust: come si distribuisce e si importa un modulo `std` scritto in Sloth? | Manutentore | US-04 e quindi tutti i kit | prima di iniziare M5 |
+Nessuna aperta. Q1 è chiusa con D-38: moduli `std` in Sloth incorporati nel binario.
 
 ## 14. Definition of Ready & Done
 
@@ -130,7 +128,7 @@ N/A — strumento locale senza account né ruoli.
 - [x] Business rules, messages, and notifications are written out (or `N/A — reason`)
 - [x] Who-can-do-what is confirmed against the access model (N/A)
 - [x] Personal/sensitive information is flagged in §8 (N/A)
-- [ ] No open question blocks a Must story (Q1 blocca US-04)
+- [x] No open question blocks a Must story
 - [x] Platform tagging and §6.3 complete (N/A, single platform)
 - [ ] Reviewed with il manutentore
 

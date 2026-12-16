@@ -166,7 +166,7 @@ L'assistente apre una sessione → legge `inspect` → propone una modifica → 
 
 | Screen | Stories | Web design | Mobile design | Design status |
 |---|---|---|---|---|
-| Pannello "Ispeziona" nello studio locale (fori, piani, contatti evidenziati nel 3D) | US-01, US-03 | Da fare (Q1) | N/A — nessuna versione mobile | Pending |
+| Pannello "Ispeziona" nello studio locale (fori, piani, contatti evidenziati nel 3D) | US-01, US-03 | Da fare (D-37) | N/A — nessuna versione mobile | Pending |
 
 ### 6.3 Web & Mobile Delivery
 N/A — funzionalità a piattaforma singola.
@@ -212,12 +212,10 @@ N/A — strumento locale; il server ascolta su stdio e non apre porte di rete.
 
 ## 13. Open Questions
 
-| # | Question | Owner | Blocks | Due |
-|---|---|---|---|---|
-| Q1 | Disegno del pannello "Ispeziona" | Manutentore | nessuna storia (US-01 è completa su CLI e JSON) | — |
-| Q2 | Quale modello e quale seme fissano la linea di base del benchmark | Manutentore | US-06 AC-01 | prima di iniziare US-04 |
+Nessuna aperta.
 
-Nessuna questione blocca la costruzione delle storie "Must"; Q2 va risolta prima di dichiarare chiuso il traguardo.
+- Q1, chiusa con D-37: scheda "Ispeziona" nel pannello laterale.
+- Q2, chiusa con D-41: modello, ripetizioni e seme della linea di base.
 
 ## 14. Definition of Ready & Done
 

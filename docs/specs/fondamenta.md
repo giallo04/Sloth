@@ -144,15 +144,11 @@ N/A — i permessi di `main` sono quelli del repository: solo il manutentore app
 
 ## 12. Dependencies & Assumptions
 - **Depends on** — runner macOS gratuiti o a pagamento sulla piattaforma di CI; `pwsh` per lo script degli asset.
-- **Assumptions** — il costo dei minuti di CI su macOS è accettabile; se non lo è, si esegue macOS solo su `main` e nelle release (da registrare come decisione).
+- **Assumptions** — il repository resta pubblico, quindi i runner macOS standard sono gratuiti (D-33).
 
 ## 13. Open Questions
 
-| # | Question | Owner | Blocks | Due |
-|---|---|---|---|---|
-| Q1 | Il costo di macOS in CI è accettabile su ogni richiesta di modifica o solo su `main`? | Manutentore | US-01 AC-01 (macOS) | — |
-
-Non blocca storie "Must": finché è aperta, macOS gira su `main` e nelle release.
+Nessuna aperta. Q1 è chiusa con D-33: macOS gira a ogni push e richiesta di modifica (la modifica al workflow è ancora da fare).
 
 ## 14. Definition of Ready & Done
 

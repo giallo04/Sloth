@@ -102,7 +102,7 @@ Chi adotta Sloth in un'azienda può fidarsi che il linguaggio abbia una specific
 | AC-01 | Happy path | un tag `v2.x.y` | la pipeline di rilascio gira | pubblica binari firmati per Linux, Windows e macOS (x86_64 e arm64), checksum e SBOM (CycloneDX) |
 | AC-02 | Something goes wrong | una dipendenza con avviso di sicurezza o licenza non consentita | la pipeline gira | il rilascio si ferma (già coperto da `cargo deny`) |
 | AC-03 | Happy path | il budget di prestazioni (`bench/budget.toml`) | la CI gira | fallisce se il tempo o la memoria su un caso peggiora oltre il 10% rispetto alla release precedente |
-| AC-04 | Happy path | la verifica della firma | la eseguo con la chiave pubblicata | passa per ogni artefatto |
+| AC-04 | Happy path | la verifica della firma | la eseguo con l'identità della pipeline pubblicata | passa per ogni artefatto |
 
 ### US-07 — Come contributore, propongo una modifica con una RFC
 - **Priority:** Must
@@ -156,7 +156,7 @@ N/A — funzionalità a piattaforma singola (desktop).
 
 | Field | Description | Personal or sensitive? |
 |---|---|---|
-| Chiave di firma delle release | Segreto del progetto | Yes |
+| Identità di firma della pipeline (nessuna chiave di lunga durata, D-39) | Log pubblico di Sigstore | No |
 | Contatti del manutentore in `GOVERNANCE.md` e `SECURITY.md` | Indirizzi pubblici di contatto | Yes |
 
 La chiave privata sta nei segreti della piattaforma di CI, mai nel repository.
@@ -181,12 +181,10 @@ N/A — nessun account: i ruoli del progetto (manutentore, contributore) sono de
 
 ## 13. Open Questions
 
-| # | Question | Owner | Blocks | Due |
-|---|---|---|---|---|
-| Q1 | Parere legale sul marchio e sul logo (D-11) | Manutentore | US-09 | prima della 2.0 |
-| Q2 | Il formato di firma (Sigstore o chiave dedicata) | Manutentore | US-06 AC-01 | prima della prima release 2.x |
+Nessuna decisione aperta.
 
-Nessuna questione blocca la costruzione delle storie "Must" (US-01, US-02, US-03, US-06 fino alla scelta di Q2, US-07).
+- Q1, chiusa con D-11: ricerca di anteriorità e parere legale sono azioni da completare prima della 2.0.
+- Q2, chiusa con D-39: firma con Sigstore.
 
 ## 14. Definition of Ready & Done
 

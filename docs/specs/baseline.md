@@ -39,6 +39,26 @@ Dove nasce la tolleranza: `sloth-core` classifica una mesh con al massimo 32 bor
 
 I token sono lessicali (identificatori, numeri, stringhe, punteggiatura; commenti esclusi) e li calcola lo stesso script. La metrica serve a confrontare prima e dopo, non a essere un conteggio dei token di un modello linguistico.
 
+## Resa
+
+Banchi della roadmap. Stato al 16 dicembre 2026: la baseline di resa è **incompleta** (la chiude M0, US-08). I token BPE non sono ancora misurati.
+
+| Banco | Contenuto | Baseline 1.x (token lessicali) |
+|---|---|---|
+| B-01 | Sopracciglio | da recuperare dalla storia git |
+| B-02 | Labbra | circa 4.200 (stima dal conteggio dei punti) |
+| B-03 | Testa e collo | circa 15.000 (stima dal conteggio dei punti) |
+| B-04 | Mano posabile | da scrivere e misurare |
+| B-05 | Cappello con capelli | da scrivere e misurare |
+| B-06 | Staffa con fori e filetto | da scrivere o scegliere |
+| B-07 | Mascotte low-poly (`docs/cookbook/mascot_sloth.sloth`) | 1.476 (misurato dopo D-17) |
+| B-08 | Scatola con coperchio e viti | da scrivere o scegliere |
+| B-09 | Pannello forato esagonale | da scrivere o scegliere |
+| B-10 | Pezzo tornito | da scrivere o scegliere |
+| B-11 | Maniglia curva | da scrivere o scegliere |
+| B-12 | Reticolo graduato | da scrivere o scegliere |
+| B-13 | Assieme di tre parti | da scrivere o scegliere |
+
 ## Fedeltà organica
 
 | Misura | Valore |

@@ -21,7 +21,8 @@ All notable changes to this project will be documented in this file.
 - `hull` accepts a list of `Vec3<Length>` points and returns the closed convex solid of the point cloud (interior and coplanar-with-a-face points are dropped; fewer than 4 or fully coplanar points give `E5310`). New 3D convex hull routine in `sloth-eval` (`hull3`, deterministic incremental algorithm with tests).
 - `sloth tokens <file|dir>... [--items] [--top N] [--format text|json]`: lexical token cost per file and per top-level item, same rule as `scripts/measure_baseline.py`.
 - `scripts/mine_idioms.py`: ranks repeated calls and local helper functions of a `.sloth` corpus by token cost; first measurement recorded in `docs/specs/idiomi.md`.
-- `docs/specs/`: measured baseline, decision log and one 14-section specification per roadmap milestone (M0-M5).
+- `docs/specs/`: measured baseline, decision log and 14-section specifications for roadmap milestones M0-M6.
+- `Roadmap.md` extended to milestones M0-M6 (intent operations, parametric forms, semantic kits), with proposed decisions D-18 to D-31.
 - `scripts/measure_baseline.py`: reproducible measurement of mesh closure, triangles, build time and token counts over all examples and cookbook recipes.
 - `sloth-serve` web studio backend (`compiler` subprocess runner for `check`/`build --export glb`/`--fix` and validated UI `options` schema).
 - Spatial and anchor builtins (`anchors`, `has_anchor`, `ground`, `place_on`, `rotate_to`, `look_at`).

@@ -84,4 +84,6 @@ Il pinguino si chiude perché cambia la geometria in ingresso, **non perché il 
 
 ## Prossimo passo
 
-RFC (M2, BR-04) per l'unità sul vettore, `[14, -2.5, 16.5]mm`: stima di 987 token in meno (3,5% del corpus di partenza), contando i `mm` ripetuti nei vettori letterali. Richiede `sloth 2.0;`. Da sola non basta per il −30% di M2: dopo la RFC conviene misurare `move`/`paint` (catene di metodi, `at:`, `color:`).
+RFC (M2, BR-04) per le unità implicite (A1, D-18), `[14, -2.5, 16.5]` in `sloth 2.0;`. Sostituisce la proposta precedente dell'unità sul vettore, `[14, -2.5, 16.5]mm`, per la quale erano stimati 987 token in meno (3,5% del corpus di partenza); per le unità implicite il risparmio è da misurare. Le sole abbreviazioni non bastano per il −40% di M2: conviene misurare subito dopo catene e operazioni a intento (`move`/`paint`, fori, `repeat`).
+
+Le schede di audit degli 11 moduli `std::*` ([M2](linguaggio-conciso.md), US-13) sono da scrivere.

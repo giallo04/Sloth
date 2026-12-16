@@ -37,7 +37,7 @@ Chi modella con Sloth ottiene file che rappresentano solidi chiusi, pronti da st
 
 | Item | Covered by / reason |
 |---|---|
-| Qualità estetica e dettaglio organico | [Alta fedeltà](alta-fedelta.md) |
+| Qualità estetica e dettaglio organico | [Forme parametriche](forme-parametriche.md) |
 | Sintassi più breve | [Linguaggio conciso](linguaggio-conciso.md) |
 | Sporgenze, spessori e altre regole di stampabilità | Controlli DFAM esistenti |
 
@@ -161,7 +161,7 @@ N/A — strumento locale senza notifiche.
 N/A — strumento locale senza account né ruoli: chi lo esegue può compiere ogni azione.
 
 ## 12. Dependencies & Assumptions
-- **Depends on** — motore geometrico (Manifold) e generazione delle superfici organiche. La correzione delle cause per i campi coincide con il meshing adattivo di [Alta fedeltà](alta-fedelta.md): in M1 si interviene sull'estrazione attuale, in M3 la si sostituisce senza perdere i test.
+- **Depends on** — motore geometrico (Manifold) e generazione delle superfici organiche. La correzione delle cause per i campi coincide con il meshing adattivo di [Meshing adattivo](alta-fedelta.md): in M1 si interviene sull'estrazione attuale, in M3 la si sostituisce senza perdere i test.
 - **Assumptions** — "chiusa" significa senza bordi liberi né giunzioni ambigue; il motore garantisce che le booleane tra solidi chiusi producono solidi chiusi, e il controllo verifica anche questa ipotesi.
 
 ## 13. Open Questions

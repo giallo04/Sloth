@@ -1,6 +1,6 @@
 # Specifiche
 
-Le specifiche dei traguardi della [Roadmap](../../Roadmap.md) (quella di M5 è ancora da scrivere), tutte nel formato a 14 sezioni (riepilogo, storia, persone, perimetro, storie con criteri di accettazione, percorso, regole, dati, messaggi, notifiche, permessi, dipendenze, domande aperte, pronto e completato).
+Le specifiche dei traguardi della [Roadmap](../../Roadmap.md) (M3 ne ha due), tutte nel formato a 14 sezioni (riepilogo, storia, persone, perimetro, storie con criteri di accettazione, percorso, regole, dati, messaggi, notifiche, permessi, dipendenze, domande aperte, pronto e completato).
 
 Si parte da qui:
 
@@ -10,15 +10,15 @@ Si parte da qui:
 
 | Traguardo | Specifica | Storie (Must) | Criteri | Misura di uscita (da baseline) |
 |---|---|---|---|---|
-| M0 Fondamenta | [fondamenta.md](fondamenta.md) | 7 (4) | 16 | 20 esecuzioni verdi su 3 sistemi; 0 differenze tra documenti, aiuto e codice |
+| M0 Fondamenta | [fondamenta.md](fondamenta.md) | 8 (5) | 19 | 20 esecuzioni verdi su 3 sistemi; 0 differenze tra documenti, aiuto e codice |
 | M1 Mesh sempre chiuse | [mesh-chiuse.md](mesh-chiuse.md) | 8 (6) | 20 | 0 parti aperte su 73 (oggi 1); 100.000 modelli generati senza mesh difettosa esportata |
-| M2 Sintassi 2.0 e operazioni a intento | [linguaggio-conciso.md](linguaggio-conciso.md) (da riscrivere) | 7 (3) | 19 | −40% di token sulla mediana di ogni dominio, a geometria identica |
-| M3 Forme parametriche e superfici | [alta-fedelta.md](alta-fedelta.md) (solo il passo 1; `forme-parametriche.md` da scrivere) | 6 (3) | 23 | testa di baseline a 0,2 mm in 60 s e 2 GB; B-01, B-02 e B-03 ai token obiettivo |
-| M4 Ciclo chiuso e strumenti per persone e agenti | [strumenti-ispezione-agenti.md](strumenti-ispezione-agenti.md) (da estendere) | 7 (4) | 23 | benchmark pubblico di almeno 30 compiti con miglioramento misurato |
-| M5 Kit semantici | `kit-semantici.md` (da scrivere) | — | — | banchi agli obiettivi "con il kit" |
+| M2 Sintassi 2.0 e operazioni a intento | [linguaggio-conciso.md](linguaggio-conciso.md) | 19 (9) | 63 | −40% di token sulla mediana di ogni dominio, a geometria identica |
+| M3 Forme parametriche e superfici | [forme-parametriche.md](forme-parametriche.md); passo 1 in [alta-fedelta.md](alta-fedelta.md) | 12 (6) | 38 | testa di baseline a 0,2 mm in 60 s e 2 GB; B-01, B-02 e B-03 ai token obiettivo |
+| M4 Ciclo chiuso e strumenti per persone e agenti | [strumenti-ispezione-agenti.md](strumenti-ispezione-agenti.md) | 12 (7) | 35 | benchmark pubblico di almeno 30 compiti con miglioramento misurato |
+| M5 Kit semantici | [kit-semantici.md](kit-semantici.md) | 4 (3) | 13 | banchi agli obiettivi "con il kit" |
 | M6 Standard 2.0 | [standard-2-0.md](standard-2-0.md) | 9 (5) | 28 | un'implementazione di terzi supera la suite di conformità |
 
-**Totale:** 44 storie, 129 criteri di accettazione.
+**Totale:** 72 storie (41 Must), 216 criteri di accettazione.
 
 ## Ordine di lavoro e dipendenze
 
@@ -40,10 +40,10 @@ M0 ──► M1 ──┐
 |---|---|---|
 | M0 | Pronto, in parte fatto (CI corretta, documentazione allineata) | 15 dic 2026 |
 | M1 | Pronto per l'implementazione | 15 dic 2026 |
-| M2 | Specifica da riscrivere sulla nuova roadmap | 16 dic 2026 |
-| M3 | Pronto (passo 1); il resto da scrivere | 16 dic 2026 |
-| M4 | Pronto, da estendere | 16 dic 2026 |
-| M5 | Specifica da scrivere | 16 dic 2026 |
+| M2 | Bozza da rivedere; leve dopo RFC | 16 dic 2026 |
+| M3 | Passo 1 pronto; forme in bozza | 16 dic 2026 |
+| M4 | Pronto, esteso (da rivedere) | 16 dic 2026 |
+| M5 | Bozza; Q1 da risolvere | 16 dic 2026 |
 | M6 | Pronto (specifica, suite, release) | 16 dic 2026 |
 
 Tutte le specifiche attendono la revisione del manutentore (ultima casella di "Ready for build").

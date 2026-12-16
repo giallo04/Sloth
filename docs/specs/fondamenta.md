@@ -6,7 +6,7 @@
 | **Owner** | Manutentore del progetto (D-06) |
 | **Platforms** | Singola: desktop (Linux, Windows, macOS) |
 | **Milestone** | M0 della [Roadmap](../../Roadmap.md) |
-| **Last updated** | 15 dicembre 2026 |
+| **Last updated** | 16 dicembre 2026 |
 
 Stato di partenza in [baseline.md](baseline.md), decisioni in [decisioni.md](decisioni.md).
 
@@ -32,6 +32,7 @@ Chi contribuisce o usa Sloth può fidarsi che la pipeline verde significhi "funz
 - Pipeline verde e riproducibile su tre sistemi, branch `main` protetto.
 - Aiuto e parsing della CLI da un'unica definizione; sottocomando `sloth serve`.
 - Controlli automatici di allineamento tra documenti, esempi e codice.
+- Baseline di resa: banchi B-01…B-13 e token BPE.
 
 **Out of scope**
 
@@ -101,6 +102,15 @@ Chi contribuisce o usa Sloth può fidarsi che la pipeline verde significhi "funz
 | AC-01 | Happy path | `scripts/measure_baseline.py` | lo eseguo in CI | produce `baseline.json` come artefatto e fallisce se una metrica peggiora oltre la soglia del traguardo corrente |
 | AC-02 | Something goes wrong | un esempio che non compila | lo script gira | esce con codice diverso da 0 e nomina il file |
 
+### US-08 — Come manutentore, misuro la resa prima di cambiare il linguaggio
+- **Priority:** Must
+
+| AC | Type | Given | When | Then |
+|---|---|---|---|---|
+| AC-01 | Happy path | i banchi B-01…B-13 come file (i mancanti si scrivono o si recuperano dalla storia git, compreso il vecchio sopracciglio) | eseguo `measure_baseline.py` | riporta token lessicali e BPE per banco, con un tokenizer versionato nel repository (D-22) |
+| AC-02 | Happy path | i risultati | apro `baseline.md` | ogni banco ha la sua baseline 1.x |
+| AC-03 | Something goes wrong | un banco senza file o che non compila | lo script gira | esce con codice diverso da 0 e lo nomina |
+
 ## 6. User Journey & Screens
 N/A — nessuna schermata; il percorso è: aprire una richiesta di modifica → leggere i controlli → correggere.
 
@@ -159,4 +169,4 @@ Non blocca storie "Must": finché è aperta, macOS gira su `main` e nelle releas
 **Done**
 - [ ] Behaviour matches every acceptance criterion
 - [ ] User-facing wording matches §9
-- [ ] **Exit criterion:** 20 esecuzioni consecutive della pipeline verdi su Linux, Windows e macOS; `main` protetto; 0 differenze tra documentazione, aiuto e codice.
+- [ ] **Exit criterion:** 20 esecuzioni consecutive della pipeline verdi su Linux, Windows e macOS; `main` protetto; 0 differenze tra documentazione, aiuto e codice; baseline di resa pubblicata in `baseline.md`.

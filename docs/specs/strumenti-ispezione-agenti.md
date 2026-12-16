@@ -1,12 +1,12 @@
-# M4. Strumenti per persone e agenti
+# M4. Ciclo chiuso e strumenti per persone e agenti
 
 | | |
 |---|---|
-| **Status** | Ready for build |
+| **Status** | Ready for build (US-01…US-07); US-08…US-12 in bozza, da rivedere |
 | **Owner** | Manutentore del progetto (D-06) |
 | **Platforms** | Singola: desktop (riga di comando, server per assistenti, studio locale) |
 | **Milestone** | M4 della [Roadmap](../../Roadmap.md) |
-| **Last updated** | 15 dicembre 2026 |
+| **Last updated** | 16 dicembre 2026 |
 
 Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta), licenza GPL-3.0: si prendono solo le idee, mai il codice né i testi (D-13). Stato di partenza in [baseline.md](baseline.md).
 
@@ -34,6 +34,8 @@ Chi usa Sloth, a mano o tramite un assistente AI, può interrogare un solido ("q
 - Grafo dei contatti (intersezione, contatto, gioco, separati).
 - Sessioni transazionali nel server `sloth-mcp`.
 - Grammatica per generazione vincolata, generata dal parser.
+- Ciclo chiuso con le immagini di riferimento: `ref`, `trace`, `compare`, `fit`.
+- Selezione nello studio, modifiche locali (`patch`), `sloth compress`.
 - Benchmark pubblico e riproducibile.
 - Studio di fattibilità WASM / npm.
 
@@ -43,6 +45,7 @@ Chi usa Sloth, a mano o tramite un assistente AI, può interrogare un solido ("q
 |---|---|
 | Modalità rigorosa e blocco dell'esportazione | [Mesh chiuse](mesh-chiuse.md) |
 | Import glTF, export STEP, disegni SVG | Da valutare dopo M3 con una RFC; non pianificati qui |
+| Language Card e costo in token (E1, E2), minatore (E6) | [Sintassi 2.0](linguaggio-conciso.md) |
 | Addestramento o ottimizzazione di modelli linguistici | Fuori portata del progetto |
 
 ## 5. User Stories & Acceptance Criteria
@@ -62,7 +65,7 @@ Chi usa Sloth, a mano o tramite un assistente AI, può interrogare un solido ("q
 
 | AC | Type | Given | When | Then |
 |---|---|---|---|---|
-| AC-01 | Happy path | `edges(top_outer)` su una scatola | lo compilo | seleziona il bordo esterno superiore, anche dopo aver cambiato le dimensioni |
+| AC-01 | Happy path | `edges: top & outer` su una scatola (selettori di M2) | lo compilo | seleziona il bordo esterno superiore, anche dopo aver cambiato le dimensioni |
 | AC-02 | Something goes wrong | un nome che non esiste per quel solido | lo compilo | errore con i nomi validi |
 | AC-03 | Something goes wrong | un nome che dopo una modifica seleziona un insieme diverso o vuoto | lo compilo | avviso `SLO-W0xxx` con conteggio prima e dopo |
 
@@ -112,6 +115,48 @@ Chi usa Sloth, a mano o tramite un assistente AI, può interrogare un solido ("q
 | AC-01 | Happy path | `sloth-core` con il motore Manifold | provo la compilazione in `wasm32` | documento dimensione, prestazioni (rispetto al nativo) e funzioni che mancano |
 | AC-02 | Something goes wrong | una dipendenza non portabile | la individuo | la nomino con una proposta di sostituzione |
 
+### US-08 — Come maker, dichiaro le immagini di riferimento e ne estraggo le silhouette (D1, D2)
+- **Priority:** Must
+
+| AC | Type | Given | When | Then |
+|---|---|---|---|---|
+| AC-01 | Happy path | `ref front "foto/fronte.png" height: 220;` | apro lo studio | l'immagine è sovrapposta al modello in scala |
+| AC-02 | Happy path | `sloth trace foto/fronte.png --points 12` eseguito due volte | confronto | stessi 12 punti, pronti per `sil` |
+| AC-03 | Something goes wrong | un file immagine mancante | compilo | errore con il percorso cercato |
+
+### US-09 — Come assistente AI, misuro la distanza dal riferimento (D3)
+- **Priority:** Must
+
+| AC | Type | Given | When | Then |
+|---|---|---|---|---|
+| AC-01 | Happy path | un modello con `ref` | eseguo `sloth compare` | ricevo IoU di silhouette, distanza dei bordi, differenza per colore, mappa di calore PNG e JSON con indicazioni locali |
+| AC-02 | Something goes wrong | un modello senza `ref` | eseguo `compare` | errore che spiega come dichiararlo |
+
+### US-10 — Come maker, correggo un punto senza riscrivere il file (D5, D6)
+- **Priority:** Must
+
+| AC | Type | Given | When | Then |
+|---|---|---|---|---|
+| AC-01 | Happy path | un clic sul modello nello studio | lo faccio | copio coordinate, landmark più vicino e `(θ, t)` |
+| AC-02 | Happy path | `patch` su `testa.rows[90].w` | lo eseguo | cambia solo quel valore |
+| AC-03 | Something goes wrong | un indirizzo inesistente | eseguo `patch` | il file non cambia e leggo gli indirizzi validi |
+
+### US-11 — Come maker, comprimo le tabelle di punti esistenti (E3)
+- **Priority:** Should
+
+| AC | Type | Given | When | Then |
+|---|---|---|---|---|
+| AC-01 | Happy path | una tabella di punti | eseguo `sloth compress` | ottengo `body` o `along` con sezioni ed errore massimo riportati |
+| AC-02 | Something goes wrong | l'errore supera la soglia | eseguo `compress` | il file non cambia |
+
+### US-12 — Come maker, lascio che i parametri si adattino alla silhouette (D4)
+- **Priority:** Could (solo se la validazione su B-03 è positiva)
+
+| AC | Type | Given | When | Then |
+|---|---|---|---|---|
+| AC-01 | Happy path | `param w = 36 in 30..44`, seme e budget di valutazioni | eseguo `sloth fit` due volte | stesso risultato, con errore di silhouette non maggiore di quello iniziale |
+| AC-02 | Something goes wrong | nessun parametro con intervallo | eseguo `fit` | errore che spiega come marcarne uno |
+
 ## 6. User Journey & Screens
 
 ### 6.1 Journey
@@ -136,6 +181,8 @@ N/A — funzionalità a piattaforma singola.
 | BR-04 | Il codice di `sculta` non si copia né si adatta; ogni funzione si descrive dal comportamento | tutte | Desktop | D-13 |
 | BR-05 | I nomi dei selettori sono parte della specifica e non cambiano dentro una versione maggiore | US-02 | Desktop | — |
 | BR-06 | Il benchmark gira su un modello e un seme dichiarati; i risultati si pubblicano con il commit | US-06 | Desktop | — |
+| BR-07 | Le immagini di riferimento non entrano nel repository senza licenza e fonte registrata | US-08, US-09 | Desktop | D-26 |
+| BR-08 | `trace` e `fit` sono algoritmi deterministici senza modelli di apprendimento | US-08, US-12 | Desktop | D-27 |
 
 ## 8. Information Captured
 
@@ -143,6 +190,7 @@ N/A — funzionalità a piattaforma singola.
 |---|---|---|
 | Sorgente `.sloth` nella sessione | Resta in memoria locale, mai inviato in rete da Sloth | No |
 | Percorso del file | Può contenere il nome utente | Yes |
+| Immagini di riferimento | Possono ritrarre persone reali; restano in locale | Yes |
 
 ## 9. Messages & Errors
 
@@ -187,4 +235,4 @@ Nessuna questione blocca la costruzione delle storie "Must"; Q2 va risolta prima
 - [ ] Behaviour matches every acceptance criterion
 - [ ] User-facing wording matches §9
 - [ ] Personal information is only visible to the right people
-- [ ] **Exit criterion:** benchmark pubblico e riproducibile con almeno 30 compiti, linea di base registrata prima degli strumenti, e miglioramento misurato di tasso di successo e di token per compito con gli strumenti attivi.
+- [ ] **Exit criterion:** benchmark pubblico e riproducibile con almeno 30 compiti, con foto-a-modello e correzioni locali, a confronto con la 1.x; miglioramento misurato di tasso di successo, token, numero di iterazioni e distanza dal riferimento, riportati come distribuzione su più ripetizioni.

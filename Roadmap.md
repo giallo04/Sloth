@@ -2,7 +2,7 @@
 
 Aggiornata al 16 dicembre 2026. Ogni traguardo si chiude solo quando il suo **criterio di uscita** è misurato in CI, non quando il codice è scritto.
 
-Documenti collegati: lo [stato di partenza misurato](docs/specs/baseline.md), il [registro delle decisioni](docs/specs/decisioni.md) e le [specifiche per traguardo](docs/specs/README.md). Questa versione cambia la forma di M2–M6: le specifiche vanno riscritte di conseguenza (vedi [Impatto sulle specifiche](#impatto-sulle-specifiche)).
+Documenti collegati: lo [stato di partenza misurato](docs/specs/baseline.md), il [registro delle decisioni](docs/specs/decisioni.md) e le [specifiche per traguardo](docs/specs/README.md). Le specifiche sono allineate a questa versione (vedi [Impatto sulle specifiche](#impatto-sulle-specifiche)); quelle nuove o riscritte sono bozze da rivedere.
 
 > **Stato delle proposte.** Tutta la sintassi 2.0 mostrata qui è una **proposta, non ancora valida**. Ogni leva entra nella 2.0 con una RFC accettata, esempi prima/dopo e misura dei token risparmiati (D-06). Le cifre marcate "stima" vanno misurate in M0.
 
@@ -492,7 +492,7 @@ Specifica: [`docs/specs/mesh-chiuse.md`](docs/specs/mesh-chiuse.md).
 
 ### M2. Sintassi 2.0 e operazioni a intento (M)
 
-Specifica: [`docs/specs/linguaggio-conciso.md`](docs/specs/linguaggio-conciso.md) (da riscrivere). La 2.0 può rompere la compatibilità (D-01).
+Specifica: [`docs/specs/linguaggio-conciso.md`](docs/specs/linguaggio-conciso.md). La 2.0 può rompere la compatibilità (D-01).
 
 - [ ] **Fase 0, senza cambiare il linguaggio:** riscrivere guida ed esempi con metodi e liste; prima versione del minatore di idiomi come script in `scripts/` (E6), eseguita su cookbook, esempi e cartelle locali.
 - [ ] **Registro degli idiomi** (`docs/specs/idiomi.md`): ogni idioma sopra soglia (D-28) ha una RFC o un rifiuto motivato.
@@ -512,7 +512,7 @@ Specifica: [`docs/specs/linguaggio-conciso.md`](docs/specs/linguaggio-conciso.md
 
 ### M3. Forme parametriche e superfici (XL)
 
-Specifica: da scrivere (`docs/specs/forme-parametriche.md`), che assorbe [`docs/specs/alta-fedelta.md`](docs/specs/alta-fedelta.md). Un volto al livello di Michelangelo non si ottiene componendo primitive: servono forme controllabili con pochi numeri e un meshing che concentri il dettaglio dove serve. A gradini misurabili.
+Specifiche: [`docs/specs/forme-parametriche.md`](docs/specs/forme-parametriche.md) e, per il passo 1, [`docs/specs/alta-fedelta.md`](docs/specs/alta-fedelta.md). Un volto al livello di Michelangelo non si ottiene componendo primitive: servono forme controllabili con pochi numeri e un meshing che concentri il dettaglio dove serve. A gradini misurabili.
 
 1. **Meshing adattivo** con spigoli vivi conservati (F1). Prerequisito di tutto il resto.
 2. **`body` e `sil`** (B1, B2), con `facets`, `spine`, sezione `poly` e ricampionamento automatico.
@@ -532,7 +532,7 @@ Specifica: da scrivere (`docs/specs/forme-parametriche.md`), che assorbe [`docs/
 
 ### M4. Ciclo chiuso e strumenti per persone e agenti (L)
 
-Specifica: [`docs/specs/strumenti-ispezione-agenti.md`](docs/specs/strumenti-ispezione-agenti.md) (da estendere).
+Specifica: [`docs/specs/strumenti-ispezione-agenti.md`](docs/specs/strumenti-ispezione-agenti.md).
 
 Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta). Sculta è GPL-3.0: si prendono le **idee**, mai il codice (D-13), per non compromettere la licenza commerciale di Sloth.
 
@@ -548,7 +548,7 @@ Idee ispirate a [sculta](https://github.com/wrong-nebula/sculta). Sculta è GPL-
 
 ### M5. Kit semantici (M)
 
-Specifica: da scrivere (`docs/specs/kit-semantici.md`).
+Specifica: [`docs/specs/kit-semantici.md`](docs/specs/kit-semantici.md).
 
 - [ ] `std::anatomy`: `eye`, `brow`, `nose`, `lips`, `ear`, `hand`, `hair`, con `canon()` e landmark.
 - [ ] `std::mech`: scatole con coperchio e viti agli angoli, supporti, cerniere, incastri a scatto, ganci, pannelli forati.
@@ -679,12 +679,12 @@ Registro completo in [`docs/specs/decisioni.md`](docs/specs/decisioni.md). D-01�
 | File | Azione |
 |---|---|
 | `docs/specs/README.md` | Fatto: traguardi M0–M6, ordine e dipendenze |
-| `docs/specs/baseline.md` | Aggiungere la sezione "Resa" con i banchi B-01…B-13 |
+| `docs/specs/baseline.md` | Fatto: sezione "Resa" (le misure mancanti sono in M0) |
 | `docs/specs/decisioni.md` | Fatto: aggiunte D-18…D-31 |
-| `docs/specs/linguaggio-conciso.md` | Riscrivere come M2 "Sintassi 2.0 e operazioni a intento": leve A1–A10 e O1–O8, uscita −40% per dominio |
-| `docs/specs/idiomi.md` | Esiste già: aggiungere le schede di audit degli 11 moduli `std::*` |
-| `docs/specs/alta-fedelta.md` | Mantenere il passo 1 (meshing adattivo); il resto passa a `forme-parametriche.md` |
-| `docs/specs/forme-parametriche.md` | Nuova (M3): B1–B7, C1–C3, banchi B-01…B-03 |
-| `docs/specs/strumenti-ispezione-agenti.md` | Estendere con D1–D6, E3, E4 e il benchmark foto-a-modello |
-| `docs/specs/kit-semantici.md` | Nuova (M5): `std::anatomy`, `std::mech`, `std::character` |
+| `docs/specs/linguaggio-conciso.md` | Fatto: riscritta (bozza da rivedere) |
+| `docs/specs/idiomi.md` | Aggiornato il prossimo passo; restano le schede di audit degli 11 moduli `std::*` (lavoro di M2) |
+| `docs/specs/alta-fedelta.md` | Fatto: contiene solo il passo 1 |
+| `docs/specs/forme-parametriche.md` | Fatto: nuova (bozza da rivedere) |
+| `docs/specs/strumenti-ispezione-agenti.md` | Fatto: estesa |
+| `docs/specs/kit-semantici.md` | Fatto: nuova (bozza da rivedere) |
 | `docs/specs/standard-2-0.md` | Fatto: traguardo rinominato in M6 |

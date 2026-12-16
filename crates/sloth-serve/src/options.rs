@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! The build options shown in the web UI, mapped to the flags documented in
 //! `docs/cli.md`.
 //!

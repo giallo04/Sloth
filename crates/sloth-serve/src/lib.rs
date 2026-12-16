@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! `sloth-serve`: a local web studio (editor, 3D preview, diagnostics) on 127.0.0.1.
 //!
 //! Wire it into `sloth-cli` with a `Serve(sloth_serve::ServeArgs)` subcommand that

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! Project folder access. Every path coming from the browser goes through
 //! [`resolve`], which keeps it inside the project root.
 

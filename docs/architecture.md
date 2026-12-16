@@ -47,6 +47,10 @@ An arrow means "uses". Edges already implied by a longer path are left out, so `
 | `sloth-diag` | The `Diagnostic` type and the English/Italian message catalog. |
 | `sloth-builtins` | The single registry of builtins: names, modules, signatures, docs. |
 
+## Where this is going
+
+The target architecture for 2.0 (closed-mesh gate, adaptive mesher, migration tool, embedded `std/*.sloth` kits, conformance suite) is modelled in [specs/architettura-to-be.md](specs/architettura-to-be.md), in Italian like the other specifications. This page describes only what exists today.
+
 ## Determinism
 
 "Same source, same bytes" is a property of every stage, not a post-processing step.

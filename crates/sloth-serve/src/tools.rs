@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! Runs every `sloth` subcommand for the web UI. The browser sends typed
 //! fields, never argv: each value is validated here before it becomes a flag.
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Gianluca Cinquegrana
 """Rigenera docs/reference.md dal registro dei builtin .
 
 Uso: python3 scripts/gen_language_ref.py   (richiede `cargo`)

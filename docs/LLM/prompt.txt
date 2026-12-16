@@ -139,7 +139,7 @@ ANTI-HALLUCINATION RULES AND KNOWN SLOTH PITFALLS (from the documentation)
 
 Never invent a function, argument, module or field that is not in the documentation. If you are unsure about a signature, look it up in the guide below (§7) or use sloth docs/sloth builtins --json. If the function you need does not exist (e.g. xor, * or / between solids, kind: in screw_hole), compose it from what exists.
 
-First meaningful line: sloth 1.2; (the pragma is 1.2 even though the guide is v1.9).
+First meaningful line: sloth 1.2; (the pragma matches the guide version).
 User names: do not use names that coincide with prelude builtins (E3005: e.g. box, slot, hole, rib, scale, path, frame, pipe, patch, thread, mesh, hull…), nor reserved words (E2004), nor names > 64 characters; two exported items differing only by letter case → E3006.
 part: the last expression is the solid, without ;; a print {…} only directly in the body and at most one; recursion is forbidden (E3101).
 let is immutable; an expression followed by ; and not bound is an error (E2020).
@@ -297,7 +297,7 @@ FINAL CHECKLIST (must pass before delivering)
 [ ] Output in the phase 5 format, with no superfluous text.
 SLOTH DOCUMENTATION (single source of truth for syntax and API)
 
-# Sloth: guida completa (v1.9)
+# Sloth: guida completa (1.2)
 
 > Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
 > Firme esatte e tipi di tutti i **244 builtin** in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).

@@ -15,6 +15,6 @@
 
 - [ ] **Formatting & Lints:** `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` pass.
 - [ ] **Tests:** `cargo test --workspace --no-fail-fast` passes (including determinism and cookbook round-trip checks).
-- [ ] **Registry & Docs Sync:** If builtins or diagnostics changed, `docs/reference.md`, `docs/language.md`, `docs/language-full.md`, and `sloth docs` / `sloth builtins --json` remain in sync.
+- [ ] **Registry & Docs Sync:** If builtins or diagnostics changed, `docs/reference.md`, `docs/language.md`, `docs/language-full.md`, the copy of the guide embedded in `docs/LLM/prompt.txt`, `CHANGELOG.md`, and `sloth docs` / `sloth builtins --json` remain in sync. `python3 scripts/check_docs.py` passes.
 - [ ] **README Assets (if touched):** `scripts/check_readme_assets.ps1` passes.
 - [ ] **Licensing & CLA:** I confirm I have read [CONTRIBUTING.md](CONTRIBUTING.md) and have the required written contributor agreement on file for external contributions under `AGPL-3.0-only` + Commercial dual licensing.

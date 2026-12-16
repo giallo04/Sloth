@@ -56,6 +56,7 @@ skinparam package {
 package "Binaries" {
   rectangle "**sloth** (sloth-cli)" as cli <<entry>>
   rectangle "**sloth-mcp** (stdio)" as mcp <<entry>>
+  rectangle "**sloth-serve** (web studio)" as serve <<entry>>
 }
 
 package "Orchestration & Export" {
@@ -86,6 +87,7 @@ package "Shared Primitives" {
 }
 
 mcp .[$accent,dashed].> cli : spawns
+serve .[$accent,dashed].> cli : spawns
 cli --> core
 core --> export
 core --> analysis

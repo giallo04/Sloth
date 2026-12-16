@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! The frontend lives in `assets/` and is embedded in the binary.
 //! `assets/model-viewer.min.js` is served at `/assets/model-viewer.min.js`.
 

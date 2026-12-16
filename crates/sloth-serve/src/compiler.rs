@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! Runs the `sloth` binary as a subprocess, like `sloth-mcp` does, so the
 //! server never links the compiler and a crash or a huge model cannot take it
 //! down. This is the only file that knows the CLI flags and output shapes:

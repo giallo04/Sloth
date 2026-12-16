@@ -8,6 +8,12 @@ All notable changes to this project will be documented in this file.
 - Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
 
 ### Changed
+- CI: macOS added to the cross-OS matrix (D-33); the Rust toolchain is read from `rust-toolchain.toml`; the redundant `manifold` job is replaced by `kit-example`; workflow `permissions` and `concurrency` added.
+- `SECURITY.md` rewritten (it was the GitHub template text with broken links); contact placeholders in `COMMERCIAL.md` and `CONTRIBUTING.md` filled; stale `forma` link in `.github/FUNDING.yml` fixed.
+- Guides and LLM prompt are titled with the language version (1.2) instead of the legacy `v1.9`.
+- `docs/specs/README.md`: M2 has 69 acceptance criteria (total 222, was 216); decision range is `D-01`..`D-42`.
+- SPDX headers added to `sloth-serve`, `hull3.rs` and `scripts/gen_language_ref.py`.
+- `docs/diagrams/crates.puml` lists `sloth-serve` (the SVG renders still need regenerating with `scripts/render_diagrams.ps1`).
 - `scripts/mine_idioms.py` reports a missing path instead of a Python traceback.
 - `.gitattributes`: the `*.wasm` and `*.gz` rules were merged on one line.
 - Examples, cookbook and guides use method chains (`x.move(...)`, `x.paint(...)`) and `+` for unions. Geometry is unchanged (same `ir_hash` for all 72 files).
@@ -21,6 +27,8 @@ All notable changes to this project will be documented in this file.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- `scripts/check_docs.py` and CI job `docs-consistency`: links, decision identifiers, specification totals, the guide embedded in `docs/LLM/prompt.txt`, versions, SPDX headers and builtin counts.
+- `docs/specs/architettura-to-be.md`: target architecture for 2.0 compared with the current one.
 - `scripts/check_equivalence.py`: checks that rewriting examples and recipes leaves `ir_hash` and part measurements unchanged.
 - Accepted RFC for implicit units (`docs/specs/rfc-a1-unita-implicite.md`, D-18); not implemented yet.
 - All pending decisions and open questions in `docs/specs/` are resolved (D-07 to D-42).

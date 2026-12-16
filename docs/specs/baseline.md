@@ -92,7 +92,7 @@ Da sapere prima di usare questi numeri come riferimento:
 | Elemento | Stato |
 |---|---|
 | Job `check` (fmt, clippy, test, release, doc, asset del README) | Linux |
-| Job `cross-os` | Linux e Windows. Il commento nel file dice "ubuntu/macos/windows", ma **macOS non c'è** |
+| Job `cross-os` | Linux e Windows. Il commento nel file dice "ubuntu/macos/windows", ma **macOS non c'è** (misura di partenza; aggiunto dopo, D-33) |
 | Job `manifold` | ridondante: la feature è già attiva di default |
 | Job `deny` | attivo; licenze `ISC` e `BSD-3-Clause` consentite in `deny.toml` (confermate con D-42) |
 | Esecuzione verde su GitHub | da confermare: la lettura dei log non è stata possibile da qui |

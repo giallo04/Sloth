@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! HTTP errors. The body is plain text, which is what the frontend shows.
 
 use axum::http::StatusCode;

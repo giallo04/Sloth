@@ -120,7 +120,7 @@ Token lessicali con un lessicatore semplice (identificatori, numeri, stringhe, p
 | Contesto per LLM | `docs/LLM/prompt.txt` di 82.459 byte, scritto a mano |
 | Studio web | `sloth-serve` è un binario separato; il sottocomando `sloth serve` non è collegato |
 | CLI | Parsing e testi di aiuto scritti a mano, quindi soggetti a divergere |
-| CI | Matrice Linux e Windows (il commento dichiara anche macOS, che non c'è); il job `manifold` è ridondante |
+| CI | Matrice Linux, macOS e Windows (D-33); toolchain letta da `rust-toolchain.toml`; job `docs-consistency` e `kit-example`. Era: matrice senza macOS e job `manifold` ridondante |
 | Diagnostica | 106 codici distinti con il prefisso `FRM-`, resto del vecchio nome |
 
 ## Principi
@@ -468,12 +468,12 @@ Specifica: [`docs/specs/fondamenta.md`](docs/specs/fondamenta.md).
 - [x] Formattazione, licenze consentite e dipendenza ritirata che bloccavano la CI.
 - [x] Rimozione di file obsoleti ed esempi rotti; documentazione allineata ai binari.
 - [ ] CI verde confermata su GitHub, incluso il job Windows; branch `main` protetto.
-- [ ] Ripristinare macOS nella matrice (il determinismo dichiarato va provato; su `main` e nelle release se il costo su ogni modifica non è accettabile).
-- [ ] Sostituire il job `manifold`, ridondante perché la feature è attiva di default.
+- [x] Ripristinare macOS nella matrice (D-33: a ogni push e richiesta di modifica). Da confermare con una esecuzione verde su GitHub.
+- [x] Sostituire il job `manifold`, ridondante perché la feature è attiva di default: resta `kit-example`, che compila `control_box_kit.sloth` in release.
 - [ ] Collegare `sloth serve` alla CLI.
 - [ ] Generare parsing e aiuto della CLI da un'unica definizione.
-- [ ] Aggiungere `sloth-serve` al diagramma dei crate.
-- [ ] Controllo in CI che `docs/reference.md` sia rigenerato e che gli esempi nei documenti compilino.
+- [x] Aggiungere `sloth-serve` al diagramma dei crate (sorgente `docs/diagrams/crates.puml`; gli SVG vanno rigenerati con `scripts/render_diagrams.ps1`).
+- [ ] Controllo in CI che `docs/reference.md` sia rigenerato e che gli esempi nei documenti compilino. Fatto a metà: il job `docs-consistency` (`scripts/check_docs.py`) controlla link, decisioni, totali delle specifiche, guida incorporata, versioni e intestazioni SPDX; manca la rigenerazione di `reference.md`.
 - [x] **Misurare la baseline di resa** (banchi B-01…B-13): `scripts/measure_baseline.py` conta anche i token BPE e legge dalla storia git gli esempi rimossi, compreso il vecchio sopracciglio. I banchi scritti per l'occasione sono da rivedere.
 
 **Uscita:** pipeline verde per 20 esecuzioni consecutive su tre sistemi operativi; baseline di resa pubblicata in `baseline.md`.

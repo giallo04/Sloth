@@ -1,4 +1,4 @@
-# Sloth: guida sintetica (v1.9)
+# Sloth: guida sintetica (1.2)
 
 ## Quick index: "I want to..." -> use
 

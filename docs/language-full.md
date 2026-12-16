@@ -1,4 +1,4 @@
-# Sloth: guida completa (v1.9)
+# Sloth: guida completa (1.2)
 
 > Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
 > Firme esatte e tipi di tutti i **244 builtin** in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).

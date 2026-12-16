@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! HTTP routes. Paths are relative to the project folder; the browser never
 //! sees or sends an absolute path.
 

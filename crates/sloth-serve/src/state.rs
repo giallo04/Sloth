@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! Shared state, build preemption, and anti-echo file tracking.
 
 use crate::compiler::{BuildResult, Compiler};

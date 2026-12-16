@@ -148,7 +148,7 @@ N/A — i permessi di `main` sono quelli del repository: solo il manutentore app
 
 ## 13. Open Questions
 
-Nessuna aperta. Q1 è chiusa con D-33: macOS gira a ogni push e richiesta di modifica (la modifica al workflow è ancora da fare).
+Nessuna aperta. Q1 è chiusa con D-33: macOS gira a ogni push e richiesta di modifica (la modifica al workflow è fatta: matrice a tre sistemi, in attesa della prima esecuzione verde su GitHub).
 
 ## 14. Definition of Ready & Done
 

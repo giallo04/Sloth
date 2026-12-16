@@ -2,6 +2,13 @@ name: ci
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -10,9 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.0
-        with:
-          components: "clippy, rustfmt"
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -21,16 +27,26 @@ jobs:
       - run: cargo doc --workspace --no-deps
       - run: pwsh -NoProfile -File scripts/check_readme_assets.ps1
 
-  # Determinismo cross-OS (M-35): stessa suite su ubuntu/macos/windows.
+  # Coerenza della documentazione (link, decisioni, specifiche, guida incorporata,
+  # versioni, intestazioni SPDX): non compila nulla.
+  docs-consistency:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_docs.py
+
+  # Determinismo cross-OS (M-35, D-33): stessa suite su Linux, macOS e Windows.
   cross-os:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - name: Toolchain (from rust-toolchain.toml)
+        shell: bash
+        run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace
       - name: Bundle docs e calibrate (smoke)
@@ -42,16 +58,19 @@ jobs:
           cargo run -q -p sloth-cli -- check target/calibrate.sloth
           cargo test -q -p sloth-mcp
 
-  manifold:
+  # Il backend Manifold e' la feature predefinita di sloth-core: `check` lo copre gia'.
+  # Qui resta solo l'esempio che dipende da lui, in release.
+  kit-example:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - name: Toolchain (from rust-toolchain.toml)
+        shell: bash
+        run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace --features manifold
       # control_box_kit.sloth e' affidabile solo con Manifold (con `fallback` da E9900).
       - run: >
-          cargo run --release -p sloth-cli --features sloth-core/manifold --
+          cargo run --release -p sloth-cli --
           build examples/control_box_kit.sloth --kernel manifold --out target/ci-out
 
   deny:

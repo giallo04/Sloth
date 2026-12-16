@@ -7,5 +7,5 @@ Sloth is dual-licensed:
 
 ## Contact
 
-- **Author and Copyright Holder:** [NOME]
-- **Commercial Inquiries:** [CONTATTO]
+- **Author and Copyright Holder:** Gianluca Cinquegrana
+- **Commercial Inquiries:** open a request through the repository owner's GitHub profile, <https://github.com/giallo04>

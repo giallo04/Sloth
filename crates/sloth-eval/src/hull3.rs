@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! Involucro convesso 3D di una nuvola di punti (`hull([[x, y, z], ...])`).
 //!
 //! Algoritmo incrementale deterministico: simplesso iniziale, poi ogni punto

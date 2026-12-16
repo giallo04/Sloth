@@ -68,6 +68,8 @@ Nessun file peggiora in token lessicali o BPE. Il registro e le schede di audit 
 - US-16 AC-03 (`loft` ricampiona sezioni diverse) era già presente: test `different_vertex_counts_are_resampled`.
 - US-18 AC-02: `mine_idioms.py` nomina il percorso inesistente ed esce con 1, senza traceback.
 
+Passo del 16 dicembre (qualità e allineamento, nessuna modifica a builtin né a esempi): corpus, token e geometria invariati; non rimisurati perché nessun `.sloth` è stato toccato. Aggiunti `scripts/check_docs.py` e `architettura-to-be.md`; prossimo passo invariato (RFC A1/A2/A3, poi fase 0 sul resto del corpus).
+
 Non verificato:
 
 - `cargo test --workspace`, `clippy`, `rustfmt`, toolchain 1.100 (provato con la 1.97, build release senza LTO).

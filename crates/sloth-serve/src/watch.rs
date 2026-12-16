@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
 //! File watcher: tells the browser what changed, updates the file tree on
 //! additions/removals, and rebuilds while ignoring self-writes from the API.
 

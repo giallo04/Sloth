@@ -131,7 +131,7 @@ Regole da ricordare:
 ```sloth
 part Blob() {
     let a = field_sphere(r: 8mm);
-    let b = move(field_sphere(r: 6mm), by: [8mm, 0mm, 0mm]);
+    let b = field_sphere(r: 6mm).move(by: [8mm, 0mm, 0mm]);
     field_to_solid(smooth_union(a, b, k: 3mm), quality: "normal")
 }
 ```
@@ -194,7 +194,7 @@ Il colore è un attributo della superficie: non cambia la geometria né lo STL. 
 part Plug() {
     let base = box([30mm, 30mm, 6mm]);
     let peg = cylinder(h: 10mm, d: 8mm);
-    union([base, mate_coaxial(peg, anchor(peg, "bottom"), anchor(base, "top"), offset: 0mm)])
+    base + mate_coaxial(peg, anchor(peg, "bottom"), anchor(base, "top"), offset: 0mm)
 }
 ```
 

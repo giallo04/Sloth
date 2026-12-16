@@ -44,20 +44,32 @@ helper locali ricorrenti (candidati a builtin o a idioma di std):
 - **`sfaccettato`, `oct`, `trap_oct`, `blk`, `pnt`** sono helper locali ricorrenti per costruire volumi convessi da punti o da nodi.
 - **Il costo di `sfaccettato` era negli argomenti, non nell'helper:** `sfaccettato(x)` e `hull(x)` valgono gli stessi token. Toglierlo ha risparmiato solo le tre definizioni (156 token, 0,6% del corpus).
 
-## Stato al 15 dicembre 2026
+## Stato al 16 dicembre 2026
 
 Fatto:
 
-- `hull([[x, y, z], ...])` da punti `Vec3<Length>` (`crates/sloth-eval/src/hull3.rs`), `sloth tokens`, `scripts/mine_idioms.py`.
-- Minatore: le definizioni `fn` non contano più come chiamate.
-- Guida LLM (`docs/LLM/prompt.txt`, idioma 4): vertici diretti al posto dei cubetti-nodo.
-- `sfaccettato` sostituito con `hull(punti)` in tre file (D-17).
-- `docs/reference.md` rigenerato dal registro (nessuna differenza); `docs/language.md` cita `hull` sui punti.
+- `hull([[x, y, z], ...])` da punti, `sloth tokens`, `scripts/mine_idioms.py`, `sfaccettato` sostituito in tre file (D-17).
+- Fase 0 (US-01) sul corpus: 92 `move` e 77 `paint` in forma a catena, 17 `union([...])` scritte con `+`. `move` e `paint` con soggetto binario (`a - b`) restano prefisse: le parentesi costerebbero token.
+- `scripts/check_equivalence.py`: confronto esatto di `ir_hash` e misure; 72 file identici.
+- Esempi delle guide portati alla forma a catena.
+- Bozza [RFC A1](rfc-a1-unita-implicite.md).
+
+Misure della fase 0 (corpus di 72 file):
+
+| | Prima | Dopo |
+|---|---:|---:|
+| Token lessicali | 27.790 | 27.705 |
+| BPE (`o200k_base`) | 39.956 | 39.791 |
+| Parti chiuse | 72 su 73 | 72 su 73 |
+| Triangoli | 1.325.421 | 1.325.421 |
+
+Nessun file peggiora in token lessicali o BPE. Il registro e le schede di audit qui sotto misurano il corpus **prima** della fase 0.
 
 Non verificato:
 
 - `cargo test --workspace`, `clippy`, `rustfmt`, toolchain 1.100 (provato con la 1.97, build release senza LTO).
-- Stampa o passaggio in uno slicer dei tre modelli modificati: le punte non sono più arrotondate dalle sferette.
+- AC-03 di US-01: non controllato capitolo per capitolo; `docs.rs` mostra ancora forme prefisse.
+- Stampa o passaggio in uno slicer dei tre modelli modificati da D-17.
 
 ### Idioma 4 della guida: stesso solido di prova, due sezioni ottagonali
 
@@ -269,4 +281,4 @@ Saldo: 244 builtin − 74 + 14 nuovi = **184**.
 
 ## Prossimo passo
 
-RFC (M2, BR-04) per le unità implicite (A1, D-18), `[14, -2.5, 16.5]` in `sloth 2.0;`: per questa leva il risparmio sul corpus è da misurare. Le sole abbreviazioni non bastano per il −40% di M2: conviene misurare subito dopo catene e operazioni a intento (`move`/`paint`, fori, `repeat`).
+Approvare o correggere l'[RFC A1](rfc-a1-unita-implicite.md). La fase 0 vale solo −0,3% lessicale: per il −40% di M2 servono le leve che tolgono costrutti (`.at`/`.color`, fori, `repeat`).

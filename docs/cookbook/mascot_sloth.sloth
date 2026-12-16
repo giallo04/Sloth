@@ -79,7 +79,7 @@ fn meta_busto(col_principale: Color, col_petto: Color, col_fianco: Color, col_za
         [18.8mm, -9.5mm, 11mm]
     ]).paint(color: c_beige);
 
-    union([busto_centro, fianco, rombo, zampa, zampa_chiara, artiglio_lat])
+    busto_centro + fianco + rombo + zampa + zampa_chiara + artiglio_lat
 }
 
 fn meta_testa(col_calotta: Color, col_faccia: Color) -> Solid {
@@ -123,10 +123,10 @@ fn meta_testa(col_calotta: Color, col_faccia: Color) -> Solid {
         [11mm, -13mm, 55mm]
     ]).paint(color: c_marrone_scuro);
 
-    let occhio = move(sphere(d: 4.6mm, segments: 20), by: [11.2mm, -17.8mm, 55.5mm])
+    let occhio = sphere(d: 4.6mm, segments: 20).move(by: [11.2mm, -17.8mm, 55.5mm])
         .paint(color: c_occhi_naso);
 
-    union([calotta_sup, calotta_inf, maschera, contorno_occhio, occhio])
+    calotta_sup + calotta_inf + maschera + contorno_occhio + occhio
 }
 
 part Bradipo() {
@@ -160,5 +160,5 @@ part Bradipo() {
     ]).paint(color: c_beige);
     let artiglio_inf_sx = mirror(artiglio_inf_dx, normal: [1, 0, 0]);
 
-    union([busto_dx, busto_sx, testa_dx, testa_sx, naso, artiglio_inf_dx, artiglio_inf_sx])
+    busto_dx + busto_sx + testa_dx + testa_sx + naso + artiglio_inf_dx + artiglio_inf_sx
 }

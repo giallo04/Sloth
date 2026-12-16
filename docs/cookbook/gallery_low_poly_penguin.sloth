@@ -156,9 +156,9 @@ fn meta_pinguino(
     ]).paint(color: col_arancio);
 
     // Occhio scuro + piccolo riflesso chiaro (altrimenti sparisce sul nero della testa)
-    let occhio = move(sphere(d: 2.0mm, segments: 12), by: [5.2mm, -4.9mm, 60.3mm])
+    let occhio = sphere(d: 2.0mm, segments: 12).move(by: [5.2mm, -4.9mm, 60.3mm])
         .paint(color: c_occhio);
-    let riflesso = move(sphere(d: 0.7mm, segments: 8), by: [5.86mm, -5.45mm, 60.74mm])
+    let riflesso = sphere(d: 0.7mm, segments: 8).move(by: [5.86mm, -5.45mm, 60.74mm])
         .paint(color: col_bianco);
 
     // 5. Ali a lama sottile, leggermente staccate dal fianco
@@ -187,12 +187,10 @@ fn meta_pinguino(
         [15.4mm, 2.6mm, 11.0mm]
     ]).paint(color: col_nero);
 
-    union([
-        f1, f2, f3, f4, f5, coda,
-        pancia_a, pancia_b, pancia_c, petto_oro, gola,
-        collo, testa, calotta, macchia_aur, occhio, riflesso,
-        ala_alta, ala_bassa
-    ])
+    f1 + f2 + f3 + f4 + f5 + coda +
+        pancia_a + pancia_b + pancia_c + petto_oro + gola +
+        collo + testa + calotta + macchia_aur + occhio + riflesso +
+        ala_alta + ala_bassa
 }
 
 part PinguinoLowPoly() {
@@ -273,14 +271,12 @@ part PinguinoLowPoly() {
         [6.8mm, -6.8mm, 1.3mm]
     ]).paint(color: c_zampe);
 
-    let zampa_dx = union([caviglia_dx, dito_int_dx, dito_med_dx, dito_est_dx]);
+    let zampa_dx = caviglia_dx + dito_int_dx + dito_med_dx + dito_est_dx;
     let zampa_sx = mirror(zampa_dx, normal: [1, 0, 0]);
 
-    let pinguino = union([
-        p_dx, p_sx,
-        becco_sup_a, becco_sup_b, becco_inf_a, becco_inf_b,
-        zampa_dx, zampa_sx
-    ]);
+    let pinguino = p_dx + p_sx +
+        becco_sup_a + becco_sup_b + becco_inf_a + becco_inf_b +
+        zampa_dx + zampa_sx;
 
     rotate(pinguino, by: [0deg, 0deg, -28deg])
 }

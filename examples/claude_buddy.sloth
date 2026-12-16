@@ -51,7 +51,7 @@ const C_YELLOW: Str = "#FFC61A";
 
 // Coloured box: x, y = centre in XY, z = bottom.
 fn tf_block(sz: Vec3<Length>, x: Length, y: Length, z: Length, col: Str) -> Solid {
-    paint(move(box(sz), by: [x, y, z]), color: hex(col))
+    box(sz).move(by: [x, y, z]).paint(color: hex(col))
 }
 
 // Flame silhouette in the XY plane (y = height). Roughly 22 x 33 units, 1 unit = s.
@@ -73,9 +73,9 @@ fn tf_flame_profile(s: Length) -> Shape2 {
 
 // Standing flame (red outside, yellow core sticking out in front), sunk into the base.
 fn tf_fire(x: Length, y: Length, s: Length) -> Solid {
-    let outer = paint(extrude(tf_flame_profile(s), h: 3mm), color: hex(C_RED));
-    let inner = paint(extrude(tf_flame_profile(s * 0.55), h: 3.8mm), color: hex(C_YELLOW));
-    move(rotate(outer + inner, by: [90deg, 0deg, 0deg]), by: [x, y, 4mm])
+    let outer = extrude(tf_flame_profile(s), h: 3mm).paint(color: hex(C_RED));
+    let inner = extrude(tf_flame_profile(s * 0.55), h: 3.8mm).paint(color: hex(C_YELLOW));
+    rotate(outer + inner, by: [90deg, 0deg, 0deg]).move(by: [x, y, 4mm])
 }
 
 // Centred vector text, extruded. sw = stroke width.
@@ -85,21 +85,15 @@ fn tf_text(txt: Str, sz: Length, sw: Length, h: Length) -> Solid {
 
 // One raised black line of text on the front face of the bubble.
 fn tf_bubble_line(txt: Str, z: Length) -> Solid {
-    paint(
-        move(rotate(tf_text(txt, 6.5mm, 1.4mm, 1.2mm), by: [90deg, 0deg, 0deg]), by: [0mm, 4.4mm, z]),
-        color: hex(C_BLACK)
-    )
+    rotate(tf_text(txt, 6.5mm, 1.4mm, 1.2mm), by: [90deg, 0deg, 0deg]).move(by: [0mm, 4.4mm, z]).paint(color: hex(C_BLACK))
 }
 
 // ---- The model -------------------------------------------------------------
 part ClaudeThisIsFine() {
 
     // Charred base + small plaque, well inside the disc edge
-    let ground = paint(cylinder(h: 4mm, d: 100mm), color: hex(C_BLACK));
-    let plate_text = paint(
-        move(tf_text(plaque, plaque_size, plaque_size * 0.22, 1mm), by: [0mm, -37mm, 3.6mm]),
-        color: hex(C_WHITE)
-    );
+    let ground = cylinder(h: 4mm, d: 100mm).paint(color: hex(C_BLACK));
+    let plate_text = tf_text(plaque, plaque_size, plaque_size * 0.22, 1mm).move(by: [0mm, -37mm, 3.6mm]).paint(color: hex(C_WHITE));
 
     // ---- Mascot (Claude Code sprite): wide block torso, two tall narrow eyes,
     //      square arms at the sides of the lower half, four little feet.
@@ -126,10 +120,7 @@ part ClaudeThisIsFine() {
 
     // ---- Laptop: base, hinge barrel, tilted lid with an orange ">_" prompt on the back
     let laptop_base = tf_block([20mm, 10mm, 1.2mm], 0mm, -12mm, 12mm, C_WHITE);
-    let hinge = paint(
-        move(rotate(cylinder(h: 20mm, d: 2.2mm), by: [0deg, 90deg, 0deg]), by: [-10mm, -16.4mm, 13.2mm]),
-        color: hex(C_WHITE)
-    );
+    let hinge = rotate(cylinder(h: 20mm, d: 2.2mm), by: [0deg, 90deg, 0deg]).move(by: [-10mm, -16.4mm, 13.2mm]).paint(color: hex(C_WHITE));
     let lid_plate = tf_block([20mm, 1.2mm, 8mm], 0mm, -16.4mm, 12.9mm, C_WHITE);
     let chevron = extrude(
         polygon([[-3mm, 3mm], [-1.2mm, 3mm], [2mm, 0mm], [-1.2mm, -3mm], [-3mm, -3mm], [0mm, 0mm]]),
@@ -139,23 +130,17 @@ part ClaudeThisIsFine() {
         polygon([[2.5mm, -3mm], [7mm, -3mm], [7mm, -4.2mm], [2.5mm, -4.2mm]]),
         h: 0.8mm
     );
-    let prompt = paint(
-        move(rotate(union([chevron, underscore]), by: [90deg, 0deg, 0deg]), by: [-2mm, -16.7mm, 16.9mm]),
-        color: hex(C_ORANGE)
-    );
+    let prompt = rotate(chevron + underscore, by: [90deg, 0deg, 0deg]).move(by: [-2mm, -16.7mm, 16.9mm]).paint(color: hex(C_ORANGE));
     let lid = rotate(
-        union([lid_plate, prompt]),
+        lid_plate + prompt,
         by: [14deg, 0deg, 0deg],
         pivot: [0mm, -17mm, 13.0mm]
     );
 
     // ---- Coffee mug (the dog has one, so do we)
     let mug_solid = cylinder(h: 8mm, d: 8mm)
-        + move(rotate(torus(2.2mm, 0.7mm), by: [90deg, 0deg, 0deg]), by: [4.2mm, 0.7mm, 4mm]);
-    let mug = move(
-        paint(mug_solid - move(cylinder(h: 8mm, d: 6mm), by: [0mm, 0mm, 1.5mm]), color: hex(C_WHITE)),
-        by: [17mm, -10mm, 12mm]
-    );
+        + rotate(torus(2.2mm, 0.7mm), by: [90deg, 0deg, 0deg]).move(by: [4.2mm, 0.7mm, 4mm]);
+    let mug = paint(mug_solid - cylinder(h: 8mm, d: 6mm).move(by: [0mm, 0mm, 1.5mm]), color: hex(C_WHITE)).move(by: [17mm, -10mm, 12mm]);
 
     // ---- Rubber debugging duck (every dev's real pair programmer)
     let duck_body = tf_block([7mm, 6mm, 4mm], -17mm, -12mm, 12mm, C_YELLOW);
@@ -172,18 +157,18 @@ part ClaudeThisIsFine() {
         polygon([[-2mm, 0mm], [2mm, 0mm], [24mm, 22mm], [-24mm, 22mm]]),
         h: 3mm
     );
-    let tail_white_placed = move(rotate(tail_white, by: [90deg, 0deg, 0deg]), by: [0mm, 7mm, 29mm]);
+    let tail_white_placed = rotate(tail_white, by: [90deg, 0deg, 0deg]).move(by: [0mm, 7mm, 29mm]);
     let plate_white = extrude(rect([56mm, 24mm], align: "center", r: 5mm), h: 3mm);
-    let plate_white_placed = move(rotate(plate_white, by: [90deg, 0deg, 0deg]), by: [0mm, 7mm, 62mm]);
+    let plate_white_placed = rotate(plate_white, by: [90deg, 0deg, 0deg]).move(by: [0mm, 7mm, 62mm]);
     let bubble_white = paint(tail_white_placed + plate_white_placed, color: hex(C_WHITE));
 
     let tail_black = extrude(
         polygon([[-4mm, 0mm], [4mm, 0mm], [27mm, 23.5mm], [-27mm, 23.5mm]]),
         h: 3mm
     );
-    let tail_black_placed = move(rotate(tail_black, by: [90deg, 0deg, 0deg]), by: [0mm, 8mm, 28mm]);
+    let tail_black_placed = rotate(tail_black, by: [90deg, 0deg, 0deg]).move(by: [0mm, 8mm, 28mm]);
     let plate_black = extrude(rect([61mm, 29mm], align: "center", r: 7.5mm), h: 3mm);
-    let plate_black_placed = move(rotate(plate_black, by: [90deg, 0deg, 0deg]), by: [0mm, 8mm, 62mm]);
+    let plate_black_placed = rotate(plate_black, by: [90deg, 0deg, 0deg]).move(by: [0mm, 8mm, 62mm]);
     let bubble_black = paint(tail_black_placed + plate_black_placed, color: hex(C_BLACK));
 
     // ---- The whole scene is on fire
@@ -193,14 +178,12 @@ part ClaudeThisIsFine() {
     let f_front_l = tf_fire(-33mm, -22mm, 0.9mm);
     let f_front_r = tf_fire(32mm, -20mm, 1.0mm);
 
-    union([
-        ground, plate_text,
-        f_back, f_back_l, f_back_r, f_front_l, f_front_r,
-        torso, eye_l, eye_r, arm_l, arm_r, foot_1, foot_2, foot_3, foot_4,
-        mouth_bar, mouth_l, mouth_r,
-        desk_top, desk_a, desk_b, desk_c, desk_d,
-        laptop_base, hinge, lid, mug,
-        duck_body, duck_head, duck_beak, duck_eye_l, duck_eye_r,
-        bubble_black, bubble_white, tf_bubble_line(line1, 67.5mm), tf_bubble_line(line2, 56.5mm)
-    ])
+    ground + plate_text +
+        f_back + f_back_l + f_back_r + f_front_l + f_front_r +
+        torso + eye_l + eye_r + arm_l + arm_r + foot_1 + foot_2 + foot_3 + foot_4 +
+        mouth_bar + mouth_l + mouth_r +
+        desk_top + desk_a + desk_b + desk_c + desk_d +
+        laptop_base + hinge + lid + mug +
+        duck_body + duck_head + duck_beak + duck_eye_l + duck_eye_r +
+        bubble_black + bubble_white + tf_bubble_line(line1, 67.5mm) + tf_bubble_line(line2, 56.5mm)
 }

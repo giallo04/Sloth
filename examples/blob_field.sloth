@@ -12,11 +12,11 @@ part Pull(
         field_to_solid(
             smooth_union(
                 smooth_union(
-                    move(field_sphere(d: d_end), by: [-spacing, 0mm, 0mm]),
+                    field_sphere(d: d_end).move(by: [-spacing, 0mm, 0mm]),
                     field_sphere(d: d_mid),
                     k: k
                 ),
-                move(field_sphere(d: d_end), by: [spacing, 0mm, 0mm]),
+                field_sphere(d: d_end).move(by: [spacing, 0mm, 0mm]),
                 k: k
             ),
             quality: "normal"

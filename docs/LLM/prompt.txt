@@ -174,7 +174,7 @@ fn u(v: Num) -> Length {
 
 sloth
 fn blk(sx: Num, sy: Num, sz: Num, x: Num, y: Num, z: Num) -> Solid {
-    move(box([u(sx), u(sy), u(sz)], align: "center"), by: [u(x), u(y), u(z)])
+    box([u(sx), u(sy), u(sz)], align: "center").move(by: [u(x), u(y), u(z)])
 }
 
 3. Chamfered box through hull of three overlapping boxes.
@@ -228,7 +228,7 @@ fn psy_fill(n: Num, sx: Num, sz: Num, x: Num, yf: Num, z: Num, d: Num, r: Num) -
 sloth
 param use_colors: Bool = true;
 fn mk_white(s: Solid) -> Solid {
-    if use_colors { paint(s, color: hex("#F4F6F9")) } else { s }
+    if use_colors { s.paint(color: hex("#F4F6F9")) } else { s }
 }
 mk_white(white) + mk_alt(alt) + mk_navy(foot_navy) + mk_gold(gold_v)
 
@@ -238,7 +238,7 @@ Group solids by color first (let white = a + b + c; let alt = ...), then paint e
 
 sloth
 fn place_local(s: Solid, x: Num, y: Num, z: Num, rx: Num, ry: Num) -> Solid {
-    move(rotate(s, by: [rx * 1deg, ry * 1deg, 0deg]), by: [u(x), u(y), u(z)])
+    rotate(s, by: [rx * 1deg, ry * 1deg, 0deg]).move(by: [u(x), u(y), u(z)])
 }
 
 Unitless design angles become angles with * 1deg.
@@ -247,7 +247,7 @@ Unitless design angles become angles with * 1deg.
 
 sloth
 let outer = cylinder(h: u(h), d: u(d_base), d2: u(d_mouth), align: "center", segments: 24);
-let bore = move(cylinder(h: u(h * 0.55), d: u(d_base * 0.44), d2: u(d_mouth * 0.58), align: "center", segments: 24), by: [0mm, 0mm, u(h * 0.35)]);
+let bore = cylinder(h: u(h * 0.55), d: u(d_base * 0.44), d2: u(d_mouth * 0.58), align: "center", segments: 24).move(by: [0mm, 0mm, u(h * 0.35)]);
 outer - bore
 
 10. Horizontal drums as octagons (hull of two crossed boxes) instead of round horizontal cylinders: no >45° bottom overhang when printed.
@@ -264,7 +264,7 @@ fn drumx(d: Num, h: Num, x: Num, y: Num, z: Num) -> Solid {
 sloth
 part ObjectName() {
     print { orient: "as-modeled", supports: "allow", bodies: "single", material: "pla", layer: 0.2mm, min_wall: 0.85mm, max_bridge: 10mm, overhang: 45deg };
-    let model = module_a() + module_b() + move(module_c(), by: [0mm, 0mm, u(12.0)]);
+    let model = module_a() + module_b() + module_c().move(by: [0mm, 0mm, u(12.0)]);
     expect component_count(model) == 1, "the model must be one connected body";
     inspect "volume", volume(model);
     inspect "mass", mass(model);
@@ -430,7 +430,7 @@ Regole da ricordare:
 ```sloth
 part Blob() {
     let a = field_sphere(r: 8mm);
-    let b = move(field_sphere(r: 6mm), by: [8mm, 0mm, 0mm]);
+    let b = field_sphere(r: 6mm).move(by: [8mm, 0mm, 0mm]);
     field_to_solid(smooth_union(a, b, k: 3mm), quality: "normal")
 }
 ```
@@ -493,7 +493,7 @@ Il colore è un attributo della superficie: non cambia la geometria né lo STL. 
 part Plug() {
     let base = box([30mm, 30mm, 6mm]);
     let peg = cylinder(h: 10mm, d: 8mm);
-    union([base, mate_coaxial(peg, anchor(peg, "bottom"), anchor(base, "top"), offset: 0mm)])
+    base + mate_coaxial(peg, anchor(peg, "bottom"), anchor(base, "top"), offset: 0mm)
 }
 ```
 

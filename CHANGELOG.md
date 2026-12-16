@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
 
 ### Changed
+- Examples, cookbook and guides use method chains (`x.move(...)`, `x.paint(...)`) and `+` for unions. Geometry is unchanged (same `ir_hash` for all 72 files).
 - `examples/logo.sloth`, `docs/cookbook/mascot_sloth.sloth` and `docs/cookbook/gallery_low_poly_penguin.sloth` use `hull(points)` instead of the local `sfaccettato` helper (0.3 mm node spheres). **Geometry changes** (volume -2.9% to -3.1%, roughly half the triangles); the penguin part is now closed.
 - LLM guide (`docs/LLM/prompt.txt`): faceted forms are taught as a hull of points instead of a hull of tiny cubes.
 - `scripts/mine_idioms.py` no longer counts `fn` definitions as calls.
@@ -18,6 +19,8 @@ All notable changes to this project will be documented in this file.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- `scripts/check_equivalence.py`: checks that rewriting examples and recipes leaves `ir_hash` and part measurements unchanged.
+- Draft RFC for implicit units (`docs/specs/rfc-a1-unita-implicite.md`).
 - Rendering benchmarks `bench/` (B-01 to B-13, listed in `bench/banchi.json`) with a measured 1.x baseline; B-01 to B-03 are read from git history.
 - `scripts/measure_baseline.py` reports lexical and BPE (`o200k_base`, vendored in `scripts/tokenizer/`) tokens per benchmark and per domain, and exits non-zero when a file does not build or a benchmark is missing. It needs `tiktoken==0.14.0` and a full clone.
 - `scripts/audit_std.py` and audit sheets for the 11 `std::*` modules in `docs/specs/idiomi.md`.

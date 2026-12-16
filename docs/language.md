@@ -15,22 +15,22 @@ Full list: `sloth docs` or `sloth builtins --json`. Always pass units (`10mm`, `
 | carve a seam line | `panel_cut` (alias `groove_along`) | `panel_cut(box(20mm), path([[-10mm, 0mm, 20mm], [10mm, 0mm, 20mm]]), width: 1mm, depth: 0.6mm, cell: 0.5mm)` |
 | screw hole, nut, insert | `use std::fasteners;` then `screw_hole("M3", depth: 3mm)` | see `fastener`, `nut_trap`, `heat_insert_hole` |
 | make a part hollow | `hollow` (check with `min_wall`) | `min_wall(hollow(box(20mm), 2mm))` |
-| repeat in a line / ring / grid | `linear_pattern`, `polar_pattern`, `grid_pattern`, `hex_pattern` | `polar_pattern(move(cylinder(h: 5mm, d: 3mm), by: [10mm, 0mm, 0mm]), 6)` |
+| repeat in a line / ring / grid | `linear_pattern`, `polar_pattern`, `grid_pattern`, `hex_pattern` | `polar_pattern(cylinder(h: 5mm, d: 3mm).move(by: [10mm, 0mm, 0mm]), 6)` |
 | repeat along a path | `path_pattern` (Field), `instances` + frames | `path_pattern(field_sphere(r: 3mm), path([...]), count: 5)` |
 | place a part on a face without coordinates | `anchor` + `attach` | `attach(box(5mm), anchor(box(10mm), "top"))` |
-| mirror | `mirror(s, [1, 0, 0])`, `symmetric(s, axis: "x")` | `symmetric(move(box(5mm), by: [10mm, 0mm, 0mm]), axis: "x")` |
+| mirror | `mirror(s, [1, 0, 0])`, `symmetric(s, axis: "x")` | `symmetric(box(5mm).move(by: [10mm, 0mm, 0mm]), axis: "x")` |
 | rotate around a chosen axis | `rotate_about(s, angle, axis, pivot)` | `rotate_about(box(10mm), 45deg, [0, 0, 1])` |
 | tube along a curve | `pipe`, `sweep` | `pipe(spline([...]), r: 3mm, r_end: 0.8mm)` |
 | blend between sections | `loft` (along +Z only) | `loft([circle(d: 40mm), circle(d: 24mm)], h: 30mm)` |
 | organic blobs, smooth joins | `field_sphere`, `metaball`, `smooth_union`, then `field_to_solid` | `field_to_solid(smooth_union(a, b, k: 3mm), cell: 0.5mm)` |
-| smooth two solids together | `blend(a, b, r: 3mm)` | `blend(sphere(d: 10mm), move(sphere(d: 10mm), by: [8mm, 0mm, 0mm]), r: 3mm)` |
+| smooth two solids together | `blend(a, b, r: 3mm)` | `blend(sphere(d: 10mm), sphere(d: 10mm).move(by: [8mm, 0mm, 0mm]), r: 3mm)` |
 | twist, taper, bend a solid | `twist`, `taper`, `bend`, `shear`, `wave` | `twist(box([6mm, 6mm, 20mm]), angle: 90deg, over: 20mm, center: [3mm, 3mm, 0mm])` |
 | free-form deformation | `ffd` (control grid), `warp` (your own function) | `warp(s, \|p\| [0mm, 0mm, p.x * 0.1], grid: 4)` |
 | pose a figure | `armature` + `pose` | `pose(s, armature([...points...]), [{rotate: [0deg, 30deg, 0deg]}])` |
 | gyroid / lattice infill | `lattice` | `lattice(box(20mm), period: 8mm, thickness: 1.5mm)` |
 | thread | `thread` | `thread(8mm, pitch: 1.25mm, length: 10mm)` |
 | texture from an image or matrix | `heightmap`, `stamp` | `stamp(box(20mm), [[0.0, 1.0], [1.0, 0.0]], frame: frame([0mm, 0mm, 20mm]), width: 8mm)` |
-| colour a part | `paint`, `gradient`, `paint_where`, `paint_decal`, `paint_by_normal` | `paint(box(size: 10mm), color: rgb(0, 128, 255))` |
+| colour a part | `paint`, `gradient`, `paint_where`, `paint_decal`, `paint_by_normal` | `box(size: 10mm).paint(color: rgb(0, 128, 255))` |
 | rough / noisy surface | `displace` (seed required) | `displace(sphere(d: 10mm), amp: 0.5mm, scale: 3mm, seed: 1)` |
 | check a design | `min_wall`, `volume`, `mass`, `no_overlap`, `check_interferences`, `balance_check` | `check_interferences([a, b])` |
 | tolerances for fits | `fit_gap("slide")`, `tol`, `hole_comp()` | `fit_gap("snug")` |
@@ -91,7 +91,7 @@ const wall: Length = 3mm;
 part Bracket() {
     let base = box([width, 25mm, wall]);
     let hole = hole(d: 4mm, depth: wall + 1mm);
-    base - move(hole, by: [0mm, 0mm, -0.5mm])
+    base - hole.move(by: [0mm, 0mm, -0.5mm])
 }
 ```
 

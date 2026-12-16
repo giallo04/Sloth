@@ -32,35 +32,35 @@ const PLINTH_H: Length = 12mm * k;
 // 8-COLOUR PALETTE (display model)
 // ---------------------------------------------------------------
 fn mk_white(s: Solid) -> Solid {   // c_white_main
-    if use_colors { paint(s, color: hex("#F4F6F9")) } else { s }
+    if use_colors { s.paint(color: hex("#F4F6F9")) } else { s }
 }
 
 fn mk_alt(s: Solid) -> Solid {     // c_white_alt
-    if use_colors { paint(s, color: hex("#DFE4EC")) } else { s }
+    if use_colors { s.paint(color: hex("#DFE4EC")) } else { s }
 }
 
 fn mk_frame(s: Solid) -> Solid {   // c_frame
-    if use_colors { paint(s, color: hex("#363A42")) } else { s }
+    if use_colors { s.paint(color: hex("#363A42")) } else { s }
 }
 
 fn mk_cfr(s: Solid) -> Solid {     // c_cframe
-    if use_colors { paint(s, color: hex("#E62958")) } else { s }
+    if use_colors { s.paint(color: hex("#E62958")) } else { s }
 }
 
 fn mk_navy(s: Solid) -> Solid {    // c_navy
-    if use_colors { paint(s, color: hex("#1D283A")) } else { s }
+    if use_colors { s.paint(color: hex("#1D283A")) } else { s }
 }
 
 fn mk_gold(s: Solid) -> Solid {    // c_gold
-    if use_colors { paint(s, color: hex("#EAB308")) } else { s }
+    if use_colors { s.paint(color: hex("#EAB308")) } else { s }
 }
 
 fn mk_sensor(s: Solid) -> Solid {  // c_sensor
-    if use_colors { paint(s, color: hex("#10B981")) } else { s }
+    if use_colors { s.paint(color: hex("#10B981")) } else { s }
 }
 
 fn mk_plinth(s: Solid) -> Solid {  // c_plinth
-    if use_colors { paint(s, color: hex("#4B5563")) } else { s }
+    if use_colors { s.paint(color: hex("#4B5563")) } else { s }
 }
 
 // ---------------------------------------------------------------
@@ -71,14 +71,11 @@ fn u(v: Num) -> Length {
 }
 
 fn blk(sx: Num, sy: Num, sz: Num, x: Num, y: Num, z: Num) -> Solid {
-    move(box([u(sx), u(sy), u(sz)], align: "center"), by: [u(x), u(y), u(z)])
+    box([u(sx), u(sy), u(sz)], align: "center").move(by: [u(x), u(y), u(z)])
 }
 
 fn blk_rot(sx: Num, sy: Num, sz: Num, x: Num, y: Num, z: Num, rx: Num, ry: Num, rz: Num) -> Solid {
-    move(
-        rotate(box([u(sx), u(sy), u(sz)], align: "center"), by: [rx * 1deg, ry * 1deg, rz * 1deg]),
-        by: [u(x), u(y), u(z)]
-    )
+    rotate(box([u(sx), u(sy), u(sz)], align: "center"), by: [rx * 1deg, ry * 1deg, rz * 1deg]).move(by: [u(x), u(y), u(z)])
 }
 
 // Chamfered box (flat 45 degree bevels on all edges)
@@ -91,7 +88,7 @@ fn cbx(sx: Num, sy: Num, sz: Num, x: Num, y: Num, z: Num, c: Num) -> Solid {
 }
 
 fn cylz(d: Num, h: Num, x: Num, y: Num, z: Num) -> Solid {
-    move(cylinder(h: u(h), d: u(d), segments: 24), by: [u(x), u(y), u(z)])
+    cylinder(h: u(h), d: u(d), segments: 24).move(by: [u(x), u(y), u(z)])
 }
 
 // Octagonal drum along X (eliminates >45 deg bottom overhangs of round horizontal cylinders)
@@ -106,25 +103,19 @@ fn drumx(d: Num, h: Num, x: Num, y: Num, z: Num) -> Solid {
 
 // Rotate a centred local solid about its own centre, then place it
 fn place_local(s: Solid, x: Num, y: Num, z: Num, rx: Num, ry: Num) -> Solid {
-    move(rotate(s, by: [rx * 1deg, ry * 1deg, 0deg]), by: [u(x), u(y), u(z)])
+    rotate(s, by: [rx * 1deg, ry * 1deg, 0deg]).move(by: [u(x), u(y), u(z)])
 }
 
 // Vernier bell: thick-walled outer cowling (> 1.4 mm wall) minus shallow conical bore
 fn vernier_body(d_base: Num, d_mouth: Num, h: Num) -> Solid {
     let outer = cylinder(h: u(h), d: u(d_base), d2: u(d_mouth), align: "center", segments: 24);
-    let bore = move(
-        cylinder(h: u(h * 0.55), d: u(d_base * 0.44), d2: u(d_mouth * 0.58), align: "center", segments: 24),
-        by: [0mm, 0mm, u(h * 0.35)]
-    );
+    let bore = cylinder(h: u(h * 0.55), d: u(d_base * 0.44), d2: u(d_mouth * 0.58), align: "center", segments: 24).move(by: [0mm, 0mm, u(h * 0.35)]);
     outer - bore
 }
 
 // Small gold throat cone seated solidly in the bore floor
 fn vernier_core(d_base: Num, h: Num) -> Solid {
-    move(
-        cylinder(h: u(h * 0.50), d: u(d_base * 0.36), d2: u(d_base * 0.22), align: "center", segments: 16),
-        by: [0mm, 0mm, u(h * 0.12)]
-    )
+    cylinder(h: u(h * 0.50), d: u(d_base * 0.36), d2: u(d_base * 0.22), align: "center", segments: 16).move(by: [0mm, 0mm, u(h * 0.12)])
 }
 
 // 1.60 mm vertex node: guarantees wall thickness >= 0.85 mm across all H scales
@@ -219,9 +210,9 @@ fn leg(s: Num) -> Solid {
         oct(4.6, 0.0, 11.0, 6.8, 5.2, 1.6, 1.4)
         + oct(11.5, 0.0, 11.6, 6.0, 4.4, 1.6, 1.4)
     );
-    let foot_navy = move(rotate(foot_sole, by: [0deg, 0deg, s * 13deg]), by: [u(s * 20.7), 0mm, 0mm]);
-    let foot_white = move(rotate(foot_instep, by: [0deg, 0deg, s * 13deg]), by: [u(s * 20.7), 0mm, 0mm]);
-    let foot_alt = move(rotate(foot_toe + foot_heel, by: [0deg, 0deg, s * 13deg]), by: [u(s * 20.7), 0mm, 0mm]);
+    let foot_navy = rotate(foot_sole, by: [0deg, 0deg, s * 13deg]).move(by: [u(s * 20.7), 0mm, 0mm]);
+    let foot_white = rotate(foot_instep, by: [0deg, 0deg, s * 13deg]).move(by: [u(s * 20.7), 0mm, 0mm]);
+    let foot_alt = rotate(foot_toe + foot_heel, by: [0deg, 0deg, s * 13deg]).move(by: [u(s * 20.7), 0mm, 0mm]);
 
     // ---- 2. Ankle guard (flare <= 45 deg) with front panel groove
     let ankle_guard = hull(
@@ -516,10 +507,7 @@ fn torso() -> Solid {
 // gauntlet with tonfa rail, mechanical fist)
 // ---------------------------------------------------------------
 fn hand(s: Num) -> Solid {
-    let wrist_plug = move(
-        rotate(cylinder(h: u(9.0), d: u(8.6), align: "center", segments: 24), by: [-30deg, 0deg, 0deg]),
-        by: [u(s * 40.5), u(-16.4), u(94.4)]
-    );
+    let wrist_plug = rotate(cylinder(h: u(9.0), d: u(8.6), align: "center", segments: 24), by: [-30deg, 0deg, 0deg]).move(by: [u(s * 40.5), u(-16.4), u(94.4)]);
 
     let palm_local = cbx(7.6, 11.4, 11.4, 0.0, 0.0, -4.2, 1.2);
     let dorsal_local = cbx(3.4, 10.6, 10.2, s * 3.2, 0.2, -4.0, 0.8);
@@ -545,7 +533,7 @@ fn hand(s: Num) -> Solid {
         pivot: [0mm, 0mm, 0mm]
     );
 
-    mk_frame(wrist_plug) + move(hand_scaled, by: [u(s * 40.6), u(-17.8), u(93.2)])
+    mk_frame(wrist_plug) + hand_scaled.move(by: [u(s * 40.6), u(-17.8), u(93.2)])
 }
 
 fn arm(s: Num) -> Solid {
@@ -680,12 +668,12 @@ fn backpack() -> Solid {
     let sabers_white = union(for s in [-1.0, 1.0] {
         let mount = blk_rot(6.2, 6.6, 10.4, s * 13.2, 19.4, 152.0, -6.0, s * 10.0, 0.0);
         let hilt_raw = cylinder(h: u(30.0), d: u(4.6), align: "center", segments: 16);
-        let hilt = move(rotate(hilt_raw, by: [-6deg, s * 10deg, 0deg]), by: [u(s * 16.8), u(20.6), u(166.5)]);
+        let hilt = rotate(hilt_raw, by: [-6deg, s * 10deg, 0deg]).move(by: [u(s * 16.8), u(20.6), u(166.5)]);
         mount + hilt
     });
     let saber_caps = union(for s in [-1.0, 1.0] {
         let cap_raw = cylinder(h: u(3.6), d: u(4.2), align: "center", segments: 16);
-        move(rotate(cap_raw, by: [-6deg, s * 10deg, 0deg]), by: [u(s * 19.5), u(22.2), u(181.7)])
+        rotate(cap_raw, by: [-6deg, s * 10deg, 0deg]).move(by: [u(s * 19.5), u(22.2), u(181.7)])
     });
 
     mk_navy(pack_core + center_pod + side_pods)
@@ -852,10 +840,10 @@ fn head() -> Solid {
         + faceplate + cheek_armor + chin_guard + ear_pods + rear_camera + crest + horn_collar;
 
     // Whole helmet is seated 3 units lower so the crown lands at ~0.855H
-    let head_white = move(white_head, by: [0mm, 0mm, u(-3.0)]);
+    let head_white = white_head.move(by: [0mm, 0mm, u(-3.0)]);
     let head_dark = move(skull_core + visor, by: [0mm, 0mm, u(-3.0)]);
     let head_sensors = move(eyes_set + forehead_sensor, by: [0mm, 0mm, u(-3.0)]);
-    let head_cfr = move(chin_cfr, by: [0mm, 0mm, u(-3.0)]);
+    let head_cfr = chin_cfr.move(by: [0mm, 0mm, u(-3.0)]);
 
     // Split crest
     let fin_roots = union(for s in [-1.0, 1.0] {
@@ -924,7 +912,7 @@ part MechStatue() {
         + head();
 
     // Body z = 0 is the plinth top surface; feet sink 0.5 units into the plinth
-    let model = plinth() + move(body, by: [0mm, 0mm, PLINTH_H]);
+    let model = plinth() + body.move(by: [0mm, 0mm, PLINTH_H]);
 
     expect component_count(model) == 1, "the model must be one connected body";
     inspect "volume", volume(model);

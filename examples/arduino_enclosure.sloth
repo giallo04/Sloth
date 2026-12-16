@@ -44,12 +44,12 @@ part arduino_base() {
     let ox = -pcb_w * 0.5;
     let oy = -pcb_d * 0.5;
 
-    let p0 = move(post, by: [ox + holes_xy[0].x, oy + holes_xy[0].y, wall_t - 0.2mm]);
-    let p1 = move(post, by: [ox + holes_xy[1].x, oy + holes_xy[1].y, wall_t - 0.2mm]);
-    let p2 = move(post, by: [ox + holes_xy[2].x, oy + holes_xy[2].y, wall_t - 0.2mm]);
-    let p3 = move(post, by: [ox + holes_xy[3].x, oy + holes_xy[3].y, wall_t - 0.2mm]);
+    let p0 = post.move(by: [ox + holes_xy[0].x, oy + holes_xy[0].y, wall_t - 0.2mm]);
+    let p1 = post.move(by: [ox + holes_xy[1].x, oy + holes_xy[1].y, wall_t - 0.2mm]);
+    let p2 = post.move(by: [ox + holes_xy[2].x, oy + holes_xy[2].y, wall_t - 0.2mm]);
+    let p3 = post.move(by: [ox + holes_xy[3].x, oy + holes_xy[3].y, wall_t - 0.2mm]);
 
-    let with_posts = union([shell, p0, p1, p2, p3]);
+    let with_posts = shell + p0 + p1 + p2 + p3;
 
     // Frame sulla parete sinistra (lato porte USB-B e Jack alimentazione)
     let left_wall = frame(

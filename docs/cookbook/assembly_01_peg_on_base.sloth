@@ -7,5 +7,5 @@ part PegOnBase() {
     let peg_seated = mate_coplanar(peg_aligned, anchor(peg_aligned, "bottom"), anchor(base, "top"), gap: 0.1mm, flip: true);
     let hits = check_interferences([base, peg_seated], tolerance: 0.01mm);
     assert len(hits) == 0, "expected zero interferences";
-    union([base, move(peg_seated, by: [0mm, 0mm, -0.2mm])])
+    base + peg_seated.move(by: [0mm, 0mm, -0.2mm])
 }

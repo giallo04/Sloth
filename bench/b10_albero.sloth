@@ -1,0 +1,11 @@
+sloth 1.2;
+// B-10: albero tornito con gradini, due gole e smussi.
+part Shaft() {
+    revolve(polygon([
+        [0mm, 0mm], [7mm, 0mm], [8mm, 1mm],
+        [8mm, 18mm], [7mm, 18mm], [7mm, 20mm], [8mm, 20mm],
+        [8mm, 24mm], [12mm, 24mm], [12mm, 36mm], [11mm, 37mm],
+        [10mm, 37mm], [10mm, 56mm], [8.8mm, 56mm], [8.8mm, 58mm], [10mm, 58mm],
+        [10mm, 62mm], [6mm, 62mm], [6mm, 79mm], [5mm, 80mm], [0mm, 80mm]
+    ]))
+}

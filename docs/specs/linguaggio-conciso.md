@@ -276,7 +276,7 @@ N/A — strumento locale senza account né ruoli.
 |---|---|---|---|---|
 | Q1 | Le primitive uniche (US-10) valgono la complessità dell'inferenza? Decide la RFC dopo il prototipo | Manutentore | US-10 (Could) | — |
 | Q2 | Il punto di partenza di una rampa su deformazioni è il centro o l'estremo? | Manutentore | RFC di US-06 | prima della RFC |
-| Q3 | Quale tokenizer BPE di riferimento versionare | Manutentore | US-14 AC-01 e AC-02 | prima di US-14 |
+| Q3 | Chiusa in via provvisoria: `o200k_base` (D-32) | Manutentore | — | — |
 
 Nessuna questione blocca l'inizio di una storia "Must": Q2 si chiude dentro la RFC di US-06.
 

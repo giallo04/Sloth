@@ -82,8 +82,191 @@ Corpus intero: 27.946 → 27.790 token; 71 → 72 parti chiuse su 73; triangoli 
 
 Il pinguino si chiude perché cambia la geometria in ingresso, **non perché il difetto del motore sia corretto**. Il caso che lo riproduce è conservato in `tests/regressions/open_mesh/pinguino_nodi.sloth` per M1.
 
+## Registro: idiomi sopra la soglia di D-28
+
+Soglia: almeno 20 chiamate oppure almeno 5 file, con costo mediano di almeno 15 token. Misura del 16 dicembre 2026 (72 file, 27.790 token). Gli esiti sono **proposte**: diventano definitivi con la RFC o con l'approvazione del manutentore (D-06).
+
+| Idioma | Chiamate | File | Token totali | Esito proposto |
+|---|---:|---:|---:|---|
+| `hull` | 120 | 4 | 7.908 | RFC A1 e A8: il costo è nei punti. I volumi da nodi passano poi a `body` (M3) |
+| `move` | 105 | 25 | 3.179 | RFC A2: `.at(...)` |
+| `paint` | 136 | 18 | 3.126 | RFC A3: `.color(#...)` |
+| `union` | 42 | 13 | 2.519 | Nessuna forma nuova: `+` esiste già, va usato nella fase 0 (US-01) |
+| `oct` (helper locale) | 105 | 1 | 1.856 | Rifiuto come builtin: un solo file. Da rivalutare con `body` (M3) |
+| `field_to_solid` | 23 | 23 | 1.195 | RFC A6: conversione implicita |
+| `smooth_union` | 32 | 7 | 1.115 | RFC A5: `soft(k) { ... }` |
+| `trap_oct` (helper locale) | 52 | 1 | 926 | Come `oct` |
+| `blk` (helper locale) | 41 | 1 | 703 | Come `oct` |
+| `rotate` | 26 | 6 | 607 | RFC A9: `.rot(x:, y:, z:)` |
+| `tf_block` (helper locale) | 24 | 1 | 603 | Come `oct` |
+| `extrude` | 20 | 6 | 512 | Rifiuto: è già un'intenzione; guadagna solo con A1 |
+| `intersection` | 6 | 5 | 461 | Nessuna forma nuova senza RFC A5: il costo è negli argomenti |
+| `cylinder` | 18 | 9 | 342 | Rifiuto di una forma nuova: cambiano default e unità (RFC A1, A9) |
+| `symmetric` | 5 | 5 | 101 | RFC A4: `sym x { ... }` |
+
+## Schede di audit dei moduli `std::*`
+
+Generate con `python3 scripts/audit_std.py` sul corpus di esempi e ricette; `--check` compila tutte le forme 1.x. Le forme 2.0 sono proposte e **non valide oggi**. Il conteggio dei token è lessicale. "Argomenti espliciti" conta ciò che sta tra le parentesi: nelle chiamate prefisse include il soggetto, nelle catene no.
+
+**Da decidere: il consolidamento non basta per D-21.** Applicando per intero la tabella della roadmap si scende da 244 a 184 builtin visibili, non a 160 o meno. Servono altri 24 nomi (candidati da cercare tra quelli non usati nel corpus) oppure un obiettivo diverso.
+
+### `std::core`
+
+Builtin: 46. Usati nel corpus: 6. Chiamate: 22. Argomenti espliciti per chiamata (mediana pesata delle mediane): 2.
+
+Più costosi: `concat` (13×, 581 token), `map` (2×, 87 token), `abs` (2×, 26 token), `len` (2×, 8 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Ripetizione con `map` | `union(map(range(8), \|i\| sphere(d: 2mm).move(by: [i * 3mm, 0mm, 0mm])))` | `union(for i in 0..8 { sphere(2).at(i * 3) })` | 39 → 22 | A10 |
+
+**Nomi eliminati o ridotti ad alias: 0**.
+
+Matematica e liste: nessun builtin da eliminare. `concat` (13 chiamate, tutte in un file) non ha una forma più breve: rifiuto proposto.
+
+### `std::enclosure`
+
+Builtin: 1. Usati nel corpus: 1. Chiamate: 2. Argomenti espliciti per chiamata (mediana pesata delle mediane): 4.5.
+
+Più costosi: `box_with_lid` (2×, 57 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Scatola con coperchio | `box_with_lid(inner: [60mm, 40mm, 20mm]).base` | `box_with_lid(inner: [60, 40, 20]).base` | 17 → 14 | A1 |
+
+**Nomi eliminati o ridotti ad alias: 0**.
+
+Un solo builtin, già a livello di intento. Guadagnano solo le unità implicite: rifiuto proposto di una forma nuova.
+
+### `std::fasteners`
+
+Builtin: 4. Usati nel corpus: 2. Chiamate: 2. Argomenti espliciti per chiamata (mediana pesata delle mediane): 3.
+
+Più costosi: `screw_hole` (1×, 15 token), `fastener` (1×, 4 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Foro per vite | `base - screw_hole("M3", depth: 3mm).move(by: [5mm, 5mm, 4mm])` | `base.hole(M3, at: [5, 5], depth: 3)` | 27 → 18 | O4 |
+
+**Nomi eliminati o ridotti ad alias: 3**: `heat_insert_hole`, `nut_trap`, `screw_hole`.
+
+Il foro diventa `.hole(...)` con opzioni (`head:`, `insert:`); `fastener` resta. La roadmap dice anche che i fissaggi non cambiano: la contraddizione si scioglie nella RFC di O4.
+
+### `std::features`
+
+Builtin: 19. Usati nel corpus: 7. Chiamate: 20. Argomenti espliciti per chiamata (mediana pesata delle mediane): 2.
+
+Più costosi: `rounded_box` (6×, 98 token), `cut_at` (3×, 87 token), `pocket` (3×, 70 token), `standoff` (3×, 57 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Guscio aperto | `hollow(s, 2mm, open: "top")` | `s.shell(2, open: top)` | 11 → 10 | O2, O4 |
+| Foro passante | `base - hole(d: 4mm, depth: 6mm).move(by: [0mm, 0mm, 5mm])` | `base.hole(d: 4)` | 30 → 8 | O4, O8 |
+
+**Nomi eliminati o ridotti ad alias: 7**: `cap`, `counterbore`, `countersink`, `cut_at`, `drill`, `fill_hole`, `repair_mesh`.
+
+Fori, tasche e asole diventano metodi di intento; `rounded_box`, `standoff`, `rib`, `bridge` restano.
+
+### `std::geom2`
+
+Builtin: 13. Usati nel corpus: 1. Chiamate: 2. Argomenti espliciti per chiamata (mediana pesata delle mediane): 3.5.
+
+Più costosi: `text2d` (2×, 29 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Testo inciso | `base - extrude(text2d("A1", size: 8mm, align: "center"), h: 1.4mm).move(by: [0mm, 0mm, 3.2mm])` | `base.engrave("A1", on: top, depth: .8)` | 39 → 15 | O4, O8 |
+
+**Nomi eliminati o ridotti ad alias: 0**.
+
+Il guadagno viene da `engrave` sulla faccia (modulo `ops`). `text2d` resta.
+
+### `std::measure`
+
+Builtin: 10. Usati nel corpus: 5. Chiamate: 9. Argomenti espliciti per chiamata (mediana pesata delle mediane): 1.
+
+Più costosi: `check_interferences` (2×, 26 token), `mass` (4×, 18 token), `no_overlap` (1×, 12 token), `component_count` (1×, 4 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Controllo interferenze | `check_interferences([s, base])` | `check_interferences([s, base])` | 8 → 8 | - |
+
+**Nomi eliminati o ridotti ad alias: 0**.
+
+Le misure non cambiano: rifiuto proposto di una forma breve.
+
+### `std::ops`
+
+Builtin: 111. Usati nel corpus: 70. Chiamate: 788. Argomenti espliciti per chiamata (mediana pesata delle mediane): 2.
+
+Più costosi: `hull` (120×, 7908 token), `move` (105×, 3179 token), `paint` (136×, 3126 token), `union` (42×, 2519 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Posizione e colore | `sphere(r: 3mm).move(by: [14mm, -2.5mm, 16.5mm]).paint(color: hex("#8a6242"))` | `sphere(3).at(14, -2.5, 16.5).color(#8a6242)` | 34 → 21 | A1, A2, A3 |
+| Fusione liscia | `field_to_solid(smooth_union(field_sphere(r: 5mm), field_sphere(r: 4mm).move(by: [6mm, 0mm, 0mm]), k: 3mm), cell: 0.5mm)` | `soft(3) { sphere(5) + sphere(4).at(6) }` | 47 → 20 | A5, A6, A7 |
+| Volume da punti | `hull([[0mm, 0mm, 0mm], [9mm, 0mm, 0mm], [0mm, 9mm, 0mm], [0mm, 0mm, 9mm]])` | `hull([[0, 0, 0], [9, 0, 0], [0, 9, 0], [0, 0, 9]])` | 48 → 36 | A1 |
+
+**Nomi eliminati o ridotti ad alias: 57**: `anchor`, `attach`, `blend`, `clip`, `crease`, `cut_plane`, `cutter`, `edges`, `emboss`, `engrave`, `faces`, `field_box`, `field_capsule`, `field_cone`, `field_cylinder`, `field_ellipsoid`, `field_sphere`, `field_torus`, `field_tube`, `frame`, `gradient`, `groove_along`, `hex`, `inflate`, `instances`, `look_at`, `mate_coaxial`, `mate_coplanar`, `material`, `paint`, `paint_by_normal`, `paint_cavity`, `paint_curvature`, `paint_decal`, `paint_noise`, `paint_where`, `paint_worley`, `panel_cut`, `path_pattern`, `pinch`, `pipe`, `place_on`, `rgb`, `rotate`, `rotate_about`, `rotate_to`, `scatter`, `shift`, `skin_path`, `smooth_difference`, `smooth_intersection`, `smooth_union`, `split`, `stamp`, `to_frame`, `trim`, `variable_fillet`.
+
+È il modulo dove si concentra il costo. Qui stanno quasi tutti i nomi eliminati.
+
+### `std::pattern`
+
+Builtin: 7. Usati nel corpus: 3. Chiamate: 7. Argomenti espliciti per chiamata (mediana pesata delle mediane): 3.
+
+Più costosi: `grid_pattern` (2×, 66 token), `linear_pattern` (3×, 65 token), `polar_pattern` (2×, 16 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Pattern polare | `polar_pattern(cylinder(h: 5mm, d: 3mm).move(by: [10mm, 0mm, 0mm]), 6)` | `cylinder(5, d: 3).at(10).repeat(6, around: z)` | 33 → 22 | O5 |
+| Pattern a griglia | `grid_pattern(s, nx: 4, ny: 3, dx: 12mm, dy: 12mm)` | `s.repeat(4, 3, step: [12, 12])` | 22 → 16 | O5 |
+
+**Nomi eliminati o ridotti ad alias: 7**: `grid_pattern`, `hex_pattern`, `linear_pattern`, `polar_pattern`, `scatter_surface`, `spherical_pattern`, `surface_pattern`.
+
+Dieci nomi (in parte in `ops`) diventano `repeat`.
+
+### `std::shapes`
+
+Builtin: 18. Usati nel corpus: 11. Chiamate: 99. Argomenti espliciti per chiamata (mediana pesata delle mediane): 1.
+
+Più costosi: `box` (43×, 603 token), `polygon` (8×, 469 token), `cylinder` (18×, 342 token), `path` (5×, 174 token).
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Profilo tornito | `revolve(polygon([[0mm, 0mm], [8mm, 0mm], [8mm, 20mm], [0mm, 20mm]]))` | `body(z, cols: [w]) { 0: 16  20: 16 }` | 39 → 18 | M3, B1 |
+| Parallelepipedo centrato | `box([10mm, 20mm, 5mm], align: "center")` | `box(10, 20, 5)` | 17 → 8 | A1, A9 |
+
+**Nomi eliminati o ridotti ad alias: 0**.
+
+Le primitive restano; cambiano default (D-25) e unità. I profili torniti passano a `body` (M3). `polygon` resta.
+
+### `std::spatial`
+
+Builtin: 9. Usati nel corpus: 0.
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Spessore minimo | `expect min_wall(s) >= 1mm, "parete sottile";` | `expect min_wall(s) >= 1, "parete sottile";` | 12 → 11 | A1 |
+
+**Nomi eliminati o ridotti ad alias: 0**.
+
+Nessun uso nel corpus: non c'è base per una forma breve (D-28). Rifiuto proposto finché non compare.
+
+### `std::tolerance`
+
+Builtin: 6. Usati nel corpus: 0.
+
+| Idioma | 1.x | 2.0 (proposta) | Token | Leva |
+|---|---|---|---:|---|
+| Gioco di accoppiamento | `cylinder(h: 5mm, d: 8mm + 2 * fit_gap("slide"))` | `cylinder(5, d: 8 + 2 * fit_gap("slide"))` | 19 → 15 | A1 |
+
+**Nomi eliminati o ridotti ad alias: 0**.
+
+Nessun uso nel corpus: non c'è base per una forma breve (D-28). Rifiuto proposto finché non compare.
+
+Saldo: 244 builtin − 74 + 14 nuovi = **184**.
+
 ## Prossimo passo
 
-RFC (M2, BR-04) per le unità implicite (A1, D-18), `[14, -2.5, 16.5]` in `sloth 2.0;`. Sostituisce la proposta precedente dell'unità sul vettore, `[14, -2.5, 16.5]mm`, per la quale erano stimati 987 token in meno (3,5% del corpus di partenza); per le unità implicite il risparmio è da misurare. Le sole abbreviazioni non bastano per il −40% di M2: conviene misurare subito dopo catene e operazioni a intento (`move`/`paint`, fori, `repeat`).
-
-Le schede di audit degli 11 moduli `std::*` ([M2](linguaggio-conciso.md), US-13) sono da scrivere.
+RFC (M2, BR-04) per le unità implicite (A1, D-18), `[14, -2.5, 16.5]` in `sloth 2.0;`: per questa leva il risparmio sul corpus è da misurare. Le sole abbreviazioni non bastano per il −40% di M2: conviene misurare subito dopo catene e operazioni a intento (`move`/`paint`, fori, `repeat`).

@@ -1,0 +1,8 @@
+sloth 1.2;
+// B-09: pannello forato a nido d'ape con bordo verticale raccordato.
+part HexPanel() {
+    let slab = extrude(rect([90mm, 66mm], r: 8mm), h: 4mm);
+    let cell = extrude(ngon(6, d: 9mm), h: 8mm).move(by: [-32.5mm, -21.6mm, -2mm]);
+    let grid = hex_pattern(cell, 7, 6, 10mm);
+    slab - cutter(grid)
+}

@@ -18,6 +18,10 @@ All notable changes to this project will be documented in this file.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- Rendering benchmarks `bench/` (B-01 to B-13, listed in `bench/banchi.json`) with a measured 1.x baseline; B-01 to B-03 are read from git history.
+- `scripts/measure_baseline.py` reports lexical and BPE (`o200k_base`, vendored in `scripts/tokenizer/`) tokens per benchmark and per domain, and exits non-zero when a file does not build or a benchmark is missing. It needs `tiktoken==0.14.0` and a full clone.
+- `scripts/audit_std.py` and audit sheets for the 11 `std::*` modules in `docs/specs/idiomi.md`.
+- Two open-mesh regression cases for M1 in `tests/regressions/open_mesh/`.
 - `hull` accepts a list of `Vec3<Length>` points and returns the closed convex solid of the point cloud (interior and coplanar-with-a-face points are dropped; fewer than 4 or fully coplanar points give `E5310`). New 3D convex hull routine in `sloth-eval` (`hull3`, deterministic incremental algorithm with tests).
 - `sloth tokens <file|dir>... [--items] [--top N] [--format text|json]`: lexical token cost per file and per top-level item, same rule as `scripts/measure_baseline.py`.
 - `scripts/mine_idioms.py`: ranks repeated calls and local helper functions of a `.sloth` corpus by token cost; first measurement recorded in `docs/specs/idiomi.md`.

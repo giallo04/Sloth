@@ -1,0 +1,11 @@
+sloth 1.2;
+// B-06: staffa a L con due fori e un perno filettato M8.
+const t: Length = 5mm;
+
+part Bracket() {
+    let foot = box([60mm, 30mm, t]);
+    let wall = box([t, 30mm, 35mm]).move(by: [-27.5mm, 0mm, 0mm]);
+    let drill = hole(d: 5.5mm, depth: t + 2mm).move(by: [0mm, 0mm, t + 1mm]);
+    let stud = thread(8mm, pitch: 1.25mm, length: 14mm).move(by: [22mm, 0mm, t - 0.2mm]);
+    foot + wall + stud - drill.move(by: [-12mm, 0mm, 0mm]) - drill.move(by: [8mm, 0mm, 0mm])
+}

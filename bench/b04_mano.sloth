@@ -1,0 +1,18 @@
+sloth 1.2;
+// B-04: mano posabile. Palmo e cinque dita; ogni dito e' una catena di articolazioni.
+fn finger(joints: List<Vec3<Length>>, radii: List<Length>) -> Field {
+    field_tube(path(joints), radii: radii)
+}
+
+part Hand() {
+    let palm = field_ellipsoid([22mm, 10mm, 27mm]).move(by: [0mm, 0mm, 30mm]);
+    let wrist = field_capsule([0mm, 0mm, 0mm], [0mm, 0mm, 18mm], r: 13mm);
+    let thumb = finger([[14mm, 0mm, 20mm], [28mm, -3mm, 32mm], [35mm, -6mm, 46mm], [38mm, -8mm, 57mm]], [9mm, 7mm, 6mm, 5mm]);
+    let index = finger([[13mm, 0mm, 46mm], [16mm, -1mm, 66mm], [18mm, -3mm, 80mm], [19mm, -5mm, 92mm]], [7mm, 6mm, 5.2mm, 4.5mm]);
+    let middle = finger([[3mm, 0mm, 50mm], [3mm, -1mm, 72mm], [3mm, -3mm, 87mm], [3mm, -5mm, 100mm]], [7mm, 6mm, 5.2mm, 4.5mm]);
+    let ring = finger([[-7mm, 0mm, 48mm], [-9mm, -1mm, 68mm], [-10mm, -3mm, 82mm], [-11mm, -5mm, 94mm]], [6.8mm, 5.8mm, 5mm, 4.3mm]);
+    let little = finger([[-15mm, 0mm, 42mm], [-19mm, -1mm, 57mm], [-22mm, -2mm, 68mm], [-24mm, -4mm, 78mm]], [6mm, 5mm, 4.4mm, 3.8mm]);
+    let fingers = [thumb, index, middle, ring, little];
+    let hand = fold(fingers, smooth_union(palm, wrist, k: 6mm), |acc, f| smooth_union(acc, f, k: 3mm));
+    field_to_solid(hand, cell: 0.8mm).ground().paint(color: hex("#E4AB83"))
+}

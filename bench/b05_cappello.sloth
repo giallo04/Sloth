@@ -1,0 +1,22 @@
+sloth 1.2;
+// B-05: cappello con visiera e ciocche di capelli.
+fn lock(points: List<Vec3<Length>>) -> Solid {
+    pipe(spline(points), d: 9mm, r_end: 1.3mm, segments: 12)
+}
+
+part CapWithHair() {
+    let crown = revolve(polygon([
+        [0mm, 0mm], [32mm, 0mm], [32mm, 8mm], [29mm, 19mm], [21mm, 27mm], [11mm, 31mm], [0mm, 32mm]
+    ])).paint(color: hex("#1D2A44"));
+    let visor = extrude(ellipse(rx: 26mm, ry: 20mm), h: 3mm).move(by: [0mm, -34mm, 0.4mm]).paint(color: hex("#1D2A44"));
+    let locks = union([
+        lock([[-24mm, 5mm, 4mm], [-37mm, 8mm, -8mm], [-39mm, 6mm, -22mm], [-34mm, 2mm, -32mm]]),
+        lock([[-19mm, 15mm, 4mm], [-30mm, 25mm, -8mm], [-31mm, 26mm, -22mm], [-27mm, 22mm, -34mm]]),
+        lock([[-10mm, 22mm, 4mm], [-15mm, 36mm, -9mm], [-15mm, 37mm, -24mm], [-12mm, 32mm, -36mm]]),
+        lock([[0mm, 24mm, 4mm], [1mm, 39mm, -10mm], [0mm, 40mm, -26mm], [-2mm, 35mm, -39mm]]),
+        lock([[10mm, 22mm, 4mm], [15mm, 36mm, -9mm], [16mm, 37mm, -23mm], [13mm, 32mm, -35mm]]),
+        lock([[19mm, 15mm, 4mm], [30mm, 25mm, -8mm], [32mm, 26mm, -21mm], [28mm, 22mm, -33mm]]),
+        lock([[24mm, 5mm, 4mm], [37mm, 8mm, -8mm], [39mm, 6mm, -21mm], [35mm, 2mm, -31mm]])
+    ]).paint(color: hex("#4A2C17"));
+    (crown + visor + locks).ground()
+}

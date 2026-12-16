@@ -41,23 +41,40 @@ I token sono lessicali (identificatori, numeri, stringhe, punteggiatura; comment
 
 ## Resa
 
-Banchi della roadmap. Stato al 16 dicembre 2026: la baseline di resa è **incompleta** (la chiude M0, US-08). I token BPE non sono ancora misurati.
+Banchi della roadmap, misurati il 16 dicembre 2026 con Rust 1.100.0 sul commit `dee8b3c` più i file in `bench/`. Token BPE: `o200k_base` (D-32), sul sorgente senza commenti e righe vuote.
 
-| Banco | Contenuto | Baseline 1.x (token lessicali) |
-|---|---|---|
-| B-01 | Sopracciglio | da recuperare dalla storia git |
-| B-02 | Labbra | circa 4.200 (stima dal conteggio dei punti) |
-| B-03 | Testa e collo | circa 15.000 (stima dal conteggio dei punti) |
-| B-04 | Mano posabile | da scrivere e misurare |
-| B-05 | Cappello con capelli | da scrivere e misurare |
-| B-06 | Staffa con fori e filetto | da scrivere o scegliere |
-| B-07 | Mascotte low-poly (`docs/cookbook/mascot_sloth.sloth`) | 1.476 (misurato dopo D-17) |
-| B-08 | Scatola con coperchio e viti | da scrivere o scegliere |
-| B-09 | Pannello forato esagonale | da scrivere o scegliere |
-| B-10 | Pezzo tornito | da scrivere o scegliere |
-| B-11 | Maniglia curva | da scrivere o scegliere |
-| B-12 | Reticolo graduato | da scrivere o scegliere |
-| B-13 | Assieme di tre parti | da scrivere o scegliere |
+| Banco | Contenuto | Dominio | Token lessicali | Token BPE | Chiuso |
+|---|---|---|---:|---:|---|
+| B-01 | Sopracciglio (un lato) | organico | 2.176 | 2.932 | sì |
+| B-02 | Labbra | organico | 4.468 | 5.770 | sì |
+| B-03 | Testa e collo | organico | 14.744 | 18.623 | sì |
+| B-04 | Mano posabile | organico | 539 | 565 | sì |
+| B-05 | Cappello con capelli | organico | 582 | 577 | sì |
+| B-06 | Staffa con fori e filetto | meccanica | 181 | 190 | sì |
+| B-07 | Mascotte low-poly | organico | 1.476 | 2.078 | sì |
+| B-08 | Scatola con coperchio, viti ed etichetta | testo | 350 | 359 | sì |
+| B-09 | Pannello forato esagonale | pattern | 97 | 107 | sì |
+| B-10 | Albero tornito | meccanica | 184 | 197 | sì |
+| B-11 | Maniglia curva | meccanica | 330 | 418 | sì |
+| B-12 | Reticolo graduato con pareti | reticoli | 107 | 129 | **no** |
+| B-13 | Assieme di tre parti | assiemi | 265 | 279 | sì |
+
+| Dominio | Banchi | Mediana lessicale | Mediana BPE |
+|---|---|---:|---:|
+| assiemi | B-13 | 265 | 279 |
+| meccanica | B-06, B-10, B-11 | 184 | 197 |
+| organico | B-01, B-02, B-03, B-04, B-05, B-07 | 1.826 | 2.505 |
+| pattern | B-09 | 97 | 107 |
+| reticoli | B-12 | 107 | 129 |
+| testo | B-08 | 350 | 359 |
+
+Da sapere prima di usare questi numeri come riferimento:
+
+- **B-01, B-02 e B-03** si leggono dalla storia git (file e funzioni in `bench/banchi.json`), senza rimettere il modulo nel repository. Si contano solo le tabelle di punti e le funzioni che le usano, non gli helper condivisi (`grid_solid`, `full_rings`) né l'intestazione. B-03 non include l'utensile di taglio della mandibola.
+- **B-04, B-05, B-06 e B-08…B-13 sono stati scritti per la baseline** con l'aiuto di un assistente AI. Chi scrive la versione 1.x influenza il risparmio che si misurerà: vanno rivisti prima di considerarli congelati.
+- **B-05** non ha immagini di riferimento: l'obiettivo IoU ≥ 0,95 non è ancora misurabile.
+- **B-12 non si chiude:** il reticolo da solo è chiuso, l'unione con la parete no. È un caso per M1.
+- La chiusura non dice che il pezzo sia stampabile: diversi banchi hanno avvisi `FRM-P00xx` (sbalzi, pareti sottili).
 
 ## Fedeltà organica
 
@@ -98,6 +115,7 @@ Banchi della roadmap. Stato al 16 dicembre 2026: la baseline di resa è **incomp
 
 ```bash
 cargo build --release -p sloth-cli
+pip install tiktoken==0.14.0
 python3 scripts/measure_baseline.py --json target/baseline.json
 ```
 

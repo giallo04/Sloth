@@ -1,0 +1,15 @@
+sloth 1.2;
+// B-11: maniglia curva a sezione variabile con due fori di fissaggio.
+part Handle() {
+    let grip = field_tube(spline([
+        [-45mm, 0mm, 7mm], [-36mm, 0mm, 22mm], [-18mm, 0mm, 30mm], [0mm, 0mm, 32mm],
+        [18mm, 0mm, 30mm], [36mm, 0mm, 22mm], [45mm, 0mm, 7mm]
+    ], segments: 4), radii: [
+        7mm, 6.6mm, 6.2mm, 5.8mm, 5.4mm, 5mm, 4.8mm, 4.6mm, 4.5mm, 4.4mm, 4.4mm, 4.5mm, 4.5mm,
+        4.5mm, 4.4mm, 4.4mm, 4.5mm, 4.6mm, 4.8mm, 5mm, 5.4mm, 5.8mm, 6.2mm, 6.6mm, 7mm
+    ]);
+    let feet = cylinder(h: 8mm, d: 16mm).move(by: [-45mm, 0mm, 0mm]) + cylinder(h: 8mm, d: 16mm).move(by: [45mm, 0mm, 0mm]);
+    let body = field_to_solid(grip, cell: 0.6mm) + feet;
+    let drill = hole(d: 4.2mm, depth: 7mm).move(by: [0mm, 0mm, 6mm]);
+    body - drill.move(by: [-45mm, 0mm, 0mm]) - drill.move(by: [45mm, 0mm, 0mm])
+}

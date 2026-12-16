@@ -1,0 +1,18 @@
+{
+  "helpers_history": ["grid_solid", "full_rings"],
+  "benches": [
+    {"id": "B-01", "domain": "organico", "name": "Sopracciglio (un lato)", "commit": "0cbc6014e5fa", "path": "examples/jotaro_ex/06_head_sculpt.sloth", "items": ["pts_brow", "make_brow"], "solid": "make_brow(1.0)"},
+    {"id": "B-02", "domain": "organico", "name": "Labbra", "commit": "0cbc6014e5fa", "path": "examples/jotaro_ex/06_head_sculpt.sloth", "items": ["pts_lip_up", "make_lip_up", "pts_lip_lo", "make_lip_lo"], "solid": "make_lip_up() + make_lip_lo()"},
+    {"id": "B-03", "domain": "organico", "name": "Testa e collo", "commit": "0cbc6014e5fa", "path": "examples/jotaro_ex/06_head_sculpt.sloth", "items": ["pts_head", "make_head", "pts_neck", "make_neck"], "solid": "make_head() + make_neck()"},
+    {"id": "B-04", "domain": "organico", "name": "Mano posabile", "file": "bench/b04_mano.sloth"},
+    {"id": "B-05", "domain": "organico", "name": "Cappello con capelli", "file": "bench/b05_cappello.sloth"},
+    {"id": "B-06", "domain": "meccanica", "name": "Staffa con fori e filetto", "file": "bench/b06_staffa.sloth"},
+    {"id": "B-07", "domain": "organico", "name": "Mascotte low-poly", "file": "docs/cookbook/mascot_sloth.sloth"},
+    {"id": "B-08", "domain": "testo", "name": "Scatola con coperchio, viti ed etichetta", "file": "bench/b08_scatola.sloth"},
+    {"id": "B-09", "domain": "pattern", "name": "Pannello forato esagonale", "file": "bench/b09_pannello.sloth"},
+    {"id": "B-10", "domain": "meccanica", "name": "Albero tornito", "file": "bench/b10_albero.sloth"},
+    {"id": "B-11", "domain": "meccanica", "name": "Maniglia curva", "file": "bench/b11_maniglia.sloth"},
+    {"id": "B-12", "domain": "reticoli", "name": "Reticolo graduato con pareti", "file": "bench/b12_reticolo.sloth"},
+    {"id": "B-13", "domain": "assiemi", "name": "Assieme di tre parti", "file": "bench/b13_assieme.sloth"}
+  ]
+}

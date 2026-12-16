@@ -1,0 +1,23 @@
+sloth 1.2;
+// B-08: scatola con coperchio, quattro viti M3 agli angoli, etichetta incisa.
+use std::fasteners::*;
+
+const w: Length = 70mm;
+const d: Length = 45mm;
+const h: Length = 25mm;
+const wall: Length = 2mm;
+const corners: List<Vec2<Length>> = [[-30mm, -17.5mm], [30mm, -17.5mm], [-30mm, 17.5mm], [30mm, 17.5mm]];
+
+part Base() {
+    let shell = box([w, d, h]) - box([w - 2 * wall, d - 2 * wall, h]).move(by: [0mm, 0mm, wall]);
+    let posts = union(for c in corners { cylinder(h: h, d: 8mm).move(by: [c.x, c.y, 0mm]) });
+    let pilots = union(for c in corners { hole(d: 2.5mm, depth: 12mm).move(by: [c.x, c.y, h + 0.5mm]) });
+    shell + posts - pilots
+}
+
+part Lid() {
+    let slab = box([w, d, 5mm]);
+    let screws = union(for c in corners { screw_hole("M3", depth: 4mm, head: "counterbore").move(by: [c.x, c.y, 5.5mm]) });
+    let label = extrude(text2d("SLOTH", size: 9mm, align: "center"), h: 1.4mm).move(by: [0mm, 0mm, 4.2mm]);
+    slab - screws - label
+}

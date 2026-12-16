@@ -1,0 +1,21 @@
+sloth 1.2;
+// B-13: assieme di tre parti (base, distanziale, coperchio) con giochi e viti M3.
+use std::fasteners::*;
+
+const at: List<Length> = [-18mm, 18mm];
+const gap: Length = 0.2mm;
+
+part Base() {
+    let body = box([50mm, 30mm, 6mm]) + cylinder(h: 14mm, d: 14mm);
+    body - union(for x in at { heat_insert_hole("M3", depth: 5mm).move(by: [x, 0mm, 6.5mm]) })
+}
+
+part Spacer() {
+    let ring = box([50mm, 30mm, 8mm]) - cylinder(h: 12mm, d: 14mm + 2 * gap).move(by: [0mm, 0mm, -2mm]);
+    ring - union(for x in at { hole(d: 3.4mm, depth: 10mm).move(by: [x, 0mm, 9mm]) })
+}
+
+part Cover() {
+    let slab = box([50mm, 30mm, 4mm]);
+    slab - union(for x in at { screw_hole("M3", depth: 6mm, head: "counterbore").move(by: [x, 0mm, 4.5mm]) })
+}

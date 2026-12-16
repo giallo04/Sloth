@@ -1,0 +1,8 @@
+// Regressione M1 (bordi aperti): reticolo graduato unito a una parete cilindrica.
+// Il reticolo da solo e' chiuso; con il compilatore 1.2.0 l'unione no. Non "correggere" questo file.
+sloth 1.2;
+part GradedCore() {
+    let walls = cylinder(h: 30mm, d: 34mm) - cylinder(h: 34mm, d: 30mm).move(by: [0mm, 0mm, -2mm]);
+    let core = lattice(cylinder(h: 30mm, d: 31mm), period: 10mm, thickness: 1.2mm, thickness_end: 2.4mm, grade_from: 0mm, grade_to: 30mm, cell: 0.5mm);
+    walls + core
+}

@@ -144,23 +144,23 @@ Il criterio non è "il linguaggio ha più funzioni" ma **quanta geometria corret
 - **Token BPE** con un tokenizer di riferimento versionato nel repository, per avvicinarsi al costo reale per un modello. Comando: `sloth tokens` (M2).
 - **Fedeltà**: distanza di Chamfer e di Hausdorff dalla geometria di riferimento (la versione 1.x del banco, oppure una scansione con licenza libera).
 
-I **banchi di resa** sono file reali, con baseline misurata prima di cambiare il linguaggio. Coprono **domini diversi** (organico, meccanica, pattern, testo, reticoli, assiemi), perché il linguaggio non deve diventare bravo solo a fare volti. I valori 1.x marcati "stima" derivano dal conteggio dei punti del modulo allegato (12 token lessicali per punto).
+I **banchi di resa** sono file reali, con baseline misurata prima di cambiare il linguaggio. Coprono **domini diversi** (organico, meccanica, pattern, testo, reticoli, assiemi), perché il linguaggio non deve diventare bravo solo a fare volti. I valori 1.x sono misurati: dettagli e limiti in [`baseline.md`](docs/specs/baseline.md#resa). I file sono elencati in `bench/banchi.json`.
 
 | Banco | Contenuto | Baseline 1.x | Obiettivo 2.0 |
 |---|---|---|---|
-| B-01 | Sopracciglio dettagliato (spessore e altezza variabili, aderente alla fronte) | da misurare: recuperare l'esempio dalla storia git | ≤ 60 token lessicali con `along`; ≤ 25 con il kit |
-| B-02 | Labbro superiore e inferiore | 348 punti, circa 4.200 token (stima) | ≤ 120 con `body`; ≤ 30 con il kit |
-| B-03 | Testa e collo | 1.270 punti, circa 15.000 token (stima) | ≤ 250 token; fedeltà soglia fissata dopo il primo risultato |
-| B-04 | Mano posabile (palmo e cinque dita) | da misurare | ≤ 120 |
-| B-05 | Cappello con capelli da turnaround a tre viste | da misurare | ≤ 250; IoU di silhouette ≥ 0,95 su tre viste |
-| B-06 | Staffa meccanica con due fori e un filetto | da misurare | −40% rispetto a 1.x |
-| B-07 | Mascotte low-poly del cookbook | da misurare | −50% |
-| B-08 | Scatola con coperchio, quattro viti M3 agli angoli, etichetta incisa | da misurare | −50%; ≤ 40 token con `std::mech` |
-| B-09 | Pannello forato con pattern esagonale e bordo raccordato | da misurare | −50%; ≤ 30 con `std::mech` |
-| B-10 | Pezzo tornito (albero con gradini, gole e smussi) | da misurare | −60% con `body` |
-| B-11 | Maniglia curva a sezione variabile con fori di fissaggio | da misurare | −60% con `along` |
-| B-12 | Reticolo graduato dentro un volume con pareti | da misurare | −50% con le rampe |
-| B-13 | Assieme di tre parti con giochi e viti | da misurare | −50% con le relazioni |
+| B-01 | Sopracciglio dettagliato (spessore e altezza variabili, aderente alla fronte) | 2.176 token lessicali, 2.932 BPE | ≤ 60 token lessicali con `along`; ≤ 25 con il kit |
+| B-02 | Labbro superiore e inferiore | 4.468 token lessicali, 5.770 BPE | ≤ 120 con `body`; ≤ 30 con il kit |
+| B-03 | Testa e collo | 14.744 token lessicali, 18.623 BPE | ≤ 250 token; fedeltà soglia fissata dopo il primo risultato |
+| B-04 | Mano posabile (palmo e cinque dita) | 539 token lessicali, 565 BPE | ≤ 120 |
+| B-05 | Cappello con capelli da turnaround a tre viste | 582 token lessicali, 577 BPE | ≤ 250; IoU di silhouette ≥ 0,95 su tre viste |
+| B-06 | Staffa meccanica con due fori e un filetto | 181 token lessicali, 190 BPE | −40% rispetto a 1.x |
+| B-07 | Mascotte low-poly del cookbook | 1.476 token lessicali, 2.078 BPE | −50% |
+| B-08 | Scatola con coperchio, quattro viti M3 agli angoli, etichetta incisa | 350 token lessicali, 359 BPE | −50%; ≤ 40 token con `std::mech` |
+| B-09 | Pannello forato con pattern esagonale e bordo raccordato | 97 token lessicali, 107 BPE | −50%; ≤ 30 con `std::mech` |
+| B-10 | Pezzo tornito (albero con gradini, gole e smussi) | 184 token lessicali, 197 BPE | −60% con `body` |
+| B-11 | Maniglia curva a sezione variabile con fori di fissaggio | 330 token lessicali, 418 BPE | −60% con `along` |
+| B-12 | Reticolo graduato dentro un volume con pareti | 107 token lessicali, 129 BPE | −50% con le rampe |
+| B-13 | Assieme di tre parti con giochi e viti | 265 token lessicali, 279 BPE | −50% con le relazioni |
 
 Le soglie di fedeltà si fissano dopo il primo risultato di ogni banco e poi si stringono soltanto. **Regola di uscita per dominio:** la mediana di ogni dominio raggiunge il proprio obiettivo e nessun banco peggiora.
 
@@ -474,7 +474,7 @@ Specifica: [`docs/specs/fondamenta.md`](docs/specs/fondamenta.md).
 - [ ] Generare parsing e aiuto della CLI da un'unica definizione.
 - [ ] Aggiungere `sloth-serve` al diagramma dei crate.
 - [ ] Controllo in CI che `docs/reference.md` sia rigenerato e che gli esempi nei documenti compilino.
-- [ ] **Misurare la baseline di resa** (banchi B-01…B-13): estendere `scripts/measure_baseline.py` con i token BPE e recuperare dalla storia git gli esempi rimossi, compreso il vecchio sopracciglio.
+- [x] **Misurare la baseline di resa** (banchi B-01…B-13): `scripts/measure_baseline.py` conta anche i token BPE e legge dalla storia git gli esempi rimossi, compreso il vecchio sopracciglio. I banchi scritti per l'occasione sono da rivedere.
 
 **Uscita:** pipeline verde per 20 esecuzioni consecutive su tre sistemi operativi; baseline di resa pubblicata in `baseline.md`.
 
@@ -483,7 +483,7 @@ Specifica: [`docs/specs/fondamenta.md`](docs/specs/fondamenta.md).
 Specifica: [`docs/specs/mesh-chiuse.md`](docs/specs/mesh-chiuse.md).
 
 - Eliminare la tolleranza dei 32 bordi aperti (D-03): l'esportazione di una mesh difettosa resta possibile solo con `--allow-open-mesh` (D-07).
-- Individuare e correggere le cause dei bordi aperti (estrazione dei campi, unione con booleane, `lattice`, deformazioni), partendo dal file ancora aperto (`examples/mech_statue.sloth`), dal caso di regressione `tests/regressions/open_mesh/pinguino_nodi.sloth` (vedi D-17) e dagli esempi rimossi, recuperabili dalla storia git.
+- Individuare e correggere le cause dei bordi aperti (estrazione dei campi, unione con booleane, `lattice`, deformazioni), partendo dal file ancora aperto (`examples/mech_statue.sloth`), dal caso di regressione `tests/regressions/open_mesh/pinguino_nodi.sloth` (vedi D-17) e dagli esempi rimossi, recuperabili dalla storia git. Altri due casi, emersi dai banchi: `tests/regressions/open_mesh/cappello_ciocche.sloth` e `reticolo_parete.sloth`.
 - Controllare anche auto-intersezioni, orientamento e triangoli degeneri.
 - Test a proprietà e fuzzing su alberi di operazioni generati automaticamente.
 - Esportazione atomica: o tutti i file di una build, o nessuno (D-04). Le auto-intersezioni bloccano come i bordi aperti (D-05).
@@ -496,9 +496,9 @@ Specifica: [`docs/specs/linguaggio-conciso.md`](docs/specs/linguaggio-conciso.md
 
 - [ ] **Fase 0, senza cambiare il linguaggio:** riscrivere guida ed esempi con metodi e liste; prima versione del minatore di idiomi come script in `scripts/` (E6), eseguita su cookbook, esempi e cartelle locali.
 - [ ] **Registro degli idiomi** (`docs/specs/idiomi.md`): ogni idioma sopra soglia (D-28) ha una RFC o un rifiuto motivato.
-- [ ] **Audit dei moduli `std::*`:** una scheda per ciascuno degli 11 moduli (idiomi, forma breve, token prima e dopo, builtin eliminati, argomenti mediani).
+- [x] **Audit dei moduli `std::*`:** una scheda per ciascuno degli 11 moduli in [`idiomi.md`](docs/specs/idiomi.md#schede-di-audit-dei-moduli-std) (forme brevi proposte, da approvare).
 - [x] Vincita rapida: `hull(punti)` direttamente da una lista di punti (D-17).
-- [x] Vincita rapida: `sloth tokens` con conteggio lessicale (i token BPE restano da fare).
+- [x] Vincita rapida: `sloth tokens` con conteggio lessicale (i token BPE li conta `measure_baseline.py`; nel comando restano da fare).
 - [ ] Vincite rapide rimaste, in una 1.x minore: `loft` lungo un percorso e con ricampionamento automatico.
 - [ ] A1 unità implicite. A2 catena canonica con `at`/`color` in linea. A3 `#colore`. A4 `sym`. A5 `soft`. A8 tabelle compatte. A9 default coerenti.
 - [ ] **O1 rampe, O2 selettori, O3 relazioni, O4 fori, tasche, gusci e incisioni a intento, O5 `repeat`, O6 deformazioni, O8 default derivati** (O7 è Could).
@@ -599,7 +599,7 @@ Il valore arriva prima della 2.0:
 
 ## Consolidamento dei builtin
 
-Obiettivo: da 244 a **≤ 160 builtin visibili** (D-21), con gli altri accettati come alias deprecati (`SLO-D0001`). Il conteggio esatto lo fissa ogni RFC.
+Obiettivo: da 244 a **≤ 160 builtin visibili** (D-21), con gli altri accettati come alias deprecati (`SLO-D0001`). Il conteggio esatto lo fissa ogni RFC. **Attenzione:** la tabella qui sotto, applicata per intero, porta a 184 e non a 160 (vedi [`idiomi.md`](docs/specs/idiomi.md)).
 
 | Gruppo | 1.x | 2.0 |
 |---|---|---|
@@ -679,10 +679,10 @@ Registro completo in [`docs/specs/decisioni.md`](docs/specs/decisioni.md). D-01�
 | File | Azione |
 |---|---|
 | `docs/specs/README.md` | Fatto: traguardi M0–M6, ordine e dipendenze |
-| `docs/specs/baseline.md` | Fatto: sezione "Resa" (le misure mancanti sono in M0) |
+| `docs/specs/baseline.md` | Fatto: sezione "Resa" con le misure di tutti i banchi |
 | `docs/specs/decisioni.md` | Fatto: aggiunte D-18…D-31 |
 | `docs/specs/linguaggio-conciso.md` | Fatto: riscritta (bozza da rivedere) |
-| `docs/specs/idiomi.md` | Aggiornato il prossimo passo; restano le schede di audit degli 11 moduli `std::*` (lavoro di M2) |
+| `docs/specs/idiomi.md` | Fatto: registro sopra soglia e schede di audit degli 11 moduli (proposte) |
 | `docs/specs/alta-fedelta.md` | Fatto: contiene solo il passo 1 |
 | `docs/specs/forme-parametriche.md` | Fatto: nuova (bozza da rivedere) |
 | `docs/specs/strumenti-ispezione-agenti.md` | Fatto: estesa |

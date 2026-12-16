@@ -37,6 +37,7 @@ Ultimo aggiornamento: 16 dicembre 2026.
 | D-29 | Ogni parametro che varia lungo un asse o un percorso accetta una rampa `[a, b]`: modo unico, niente coppie `x`/`x_end`. | Proposta | Roadmap, decisione 16 | M2 |
 | D-30 | Selettori semantici e relazioni (`top`, `vertical`, `.on(x.top)`) al posto di campi e frame costruiti a mano. | Proposta | Roadmap, decisione 17 | M2 |
 | D-31 | Nel caso comune al massimo due argomenti espliciti per chiamata; i tagli sconfinano da soli; `repeat` sostituisce le dieci funzioni di pattern. | Proposta | Roadmap, decisione 18 | M2 |
+| D-32 | Il tokenizer BPE di riferimento è `o200k_base` (MIT), con il vocabolario versionato in `scripts/tokenizer/`. Serve a confrontare prima e dopo, non a contare i token di un modello specifico. | Proposta | D-22 | M0, M2 |
 
 ## Come si cambia una decisione
 

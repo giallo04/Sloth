@@ -1370,7 +1370,21 @@ fn axis_named(args: &[EvalArg], name: &str, default: u8) -> Result<u8, String> {
         },
     }
 }
-fn warp_over(args: &[EvalArg]) -> Result<f64, String> {
+fn warp_over(
+    args: &[EvalArg],
+    ctx: &mut EvalContext<'_>,
+    src: sloth_ir::NodeId,
+    axis: u8,
+) -> Result<f64, String> {
+    if get_arg(args, 2, "over").is_none() {
+        let (lo, hi) =
+            sloth_kernel::field::field_extent(ctx.arena, src).map_err(|e| format!("E5332: {e}"))?;
+        let extent = hi[axis as usize] - lo[axis as usize];
+        if extent.is_finite() && extent > 1e-6 {
+            return Ok(extent);
+        }
+        return Err("E5332: cannot infer `over` from zero-extent shape".into());
+    }
     let over = req_f64(args, 2, "over")?;
     if !(over.is_finite() && over > 0.0) {
         return Err("E5332: `over` must be finite and > 0".into());
@@ -1432,7 +1446,7 @@ fn warp_call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<
     let (kind, k, c, axis2): (u8, f64, f64, u8) = match base {
         "twist" => {
             let angle = req_f64(args, 1, "angle")?;
-            let over = warp_over(args)?;
+            let over = warp_over(args, ctx, src0, axis)?;
             if !angle.is_finite() {
                 return Err("E5332: `angle` must be finite".into());
             }
@@ -1440,7 +1454,7 @@ fn warp_call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<
         }
         "taper" => {
             let scale_end = req_f64(args, 1, "scale_end")?;
-            let over = warp_over(args)?;
+            let over = warp_over(args, ctx, src0, axis)?;
             if !(scale_end.is_finite() && scale_end > 0.0) {
                 return Err("E5332: `scale_end` must be finite and > 0".into());
             }
@@ -1448,7 +1462,7 @@ fn warp_call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<
         }
         "bend" => {
             let angle = req_f64(args, 1, "angle")?;
-            let over = warp_over(args)?;
+            let over = warp_over(args, ctx, src0, axis)?;
             if !angle.is_finite() {
                 return Err("E5332: `angle` must be finite".into());
             }

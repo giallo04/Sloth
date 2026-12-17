@@ -183,12 +183,34 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                 }
             }
             ExprKind::Call { callee, args } if v2 => {
+                let fn_name = match &callee.kind {
+                    ExprKind::Field { field, .. } => field.name.as_str(),
+                    ExprKind::Ident(n) => n.as_str(),
+                    _ => return,
+                };
+                if user_fns.contains(fn_name) {
+                    return;
+                }
+                if matches!(fn_name, "twist" | "taper" | "bend" | "shear" | "wave")
+                    && !args
+                        .iter()
+                        .any(|a| a.name.as_ref().is_some_and(|n| n.name == "center"))
+                {
+                    args.push(CallArg {
+                        name: Some(Ident {
+                            name: "center".into(),
+                            span,
+                        }),
+                        value: Expr {
+                            kind: ExprKind::Str("auto".into()),
+                            span,
+                        },
+                        span,
+                    });
+                }
                 let ExprKind::Field { field, .. } = &mut callee.kind else {
                     return;
                 };
-                if user_fns.contains(&field.name) {
-                    return;
-                }
                 match field.name.as_str() {
                     "color" if !args.is_empty() => field.name = "paint".into(),
                     "at" => match vec3_args("at", true, args, field.span) {

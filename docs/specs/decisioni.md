@@ -55,6 +55,7 @@ Ultimo aggiornamento: 17 dicembre 2026.
 | D-47 | Cicli indicizzati (A11): `for i, x in L` lega posizione ed elemento, `for i in A, j in B` fa il prodotto a lista piatta, un percorso si itera sui suoi punti. È una modifica del solo `for` esistente: nessun builtin nuovo, valida anche nei file 1.x (nessun significato cambia). Sostituisce A10 (già coperta dal `for` come espressione) e la proposta `repeat` (O5) per i layout lineare, a griglia e lungo un percorso. | Decisa | Revisione del 17 dic 2026 | M2 |
 | D-48 | Fusione liscia come ambito (A5): `soft(k) { ... }` rende lisce (`k`) le booleane `+` e `-` su `Field` e `Solid`; `hard { ... }` ripristina le booleane nette. Nessun builtin nuovo. Regole nella [RFC A5](rfc-a5-soft-hard.md). | Decisa | Revisione del 17 dic 2026; RFC A5 | M2 |
 | D-49 | Conversione implicita `Field -> Solid` (A6): dove è atteso un `Solid` (`part`, `: Solid`, parametri `Solid`, booleane miste) un `Field` è convertito automaticamente; il contrario mai. Nessun builtin nuovo. Regole nella [RFC A6](rfc-a6-campo-solido.md). | Decisa | Revisione del 17 dic 2026; RFC A6, D-20 | M2 |
+| D-50 | Deformazioni senza cerimonia (O6): in `sloth 2.0;` `twist`, `taper`, `bend`, `shear` e `wave` usano `center: "auto"` (centro del riquadro) e `over:` sull'intera estensione lungo `axis` quando omessi. | Decisa | Revisione del 17 dic 2026; O6 | M2 |
 
 ## Come si cambia una decisione
 

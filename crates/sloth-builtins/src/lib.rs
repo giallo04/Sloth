@@ -650,7 +650,7 @@ pub static ALT_SIGS: &[Sig] = &[
         &[
             Param::req("s", Kind::Field, 0),
             Param::req("angle", Kind::Angle, 1),
-            Param::req("over", Kind::Length, 2),
+            Param::opt("over", Kind::Length, 2, "(extent along axis)"),
             Param::named("axis", Kind::Str, "\"z\""),
             Param::named("center", Kind::Any, "(origin)"),
         ],
@@ -662,7 +662,7 @@ pub static ALT_SIGS: &[Sig] = &[
         &[
             Param::req("s", Kind::Field, 0),
             Param::req("scale_end", Kind::Any, 1),
-            Param::req("over", Kind::Length, 2),
+            Param::opt("over", Kind::Length, 2, "(extent along axis)"),
             Param::named("axis", Kind::Str, "\"z\""),
             Param::named("center", Kind::Any, "(origin)"),
         ],
@@ -674,7 +674,7 @@ pub static ALT_SIGS: &[Sig] = &[
         &[
             Param::req("s", Kind::Field, 0),
             Param::req("angle", Kind::Angle, 1),
-            Param::req("over", Kind::Length, 2),
+            Param::opt("over", Kind::Length, 2, "(extent along axis)"),
             Param::named("axis", Kind::Str, "\"z\""),
             Param::named("toward", Kind::Str, "\"x\" (\"y\" if axis is x)"),
             Param::named("center", Kind::Any, "(origin)"),
@@ -2332,7 +2332,7 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("s", Kind::Solid, 0),
             Param::req("angle", Kind::Angle, 1),
-            Param::req("over", Kind::Length, 2),
+            Param::opt("over", Kind::Length, 2, "(extent along axis)"),
             Param::named("axis", Kind::Str, "\"z\""),
             Param::named("center", Kind::Any, "(origin)"),
             Param::named("quality", Kind::Str, "\"normal\""),
@@ -2346,7 +2346,7 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("s", Kind::Solid, 0),
             Param::req("scale_end", Kind::Any, 1),
-            Param::req("over", Kind::Length, 2),
+            Param::opt("over", Kind::Length, 2, "(extent along axis)"),
             Param::named("axis", Kind::Str, "\"z\""),
             Param::named("center", Kind::Any, "(origin)"),
             Param::named("quality", Kind::Str, "\"normal\""),
@@ -2360,7 +2360,7 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("s", Kind::Solid, 0),
             Param::req("angle", Kind::Angle, 1),
-            Param::req("over", Kind::Length, 2),
+            Param::opt("over", Kind::Length, 2, "(extent along axis)"),
             Param::named("axis", Kind::Str, "\"z\""),
             Param::named("toward", Kind::Str, "\"x\" (\"y\" if axis is x)"),
             Param::named("center", Kind::Any, "(origin)"),

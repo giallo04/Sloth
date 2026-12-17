@@ -233,7 +233,7 @@ attach(child: Solid, to: Frame, from?: Any, offset?: Any, spin?: Angle) -> Solid
     Attach a child solid to a frame of a parent (from selects the child anchor).
 bbox(s: Solid) -> BBox
     Bounding box with .min, .max, .size and .center.
-bend(s: Solid, angle: Angle, over: Length; axis?: Str, toward?: Str, center?: Any, quality?: Str, cell?: Length) -> Solid
+bend(s: Solid, angle: Angle, over?: Length; axis?: Str, toward?: Str, center?: Any, quality?: Str, cell?: Length) -> Solid
     Bends a solid along axis (default z) into an arc of angle per over of length, curving toward the toward axis (default x, or y when axis is x). The arc centre is at distance over/angle; the solid must stay inside it (E5332 otherwise). center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.
 blend(a: Solid, b: Solid, r: Length; quality?: Str, cell?: Length) -> Solid
     Smooth union of two solids; r is the blend distance (k of smooth_union). Sharp edges are rounded to the grid cell: quality (draft|normal|fine) or cell, never both.
@@ -423,7 +423,7 @@ sweep(profile: Shape2, path: Any; twist?: Angle, scale?: Any, guide?: Any) -> So
     Sweep a 2D profile along a path, optionally twisting and scaling. A closed path gives a ring without end caps: twist must then be a multiple of 360deg and scale 1. With guide (an open path, offset from the start of the path) the profile is scaled so its distance from the path follows the rail.
 symmetric(s: Solid, axis?: Str; offset?: Length) -> Solid
     Union of a solid with its mirror image across the x, y or z plane (through the origin, or at distance offset along that axis).
-taper(s: Solid, scale_end: Any, over: Length; axis?: Str, center?: Any, quality?: Str, cell?: Length) -> Solid
+taper(s: Solid, scale_end: Any, over?: Length; axis?: Str, center?: Any, quality?: Str, cell?: Length) -> Solid
     Scales the cross-section linearly along axis (default z): scale 1 at the centre, scale_end (> 0, a plain number) at distance over. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.
 thicken(s: Solid, t: Length; side?: Str, quality?: Str, cell?: Length) -> Solid
     Band of thickness `t` along the surface of a solid: side "outer" (default) is only the layer added outside it (grow minus the solid), "inner" is the inner shell, "both" is a band centred on the surface; quality or cell, never both.
@@ -433,7 +433,7 @@ to_frame(s: Solid, at: Frame) -> Solid
     Place a solid into a coordinate frame.
 trim(s: Solid, plane?: Frame, keep?: Str; normal?: Vec3, offset?: Length) -> Solid
     Cut a solid with a plane (a Frame, or a normal with an offset).
-twist(s: Solid, angle: Angle, over: Length; axis?: Str, center?: Any, quality?: Str, cell?: Length) -> Solid
+twist(s: Solid, angle: Angle, over?: Length; axis?: Str, center?: Any, quality?: Str, cell?: Length) -> Solid
     Twists a solid about an axis: the cross-section rotates by angle for every over of length along axis (default z), measured from the centre. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.
 union(l: ShapeList) -> Any
     Union of a non-empty list of solids or profiles.

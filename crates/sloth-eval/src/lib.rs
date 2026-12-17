@@ -1002,7 +1002,9 @@ impl<'a> Evaluator<'a> {
             ExprKind::Bool(b) => Ok(Value::Bool(*b)),
             ExprKind::Str(s) => Ok(Value::Str(s.clone())),
             // `sloth_typeck::sugar` lo riscrive in `hex(...)` prima della valutazione.
-            ExprKind::Error | ExprKind::ColorLit(_) | ExprKind::Table(_) => Err(()),
+            ExprKind::Error | ExprKind::ColorLit(_) | ExprKind::Table(_) | ExprKind::Sym { .. } => {
+                Err(())
+            }
             ExprKind::Ident(name) => self.lookup(name).ok_or_else(|| {
                 self.err("E3001", format!("undefined name `{name}`"), expr.span);
             }),

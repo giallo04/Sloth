@@ -427,6 +427,7 @@ Solo nei file `sloth 2.0;`, tre scorciatoie scrivono la stessa geometria con men
 - `soft(k) { ... }` rende lisce (raggio `k`) le booleane `+` e `-` su `Field` e `Solid` all'interno del blocco; `hard { ... }` ripristina le booleane nette.
 - Conversione implicita `Field -> Solid`: dove è atteso un `Solid` (`part`, `: Solid`, parametri `Solid`, booleane miste `Solid + Field`), un `Field` è estratto automaticamente (il contrario richiede `field_from_solid`; `field_to_solid` resta per opzioni `cell:`/`quality:`).
 - Deformazioni senza cerimonia (O6): `twist`, `taper`, `bend`, `shear` e `wave` in `sloth 2.0;` usano il centro del riquadro (`center: "auto"`) e l'intera estensione lungo `axis` (`over:` opzionale) quando omessi: es. `box(6, 6, 20).twist(90)`.
+- `sym x { ... }` (o `y`, `z`) in `sloth 2.0;` unisce il blocco al proprio specchio rispetto al piano `x = 0` (riscritto in `symmetric(..., axis: "x")`).
 - `.color(c)` è `.paint(color: c)` e vale anche al posto di `material`.
 - `#8a6242` e `#8a6242cc` sono colori letterali, come `hex("#8a6242")`. Servono 6 o 8 cifre.
 - Esempio: `sphere(r: 2.8).at(14, -2.5, 16.5).color(#8a6242)`.
@@ -805,6 +806,7 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E2012` | invalid `rows { ... }` table: rows of numbers with the same count, separated by `;` |
 | `E2013` | `rows { ... }` needs `sloth 2.0;`: write it first or use a list of lists |
 | `E2014` | `.rot` takes `x:`/`y:`/`z:`, a 3-element list, or `by:` |
+| `E2015` | `sym <axis> { ... }` requires `sloth 2.0;` and axis `x`, `y` or `z` |
 | `E2010` | non-associative operators (e.g. comparisons) cannot be chained: add parentheses |
 | `E2011` | wrap a record literal used in an `if`/`for`/`where` condition in parentheses: `({ ... })` |
 | `E2020` | value discarded by `;`: bind it with `let` or return it as the last expression without `;` |

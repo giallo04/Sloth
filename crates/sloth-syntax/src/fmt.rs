@@ -526,6 +526,12 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
             out.push_str("hard ");
             fmt_block(out, body, indent);
         }
+        ExprKind::Sym { axis, body } => {
+            out.push_str("sym ");
+            out.push_str(&axis.name);
+            out.push(' ');
+            fmt_block(out, body, indent);
+        }
         ExprKind::Error => out.push_str("<error>"),
     }
 }

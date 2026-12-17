@@ -335,5 +335,10 @@ pub enum ExprKind {
     },
     /// `hard { ... }` (RFC A5): ripristina le booleane nette dentro `soft`.
     Hard(Block),
+    /// `sym x { ... }` (RFC A4): prima del risolutore diventa `symmetric(..., axis: "x")`.
+    Sym {
+        axis: Ident,
+        body: Block,
+    },
     Error,
 }

@@ -715,6 +715,7 @@ impl<'a> TypeChecker<'a> {
                 self.check_block(body)
             }
             ExprKind::Hard(body) => self.check_block(body),
+            ExprKind::Sym { body, .. } => self.check_block(body),
             // Match (M-61e): il tipo e' quello dei bracci se concordano, altrimenti opaco.
             ExprKind::Match { scrutinee, arms } => {
                 let st = self.check_expr(scrutinee);

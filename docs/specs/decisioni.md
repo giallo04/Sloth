@@ -56,6 +56,7 @@ Ultimo aggiornamento: 17 dicembre 2026.
 | D-48 | Fusione liscia come ambito (A5): `soft(k) { ... }` rende lisce (`k`) le booleane `+` e `-` su `Field` e `Solid`; `hard { ... }` ripristina le booleane nette. Nessun builtin nuovo. Regole nella [RFC A5](rfc-a5-soft-hard.md). | Decisa | Revisione del 17 dic 2026; RFC A5 | M2 |
 | D-49 | Conversione implicita `Field -> Solid` (A6): dove è atteso un `Solid` (`part`, `: Solid`, parametri `Solid`, booleane miste) un `Field` è convertito automaticamente; il contrario mai. Nessun builtin nuovo. Regole nella [RFC A6](rfc-a6-campo-solido.md). | Decisa | Revisione del 17 dic 2026; RFC A6, D-20 | M2 |
 | D-50 | Deformazioni senza cerimonia (O6): in `sloth 2.0;` `twist`, `taper`, `bend`, `shear` e `wave` usano `center: "auto"` (centro del riquadro) e `over:` sull'intera estensione lungo `axis` quando omessi. | Decisa | Revisione del 17 dic 2026; O6 | M2 |
+| D-51 | Simmetria dichiarativa (A4): `sym x { ... }` (anche `y`, `z`) in `sloth 2.0;` si riscrive prima del risolutore in `symmetric({ ... }, axis: "x")`. Nessun builtin nuovo; il blocco unisce il contenuto al suo specchio. | Decisa | Revisione del 17 dic 2026; A4 | M2 |
 
 ## Come si cambia una decisione
 

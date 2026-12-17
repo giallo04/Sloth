@@ -705,6 +705,7 @@ impl<'a> Infer<'a> {
                 self.block(body)
             }
             ExprKind::Hard(body) => self.block(body),
+            ExprKind::Sym { body, .. } => self.block(body),
             ExprKind::Match { scrutinee, arms } => {
                 let s = self.expr(scrutinee);
                 let mut out = Sh::None;
@@ -1548,6 +1549,7 @@ fn walk(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
             walk_block(body, f);
         }
         ExprKind::Hard(body) => walk_block(body, f),
+        ExprKind::Sym { body, .. } => walk_block(body, f),
         ExprKind::Match { scrutinee, arms } => {
             walk(scrutinee, f);
             for a in arms {

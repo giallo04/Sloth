@@ -232,6 +232,11 @@ pub mod catalog {
             "`.rot` accetta `x:`/`y:`/`z:`, una lista di 3 elementi o `by:`",
         ),
         e(
+            "FRM-E2015",
+            "`sym <axis> { ... }` requires `sloth 2.0;` and axis `x`, `y` or `z`",
+            "`sym <asse> { ... }` richiede `sloth 2.0;` e asse `x`, `y` o `z`",
+        ),
+        e(
             "FRM-E2010",
             "non-associative operators (e.g. comparisons) cannot be chained: add parentheses",
             "gli operatori non associativi (es. i confronti) non si possono concatenare: aggiungi le parentesi",

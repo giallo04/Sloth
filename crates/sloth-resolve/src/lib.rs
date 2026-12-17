@@ -453,6 +453,7 @@ impl<'a> Resolver<'a> {
                 self.resolve_block(body);
             }
             ExprKind::Hard(body) => self.resolve_block(body),
+            ExprKind::Sym { body, .. } => self.resolve_block(body),
             ExprKind::Match { scrutinee, arms } => {
                 self.resolve_expr(scrutinee);
                 for arm in arms {

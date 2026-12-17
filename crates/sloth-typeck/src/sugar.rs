@@ -182,6 +182,63 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                     e.kind = ExprKind::Error;
                 }
             }
+            ExprKind::Sym { axis, body } => {
+                if !v2 {
+                    diags.push(
+                        diag(
+                            sf,
+                            "E2015",
+                            "`sym` requires `sloth 2.0;`".into(),
+                            span,
+                        )
+                        .with_help("write `sloth 2.0;` first, or use `symmetric(..., axis: \"x\")`"),
+                    );
+                    e.kind = ExprKind::Error;
+                } else if !matches!(axis.name.as_str(), "x" | "y" | "z") {
+                    diags.push(diag(
+                        sf,
+                        "E2015",
+                        format!("invalid `sym` axis `{}`: expected `x`, `y` or `z`", axis.name),
+                        axis.span,
+                    ));
+                    e.kind = ExprKind::Error;
+                } else {
+                    let ax = axis.name.clone();
+                    let ax_span = axis.span;
+                    let b = Block {
+                        stmts: std::mem::take(&mut body.stmts),
+                        tail: body.tail.take(),
+                        span: body.span,
+                    };
+                    e.kind = ExprKind::Call {
+                        callee: Box::new(Expr {
+                            kind: ExprKind::Ident("symmetric".into()),
+                            span,
+                        }),
+                        args: vec![
+                            CallArg {
+                                name: None,
+                                value: Expr {
+                                    kind: ExprKind::Block(b),
+                                    span: span,
+                                },
+                                span,
+                            },
+                            CallArg {
+                                name: Some(Ident {
+                                    name: "axis".into(),
+                                    span: ax_span,
+                                }),
+                                value: Expr {
+                                    kind: ExprKind::Str(ax),
+                                    span: ax_span,
+                                },
+                                span: ax_span,
+                            },
+                        ],
+                    };
+                }
+            }
             ExprKind::Call { callee, args } if v2 => {
                 let fn_name = match &callee.kind {
                     ExprKind::Field { field, .. } => field.name.as_str(),

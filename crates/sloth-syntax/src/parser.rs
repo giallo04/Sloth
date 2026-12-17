@@ -1454,6 +1454,19 @@ impl<'a> Parser<'a> {
                         span: first.span.join(end),
                     });
                 }
+                if first.name == "sym"
+                    && !in_header
+                    && matches!(self.peek_kind(0), TokenKind::Ident(_))
+                    && matches!(self.peek_kind(1), TokenKind::LBrace)
+                {
+                    let axis = self.parse_ident(false)?;
+                    let body = self.parse_block(BlockContext::ValueBlock)?;
+                    let end = body.span;
+                    return Some(Expr {
+                        kind: ExprKind::Sym { axis, body },
+                        span: first.span.join(end),
+                    });
+                }
                 if self.at(&TokenKind::ColonColon) {
                     let mut segs = vec![first];
                     while self.eat(&TokenKind::ColonColon) {

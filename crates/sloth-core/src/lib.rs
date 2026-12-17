@@ -8,6 +8,8 @@ pub mod dfam;
 mod imports;
 pub mod kernel;
 pub mod limits;
+pub mod migrate;
+mod migrate_sugar;
 
 use branding::{COMPILER_VERSION, SPEC_VERSION};
 pub use kernel::{KernelChoice, default_kernel_name};
@@ -31,8 +33,9 @@ use sloth_export::{
 };
 use sloth_kernel::{Mesh, Vec3};
 use sloth_resolve::resolve;
+use sloth_syntax::ast::{ItemKind, Module, TypeKind};
 use sloth_syntax::{format_module, normalize_source, parse};
-use sloth_typeck::typecheck;
+use sloth_typeck::{sugar, typecheck, units};
 use sloth_units::{lookup_unit, to_canonical};
 use std::collections::{BTreeSet, HashMap};
 
@@ -122,6 +125,7 @@ fn check_pragma_version(
     diags: &mut Vec<Diagnostic>,
 ) {
     if let Some((maj, min, sp)) = version
+        && (maj, min) != (2, 0)
         && (maj != SPEC_VERSION.0 || min > SPEC_VERSION.1)
     {
         diags.push(Diagnostic::new(
@@ -132,7 +136,7 @@ fn check_pragma_version(
             ),
             sf.span(sp.start as u32, sp.end as u32),
         )
-        .with_help("accepted versions are `1.0`, `1.1` and `1.2` (same semantics); write `sloth 1.2;` as the first statement"));
+        .with_help("accepted versions are `1.0`, `1.1`, `1.2` (same semantics) and `2.0` (implicit units); write `sloth 1.2;` as the first statement"));
     }
 }
 
@@ -161,6 +165,63 @@ pub fn open_mesh_code(
     }
 }
 
+/// `.at`, `.color` e `#colore` dei file `sloth 2.0;` (RFC A2 e A3).
+fn apply_sugar(
+    sf: &SourceFile,
+    expansion: &imports::Expansion,
+    module: &mut sloth_syntax::ast::Module,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let (dialects, _) = expansion.dialects(module);
+    diags.extend(sugar::apply(sf, module, &|off| dialects(off).implicit));
+}
+
+/// Unità implicite dei file `sloth 2.0;` (RFC A1): il resto della pipeline vede quantità.
+fn apply_dialect(
+    sf: &SourceFile,
+    expansion: &imports::Expansion,
+    module: &mut sloth_syntax::ast::Module,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let (dialects, any) = expansion.dialects(module);
+    if !any {
+        return;
+    }
+    let inferred = units::infer(sf, module, &dialects, &|off| expansion.line_of(off));
+    units::apply(module, &inferred);
+    diags.extend(inferred.diagnostics);
+}
+
+/// In `sloth 2.0;` un `--set` senza unità vale nell'unità implicita del file del `param`.
+fn with_implicit_unit(
+    v: Value,
+    name: &str,
+    expansion: &imports::Expansion,
+    module: &Module,
+) -> Value {
+    let n = match v {
+        Value::Int(i) => i as f64,
+        Value::Num(n) => n,
+        _ => return v,
+    };
+    let Some((ty, at)) = module.items.iter().find_map(|it| match &it.kind {
+        ItemKind::Param { name: p, ty, .. } if p.name == name => Some((ty, it.span.start)),
+        _ => None,
+    }) else {
+        return v;
+    };
+    let fd = expansion.dialects(module).0(at);
+    let unit = match &ty.kind {
+        TypeKind::Named(t) if t == "Length" => fd.length,
+        TypeKind::Named(t) if t == "Angle" => "deg",
+        _ => return v,
+    };
+    match lookup_unit(unit) {
+        Some(u) if fd.implicit => Value::from_dim(to_canonical(n, u), u.dim),
+        _ => v,
+    }
+}
+
 pub fn check_source(
     file_name: &str,
     raw_source: &str,
@@ -178,9 +239,11 @@ pub fn check_source(
     }
     let sf = SourceFile::new(file_name, &expansion.text);
 
-    let parse_out = parse(&sf);
+    let mut parse_out = parse(&sf);
     let mut diagnostics = parse_out.diagnostics;
     check_pragma_version(&sf, parse_out.module.version, &mut diagnostics);
+    apply_sugar(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
+    apply_dialect(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
 
     let resolve_out = resolve(&sf, &parse_out.module);
     diagnostics.extend(resolve_out.diagnostics);
@@ -804,9 +867,11 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     }
     let sf = SourceFile::new(file_name, &expansion.text);
 
-    let parse_out = parse(&sf);
+    let mut parse_out = parse(&sf);
     let mut diagnostics = parse_out.diagnostics;
     check_pragma_version(&sf, parse_out.module.version, &mut diagnostics);
+    apply_sugar(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
+    apply_dialect(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
 
     let resolve_out = resolve(&sf, &parse_out.module);
     diagnostics.extend(resolve_out.diagnostics);
@@ -833,6 +898,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     for (k, raw_v) in &opts.set_overrides {
         match parse_set_value(raw_v) {
             Ok(v) => {
+                let v = with_implicit_unit(v, k, &expansion, &parse_out.module);
                 eval_opts.set_overrides.insert(k.clone(), v);
             }
             Err(msg) => {

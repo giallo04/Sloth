@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Gianluca Cinquegrana
+
+//! Riscritture sintattiche di `sloth 2.0;` (RFC A2 e A3).
+//!
+//! Dopo il parsing e prima del risolutore:
+//! - `.at(x, y, z)` diventa `.move(by: [x, y, z])` (assi omessi a 0);
+//! - `.color(c)` diventa `.paint(c)`;
+//! - `#8a6242` diventa `hex("#8a6242")`.
+//!
+//! Nessun builtin nuovo: l'albero riscritto è quello della forma 1.x, quindi l'IR è identico.
+//! Il formattatore lavora sull'albero non riscritto e conserva le forme brevi.
+
+use sloth_diag::{Diagnostic, SourceFile};
+use sloth_syntax::ast::*;
+use std::collections::HashSet;
+
+fn diag(sf: &SourceFile, code: &str, msg: String, at: Span) -> Diagnostic {
+    Diagnostic::new(code, msg, sf.span(at.start as u32, at.end as u32))
+}
+
+fn zero(at: Span) -> Expr {
+    Expr {
+        kind: ExprKind::Int(0),
+        span: at,
+    }
+}
+
+/// `#RRGGBB` o `#RRGGBBAA`, come `hex`.
+fn valid_color(c: &str) -> bool {
+    let d = c.strip_prefix('#').unwrap_or("");
+    (d.len() == 6 || d.len() == 8) && d.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Vettore `by:` di `.at(...)`; `Err` con il motivo se gli argomenti non sono validi.
+fn at_args(args: &[CallArg], at: Span) -> Result<CallArg, String> {
+    let by = |value: Expr| CallArg {
+        name: Some(Ident {
+            name: "by".into(),
+            span: at,
+        }),
+        span: value.span,
+        value,
+    };
+    if args.is_empty() {
+        return Err("`.at` needs at least one argument: `.at(x, y, z)`".into());
+    }
+    let named = args.iter().filter(|a| a.name.is_some()).count();
+    if named == 1 && args.len() == 1 && args[0].name.as_ref().is_some_and(|n| n.name == "by") {
+        return Ok(args[0].clone());
+    }
+    if named > 0 && named < args.len() {
+        return Err("`.at` takes either positional values or `x:`/`y:`/`z:`, not both".into());
+    }
+    let mut axes: [Option<Expr>; 3] = [None, None, None];
+    if named == 0 {
+        if args.len() == 1 && matches!(args[0].value.kind, ExprKind::List(_)) {
+            return Ok(by(args[0].value.clone()));
+        }
+        if args.len() > 3 {
+            return Err("`.at` takes at most 3 values (x, y, z)".into());
+        }
+        for (i, a) in args.iter().enumerate() {
+            axes[i] = Some(a.value.clone());
+        }
+    } else {
+        for a in args {
+            let n = a.name.as_ref().map_or("", |n| n.name.as_str());
+            let i = match n {
+                "x" => 0,
+                "y" => 1,
+                "z" => 2,
+                _ => return Err(format!("`.at` has no argument `{n}`: use `x`, `y`, `z` or `by`")),
+            };
+            if axes[i].is_some() {
+                return Err(format!("`.at` repeats the axis `{n}`"));
+            }
+            axes[i] = Some(a.value.clone());
+        }
+    }
+    let items = axes
+        .into_iter()
+        .map(|v| v.unwrap_or_else(|| zero(at)))
+        .collect();
+    Ok(by(Expr {
+        kind: ExprKind::List(items),
+        span: at,
+    }))
+}
+
+/// Applica le riscritture. `is_v2(offset)` dice se l'offset del testo espanso sta in un file
+/// `sloth 2.0;` (ogni file ha il proprio dialetto, come per le unità). Nei file 1.x si segnalano
+/// solo i `#colore`.
+pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> Vec<Diagnostic> {
+    let user_fns: HashSet<String> = m
+        .items
+        .iter()
+        .filter_map(|it| match &it.kind {
+            ItemKind::Fn { name, .. } => Some(name.name.clone()),
+            _ => None,
+        })
+        .collect();
+    let mut diags = Vec::new();
+    crate::units::walk_module(m, &mut |e| {
+        let span = e.span;
+        let v2 = is_v2(span.start);
+        match &mut e.kind {
+            ExprKind::ColorLit(c) => {
+                let c = c.clone();
+                if !v2 {
+                    diags.push(
+                        diag(sf, "E2008", format!("`{c}` requires `sloth 2.0;`"), span)
+                            .with_help("write `sloth 2.0;` first, or use `hex(\"#RRGGBB\")`"),
+                    );
+                    e.kind = ExprKind::Error;
+                } else if !valid_color(&c) {
+                    diags.push(
+                        diag(sf, "E2008", format!("invalid color `{c}`"), span)
+                            .with_help("expected `#RRGGBB` or `#RRGGBBAA` (hexadecimal digits)"),
+                    );
+                    e.kind = ExprKind::Error;
+                } else {
+                    let lit = Expr {
+                        kind: ExprKind::Str(c),
+                        span,
+                    };
+                    e.kind = ExprKind::Call {
+                        callee: Box::new(Expr {
+                            kind: ExprKind::Ident("hex".into()),
+                            span,
+                        }),
+                        args: vec![CallArg {
+                            name: None,
+                            value: lit,
+                            span,
+                        }],
+                    };
+                }
+            }
+            ExprKind::Call { callee, args } if v2 => {
+                let ExprKind::Field { field, .. } = &mut callee.kind else {
+                    return;
+                };
+                if user_fns.contains(&field.name) {
+                    return;
+                }
+                match field.name.as_str() {
+                    "color" if !args.is_empty() => field.name = "paint".into(),
+                    "at" => match at_args(args, field.span) {
+                        Ok(by) => {
+                            field.name = "move".into();
+                            *args = vec![by];
+                        }
+                        Err(msg) => diags.push(diag(sf, "E2009", msg, span)),
+                    },
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    });
+    diags
+}

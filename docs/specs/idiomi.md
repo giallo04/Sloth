@@ -286,4 +286,19 @@ Saldo: 244 builtin − 74 + 14 nuovi = **184**.
 
 ## Prossimo passo
 
-L'[RFC A1](rfc-a1-unita-implicite.md) è accettata: il prossimo passo è implementarla. La fase 0 vale solo −0,3% lessicale: per il −40% di M2 servono le leve che tolgono costrutti (`.at`/`.color`, fori, `repeat`).
+A1 è implementata e integrata; A2/A3 sono implementate (bozza [RFC A2/A3](rfc-a2-a3-posizione-colore.md), D-44 in Proposta). Prossimo passo: RFC A8 (tabelle compatte per `hull`, 28,5% del corpus), poi fori e `repeat`: da sole A1 e A2/A3 portano a −11,3% lessicale, lontano dal −40% di M2.
+
+## A1, unità implicite (16 dicembre 2026)
+
+Misura con `scripts/measure_baseline.py` su una copia del corpus passata da `sloth fmt --migrate` (i file del repo restano 1.x): mediana cookbook da 55 a 50 token lessicali, mediana esempi da 1035 a 918. Triangoli e chiusura delle mesh invariati.
+
+## A2/A3, posizione e colore in breve (17 dicembre 2026)
+
+Misurato (72 file di `examples/` e `docs/cookbook/`, copia passata da `sloth fmt --migrate`, binario dev della 1.97): token lessicali da 27.705 a 24.584 (−11,3%) con A1 e A2/A3 insieme; mediana esempi da 1.035 a 846, mediana cookbook da 55 a 50; nessun file peggiora. `check_equivalence.py`: 72 file identici (`ir_hash`, triangoli, volume, bbox, chiusura). Nella copia: 92 `.at(`, 130 `.color(`, 53 `#colore`, nessun `.move(by` né `.paint(` rimasto.
+
+Non isolato: il contributo di A2/A3 senza A1 (la stima della RFC era circa −3%, non confermata). BPE e `measure_baseline.py` non eseguiti.
+
+Test: `m2_us03_at_color` (12), `m2_us02_units` (13).
+
+Limiti: `.at(p)` con `p` vettore vale come asse x (si scrive `.at(by: p)`); la migrazione converte solo liste letterali da tre elementi in forma a metodo e, se la verifica fallisce, lascia il testo di A1; i `let` e `param` chiamati `at` o `color` non sono considerati.
+

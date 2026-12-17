@@ -48,6 +48,8 @@ Ultimo aggiornamento: 16 dicembre 2026.
 | D-40 | Una rampa `[a, b]` va dal minimo al massimo del soggetto lungo l'asse, o dall'inizio alla fine di un percorso. La migrazione converte solo se la geometria resta identica. | Decisa | Delegata, 16 dic 2026 (Linguaggio conciso, Q2) | M2 |
 | D-41 | La linea di base del benchmark usa il modello `claude-sonnet-5-5`, 5 ripetizioni per compito e seme 1 per l'harness. Cambiare modello richiede di rifare le misure di 1.x e 2.0 insieme. | Decisa | Delegata, 16 dic 2026 (Strumenti, Q2) | M4 |
 | D-42 | Le licenze `ISC` e `BSD-3-Clause` sono consentite in `deny.toml`: sono permissive e richiedono di conservare le note di attribuzione. | Decisa | Delegata, 16 dic 2026 (Baseline) | M0 |
+| D-43 | Unità implicite (A1): l'inferenza riscrive l'AST prima di risolutore e type checker; segue lambda, `armature`, `pose` e `warp`; un `--set` senza unità vale nell'unità implicita del file del `param`. | Proposta | RFC A1, BR-02 | M2 |
+| D-44 | `.at(...)`, `.color(...)` e `#colore` (A2, A3) sono riscritture sintattiche dopo il parsing e prima del risolutore, per file `sloth 2.0;`: nessun builtin nuovo, stesso `ir_hash` della forma 1.x. `.at` completa gli assi omessi con 0; un solo argomento non lista è l'asse x, per un vettore si scrive `by:`. Il formattatore conserva le forme brevi; `fmt --migrate` le usa solo se verificate. Regole nella [RFC A2/A3](rfc-a2-a3-posizione-colore.md). | Proposta | RFC A2/A3, BR-02, D-19, D-21 | M2 |
 
 ## Come si cambia una decisione
 

@@ -11,6 +11,9 @@ pub fn format_module(module: &Module) -> String {
     if let Some((maj, min, _)) = module.version {
         let _ = writeln!(out, "sloth {maj}.{min};");
     }
+    if let Some(u) = &module.unit {
+        let _ = writeln!(out, "unit {};", u.name);
+    }
     for item in &module.items {
         out.push('\n');
         fmt_item(&mut out, item);
@@ -318,6 +321,7 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
         ExprKind::Str(s) => {
             let _ = write!(out, "\"{s}\"");
         }
+        ExprKind::ColorLit(c) => out.push_str(c),
         ExprKind::Ident(n) => out.push_str(n),
         ExprKind::Lambda { params, body } => {
             out.push('|');

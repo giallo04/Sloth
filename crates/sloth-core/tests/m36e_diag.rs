@@ -38,7 +38,7 @@ fn known_printers_do_not_warn() {
 
 #[test]
 fn incompatible_pragma_version_has_help() {
-    let d = diags("sloth 2.0;\npart A() {\n    box([10mm, 10mm, 10mm])\n}\n");
+    let d = diags("sloth 3.0;\npart A() {\n    box([10mm, 10mm, 10mm])\n}\n");
     let e = d
         .iter()
         .find(|(c, m, _)| c.contains("E2001") && m.contains("incompatible"))

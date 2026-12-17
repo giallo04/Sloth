@@ -37,6 +37,8 @@ pub struct DocComment {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Module {
     pub version: Option<(u32, u32, Span)>,
+    /// `unit cm;` di `sloth 2.0;` (RFC A1): unità di lunghezza implicita.
+    pub unit: Option<Ident>,
     pub items: Vec<Item>,
 }
 
@@ -266,6 +268,8 @@ pub enum ExprKind {
     },
     Bool(bool),
     Str(String),
+    /// `#8a6242` (RFC A3): prima del risolutore diventa `hex("#8a6242")`.
+    ColorLit(String),
     Ident(String),
     Path(Vec<Ident>),
     List(Vec<Expr>),

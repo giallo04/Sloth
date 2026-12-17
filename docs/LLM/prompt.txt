@@ -407,6 +407,26 @@ Campi di `param` utili: il tipo (`Length`, `Angle`, `Int`, `Num`, `Bool`, `Str`)
 
 ---
 
+### Unità implicite in `sloth 2.0;` (in sviluppo)
+
+In un file che inizia con `sloth 2.0;` un numero senza suffisso usato come lunghezza o angolo vale `mm` o `deg`. `unit cm;`, subito dopo la versione, cambia l'unità di lunghezza (accettati `mm` e `cm`, altrimenti `FRM-E2006`). I file 1.x non cambiano.
+
+- Il tipo di `let`, `const` e `param` viene dagli usi nello stesso file: con `let r = 5; sphere(r: r)`, `r` è 5 mm. Senza usi dimensionali resta un numero puro.
+- Somme, confronti, `min`, `max`, `clamp` e rami di `if` e `match` condividono la grandezza: in `w * 0.5 + 2`, con `w` lunghezza, `2` è una lunghezza. `*` e `/` non la fissano.
+- Lo stesso nome usato come grandezze diverse è un errore (`FRM-E4016`). L'inferenza non attraversa `use`: una `const` di libreria senza usi nel suo file va scritta con il suffisso (`FRM-E4017`).
+- `--set nome=3` su un `param` di tipo `Length` o `Angle` vale nell'unità implicita del file.
+- `sloth fmt --migrate <file>` porta un file 1.x a 2.0 togliendo i suffissi `mm` e `deg` ricostruibili; se non può, dà `FRM-E2007`.
+
+### Posizione e colore in breve in `sloth 2.0;` (in sviluppo)
+
+Solo nei file `sloth 2.0;`, tre scorciatoie scrivono la stessa geometria con meno token. Le forme 1.x restano valide.
+
+- `.at(x, y, z)` è `.move(by: [x, y, z])`. Gli assi omessi valgono zero: `.at(14)`, `.at(1, 2)`, `.at(z: 5)`. Una lista sola passa così com'è (`.at([1, 2, 3])`); per un vettore già calcolato scrivi `.at(by: p)`. Un solo argomento che non è una lista è sempre l'asse x.
+- `.color(c)` è `.paint(color: c)` e vale anche al posto di `material`.
+- `#8a6242` e `#8a6242cc` sono colori letterali, come `hex("#8a6242")`. Servono 6 o 8 cifre.
+- Esempio: `sphere(r: 2.8).at(14, -2.5, 16.5).color(#8a6242)`.
+- `sloth fmt` conserva le forme brevi; `sloth fmt --migrate` le usa dove il programma resta lo stesso.
+
 ## 6b. Campi (Field, SDF)
 
 Un `Field` è una funzione di distanza con segno: la superficie è dove vale 0, l'interno è negativo. Si costruisce, si combina e si trasforma come un solido, poi si estrae con `field_to_solid`.
@@ -712,6 +732,12 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | --- | --- |
 | `E1003` | stringa non terminata (su più righe) |
 | `E2001` | errore di sintassi generico: versione mancante o incompatibile, identificatore atteso |
+| `E2006` | `unit` fuori posto o diverso da `mm` e `cm` |
+| `E2007` | file non migrabile in automatico con `fmt --migrate` |
+| `E2008` | colore `#...` non valido (servono `#RRGGBB` o `#RRGGBBAA`) o scritto in un file 1.x |
+| `E2009` | `.at` con argomenti non validi (da 1 a 3 valori, oppure `x:`/`y:`/`z:`, una lista o `by:`) |
+| `E4016` | lo stesso nome usato come grandezze diverse (`sloth 2.0;`) |
+| `E4017` | numero senza unità dichiarato in un altro file (`sloth 2.0;`) |
 | `E2040` / `E2041` | `print` fuori dal corpo di una `part` / più di uno per `part` |
 | `E4001` | operandi o tipi incompatibili |
 | `E4003` | esponente di dimensione fuori intervallo |
@@ -756,6 +782,10 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E2003` | unclosed delimiter: add the matching closing `)`, `]` or `}` |
 | `E2004` | reserved keyword used as a name: rename the identifier |
 | `E2005` | identifier longer than 64 characters: shorten it |
+| `E2006` | `unit` goes right after `sloth 2.0;` and accepts only `mm` or `cm` |
+| `E2007` | this file cannot be migrated automatically: keep the unit suffixes and write `sloth 2.0;` by hand |
+| `E2008` | invalid color literal: write `#RRGGBB` or `#RRGGBBAA` in a `sloth 2.0;` file |
+| `E2009` | `.at` takes 1 to 3 values (`.at(x, y, z)`), `x:`/`y:`/`z:`, a list or `by:` |
 | `E2010` | non-associative operators (e.g. comparisons) cannot be chained: add parentheses |
 | `E2011` | wrap a record literal used in an `if`/`for`/`where` condition in parentheses: `({ ... })` |
 | `E2020` | value discarded by `;`: bind it with `let` or return it as the last expression without `;` |
@@ -784,6 +814,8 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E4013` | invalid value for an enumerated argument (e.g. align, join, orient) |
 | `E4014` | `{ ..base }` needs a record as the base: bind a record first (`let base = { a: 1mm };`) and spread that |
 | `E4015` | the `match` may not cover every value: add a final arm `_ => ...` (or a name without guard); for booleans, handle both `true` and `false` |
+| `E4016` | one name is used with two different quantities: add the unit where it is used or use two names |
+| `E4017` | a number without unit declared in another file: add `mm` or `deg` where it is declared, or annotate its type |
 | `E4020` | unknown fastener size: use one of the sizes listed in the message, e.g. "M3" |
 | `E4030` | required argument missing (e.g. size, or `d`/`r`) |
 | `E4040` | unknown field: Frame has no accessible fields, BBox has min/max/size/center |

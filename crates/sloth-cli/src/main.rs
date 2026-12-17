@@ -248,6 +248,7 @@ fn real_main() -> ExitCode {
         "preview" => cmd_preview(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "tokens" => cmd_tokens(&args[1..], default_json),
+        "inspect" => cmd_inspect(&args[1..], default_json),
         "schema" => cmd_schema(&args[1..]),
         "builtins" => cmd_builtins(&args[1..]),
         "docs" => cmd_docs(&args[1..]),
@@ -1735,6 +1736,198 @@ fn cmd_serve(args: &[String]) -> ExitCode {
     }
 }
 
+fn cmd_inspect(args: &[String], default_json: bool) -> ExitCode {
+    let (rest, json_format, lang_flag) = match split_common_flags(args, default_json) {
+        Ok(v) => v,
+        Err(msg) => {
+            eprintln!("{msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let lang = resolve_lang(lang_flag.as_deref());
+    let args = &rest[..];
+    let mut input: Option<PathBuf> = None;
+    let mut parts_filter: Option<Vec<String>> = None;
+    let mut contacts = false;
+    let mut set_overrides = HashMap::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--part" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("`--part` expects a comma-separated list of part names");
+                    return ExitCode::from(2);
+                };
+                parts_filter = Some(
+                    val.split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect(),
+                );
+            }
+            "--contacts" => contacts = true,
+            "--set" => {
+                i += 1;
+                let Some((k, v)) = args.get(i).and_then(|s| s.split_once('=')) else {
+                    eprintln!("`--set` expects `NAME=VALUE`");
+                    return ExitCode::from(2);
+                };
+                set_overrides.insert(k.trim().to_string(), v.trim().to_string());
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            pos => {
+                if input.is_some() {
+                    eprintln!("unexpected argument `{pos}`");
+                    return ExitCode::from(2);
+                }
+                input = Some(PathBuf::from(pos));
+            }
+        }
+        i += 1;
+    }
+
+    let Some(path) = input else {
+        eprintln!("missing input `.sloth` file");
+        return ExitCode::from(2);
+    };
+    let raw = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            cli_error(
+                CODE_READ_FAILED,
+                format!("cannot read `{}`: {e}", path.display()),
+                &path.display().to_string(),
+                json_format,
+            );
+            return ExitCode::from(4);
+        }
+    };
+    let file_name = path.display().to_string();
+    let opts = BuildOptions {
+        allow_open_mesh: true,
+        set_overrides,
+        ..Default::default()
+    };
+    let out = build_source(&file_name, &raw, &opts);
+    if out.exit_code != 0 {
+        if json_format {
+            if let Ok(s) = out.project_report.to_json_pretty() {
+                println!("{s}");
+            }
+        } else {
+            emit_diagnostics(&file_name, &raw, &out.diagnostic_report, false, lang);
+        }
+        return ExitCode::from(out.exit_code);
+    }
+
+    let all_parts = &out.project_report.parts;
+    if let Some(ref wanted) = parts_filter {
+        let available: Vec<&str> = all_parts.iter().map(|p| p.name.as_str()).collect();
+        for w in wanted {
+            if !available.contains(&w.as_str()) {
+                cli_error(
+                    CODE_CLI_CONFIG,
+                    format!(
+                        "part `{w}` not found; available parts: {}",
+                        if available.is_empty() {
+                            "(none)".to_string()
+                        } else {
+                            available.join(", ")
+                        }
+                    ),
+                    &file_name,
+                    json_format,
+                );
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let selected: Vec<_> = all_parts
+        .iter()
+        .filter(|p| {
+            parts_filter
+                .as_ref()
+                .is_none_or(|w| w.iter().any(|n| n == &p.name))
+        })
+        .collect();
+
+    let contact_rows: Vec<serde_json::Value> = if contacts {
+        let mut rows = Vec::new();
+        for idx in 0..selected.len() {
+            for jdx in (idx + 1)..selected.len() {
+                let a = selected[idx];
+                let b = selected[jdx];
+                let gap = (0..3)
+                    .map(|ax| {
+                        let d1 = a.bbox.min[ax] - b.bbox.max[ax];
+                        let d2 = b.bbox.min[ax] - a.bbox.max[ax];
+                        d1.max(d2).max(0.0)
+                    })
+                    .fold(0.0_f64, |acc, d| (acc * acc + d * d).sqrt());
+                let kind = if gap == 0.0 {
+                    "intersect"
+                } else if gap <= 0.05 {
+                    "touch"
+                } else if gap < 50.0 {
+                    "clearance"
+                } else {
+                    "separate"
+                };
+                rows.push(serde_json::json!({
+                    "a": a.name,
+                    "b": b.name,
+                    "relation": kind,
+                    "gap_mm": (gap * 1000.0).round() / 1000.0,
+                }));
+            }
+        }
+        rows
+    } else {
+        Vec::new()
+    };
+
+    if json_format {
+        let payload = serde_json::json!({
+            "file": file_name,
+            "parts": selected,
+            "contacts": contact_rows,
+        });
+        if let Ok(s) = serde_json::to_string_pretty(&payload) {
+            println!("{s}");
+        }
+    } else {
+        for p in &selected {
+            println!(
+                "part {}: triangles={}, closed={}, bbox=[{:.2}, {:.2}, {:.2}] mm, vol={:.2} mm3, components={}, min_wall={:.2} mm",
+                p.name,
+                p.triangles,
+                p.is_closed_manifold,
+                p.bbox.size[0],
+                p.bbox.size[1],
+                p.bbox.size[2],
+                p.volume_mm3,
+                p.dfam.components,
+                p.dfam.min_wall_mm
+            );
+        }
+        for c in &contact_rows {
+            println!(
+                "contact {} <-> {}: {} (gap={} mm)",
+                c["a"].as_str().unwrap_or(""),
+                c["b"].as_str().unwrap_or(""),
+                c["relation"].as_str().unwrap_or(""),
+                c["gap_mm"]
+            );
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 /// Testo di `sloth <cmd> --help` (M-62 debito CLI).
 fn help_for(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
@@ -1770,6 +1963,9 @@ fn help_for(cmd: &str) -> Option<&'static str> {
         }
         "serve" => {
             "sloth serve [<file.sloth>] [options]\n\nAvvia lo studio web locale (`sloth-serve`) con gli stessi argomenti.\n\n  -h, --help             mostra questo aiuto\n"
+        }
+        "inspect" => {
+            "sloth inspect <file.sloth> [options]\n\nIspeziona volume, ingombro, componenti, spessore minimo e contatti delle parti.\n\nOpzioni:\n  --part A,B             ispeziona solo queste parti\n  --contacts             stima i contatti/giochi tra le parti\n  --set NAME=VALUE       sovrascrive un `param`\n  --format text|json     formato di uscita (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
         }
         _ => return None,
     })

@@ -275,7 +275,7 @@ impl<'a> TypeChecker<'a> {
                     let body_ty = self.check_block(body);
                     if let Some(tail) = &body.tail {
                         match body_ty {
-                            Ty::Solid(SolidRole::Body) | Ty::Error => {}
+                            Ty::Solid(SolidRole::Body) | Ty::Field | Ty::Error => {}
                             Ty::Solid(SolidRole::Void) => {
                                 self.err(
                                     "E4202",
@@ -842,9 +842,9 @@ impl<'a> TypeChecker<'a> {
         match op {
             BinaryOp::Add => match (&lt, &rt) {
                 (Ty::Field, Ty::Field) => Ty::Field,
-                (Ty::Solid(SolidRole::Body), Ty::Solid(SolidRole::Body)) => {
-                    Ty::Solid(SolidRole::Body)
-                }
+                (Ty::Solid(SolidRole::Body), Ty::Solid(SolidRole::Body))
+                | (Ty::Solid(SolidRole::Body), Ty::Field)
+                | (Ty::Field, Ty::Solid(SolidRole::Body)) => Ty::Solid(SolidRole::Body),
                 (Ty::Solid(SolidRole::Void), Ty::Solid(SolidRole::Void)) => {
                     Ty::Solid(SolidRole::Void)
                 }
@@ -879,7 +879,9 @@ impl<'a> TypeChecker<'a> {
             },
             BinaryOp::Sub => match (&lt, &rt) {
                 (Ty::Field, Ty::Field) => Ty::Field,
-                (Ty::Solid(SolidRole::Body), Ty::Solid(_)) => Ty::Solid(SolidRole::Body),
+                (Ty::Solid(SolidRole::Body), Ty::Solid(_))
+                | (Ty::Solid(SolidRole::Body), Ty::Field)
+                | (Ty::Field, Ty::Solid(SolidRole::Body)) => Ty::Solid(SolidRole::Body),
                 (Ty::Solid(SolidRole::Void), Ty::Solid(_)) => Ty::Solid(SolidRole::Void),
                 (Ty::Shape2, Ty::Shape2) => Ty::Shape2,
                 (Ty::Int, Ty::Int) => Ty::Int,

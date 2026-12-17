@@ -71,6 +71,8 @@ impl Ty {
             (Ty::Vec2(d), Ty::List(inner)) | (Ty::Vec3(d), Ty::List(inner)) => {
                 **inner == Ty::Qty(*d)
             }
+            // Field -> Solid(Body) implicito (D-20, A6); il contrario mai.
+            (Ty::Field, Ty::Solid(SolidRole::Body)) => true,
             // Any Solid -> Solid(_) quando il ruolo è accettato
             (Ty::Solid(_), Ty::Solid(_)) => false,
             _ => false,

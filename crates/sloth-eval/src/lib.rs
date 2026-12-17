@@ -528,7 +528,8 @@ impl<'a> Evaluator<'a> {
                 let Some(Value::Fn(func)) = self.lookup(&name.name) else {
                     return None;
                 };
-                if let Ok(val) = self.call_user_fn(&func, &[], item.span)
+                if let Ok(raw_val) = self.call_user_fn(&func, &[], item.span)
+                    && let Ok(val) = self.coerce_field_to_solid(raw_val, item.span)
                     && let Some(solid) = val.as_solid()
                 {
                     let ir = IrArtifact::from_arena(&name.name, &self.arena, solid.node);
@@ -1626,6 +1627,7 @@ impl<'a> Evaluator<'a> {
         }
         match callee_val {
             Value::Builtin(name) => {
+                self.coerce_builtin_solid_args(name, &mut eval_args, span)?;
                 let mut ctx = EvalContext {
                     arena: &mut self.arena,
                     kernel: &mut *self.kernel,
@@ -1855,6 +1857,53 @@ impl<'a> Evaluator<'a> {
         }
     }
 
+    fn coerce_field_to_solid(&mut self, v: Value, span: Span) -> Result<Value, ()> {
+        let Value::Field(f) = v else {
+            return Ok(v);
+        };
+        let mut ctx = EvalContext {
+            arena: &mut self.arena,
+            kernel: &mut *self.kernel,
+            process: &self.process,
+            tolerances: &mut self.tolerances,
+            base_dir: self.opts.base_dir.as_deref(),
+            max_triangles: self.opts.max_triangles,
+            max_cells: self.opts.max_cells,
+            field_anchors: &mut self.field_anchors,
+        };
+        crate::stdlib::resolve_field_solid(&mut ctx, f, None, None).map_err(|msg| {
+            self.err("E5332", msg, span);
+        })
+    }
+
+    fn coerce_builtin_solid_args(
+        &mut self,
+        name: &str,
+        eval_args: &mut [EvalArg],
+        span: Span,
+    ) -> Result<(), ()> {
+        let Some(sig) = sloth_builtins::find(name) else {
+            return Ok(());
+        };
+        let Some(params) = sig.params else {
+            return Ok(());
+        };
+        for (idx, arg) in eval_args.iter_mut().enumerate() {
+            if !matches!(arg.value, Value::Field(_)) {
+                continue;
+            }
+            let p = match &arg.name {
+                Some(n) => params.iter().find(|p| p.name == n.as_str()),
+                None => params.iter().find(|p| p.pos == Some(idx)),
+            };
+            if p.is_some_and(|p| p.kind == sloth_builtins::Kind::Solid) {
+                let old = std::mem::replace(&mut arg.value, Value::Bool(false));
+                arg.value = self.coerce_field_to_solid(old, span)?;
+            }
+        }
+        Ok(())
+    }
+
     fn eval_soft_solid_bool(
         &mut self,
         a: sloth_ir::NodeId,
@@ -1954,6 +2003,34 @@ impl<'a> Evaluator<'a> {
                         print: None,
                     }))
                 }
+                (Value::Solid(a), Value::Field(fb)) => {
+                    let b_val = self.coerce_field_to_solid(Value::Field(*fb), span)?;
+                    let b = b_val.as_solid().expect("coerced solid");
+                    if let Some(k) = self.soft_k {
+                        return self.eval_soft_solid_bool(a.node, b.node, k, true, span);
+                    }
+                    let node = self.arena.union(vec![a.node, b.node]);
+                    Ok(Value::Solid(SolidVal {
+                        node,
+                        role: a.role,
+                        anchors: BTreeMap::new(),
+                        print: None,
+                    }))
+                }
+                (Value::Field(fa), Value::Solid(b)) => {
+                    let a_val = self.coerce_field_to_solid(Value::Field(*fa), span)?;
+                    let a = a_val.as_solid().expect("coerced solid");
+                    if let Some(k) = self.soft_k {
+                        return self.eval_soft_solid_bool(a.node, b.node, k, true, span);
+                    }
+                    let node = self.arena.union(vec![a.node, b.node]);
+                    Ok(Value::Solid(SolidVal {
+                        node,
+                        role: b.role,
+                        anchors: BTreeMap::new(),
+                        print: None,
+                    }))
+                }
                 (Value::Shape2(a), Value::Shape2(b)) => {
                     Ok(Value::Shape2(self.arena.union2(vec![*a, *b])))
                 }
@@ -2010,6 +2087,34 @@ impl<'a> Evaluator<'a> {
                         node,
                         role: a.role,
                         anchors: a.anchors.clone(),
+                        print: None,
+                    }))
+                }
+                (Value::Solid(a), Value::Field(fb)) => {
+                    let b_val = self.coerce_field_to_solid(Value::Field(*fb), span)?;
+                    let b = b_val.as_solid().expect("coerced solid");
+                    if let Some(k) = self.soft_k {
+                        return self.eval_soft_solid_bool(a.node, b.node, k, true, span);
+                    }
+                    let node = self.arena.union(vec![a.node, b.node]);
+                    Ok(Value::Solid(SolidVal {
+                        node,
+                        role: a.role,
+                        anchors: BTreeMap::new(),
+                        print: None,
+                    }))
+                }
+                (Value::Field(fa), Value::Solid(b)) => {
+                    let a_val = self.coerce_field_to_solid(Value::Field(*fa), span)?;
+                    let a = a_val.as_solid().expect("coerced solid");
+                    if let Some(k) = self.soft_k {
+                        return self.eval_soft_solid_bool(a.node, b.node, k, true, span);
+                    }
+                    let node = self.arena.union(vec![a.node, b.node]);
+                    Ok(Value::Solid(SolidVal {
+                        node,
+                        role: b.role,
+                        anchors: BTreeMap::new(),
                         print: None,
                     }))
                 }

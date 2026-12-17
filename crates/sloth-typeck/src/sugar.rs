@@ -285,6 +285,39 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                         Err(msg) => diags.push(diag(sf, "E2014", msg, span)),
                     },
                     "hole" => field.name = "hole_at".into(),
+                    "on" => {
+                        field.name = "place_on".into();
+                        if let Some(first) = args.first_mut()
+                            && let ExprKind::Field {
+                                target: tgt,
+                                field: face,
+                            } = &first.value.kind
+                            && matches!(
+                                face.name.as_str(),
+                                "top" | "bottom" | "left" | "right" | "front" | "back" | "center"
+                            )
+                        {
+                            let face_name = face.name.clone();
+                            let face_span = face.span;
+                            first.value = (**tgt).clone();
+                            if !args
+                                .iter()
+                                .any(|a| a.name.as_ref().is_some_and(|n| n.name == "to"))
+                            {
+                                args.push(CallArg {
+                                    name: Some(Ident {
+                                        name: "to".into(),
+                                        span: face_span,
+                                    }),
+                                    value: Expr {
+                                        kind: ExprKind::Str(face_name),
+                                        span: face_span,
+                                    },
+                                    span: face_span,
+                                });
+                            }
+                        }
+                    }
                     "shell" => {
                         field.name = "hollow".into();
                         for a in args.iter_mut() {

@@ -58,6 +58,7 @@ Ultimo aggiornamento: 17 dicembre 2026.
 | D-50 | Deformazioni senza cerimonia (O6): in `sloth 2.0;` `twist`, `taper`, `bend`, `shear` e `wave` usano `center: "auto"` (centro del riquadro) e `over:` sull'intera estensione lungo `axis` quando omessi. | Decisa | Revisione del 17 dic 2026; O6 | M2 |
 | D-51 | Simmetria dichiarativa (A4): `sym x { ... }` (anche `y`, `z`) in `sloth 2.0;` si riscrive prima del risolutore in `symmetric({ ... }, axis: "x")`. Nessun builtin nuovo; il blocco unisce il contenuto al suo specchio. | Decisa | Revisione del 17 dic 2026; A4 | M2 |
 | D-52 | Selettori semantici e `.shell(...)` (O2, O4): in `sloth 2.0;` `edges: vertical\|convex\|concave` e `faces: top\|bottom\|left\|right\|front\|back` su `fillet`/`chamfer` si riscrivono in `edges(...)`/`faces(...)`; `.shell(w, open: top)` si riscrive in `.hollow(w, open: "top")`. Nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; O2, O4 | M2 |
+| D-53 | Relazione `.on(...)` (O3): in `sloth 2.0;` `b.on(a)` e `b.on(a.top)` (`top`/`bottom`/`left`/`right`/`front`/`back`/`center`) si riscrivono in `b.place_on(a, to: "top")`. Nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; O3 | M2 |
 
 ## Come si cambia una decisione
 

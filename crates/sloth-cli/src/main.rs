@@ -30,6 +30,7 @@ USAGE:
     sloth builtins [--json]
     sloth docs [--topic <module>] [--format md|json] [--bundle min|full]
     sloth calibrate [--printer <id>] [--out <file.sloth>]   (genera un file di calibrazione: fori, perni, ponti, sbalzi)
+    sloth serve [<file.sloth>] [options]   (avvia lo studio web locale `sloth-serve`)
     sloth version
 
 ENV:
@@ -251,6 +252,7 @@ fn real_main() -> ExitCode {
         "builtins" => cmd_builtins(&args[1..]),
         "docs" => cmd_docs(&args[1..]),
         "calibrate" => cmd_calibrate(&args[1..]),
+        "serve" => cmd_serve(&args[1..]),
         "version" | "--version" | "-V" => {
             println!(
                 "{COMPILER_NAME} {COMPILER_VERSION} (kernel: {})",
@@ -1644,6 +1646,58 @@ fn cmd_calibrate(args: &[String]) -> ExitCode {
     }
 }
 
+fn cmd_serve(args: &[String]) -> ExitCode {
+    let bin_name = if cfg!(windows) {
+        "sloth-serve.exe"
+    } else {
+        "sloth-serve"
+    };
+    let mut searched = Vec::new();
+    let mut candidate: Option<PathBuf> = None;
+
+    if let Ok(exe) = env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        searched.push(dir.display().to_string());
+        let p = dir.join(bin_name);
+        if p.is_file() {
+            candidate = Some(p);
+        }
+    }
+
+    if candidate.is_none()
+        && let Ok(path_var) = env::var("PATH")
+    {
+        for dir in env::split_paths(&path_var) {
+            let p = dir.join(bin_name);
+            if p.is_file() {
+                candidate = Some(p);
+                break;
+            }
+        }
+        searched.push("PATH".to_string());
+    }
+
+    let Some(bin) = candidate else {
+        eprintln!(
+            "sloth-serve non trovato (cercato in {}). Compila con `cargo build --release -p sloth-serve`.",
+            searched.join(", ")
+        );
+        return ExitCode::from(127);
+    };
+
+    match std::process::Command::new(&bin).args(args).status() {
+        Ok(st) => match st.code() {
+            Some(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
+            None => ExitCode::from(1),
+        },
+        Err(e) => {
+            eprintln!("cannot start `{}`: {e}", bin.display());
+            ExitCode::from(1)
+        }
+    }
+}
+
 /// Testo di `sloth <cmd> --help` (M-62 debito CLI).
 fn help_for(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
@@ -1676,6 +1730,9 @@ fn help_for(cmd: &str) -> Option<&'static str> {
         }
         "docs" => {
             "sloth docs [nome]\n\nMostra la documentazione dei builtin e dei diagnostici.\n\n  -h, --help             mostra questo aiuto\n"
+        }
+        "serve" => {
+            "sloth serve [<file.sloth>] [options]\n\nAvvia lo studio web locale (`sloth-serve`) con gli stessi argomenti.\n\n  -h, --help             mostra questo aiuto\n"
         }
         _ => return None,
     })

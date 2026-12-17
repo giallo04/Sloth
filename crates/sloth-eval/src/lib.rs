@@ -1241,56 +1241,90 @@ impl<'a> Evaluator<'a> {
                 }
             }
             ExprKind::For {
-                var,
-                iter,
+                binds,
                 filter,
                 body,
             } => {
-                let iter_val = self.eval_expr(iter)?;
-                let items = match iter_val {
-                    Value::List(l) => l,
-                    Value::Vec2([x, y], d) => vec![Value::from_dim(x, d), Value::from_dim(y, d)],
-                    Value::Vec3([x, y, z], d) => vec![
-                        Value::from_dim(x, d),
-                        Value::from_dim(y, d),
-                        Value::from_dim(z, d),
-                    ],
-                    _ => {
-                        self.err("E4010", "`for` target must be a list or range", iter.span);
-                        return Err(());
-                    }
-                };
-                let mut results = Vec::with_capacity(items.len());
+                let mut results = Vec::new();
                 self.push_scope();
-                let loop_var: Arc<str> = Arc::from(var.name.as_str());
-                for item in items {
-                    self.define(Arc::clone(&loop_var), item);
-                    let keep = if let Some(flt) = filter {
-                        match self.eval_expr(flt) {
-                            Ok(v) => v.as_bool().unwrap_or(false),
-                            Err(()) => {
-                                self.pop_scope();
-                                return Err(());
-                            }
-                        }
-                    } else {
-                        true
-                    };
-                    if keep {
-                        match self.eval_block(body) {
-                            Ok(v) => results.push(v),
-                            Err(()) => {
-                                self.pop_scope();
-                                return Err(());
-                            }
-                        }
-                    }
-                }
+                let r = self.for_run(binds, 0, filter.as_deref(), body, &mut results);
                 self.pop_scope();
+                r?;
                 Ok(Value::List(results))
             }
             ExprKind::Block(b) => self.eval_block(b),
         }
+    }
+
+    /// Elementi su cui itera un legame di `for`: lista, intervallo o vettore.
+    fn for_items(&mut self, iter: &Expr) -> Result<Vec<Value>, ()> {
+        match self.eval_expr(iter)? {
+            Value::List(l) => Ok(l),
+            // Un percorso si itera sui suoi punti, in ordine (un percorso chiuso non ripete il primo).
+            Value::Path(id) => match &self.arena.get(id).op {
+                sloth_ir::IrOp::Path { dim, points, .. } => Ok(points
+                    .iter()
+                    .map(|p| {
+                        if *dim == 2 {
+                            Value::Vec2([p[0], p[1]], Dim::LENGTH)
+                        } else {
+                            Value::Vec3(*p, Dim::LENGTH)
+                        }
+                    })
+                    .collect()),
+                _ => {
+                    self.err(
+                        "E4010",
+                        "`for` target must be a list, range or path",
+                        iter.span,
+                    );
+                    Err(())
+                }
+            },
+            Value::Vec2([x, y], d) => Ok(vec![Value::from_dim(x, d), Value::from_dim(y, d)]),
+            Value::Vec3([x, y, z], d) => Ok(vec![
+                Value::from_dim(x, d),
+                Value::from_dim(y, d),
+                Value::from_dim(z, d),
+            ]),
+            _ => {
+                self.err("E4010", "`for` target must be a list or range", iter.span);
+                Err(())
+            }
+        }
+    }
+
+    /// Esegue i legami di `for` dal `k`-esimo in poi (prodotto cartesiano, risultato piatto).
+    /// Un legame può dipendere da quelli precedenti; `index, var in L` lega anche la posizione.
+    fn for_run(
+        &mut self,
+        binds: &[sloth_syntax::ast::ForBind],
+        k: usize,
+        filter: Option<&Expr>,
+        body: &Block,
+        results: &mut Vec<Value>,
+    ) -> Result<(), ()> {
+        if k == binds.len() {
+            if let Some(flt) = filter
+                && !self.eval_expr(flt)?.as_bool().unwrap_or(false)
+            {
+                return Ok(());
+            }
+            results.push(self.eval_block(body)?);
+            return Ok(());
+        }
+        let b = &binds[k];
+        let items = self.for_items(&b.iter)?;
+        let var: Arc<str> = Arc::from(b.var.name.as_str());
+        let index: Option<Arc<str>> = b.index.as_ref().map(|i| Arc::from(i.name.as_str()));
+        for (n, item) in items.into_iter().enumerate() {
+            if let Some(ix) = &index {
+                self.define(Arc::clone(ix), Value::Int(n as i64));
+            }
+            self.define(Arc::clone(&var), item);
+            self.for_run(binds, k + 1, filter, body, results)?;
+        }
+        Ok(())
     }
 
     /// Valore chiamabile per `name` (M-51b): una variabile con nome di builtin non copre la funzione.

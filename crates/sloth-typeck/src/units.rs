@@ -676,16 +676,20 @@ impl<'a> Infer<'a> {
                 t
             }
             ExprKind::For {
-                var,
-                iter,
+                binds,
                 filter,
                 body,
             } => {
-                let it = self.expr(iter);
-                let range = matches!(iter.kind, ExprKind::Range { .. });
-                let el = self.element(&it);
                 self.scopes.push(HashMap::new());
-                self.define(&var.name, el, var.span, range);
+                for b in binds {
+                    let it = self.expr(&b.iter);
+                    let range = matches!(b.iter.kind, ExprKind::Range { .. });
+                    let el = self.element(&it);
+                    if let Some(ix) = &b.index {
+                        self.define(&ix.name, Sh::None, ix.span, true);
+                    }
+                    self.define(&b.var.name, el, b.var.span, range);
+                }
                 if let Some(f) = filter {
                     self.expr(f);
                 }
@@ -1519,9 +1523,13 @@ fn walk(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
             }
         }
         ExprKind::For {
-            iter, filter, body, ..
+            binds,
+            filter,
+            body,
         } => {
-            walk(iter, f);
+            for b in binds {
+                walk(&mut b.iter, f);
+            }
             if let Some(x) = filter {
                 walk(x, f);
             }

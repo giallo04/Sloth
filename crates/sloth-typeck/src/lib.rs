@@ -680,20 +680,26 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             ExprKind::For {
-                var,
-                iter,
+                binds,
                 filter,
                 body,
             } => {
-                let it = self.check_expr(iter);
-                let elem_ty = match it {
-                    Ty::Range => Ty::Int,
-                    Ty::List(inner) => *inner,
-                    Ty::Vec2(d) | Ty::Vec3(d) => Ty::Qty(d),
-                    _ => Ty::Error,
-                };
                 self.push_scope();
-                self.define(var.name.clone(), elem_ty);
+                for b in binds {
+                    let it = self.check_expr(&b.iter);
+                    let elem_ty = match it {
+                        Ty::Range => Ty::Int,
+                        Ty::List(inner) => *inner,
+                        Ty::Vec2(d) | Ty::Vec3(d) => Ty::Qty(d),
+                        Ty::Path2 => Ty::Vec2(sloth_units::Dim::LENGTH),
+                        Ty::Path3 => Ty::Vec3(sloth_units::Dim::LENGTH),
+                        _ => Ty::Error,
+                    };
+                    if let Some(ix) = &b.index {
+                        self.define(ix.name.clone(), Ty::Int);
+                    }
+                    self.define(b.var.name.clone(), elem_ty);
+                }
                 if let Some(flt) = filter {
                     let ft = self.check_expr(flt);
                     self.expect_type(&Ty::Bool, &ft, flt);

@@ -429,14 +429,18 @@ impl<'a> Resolver<'a> {
                 }
             }
             ExprKind::For {
-                var,
-                iter,
+                binds,
                 filter,
                 body,
             } => {
-                self.resolve_expr(iter);
                 self.push_scope();
-                self.define(var.name.clone(), SymbolKind::ForVar, Some(var.span));
+                for b in binds {
+                    self.resolve_expr(&b.iter);
+                    if let Some(ix) = &b.index {
+                        self.define(ix.name.clone(), SymbolKind::ForVar, Some(ix.span));
+                    }
+                    self.define(b.var.name.clone(), SymbolKind::ForVar, Some(b.var.span));
+                }
                 if let Some(flt) = filter {
                     self.resolve_expr(flt);
                 }

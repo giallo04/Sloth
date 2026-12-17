@@ -1562,16 +1562,28 @@ impl<'a> Parser<'a> {
             }
             TokenKind::Keyword(Kw::For) => {
                 self.bump();
-                let var = self.parse_ident(false)?;
-                if !self.eat_kw(Kw::In) {
-                    self.err(
-                        "E2001",
-                        "expected `in` after `for` variable",
-                        self.cur_span(),
-                    );
-                    return None;
+                let mut binds = Vec::new();
+                loop {
+                    let first = self.parse_ident(false)?;
+                    let (index, var) = if self.eat(&TokenKind::Comma) {
+                        (Some(first), self.parse_ident(false)?)
+                    } else {
+                        (None, first)
+                    };
+                    if !self.eat_kw(Kw::In) {
+                        self.err(
+                            "E2001",
+                            "expected `in` after `for` variable",
+                            self.cur_span(),
+                        );
+                        return None;
+                    }
+                    let iter = self.parse_expr(0, true)?;
+                    binds.push(crate::ast::ForBind { index, var, iter });
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
                 }
-                let iter = self.parse_expr(0, true)?;
                 let filter = if self.eat_kw(Kw::Where) {
                     Some(Box::new(self.parse_expr(0, true)?))
                 } else {
@@ -1580,8 +1592,7 @@ impl<'a> Parser<'a> {
                 let body = self.parse_block(BlockContext::ValueBlock)?;
                 Some(Expr {
                     kind: ExprKind::For {
-                        var,
-                        iter: Box::new(iter),
+                        binds,
                         filter,
                         body,
                     },

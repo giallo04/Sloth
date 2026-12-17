@@ -493,13 +493,21 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
             }
         }
         ExprKind::For {
-            var,
-            iter,
+            binds,
             filter,
             body,
         } => {
-            let _ = write!(out, "for {} in ", var.name);
-            fmt_expr(out, iter, indent);
+            out.push_str("for ");
+            for (n, b) in binds.iter().enumerate() {
+                if n > 0 {
+                    out.push_str(", ");
+                }
+                if let Some(ix) = &b.index {
+                    let _ = write!(out, "{}, ", ix.name);
+                }
+                let _ = write!(out, "{} in ", b.var.name);
+                fmt_expr(out, &b.iter, indent);
+            }
             if let Some(flt) = filter {
                 out.push_str(" where ");
                 fmt_expr(out, flt, indent);

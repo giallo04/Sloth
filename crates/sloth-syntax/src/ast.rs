@@ -215,6 +215,14 @@ pub enum BinaryOp {
     Ge,
 }
 
+/// Un legame di `for`: `var in iter`, oppure `index, var in iter`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ForBind {
+    pub index: Option<Ident>,
+    pub var: Ident,
+    pub iter: Expr,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CallArg {
     pub name: Option<Ident>,
@@ -312,9 +320,10 @@ pub enum ExprKind {
         then_block: Block,
         else_branch: Option<Box<Expr>>,
     },
+    /// `for x in L`, `for i, x in L` (indice e elemento) e `for i in A, j in B` (prodotto,
+    /// a lista piatta). I legami successivi possono dipendere dai precedenti.
     For {
-        var: Ident,
-        iter: Box<Expr>,
+        binds: Vec<ForBind>,
         filter: Option<Box<Expr>>,
         body: Block,
     },

@@ -265,7 +265,7 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                         span,
                     });
                 }
-                let ExprKind::Field { field, .. } = &mut callee.kind else {
+                let ExprKind::Field { target, field } = &mut callee.kind else {
                     return;
                 };
                 match field.name.as_str() {
@@ -285,6 +285,105 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                         Err(msg) => diags.push(diag(sf, "E2014", msg, span)),
                     },
                     "hole" => field.name = "hole_at".into(),
+                    "shell" => {
+                        field.name = "hollow".into();
+                        for a in args.iter_mut() {
+                            if a.name.as_ref().is_some_and(|n| n.name == "open")
+                                && let ExprKind::Ident(ref id) = a.value.kind
+                                && matches!(
+                                    id.as_str(),
+                                    "top" | "bottom" | "left" | "right" | "front" | "back" | "none"
+                                )
+                            {
+                                a.value.kind = ExprKind::Str(id.clone());
+                            }
+                        }
+                    }
+                    "fillet" | "chamfer" => {
+                        for a in args.iter_mut() {
+                            let Some(aname) = a.name.as_ref().map(|n| n.name.as_str()) else {
+                                continue;
+                            };
+                            let ExprKind::Ident(ref sel) = a.value.kind else {
+                                continue;
+                            };
+                            let sp = a.value.span;
+                            if aname == "edges"
+                                && let Some((param, val)) = match sel.as_str() {
+                                    "vertical" => Some(("dir", "z")),
+                                    "convex" => Some(("kind", "convex")),
+                                    "concave" => Some(("kind", "concave")),
+                                    _ => None,
+                                }
+                            {
+                                a.value = Expr {
+                                    kind: ExprKind::Call {
+                                        callee: Box::new(Expr {
+                                            kind: ExprKind::Ident("edges".into()),
+                                            span: sp,
+                                        }),
+                                        args: vec![
+                                            CallArg {
+                                                name: None,
+                                                value: (**target).clone(),
+                                                span: sp,
+                                            },
+                                            CallArg {
+                                                name: Some(Ident {
+                                                    name: param.into(),
+                                                    span: sp,
+                                                }),
+                                                value: Expr {
+                                                    kind: ExprKind::Str(val.into()),
+                                                    span: sp,
+                                                },
+                                                span: sp,
+                                            },
+                                        ],
+                                    },
+                                    span: sp,
+                                };
+                            } else if aname == "faces"
+                                && let Some(dir) = match sel.as_str() {
+                                    "top" => Some("z"),
+                                    "bottom" => Some("-z"),
+                                    "left" => Some("-x"),
+                                    "right" => Some("x"),
+                                    "front" => Some("-y"),
+                                    "back" => Some("y"),
+                                    _ => None,
+                                }
+                            {
+                                a.value = Expr {
+                                    kind: ExprKind::Call {
+                                        callee: Box::new(Expr {
+                                            kind: ExprKind::Ident("faces".into()),
+                                            span: sp,
+                                        }),
+                                        args: vec![
+                                            CallArg {
+                                                name: None,
+                                                value: (**target).clone(),
+                                                span: sp,
+                                            },
+                                            CallArg {
+                                                name: Some(Ident {
+                                                    name: "dir".into(),
+                                                    span: sp,
+                                                }),
+                                                value: Expr {
+                                                    kind: ExprKind::Str(dir.into()),
+                                                    span: sp,
+                                                },
+                                                span: sp,
+                                            },
+                                        ],
+                                    },
+                                    span: sp,
+                                };
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }

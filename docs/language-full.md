@@ -129,6 +129,7 @@ Solo nei file `sloth 2.0;`, tre scorciatoie scrivono la stessa geometria con men
 - Conversione implicita `Field -> Solid`: dove è atteso un `Solid` (`part`, `: Solid`, parametri `Solid`, booleane miste `Solid + Field`), un `Field` è estratto automaticamente (il contrario richiede `field_from_solid`; `field_to_solid` resta per opzioni `cell:`/`quality:`).
 - Deformazioni senza cerimonia (O6): `twist`, `taper`, `bend`, `shear` e `wave` in `sloth 2.0;` usano il centro del riquadro (`center: "auto"`) e l'intera estensione lungo `axis` (`over:` opzionale) quando omessi: es. `box(6, 6, 20).twist(90)`.
 - `sym x { ... }` (o `y`, `z`) in `sloth 2.0;` unisce il blocco al proprio specchio rispetto al piano `x = 0` (riscritto in `symmetric(..., axis: "x")`).
+- Selettori semantici (O2) e `.shell` (O4) in `sloth 2.0;`: `s.fillet(1, edges: vertical)` (`vertical`/`convex`/`concave`), `s.chamfer(.5, faces: top)` (`top`/`bottom`/`left`/`right`/`front`/`back`) e `s.shell(2, open: top)` (riscritto in `.hollow(2, open: "top")`).
 - `.color(c)` è `.paint(color: c)` e vale anche al posto di `material`.
 - `#8a6242` e `#8a6242cc` sono colori letterali, come `hex("#8a6242")`. Servono 6 o 8 cifre.
 - Esempio: `sphere(r: 2.8).at(14, -2.5, 16.5).color(#8a6242)`.

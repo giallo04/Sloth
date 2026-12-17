@@ -2,6 +2,8 @@
 
 Decisioni finali su ogni proposta attuata o in attesa, con la regola della M2: si tiene ciò che riduce il costo dove pesa di più (soglia di D-28), senza nomi nuovi che non ne tolgano altri (D-21).
 
+> **Nota di aggiornamento:** questa tabella fotografa la valutazione del 17 dicembre 2026. Dopo di essa `decisioni.md` registra come implementati A4 (D-51), A5 (D-48), A6 (D-49), A9, O2 (D-52), O3 (D-53), O4 (D-46, D-52, D-55) e O6 (D-50), oltre a parti di O1 (D-54, D-55, D-56). Le righe "Rinviata" e "serve RFC" qui sotto vanno lette come stato alla data della valutazione.
+
 **Solo A11 è implementata in questa revisione.** Tutto il resto è una decisione sulla carta: nessun codice, nessuna misura nuova.
 
 | Proposta | Stato prima | Decisione | Motivo |

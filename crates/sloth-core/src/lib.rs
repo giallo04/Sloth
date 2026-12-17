@@ -729,7 +729,11 @@ fn build_single_target(
                     ),
                     "W9902" => format!(
                         "mesh for `{}` is not a closed 2-manifold but is exported anyway (triangles={}, boundary_edges={}, non_manifold_edges={}{}); fine for rendering, not for slicing",
-                        art.ir.name, p_rep.triangles, chk.boundary_edges, chk.non_manifold_edges, near
+                        art.ir.name,
+                        p_rep.triangles,
+                        chk.boundary_edges,
+                        chk.non_manifold_edges,
+                        near
                     ),
                     _ => format!(
                         "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={}{}){}",

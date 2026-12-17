@@ -20,3 +20,5 @@ python3 scripts/check_docs.py
 ```
 
 `scripts/check_docs.py` checks links, decision identifiers, specification totals, the guide embedded in `docs/LLM/prompt.txt`, versions and SPDX headers without compiling anything.
+
+Development sessions driven by an LLM agent can start from [`docs/LLM/prompt_for_dev.txt`](docs/LLM/prompt_for_dev.txt), which lists the files to read first and the rules to follow (Italian).

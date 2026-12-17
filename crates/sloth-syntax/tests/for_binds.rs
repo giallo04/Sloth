@@ -55,7 +55,7 @@ fn m2_a11_indexed_and_product_combine() {
 fn m2_a11_missing_in_is_an_error() {
     let out = parse(&SourceFile::new(
         "t.sloth",
-        &wrap("union(for i, p { sphere(1) })"),
+        wrap("union(for i, p { sphere(1) })"),
     ));
     assert!(out.diagnostics.iter().any(|d| d.code.ends_with("E2001")));
 }

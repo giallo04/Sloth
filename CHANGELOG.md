@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 - Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
 
 ### Changed
+- Documentation realigned with the code: `docs/cli.md` lists `sloth inspect`, `sloth tokens`, `sloth serve`, `sloth docs --card` and `--grammar gbnf`; builtin count is 245 in `docs/language.md`, `docs/language-full.md` and `docs/LLM/prompt.txt` (matches `sloth builtins --json`; `docs/reference.md` regenerated, unchanged); `docs/specs/README.md` decision range is `D-01`..`D-56` and the M2 status row covers D-54..D-56; `docs/specs/idiomi.md` next-step list and `docs/specs/valutazione-proposte.md` (update note) follow D-54..D-56. Orphan documents are linked from `CONTRIBUTING.md`, `docs/cli.md` and `docs/specs/README.md`. Documentation only.
+- Removed a UTF-8 BOM from `examples/logo.sloth` (same STL and `ir_hash`).
 - Measured the migrated corpus and benchmarks per domain (`docs/specs/idiomi.md`) and drafted RFC O4 for intent-level holes (D-46, proposed; not implemented).
 - RFCs A1, A2/A3 and A8 are accepted by the maintainer; decisions D-43, D-44 and D-45 are now final. Documentation only.
 - CI: macOS added to the cross-OS matrix (D-33); the Rust toolchain is read from `rust-toolchain.toml`; the redundant `manifold` job is replaced by `kit-example`; workflow `permissions` and `concurrency` added.

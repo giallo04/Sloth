@@ -185,20 +185,19 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
             ExprKind::Sym { axis, body } => {
                 if !v2 {
                     diags.push(
-                        diag(
-                            sf,
-                            "E2015",
-                            "`sym` requires `sloth 2.0;`".into(),
-                            span,
-                        )
-                        .with_help("write `sloth 2.0;` first, or use `symmetric(..., axis: \"x\")`"),
+                        diag(sf, "E2015", "`sym` requires `sloth 2.0;`".into(), span).with_help(
+                            "write `sloth 2.0;` first, or use `symmetric(..., axis: \"x\")`",
+                        ),
                     );
                     e.kind = ExprKind::Error;
                 } else if !matches!(axis.name.as_str(), "x" | "y" | "z") {
                     diags.push(diag(
                         sf,
                         "E2015",
-                        format!("invalid `sym` axis `{}`: expected `x`, `y` or `z`", axis.name),
+                        format!(
+                            "invalid `sym` axis `{}`: expected `x`, `y` or `z`",
+                            axis.name
+                        ),
                         axis.span,
                     ));
                     e.kind = ExprKind::Error;
@@ -220,7 +219,7 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                                 name: None,
                                 value: Expr {
                                     kind: ExprKind::Block(b),
-                                    span: span,
+                                    span,
                                 },
                                 span,
                             },
@@ -248,10 +247,7 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                 if user_fns.contains(fn_name) {
                     return;
                 }
-                if fn_name == "box"
-                    && args.len() == 3
-                    && args.iter().all(|a| a.name.is_none())
-                {
+                if fn_name == "box" && args.len() == 3 && args.iter().all(|a| a.name.is_none()) {
                     let items: Vec<Expr> = args.drain(..).map(|a| a.value).collect();
                     args.push(CallArg {
                         name: None,
@@ -398,7 +394,13 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                                 && let ExprKind::Ident(ref face) = a.value.kind
                                 && matches!(
                                     face.as_str(),
-                                    "top" | "bottom" | "left" | "right" | "front" | "back" | "center"
+                                    "top"
+                                        | "bottom"
+                                        | "left"
+                                        | "right"
+                                        | "front"
+                                        | "back"
+                                        | "center"
                                 )
                             {
                                 let sp = a.value.span;

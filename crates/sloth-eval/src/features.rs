@@ -592,7 +592,10 @@ fn hole_at(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String>
     }
     let cutters: Vec<NodeId> = points
         .into_iter()
-        .map(|[x, y]| ctx.arena.transform(local_hole, Mat4::translation(x, y, z_top)))
+        .map(|[x, y]| {
+            ctx.arena
+                .transform(local_hole, Mat4::translation(x, y, z_top))
+        })
         .collect();
     let out_node = ctx.arena.difference(target.node, cutters);
     Ok(Value::Solid(SolidVal {

@@ -62,7 +62,7 @@ Full list: `sloth docs` or `sloth builtins --json`. Always pass units (`10mm`, `
 | bridges over 10 mm and floating bodies | `P0003`, `P0008` | reorient with `print { orient: "auto" }`, lower to z = 0, add support |
 
 > Guida rapida per iniziare. Approfondimenti, operandi, SDF, colore, assemblaggi e diagnostici in `docs/language-full.md`.
-> Reference completa dei 244 builtin in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
+> Reference completa dei 245 builtin in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
 
 ---
 

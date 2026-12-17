@@ -12,7 +12,10 @@
 | `sloth preview <file>` | Deterministic PNG previews, without writing meshes |
 | `sloth fmt <file>` | Formats the source |
 | `sloth calibrate` | Writes a calibration file: holes, pegs, bridges, overhangs |
-| `sloth docs` | Documentation of builtins and diagnostics, as Markdown or JSON |
+| `sloth inspect <file>` | Volume, bounding box, components, minimum thickness and contacts of each part |
+| `sloth tokens <file\|dir>...` | Lexical token cost per file and per top-level item |
+| `sloth docs` | Documentation of builtins and diagnostics, as Markdown or JSON; also the compact Language Card and the GBNF grammar |
+| `sloth serve [file]` | Starts the local web studio (`sloth-serve`) |
 | `sloth builtins [--json]` | The builtin registry |
 | `sloth schema diagnostic\|report` | JSON Schema of a diagnostic or of `report.json` |
 | `sloth version` | Version and kernel backend |
@@ -73,15 +76,31 @@ sloth preview <file> [--part A,B] [--view iso,front,back,left,right,top,bottom] 
 
 Writes `<out>/<Part>.png` for each part, or the plate. Default views are `iso,front,top,right`; `--size` is the side of each view in pixels (default 400, from 16 to 2048); `--cutaway z=5mm` keeps the side at or below the given coordinate; `--turntable N` writes N numbered frames of a full turn instead of the grid; `--smooth` sets the angle for smooth normals (default 40, 0 for flat shading).
 
+## `sloth inspect`
+
+```text
+sloth inspect <file> [--part A,B] [--contacts] [--set NAME=VALUE]... [--format text|json] [--lang en|it]
+```
+
+Reports volume, bounding box, components and minimum thickness of each part. `--contacts` also estimates the contacts and clearances between parts; `--part` limits the report to the named parts.
+
+## `sloth tokens`
+
+```text
+sloth tokens <file|dir>... [--items] [--top N] [--format text|json]
+```
+
+Counts lexical tokens (identifiers, numbers, strings and punctuation; comments excluded) with the same rule as `scripts/measure_baseline.py`. Folders are read recursively; `--items` gives the cost of each top-level item (`fn`, `part`, `let`, ...) and `--top N` keeps the N most expensive per file.
+
 ## `sloth fmt`, `sloth calibrate`, `sloth docs`
 
 ```text
 sloth fmt <file> [--check] [--migrate] [--format text|json] [--lang en|it]
 sloth calibrate [--printer <id>] [--out <file.sloth>]
-sloth docs [--topic <module>] [--format md|json] [--bundle min|full]
+sloth docs [--topic <module>] [--format md|json] [--bundle min|full] [--card] [--grammar gbnf]
 ```
 
-`fmt --migrate` rewrites a 1.x file as `sloth 2.0;`, removing the `mm` and `deg` suffixes the compiler can infer. `fmt --check` reports whether the file is formatted without rewriting it. `calibrate` writes a printable file to tune hole and peg tolerances, bridges and overhangs on your printer. `docs --bundle min|full` prints the guide as one text, ready to paste into an LLM context.
+`fmt --migrate` rewrites a 1.x file as `sloth 2.0;`, removing the `mm` and `deg` suffixes the compiler can infer. `fmt --check` reports whether the file is formatted without rewriting it. `calibrate` writes a printable file to tune hole and peg tolerances, bridges and overhangs on your printer. `docs --bundle min|full` prints the guide as one text, ready to paste into an LLM context. `docs --card` prints the compact Sloth 2.0 Language Card and `docs --grammar gbnf` a GBNF grammar for constrained generation.
 
 ## Environment
 
@@ -115,6 +134,10 @@ backend = "auto"      # auto|manifold
 [export]
 formats = "stl,3mf"
 ```
+
+## Slicer verification
+
+The 3MF and GLB exports are checked by hand in the slicers; the checklist and the results table are in [slicer-check.md](slicer-check.md) (the results are still to be filled in).
 
 ## Web studio
 

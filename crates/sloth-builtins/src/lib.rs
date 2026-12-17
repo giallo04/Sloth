@@ -404,11 +404,7 @@ pub static ENUMS: &[(&str, &str, &[&str])] = &[
         &["none", "counterbore", "countersink"],
     ),
     ("screw_hole", "clearance", &["close", "normal", "loose"]),
-    (
-        "hole_at",
-        "head",
-        &["none", "counterbore", "countersink"],
-    ),
+    ("hole_at", "head", &["none", "counterbore", "countersink"]),
     ("hole_at", "clearance", &["close", "normal", "loose"]),
     ("offset", "join", &["miter", "bevel", "round"]),
     ("symmetric", "axis", &["x", "y", "z"]),

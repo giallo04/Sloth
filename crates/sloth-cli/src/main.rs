@@ -704,7 +704,11 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
             let _ = fs::remove_dir_all(&stage_dir);
             cli_error(
                 CODE_WRITE_FAILED,
-                format!("failed to move `{}` to `{}`: {e}", src.display(), dst.display()),
+                format!(
+                    "failed to move `{}` to `{}`: {e}",
+                    src.display(),
+                    dst.display()
+                ),
                 &dst.display().to_string(),
                 json_format,
             );

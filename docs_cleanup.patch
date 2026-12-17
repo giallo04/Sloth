@@ -1,0 +1,183 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 2939b16..0815cba 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
+ - Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
+ 
+ ### Changed
++- Documentation realigned with the code: `docs/cli.md` lists `sloth inspect`, `sloth tokens`, `sloth serve`, `sloth docs --card` and `--grammar gbnf`; builtin count is 245 in `docs/language.md`, `docs/language-full.md` and `docs/LLM/prompt.txt` (matches `sloth builtins --json`; `docs/reference.md` regenerated, unchanged); `docs/specs/README.md` decision range is `D-01`..`D-56` and the M2 status row covers D-54..D-56; `docs/specs/idiomi.md` next-step list and `docs/specs/valutazione-proposte.md` (update note) follow D-54..D-56. Orphan documents are linked from `CONTRIBUTING.md`, `docs/cli.md` and `docs/specs/README.md`. Documentation only.
++- Removed a UTF-8 BOM from `examples/logo.sloth` (same STL and `ir_hash`).
+ - Measured the migrated corpus and benchmarks per domain (`docs/specs/idiomi.md`) and drafted RFC O4 for intent-level holes (D-46, proposed; not implemented).
+ - RFCs A1, A2/A3 and A8 are accepted by the maintainer; decisions D-43, D-44 and D-45 are now final. Documentation only.
+ - CI: macOS added to the cross-OS matrix (D-33); the Rust toolchain is read from `rust-toolchain.toml`; the redundant `manifold` job is replaced by `kit-example`; workflow `permissions` and `concurrency` added.
+diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
+index 44bc812..ba36e6c 100644
+--- a/CONTRIBUTING.md
++++ b/CONTRIBUTING.md
+@@ -20,3 +20,5 @@ python3 scripts/check_docs.py
+ ```
+ 
+ `scripts/check_docs.py` checks links, decision identifiers, specification totals, the guide embedded in `docs/LLM/prompt.txt`, versions and SPDX headers without compiling anything.
++
++Development sessions driven by an LLM agent can start from [`docs/LLM/prompt_for_dev.txt`](docs/LLM/prompt_for_dev.txt), which lists the files to read first and the rules to follow (Italian).
+diff --git a/docs/LLM/prompt.txt b/docs/LLM/prompt.txt
+index 64de1f1..b7372fa 100644
+--- a/docs/LLM/prompt.txt
++++ b/docs/LLM/prompt.txt
+@@ -560,7 +560,7 @@ part Plug() {
+ 3. **Posizionali:** si contano in ordine fra i soli posizionali, ignorando i nominati: `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. In caso di dubbio usare i nomi.
+ 4. **Errori durante l'esecuzione** (valori fuori intervallo, ecc.): stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) quello è il codice; senza codice: `FRM-E5313` se inizia con «missing», `FRM-E5314` per argomento non numerico o non valido, altrimenti `FRM-E5310`. **Leggere sempre il messaggio.**
+ 
+-> **Nota sul registro:** il linguaggio espone **244 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `sloth docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `sloth builtins --json`.
++> **Nota sul registro:** il linguaggio espone **245 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `sloth docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `sloth builtins --json`.
+ 
+ **Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
+ 
+diff --git a/docs/cli.md b/docs/cli.md
+index f8ce0d7..c3a2823 100644
+--- a/docs/cli.md
++++ b/docs/cli.md
+@@ -12,7 +12,10 @@
+ | `sloth preview <file>` | Deterministic PNG previews, without writing meshes |
+ | `sloth fmt <file>` | Formats the source |
+ | `sloth calibrate` | Writes a calibration file: holes, pegs, bridges, overhangs |
+-| `sloth docs` | Documentation of builtins and diagnostics, as Markdown or JSON |
++| `sloth inspect <file>` | Volume, bounding box, components, minimum thickness and contacts of each part |
++| `sloth tokens <file\|dir>...` | Lexical token cost per file and per top-level item |
++| `sloth docs` | Documentation of builtins and diagnostics, as Markdown or JSON; also the compact Language Card and the GBNF grammar |
++| `sloth serve [file]` | Starts the local web studio (`sloth-serve`) |
+ | `sloth builtins [--json]` | The builtin registry |
+ | `sloth schema diagnostic\|report` | JSON Schema of a diagnostic or of `report.json` |
+ | `sloth version` | Version and kernel backend |
+@@ -73,15 +76,31 @@ sloth preview <file> [--part A,B] [--view iso,front,back,left,right,top,bottom]
+ 
+ Writes `<out>/<Part>.png` for each part, or the plate. Default views are `iso,front,top,right`; `--size` is the side of each view in pixels (default 400, from 16 to 2048); `--cutaway z=5mm` keeps the side at or below the given coordinate; `--turntable N` writes N numbered frames of a full turn instead of the grid; `--smooth` sets the angle for smooth normals (default 40, 0 for flat shading).
+ 
++## `sloth inspect`
++
++```text
++sloth inspect <file> [--part A,B] [--contacts] [--set NAME=VALUE]... [--format text|json] [--lang en|it]
++```
++
++Reports volume, bounding box, components and minimum thickness of each part. `--contacts` also estimates the contacts and clearances between parts; `--part` limits the report to the named parts.
++
++## `sloth tokens`
++
++```text
++sloth tokens <file|dir>... [--items] [--top N] [--format text|json]
++```
++
++Counts lexical tokens (identifiers, numbers, strings and punctuation; comments excluded) with the same rule as `scripts/measure_baseline.py`. Folders are read recursively; `--items` gives the cost of each top-level item (`fn`, `part`, `let`, ...) and `--top N` keeps the N most expensive per file.
++
+ ## `sloth fmt`, `sloth calibrate`, `sloth docs`
+ 
+ ```text
+ sloth fmt <file> [--check] [--migrate] [--format text|json] [--lang en|it]
+ sloth calibrate [--printer <id>] [--out <file.sloth>]
+-sloth docs [--topic <module>] [--format md|json] [--bundle min|full]
++sloth docs [--topic <module>] [--format md|json] [--bundle min|full] [--card] [--grammar gbnf]
+ ```
+ 
+-`fmt --migrate` rewrites a 1.x file as `sloth 2.0;`, removing the `mm` and `deg` suffixes the compiler can infer. `fmt --check` reports whether the file is formatted without rewriting it. `calibrate` writes a printable file to tune hole and peg tolerances, bridges and overhangs on your printer. `docs --bundle min|full` prints the guide as one text, ready to paste into an LLM context.
++`fmt --migrate` rewrites a 1.x file as `sloth 2.0;`, removing the `mm` and `deg` suffixes the compiler can infer. `fmt --check` reports whether the file is formatted without rewriting it. `calibrate` writes a printable file to tune hole and peg tolerances, bridges and overhangs on your printer. `docs --bundle min|full` prints the guide as one text, ready to paste into an LLM context. `docs --card` prints the compact Sloth 2.0 Language Card and `docs --grammar gbnf` a GBNF grammar for constrained generation.
+ 
+ ## Environment
+ 
+@@ -116,6 +135,10 @@ backend = "auto"      # auto|manifold
+ formats = "stl,3mf"
+ ```
+ 
++## Slicer verification
++
++The 3MF and GLB exports are checked by hand in the slicers; the checklist and the results table are in [slicer-check.md](slicer-check.md) (the results are still to be filled in).
++
+ ## Web studio
+ 
+ ```
+diff --git a/docs/language-full.md b/docs/language-full.md
+index 88cceb8..c602115 100644
+--- a/docs/language-full.md
++++ b/docs/language-full.md
+@@ -261,7 +261,7 @@ part Plug() {
+ 3. **Posizionali:** si contano in ordine fra i soli posizionali, ignorando i nominati: `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. In caso di dubbio usare i nomi.
+ 4. **Errori durante l'esecuzione** (valori fuori intervallo, ecc.): stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) quello è il codice; senza codice: `FRM-E5313` se inizia con «missing», `FRM-E5314` per argomento non numerico o non valido, altrimenti `FRM-E5310`. **Leggere sempre il messaggio.**
+ 
+-> **Nota sul registro:** il linguaggio espone **244 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `sloth docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `sloth builtins --json`.
++> **Nota sul registro:** il linguaggio espone **245 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `sloth docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `sloth builtins --json`.
+ 
+ **Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
+ 
+diff --git a/docs/language.md b/docs/language.md
+index 142b05e..59a2302 100644
+--- a/docs/language.md
++++ b/docs/language.md
+@@ -62,7 +62,7 @@ Full list: `sloth docs` or `sloth builtins --json`. Always pass units (`10mm`, `
+ | bridges over 10 mm and floating bodies | `P0003`, `P0008` | reorient with `print { orient: "auto" }`, lower to z = 0, add support |
+ 
+ > Guida rapida per iniziare. Approfondimenti, operandi, SDF, colore, assemblaggi e diagnostici in `docs/language-full.md`.
+-> Reference completa dei 244 builtin in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
++> Reference completa dei 245 builtin in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
+ 
+ ---
+ 
+diff --git a/docs/specs/README.md b/docs/specs/README.md
+index bf32a26..65e4ebb 100644
+--- a/docs/specs/README.md
++++ b/docs/specs/README.md
+@@ -5,9 +5,10 @@ Le specifiche dei traguardi della [Roadmap](../../Roadmap.md) (M3 ne ha due), tu
+ Si parte da qui:
+ 
+ 1. [baseline.md](baseline.md): lo stato di partenza **misurato**, con i comandi per riprodurlo.
+-2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-53`). Le regole delle specifiche rimandano a questi identificatori.
++2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-56`). Le regole delle specifiche rimandano a questi identificatori.
+ 3. [architettura-to-be.md](architettura-to-be.md): il modello di arrivo dei componenti, con il confronto con lo stato attuale.
+-4. Le specifiche, nell'ordine di dipendenza.
++4. [valutazione-proposte.md](valutazione-proposte.md): la decisione su ogni proposta A/O del 17 dicembre 2026 (dopo di essa sono stati implementati altri punti: vedi `decisioni.md` e `CHANGELOG.md`).
++5. Le specifiche, nell'ordine di dipendenza.
+ 
+ | Traguardo | Specifica | Storie (Must) | Criteri | Misura di uscita (da baseline) |
+ |---|---|---|---|---|
+@@ -41,7 +42,7 @@ M0 ──► M1 ──┐
+ |---|---|---|
+ | M0 | In parte fatto (`sloth serve`, CI, docs) | 17 dic 2026 |
+ | M1 | In corso (`defect_center` su mesh aperte, scrittura atomica) | 17 dic 2026 |
+-| M2 | In corso: A1, A2/A3, A4, A5, A6, A8, A9, A11, O2, O3, O4 (`.hole`/`.shell`), O6, `--card` implementati; rampe O1 e misura finale da completare | 17 dic 2026 |
++| M2 | In corso: A1, A2/A3, A4, A5, A6, A8, A9, A11, O1 (rampe `taper`/`twist`, gradiente, `.fillet` variabile), O2, O3, O4 (`.hole`/`.shell`/`.engrave`/`.emboss`), O6, `--card` implementati; misura di uscita (−40%) non raggiunta, ultima misura registrata in [valutazione-proposte.md](valutazione-proposte.md), non rimisurata | 17 dic 2026 |
+ | M3 | Passo 1 pronto; forme in bozza | 16 dic 2026 |
+ | M4 | In corso (`sloth inspect`, `sloth docs --grammar gbnf`) | 17 dic 2026 |
+ | M5 | Bozza; Q1 da risolvere | 16 dic 2026 |
+diff --git a/docs/specs/idiomi.md b/docs/specs/idiomi.md
+index 040cafd..56a9a54 100644
+--- a/docs/specs/idiomi.md
++++ b/docs/specs/idiomi.md
+@@ -327,5 +327,5 @@ Somma del corpus: 27.705 → 23.536 lessicali (−15,0%), 39.791 → 36.381 BPE
+ 
+ ## Prossimo passo
+ 
+-- Implementati nella sessione del 17 dicembre 2026: M0 US-03 (`sloth serve`), M1 US-02/BR-05 (`defect_center` in `ManifoldCheck` e scrittura atomica), M2 A9 (`.rot(x:, y:, z:)`), M2 O4 (`.hole(...)` / `hole_at`, D-46), M2 A5 (`soft(k) { }` / `hard { }`, D-48), M2 A6 (`Field -> Solid` implicito, D-49), M2 O6 (`center`/`over` impliciti nelle deformazioni, D-50), M2 A4 (`sym x { }`, D-51), M2 O2/O4 (selettori semantici `edges:`/`faces:` e `.shell(...)`, D-52), M2 O3 (`.on(a.top)`, D-53), M2 US-14 (`sloth docs --card`), M4 US-01/US-03 (`sloth inspect`), M4 US-05 (`sloth docs --grammar gbnf`).
++- Implementati nella sessione del 17 dicembre 2026: M0 US-03 (`sloth serve`), M1 US-02/BR-05 (`defect_center` in `ManifoldCheck` e scrittura atomica), M2 A9 (`.rot(x:, y:, z:)`), M2 O4 (`.hole(...)` / `hole_at`, D-46), M2 A5 (`soft(k) { }` / `hard { }`, D-48), M2 A6 (`Field -> Solid` implicito, D-49), M2 O6 (`center`/`over` impliciti nelle deformazioni, D-50), M2 A4 (`sym x { }`, D-51), M2 O2/O4 (selettori semantici `edges:`/`faces:` e `.shell(...)`, D-52), M2 O3 (`.on(a.top)`, D-53), M2 US-14 (`sloth docs --card`), M4 US-01/US-03 (`sloth inspect`), M4 US-05 (`sloth docs --grammar gbnf`), M2 A9/O1 (`box(x, y, z)` e rampe `taper`/`twist`, D-54), M2 O1/O4 (gradiente `.color([c1, c2])` e `.engrave`/`.emboss` con `on:`, D-55), M2 O1 (`.fillet([r0, r1], along: z)`, D-56), M6 US-07 (`GOVERNANCE.md` e template RFC). Le misure di token e geometria non sono state rieseguite dopo D-54…D-56: non verificato / da rimisurare.
+ - Da eseguire: suite completa (`cargo test --workspace`, `cargo clippy --workspace --all-targets`, `cargo fmt --check`, `scripts/measure_baseline.py`) e progettazione/implementazione di M3 (`body`, `sil`, `along`) e meshing adattivo.
+diff --git a/docs/specs/valutazione-proposte.md b/docs/specs/valutazione-proposte.md
+index a497f00..4b4927a 100644
+--- a/docs/specs/valutazione-proposte.md
++++ b/docs/specs/valutazione-proposte.md
+@@ -2,6 +2,8 @@
+ 
+ Decisioni finali su ogni proposta attuata o in attesa, con la regola della M2: si tiene ciò che riduce il costo dove pesa di più (soglia di D-28), senza nomi nuovi che non ne tolgano altri (D-21).
+ 
++> **Nota di aggiornamento:** questa tabella fotografa la valutazione del 17 dicembre 2026. Dopo di essa `decisioni.md` registra come implementati A4 (D-51), A5 (D-48), A6 (D-49), A9, O2 (D-52), O3 (D-53), O4 (D-46, D-52, D-55) e O6 (D-50), oltre a parti di O1 (D-54, D-55, D-56). Le righe "Rinviata" e "serve RFC" qui sotto vanno lette come stato alla data della valutazione.
++
+ **Solo A11 è implementata in questa revisione.** Tutto il resto è una decisione sulla carta: nessun codice, nessuna misura nuova.
+ 
+ | Proposta | Stato prima | Decisione | Motivo |
+diff --git a/examples/logo.sloth b/examples/logo.sloth
+index faef671..f08a0c8 100644
+--- a/examples/logo.sloth
++++ b/examples/logo.sloth
+@@ -1,4 +1,4 @@
+-﻿sloth 1.2;
++sloth 1.2;
+ 
+ meta {
+     title: "Bradipo Low-Poly",

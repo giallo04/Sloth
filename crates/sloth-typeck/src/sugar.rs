@@ -248,6 +248,50 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                 if user_fns.contains(fn_name) {
                     return;
                 }
+                if fn_name == "box"
+                    && args.len() == 3
+                    && args.iter().all(|a| a.name.is_none())
+                {
+                    let items: Vec<Expr> = args.drain(..).map(|a| a.value).collect();
+                    args.push(CallArg {
+                        name: None,
+                        value: Expr {
+                            kind: ExprKind::List(items),
+                            span,
+                        },
+                        span,
+                    });
+                }
+                if matches!(fn_name, "taper" | "twist") {
+                    let is_method = matches!(callee.kind, ExprKind::Field { .. });
+                    let param_idx = if is_method { 0 } else { 1 };
+                    let param_name = if fn_name == "taper" {
+                        "scale_end"
+                    } else {
+                        "angle"
+                    };
+                    let expected_start = if fn_name == "taper" { 1.0 } else { 0.0 };
+                    let target_arg = args.iter_mut().enumerate().find(|(idx, a)| {
+                        a.name.as_ref().is_some_and(|n| n.name == param_name)
+                            || (a.name.is_none() && *idx == param_idx)
+                    });
+                    if let Some((_, arg)) = target_arg
+                        && let ExprKind::List(items) = &mut arg.value.kind
+                        && items.len() == 2
+                    {
+                        let start_ok = match &items[0].kind {
+                            ExprKind::Int(i) => (*i as f64 - expected_start).abs() < 1e-9,
+                            ExprKind::Num(n) => (*n - expected_start).abs() < 1e-9,
+                            ExprKind::Quantity { value, .. } => {
+                                (*value - expected_start).abs() < 1e-9
+                            }
+                            _ => false,
+                        };
+                        if start_ok {
+                            arg.value = items.pop().unwrap();
+                        }
+                    }
+                }
                 if matches!(fn_name, "twist" | "taper" | "bend" | "shear" | "wave")
                     && !args
                         .iter()

@@ -29,6 +29,8 @@ All notable changes to this project will be documented in this file.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- M6 US-07: `GOVERNANCE.md` and `rfcs/0000-template.md`.
+- M2 A9/O1: `box(x, y, z)` positional form and `[1, s]` / `[0, a]` ramp forms on `taper` and `twist` in `sloth 2.0;` (D-54).
 - M4 US-01/US-03/US-05: `sloth inspect <file.sloth> [--part A,B] [--contacts] [--format text|json]` and `sloth docs --grammar gbnf`.
 - M2 US-14: `sloth docs --card` (compact Sloth 2.0 Language Card).
 - M2 O2/O3/O4: semantic selectors (`edges: vertical|convex|concave`, `faces: top|bottom|left|right|front|back`), `.shell(w, open: top)`, and `.on(a.top)` (rewritten to `place_on`), behind `sloth 2.0;` (D-52, D-53).

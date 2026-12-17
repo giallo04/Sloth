@@ -28,7 +28,7 @@ USAGE:
     sloth tokens <file.sloth|dir>... [--items] [--top <N>] [--format text|json]   (costo in token lessicali)
     sloth schema [diagnostic|report]
     sloth builtins [--json]
-    sloth docs [--topic <module>] [--format md|json] [--bundle min|full]
+    sloth docs [--topic <module>] [--format md|json] [--bundle min|full] [--card] [--grammar gbnf]
     sloth calibrate [--printer <id>] [--out <file.sloth>]   (genera un file di calibrazione: fori, perni, ponti, sbalzi)
     sloth serve [<file.sloth>] [options]   (avvia lo studio web locale `sloth-serve`)
     sloth version
@@ -1489,9 +1489,11 @@ fn cmd_builtins(args: &[String]) -> ExitCode {
 }
 
 fn cmd_docs(args: &[String]) -> ExitCode {
-    let usage = "usage: sloth docs [--topic <module>] [--format md|json] [--bundle min|full]";
+    let usage = "usage: sloth docs [--topic <module>] [--format md|json] [--bundle min|full] [--card] [--grammar gbnf]";
     let mut topic: Option<String> = None;
     let mut bundle: Option<String> = None;
+    let mut grammar: Option<String> = None;
+    let mut card = false;
     let mut format = "md".to_string();
     let mut i = 0;
     while i < args.len() {
@@ -1502,7 +1504,11 @@ fn cmd_docs(args: &[String]) -> ExitCode {
             format = v.to_string();
         } else if let Some(v) = arg.strip_prefix("--bundle=") {
             bundle = Some(v.to_string());
-        } else if arg == "--topic" || arg == "--format" || arg == "--bundle" {
+        } else if let Some(v) = arg.strip_prefix("--grammar=") {
+            grammar = Some(v.to_string());
+        } else if arg == "--card" {
+            card = true;
+        } else if arg == "--topic" || arg == "--format" || arg == "--bundle" || arg == "--grammar" {
             i += 1;
             let Some(v) = args.get(i) else {
                 eprintln!("`{arg}` needs a value ({usage})");
@@ -1512,6 +1518,8 @@ fn cmd_docs(args: &[String]) -> ExitCode {
                 topic = Some(v.clone());
             } else if arg == "--bundle" {
                 bundle = Some(v.clone());
+            } else if arg == "--grammar" {
+                grammar = Some(v.clone());
             } else {
                 format = v.clone();
             }
@@ -1523,6 +1531,18 @@ fn cmd_docs(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
         i += 1;
+    }
+    if card {
+        println!("{}", language_card());
+        return ExitCode::SUCCESS;
+    }
+    if let Some(g) = grammar.as_deref() {
+        if g == "gbnf" {
+            println!("{}", gbnf_grammar());
+            return ExitCode::SUCCESS;
+        }
+        eprintln!("unknown grammar `{g}` (expected `gbnf`)");
+        return ExitCode::from(2);
     }
     if let Some(kind) = bundle.as_deref() {
         return match docs_bundle(kind) {
@@ -1570,6 +1590,66 @@ fn docs_bundle(kind: &str) -> Result<String, String> {
             "unknown bundle `{other}` (expected `min` or `full`)"
         )),
     }
+}
+
+fn language_card() -> &'static str {
+    r##"# Sloth 2.0 Language Card
+
+Header: `sloth 2.0;` (optional `unit cm;`, default `mm` and `deg`). Bare numbers infer units from context.
+Declarations: `param x: Length = 10 in 1..=50;`, `const K = 2;`, `let a = ...;`, `fn f(x: Length) -> Solid { ... }`, `part Main { ... }`.
+2.0 Sugar:
+- `.at(x, y, z)` / `.at(z: 5)` / `.at(by: v)` -> `.move(by: [x, y, z])`
+- `.rot(x: 30).rot(z: 15)` -> `.rotate(by: ...)`
+- `.color(#RRGGBB)` / `#RRGGBBAA` -> `.paint(color: hex("#..."))`
+- `rows { 1 2 3; 4 5 6 }` -> `[[1, 2, 3], [4, 5, 6]]`
+- `sym x { ... }` (`x`/`y`/`z`) -> `symmetric({ ... }, axis: "x")`
+- `soft(k) { a + b - c }` / `hard { ... }` -> smooth booleans with radius `k`
+- `Field` converts implicitly to `Solid` where `Solid` is expected (`part`, `: Solid`, `Solid + Field`).
+- `s.hole(d: 4, at: rows { -10 0; 10 0 })` / `s.hole("M3", at: [[0, 0]], depth?: 5, head?: "counterbore", insert?: true)`
+- Deformations `.twist(90)`, `.taper(0.6)`, `.bend(30)`, `.shear(10)`, `.wave(2, 10)` default `center` to bbox center and `over` to axis extent.
+- Loops: `for i, x in L { ... }`, `for i in 0..3, j in 0..2 { ... }`, `for i, p in resample(path, 8) { ... }`
+Core shapes: `box(size)`, `sphere(r|d)`, `cylinder(h, r|d)`, `cone(h, r1, r2)`, `torus(R, r)`, `hull(pts)`, `extrude(shape2, h)`, `revolve(shape2)`, `loft(profiles)`, `sweep(shape2, path)`.
+Booleans: `a + b` (union), `a - b` (difference), `intersection([a, b])`.
+"##
+}
+
+fn gbnf_grammar() -> &'static str {
+    r##"root ::= header? item*
+header ::= "sloth" ws number ";" ws ("unit" ws ident ";" ws)?
+item ::= param-decl | const-decl | fn-decl | part-decl | assembly-decl | plate-decl | stmt
+param-decl ::= "param" ws ident (":" ws type)? ("=" ws expr)? ("in" ws expr)? ("step" ws expr)? ";" ws
+const-decl ::= "const" ws ident (":" ws type)? "=" ws expr ";" ws
+fn-decl ::= "fn" ws ident "(" params? ")" ("->" ws type)? block
+part-decl ::= "part" ws ident ("(" params? ")")? block
+assembly-decl ::= "assembly" ws ident block
+plate-decl ::= "plate" ws ident block
+block ::= "{" ws stmt* expr? "}" ws
+stmt ::= let-stmt | expr ";" ws
+let-stmt ::= "let" ws ident (":" ws type)? "=" ws expr ";" ws
+expr ::= binary-expr
+binary-expr ::= unary-expr (ws binop ws unary-expr)*
+unary-expr ::= ("-" | "!")? postfix-expr
+postfix-expr ::= primary ("." ident ("(" args? ")")? | "(" args? ")" | "[" expr "]")*
+primary ::= number unit? | string | color-lit | bool | ident | list | record | table | soft-expr | hard-expr | sym-expr | for-expr | if-expr | match-expr | "(" expr ")"
+soft-expr ::= "soft" "(" expr ")" ws block
+hard-expr ::= "hard" ws block
+sym-expr ::= "sym" ws ("x" | "y" | "z") ws block
+table ::= "rows" ws "{" ws (num-cell+ (";" ws num-cell+)* ";"? ws)? "}" ws
+for-expr ::= "for" ws for-bind ("," ws for-bind)* ("where" ws expr)? block
+for-bind ::= (ident "," ws)? ident ws "in" ws expr
+if-expr ::= "if" ws expr block ("else" ws (if-expr | block))?
+match-expr ::= "match" ws expr "{" ws match-arm* "}" ws
+match-arm ::= pattern ("if" ws expr)? "=>" ws expr ","? ws
+list ::= "[" ws (expr ("," ws expr)* ","? ws)? "]" ws
+color-lit ::= "#" [0-9a-fA-F]{6} ([0-9a-fA-F]{2})?
+unit ::= "mm" | "cm" | "m" | "deg" | "rad"
+ident ::= [a-zA-Z_][a-zA-Z0-9_]*
+number ::= [0-9]+ ("." [0-9]+)?
+string ::= "\"" [^"]* "\""
+bool ::= "true" | "false"
+binop ::= "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||"
+ws ::= ([ \t\r\n] | "//" [^\n]* "\n")*
+"##
 }
 
 /// Sorgente `.sloth` di calibrazione: fori a diametro crescente, perni,
@@ -1959,7 +2039,7 @@ fn help_for(cmd: &str) -> Option<&'static str> {
             "sloth builtins [--json]\n\nElenca i builtin registrati.\n\n  -h, --help             mostra questo aiuto\n"
         }
         "docs" => {
-            "sloth docs [nome]\n\nMostra la documentazione dei builtin e dei diagnostici.\n\n  -h, --help             mostra questo aiuto\n"
+            "sloth docs [opzioni]\n\nMostra la documentazione dei builtin, la Language Card (`--card`) e la grammatica (`--grammar gbnf`).\n\n  --topic <modulo>       filtra per modulo\n  --format md|json       formato di uscita\n  --bundle min|full      guida completa per LLM\n  --card                 Language Card 2.0 compatta\n  --grammar gbnf         grammatica GBNF per generazione vincolata\n  -h, --help             mostra questo aiuto\n"
         }
         "serve" => {
             "sloth serve [<file.sloth>] [options]\n\nAvvia lo studio web locale (`sloth-serve`) con gli stessi argomenti.\n\n  -h, --help             mostra questo aiuto\n"

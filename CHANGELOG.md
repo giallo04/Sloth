@@ -29,6 +29,14 @@ All notable changes to this project will be documented in this file.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- M4 US-01/US-03/US-05: `sloth inspect <file.sloth> [--part A,B] [--contacts] [--format text|json]` and `sloth docs --grammar gbnf`.
+- M2 US-14: `sloth docs --card` (compact Sloth 2.0 Language Card).
+- M2 O2/O3/O4: semantic selectors (`edges: vertical|convex|concave`, `faces: top|bottom|left|right|front|back`), `.shell(w, open: top)`, and `.on(a.top)` (rewritten to `place_on`), behind `sloth 2.0;` (D-52, D-53).
+- M2 A4/A5/A6/A9/O6: `sym x { ... }` (D-51), `soft(k) { ... }` / `hard { ... }` (D-48), implicit `Field -> Solid` conversion (D-49), `.rot(x:, y:, z:)` with migration, and implicit `center`/`over` on `twist`/`taper`/`bend`/`shear`/`wave` (D-50).
+- M2 O4 (D-46): `.hole(...)` on solids in `sloth 2.0;` (rewritten to `hole_at`), supporting `d:` or screw size (`"M3"`), `at:` `[x, y]` list / `rows`, optional `depth:` (through-hole when omitted), `head:`, `insert:`.
+- M2 A11 (D-47): indexed and multi-binding `for i, x in L` and `for i in A, j in B` loops, and iteration over `Path2`/`Path3`.
+- M1 US-02/BR-05: `defect_center` on `ManifoldCheck` (reported in open-mesh diagnostics) and atomic staged writes in `sloth build`.
+- M0 US-03: `sloth serve` subcommand launching `sloth-serve`.
 - M2 A8 (RFC A8, US-05), behind the `sloth 2.0;` header, still in development: compact tables `rows { 1 2 3; 4 5 6 }` for a list of lists of numbers (negative and unit cells allowed, same row width, `;` separates rows). Rewritten after parsing, so the same `ir_hash` as the list; `sloth fmt` keeps them and `sloth fmt --migrate` converts literal numeric lists with verification. Codes `E2012` and `E2013`. Measured on the migrated corpus: 24584 to 23536 lexical tokens, same geometry on 72 files.
 - M2 A2/A3 (RFC A2/A3, US-03), behind the `sloth 2.0;` header, still in development: `.at(x, y, z)` for `.move(by: [x, y, z])` (omitted axes are 0, also `x:`/`y:`/`z:`, a list, or `by:`), `.color(c)` for `.paint(color: c)` and `material`, and `#RRGGBB`/`#RRGGBBAA` color literals for `hex("...")`. They are rewritten after parsing, so no new builtin and the same `ir_hash` as the 1.x form; `sloth fmt` keeps the short forms and `sloth fmt --migrate` uses them where it can prove the program is unchanged. Codes `E2008` and `E2009`. 1.x files are unchanged.
 - M2 A1, implicit units (RFC A1, US-02), behind the `sloth 2.0;` header, still in development: bare numbers used as lengths or angles take `mm`/`deg`; `unit cm;`; `sloth fmt --migrate`; codes `E2006`, `E2007`, `E4016`, `E4017`. `--set` without a unit follows the file unit. 1.x files are unchanged. Measured on a migrated copy of the corpus: cookbook token median 55 to 50, examples 1035 to 918, same `ir_hash` on the 83 files that build.

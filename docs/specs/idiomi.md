@@ -327,4 +327,5 @@ Somma del corpus: 27.705 → 23.536 lessicali (−15,0%), 39.791 → 36.381 BPE 
 
 ## Prossimo passo
 
-[RFC O4, fori a intento](rfc-o4-fori.md) (D-46, Proposta): in attesa di approvazione, nessun codice scritto. `repeat` (O5) passa dopo: sulla forma di B-09 la stima è −1,2%.
+- Implementati nella sessione del 17 dicembre 2026: M0 US-03 (`sloth serve`), M1 US-02/BR-05 (`defect_center` in `ManifoldCheck` e scrittura atomica), M2 A9 (`.rot(x:, y:, z:)`), M2 O4 (`.hole(...)` / `hole_at`, D-46), M2 A5 (`soft(k) { }` / `hard { }`, D-48), M2 A6 (`Field -> Solid` implicito, D-49), M2 O6 (`center`/`over` impliciti nelle deformazioni, D-50), M2 A4 (`sym x { }`, D-51), M2 O2/O4 (selettori semantici `edges:`/`faces:` e `.shell(...)`, D-52), M2 O3 (`.on(a.top)`, D-53), M2 US-14 (`sloth docs --card`), M4 US-01/US-03 (`sloth inspect`), M4 US-05 (`sloth docs --grammar gbnf`).
+- Da eseguire: suite completa (`cargo test --workspace`, `cargo clippy --workspace --all-targets`, `cargo fmt --check`, `scripts/measure_baseline.py`) e progettazione/implementazione di M3 (`body`, `sil`, `along`) e meshing adattivo.

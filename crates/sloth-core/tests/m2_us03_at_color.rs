@@ -111,13 +111,28 @@ fn m2_us03_at_with_units_and_expressions() {
 
 #[test]
 fn m2_us03_ac03_bad_color() {
-    fails("sloth 2.0;", "part A() { sphere(r: 2).color(#8a62) }", "E2008", "#8a62");
-    fails("sloth 2.0;", "part A() { sphere(r: 2).color(#zzzzzz) }", "E2008", "#zzzzzz");
+    fails(
+        "sloth 2.0;",
+        "part A() { sphere(r: 2).color(#8a62) }",
+        "E2008",
+        "#8a62",
+    );
+    fails(
+        "sloth 2.0;",
+        "part A() { sphere(r: 2).color(#zzzzzz) }",
+        "E2008",
+        "#zzzzzz",
+    );
 }
 
 #[test]
 fn m2_us03_color_literal_needs_2_0() {
-    fails("sloth 1.2;", "part A() { sphere(r: 2mm).paint(color: #8a6242) }", "E2008", "sloth 2.0");
+    fails(
+        "sloth 1.2;",
+        "part A() { sphere(r: 2mm).paint(color: #8a6242) }",
+        "E2008",
+        "sloth 2.0",
+    );
 }
 
 #[test]
@@ -141,7 +156,9 @@ fn m2_us03_bad_at_arguments() {
 #[test]
 fn m2_us03_1x_files_keep_their_meaning() {
     // In un file 1.x `.at` non esiste: resta un nome sconosciuto, come prima.
-    let got = errors(&build("sloth 1.2;\npart A() { sphere(r: 2mm).at(1mm, 2mm, 3mm) }\n"));
+    let got = errors(&build(
+        "sloth 1.2;\npart A() { sphere(r: 2mm).at(1mm, 2mm, 3mm) }\n",
+    ));
     assert!(!got.is_empty());
 }
 
@@ -165,7 +182,8 @@ fn m2_us03_migrate_uses_the_short_forms_and_keeps_ir_hash() {
 
 #[test]
 fn m2_us03_migrate_leaves_non_literal_vectors_alone() {
-    let old = "sloth 1.2;\npart A() {\n    let p = [1mm, 2mm, 3mm];\n    sphere(r: 2mm).move(by: p)\n}\n";
+    let old =
+        "sloth 1.2;\npart A() {\n    let p = [1mm, 2mm, 3mm];\n    sphere(r: 2mm).move(by: p)\n}\n";
     let new = migrate_source("t.sloth", old).unwrap();
     assert!(new.contains(".move(by: p)"), "{new}");
     assert_eq!(hashes(&new), hashes(old));

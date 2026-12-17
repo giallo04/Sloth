@@ -70,7 +70,11 @@ fn at_args(args: &[CallArg], at: Span) -> Result<CallArg, String> {
                 "x" => 0,
                 "y" => 1,
                 "z" => 2,
-                _ => return Err(format!("`.at` has no argument `{n}`: use `x`, `y`, `z` or `by`")),
+                _ => {
+                    return Err(format!(
+                        "`.at` has no argument `{n}`: use `x`, `y`, `z` or `by`"
+                    ));
+                }
             };
             if axes[i].is_some() {
                 return Err(format!("`.at` repeats the axis `{n}`"));

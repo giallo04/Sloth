@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- M2 A2/A3 (RFC A2/A3, US-03), behind the `sloth 2.0;` header, still in development: `.at(x, y, z)` for `.move(by: [x, y, z])` (omitted axes are 0, also `x:`/`y:`/`z:`, a list, or `by:`), `.color(c)` for `.paint(color: c)` and `material`, and `#RRGGBB`/`#RRGGBBAA` color literals for `hex("...")`. They are rewritten after parsing, so no new builtin and the same `ir_hash` as the 1.x form; `sloth fmt` keeps the short forms and `sloth fmt --migrate` uses them where it can prove the program is unchanged. Codes `E2008` and `E2009`. 1.x files are unchanged.
 - M2 A1, implicit units (RFC A1, US-02), behind the `sloth 2.0;` header, still in development: bare numbers used as lengths or angles take `mm`/`deg`; `unit cm;`; `sloth fmt --migrate`; codes `E2006`, `E2007`, `E4016`, `E4017`. `--set` without a unit follows the file unit. 1.x files are unchanged. Measured on a migrated copy of the corpus: cookbook token median 55 to 50, examples 1035 to 918, same `ir_hash` on the 83 files that build.
 - `scripts/check_docs.py` and CI job `docs-consistency`: links, decision identifiers, specification totals, the guide embedded in `docs/LLM/prompt.txt`, versions, SPDX headers and builtin counts.
 - `docs/specs/architettura-to-be.md`: target architecture for 2.0 compared with the current one.

@@ -9,6 +9,7 @@ mod imports;
 pub mod kernel;
 pub mod limits;
 pub mod migrate;
+mod migrate_sugar;
 
 use branding::{COMPILER_VERSION, SPEC_VERSION};
 pub use kernel::{KernelChoice, default_kernel_name};
@@ -34,7 +35,7 @@ use sloth_kernel::{Mesh, Vec3};
 use sloth_resolve::resolve;
 use sloth_syntax::ast::{ItemKind, Module, TypeKind};
 use sloth_syntax::{format_module, normalize_source, parse};
-use sloth_typeck::{typecheck, units};
+use sloth_typeck::{sugar, typecheck, units};
 use sloth_units::{lookup_unit, to_canonical};
 use std::collections::{BTreeSet, HashMap};
 
@@ -164,6 +165,17 @@ pub fn open_mesh_code(
     }
 }
 
+/// `.at`, `.color` e `#colore` dei file `sloth 2.0;` (RFC A2 e A3).
+fn apply_sugar(
+    sf: &SourceFile,
+    expansion: &imports::Expansion,
+    module: &mut sloth_syntax::ast::Module,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let (dialects, _) = expansion.dialects(module);
+    diags.extend(sugar::apply(sf, module, &|off| dialects(off).implicit));
+}
+
 /// Unità implicite dei file `sloth 2.0;` (RFC A1): il resto della pipeline vede quantità.
 fn apply_dialect(
     sf: &SourceFile,
@@ -230,6 +242,7 @@ pub fn check_source(
     let mut parse_out = parse(&sf);
     let mut diagnostics = parse_out.diagnostics;
     check_pragma_version(&sf, parse_out.module.version, &mut diagnostics);
+    apply_sugar(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
     apply_dialect(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
 
     let resolve_out = resolve(&sf, &parse_out.module);
@@ -857,6 +870,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     let mut parse_out = parse(&sf);
     let mut diagnostics = parse_out.diagnostics;
     check_pragma_version(&sf, parse_out.module.version, &mut diagnostics);
+    apply_sugar(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
     apply_dialect(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
 
     let resolve_out = resolve(&sf, &parse_out.module);

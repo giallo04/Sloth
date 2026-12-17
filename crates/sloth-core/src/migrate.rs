@@ -34,7 +34,7 @@ fn literals(m: &mut Module) -> Vec<Expr> {
 }
 
 /// Zero con o senza unità è lo stesso valore: si confronta come `0`.
-fn canonical(mut m: Module) -> String {
+pub(crate) fn canonical(mut m: Module) -> String {
     units::walk_module(&mut m, &mut |e| {
         let zero = match &e.kind {
             ExprKind::Int(i) => *i == 0,
@@ -227,6 +227,6 @@ pub fn migrate_source(file_name: &str, raw_source: &str) -> Result<String, Repor
         if canonical(module) != want {
             return Err(not_migratable(&sf, 0, "the program would change"));
         }
-        return Ok(text);
+        return Ok(crate::migrate_sugar::shorten(file_name, text));
     }
 }

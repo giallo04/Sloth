@@ -268,6 +268,8 @@ pub enum ExprKind {
     },
     Bool(bool),
     Str(String),
+    /// `#8a6242` (RFC A3): prima del risolutore diventa `hex("#8a6242")`.
+    ColorLit(String),
     Ident(String),
     Path(Vec<Ident>),
     List(Vec<Expr>),

@@ -542,7 +542,11 @@ impl<'a> Infer<'a> {
                 Some(u) => self.typed(u.dim, e.span),
                 None => Sh::None,
             },
-            ExprKind::Bool(_) | ExprKind::Str(_) | ExprKind::Path(_) | ExprKind::Error => Sh::None,
+            ExprKind::Bool(_)
+            | ExprKind::Str(_)
+            | ExprKind::ColorLit(_)
+            | ExprKind::Path(_)
+            | ExprKind::Error => Sh::None,
             ExprKind::Ident(n) => {
                 if n == "PI" || n == "TAU" {
                     return self.pure(e.span);
@@ -1473,6 +1477,7 @@ fn walk(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
         | ExprKind::Quantity { .. }
         | ExprKind::Bool(_)
         | ExprKind::Str(_)
+        | ExprKind::ColorLit(_)
         | ExprKind::Ident(_)
         | ExprKind::Path(_)
         | ExprKind::Error => {}

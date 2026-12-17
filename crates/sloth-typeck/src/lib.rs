@@ -3,6 +3,7 @@
 
 //! Type checker statico, algebra dimensionale e ruoli `body`/`void` (M-05, v1.2).
 
+pub mod sugar;
 pub mod types;
 pub mod units;
 
@@ -483,6 +484,7 @@ impl<'a> TypeChecker<'a> {
                 .unwrap_or(Ty::Error),
             ExprKind::Bool(_) => Ty::Bool,
             ExprKind::Str(_) => Ty::Str,
+            ExprKind::ColorLit(_) => Ty::Color,
             ExprKind::Error => Ty::Error,
             ExprKind::Ident(name) => match name.as_str() {
                 "PI" | "TAU" => Ty::Num,

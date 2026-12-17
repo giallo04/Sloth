@@ -85,6 +85,7 @@ impl Lexer<'_> {
                 b'/' if self.peek(1) == b'/' => self.line_comment(),
                 b'/' if self.peek(1) == b'*' => self.block_comment(),
                 b'"' => self.string(),
+                b'#' if self.peek(1).is_ascii_alphanumeric() => self.color_lit(),
                 b'0'..=b'9' => self.number(),
                 _ if is_ident_start(c) => self.ident(),
                 0 => {
@@ -100,6 +101,17 @@ impl Lexer<'_> {
         }
         let n = self.b.len();
         self.push(TokenKind::Eof, n, n);
+    }
+
+    /// `#` seguito da lettere e cifre: un letterale di colore (RFC A3). Il formato lo controlla `sugar`.
+    fn color_lit(&mut self) {
+        let s = self.i;
+        let mut e = s + 1;
+        while e < self.b.len() && self.b[e].is_ascii_alphanumeric() {
+            e += 1;
+        }
+        self.push(TokenKind::ColorLit(self.src[s..e].to_string()), s, e);
+        self.i = e;
     }
 
     fn line_comment(&mut self) {

@@ -1320,6 +1320,13 @@ impl<'a> Parser<'a> {
                     span: sp,
                 })
             }
+            TokenKind::ColorLit(c) => {
+                self.bump();
+                Some(Expr {
+                    kind: ExprKind::ColorLit(c),
+                    span: sp,
+                })
+            }
             TokenKind::Ident(_) => {
                 let first = self.parse_ident(false)?;
                 if self.at(&TokenKind::ColonColon) {

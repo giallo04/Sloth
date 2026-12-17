@@ -207,6 +207,16 @@ pub mod catalog {
             "questo file non si migra in automatico: tieni i suffissi e scrivi `sloth 2.0;` a mano",
         ),
         e(
+            "FRM-E2008",
+            "invalid color literal: write `#RRGGBB` or `#RRGGBBAA` in a `sloth 2.0;` file",
+            "letterale di colore non valido: scrivi `#RRGGBB` o `#RRGGBBAA` in un file `sloth 2.0;`",
+        ),
+        e(
+            "FRM-E2009",
+            "`.at` takes 1 to 3 values (`.at(x, y, z)`), `x:`/`y:`/`z:`, a list or `by:`",
+            "`.at` accetta da 1 a 3 valori (`.at(x, y, z)`), `x:`/`y:`/`z:`, una lista o `by:`",
+        ),
+        e(
             "FRM-E2010",
             "non-associative operators (e.g. comparisons) cannot be chained: add parentheses",
             "gli operatori non associativi (es. i confronti) non si possono concatenare: aggiungi le parentesi",

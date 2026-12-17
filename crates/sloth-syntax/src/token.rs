@@ -100,6 +100,8 @@ pub enum TokenKind {
         minor: u32,
     },
     Str(String),
+    /// `#8a6242`: letterale di colore di `sloth 2.0;` (RFC A3), con il `#`; la validità la controlla `sugar`.
+    ColorLit(String),
     /// `/// …` senza lo `///` e senza uno spazio iniziale.
     DocComment(String),
     Plus,

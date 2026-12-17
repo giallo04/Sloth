@@ -321,6 +321,7 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
         ExprKind::Str(s) => {
             let _ = write!(out, "\"{s}\"");
         }
+        ExprKind::ColorLit(c) => out.push_str(c),
         ExprKind::Ident(n) => out.push_str(n),
         ExprKind::Lambda { params, body } => {
             out.push('|');

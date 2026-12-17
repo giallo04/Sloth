@@ -286,7 +286,7 @@ Saldo: 244 builtin − 74 + 14 nuovi = **184**.
 
 ## Prossimo passo
 
-A1 è implementata e integrata; A2/A3 sono implementate (bozza [RFC A2/A3](rfc-a2-a3-posizione-colore.md), D-44 in Proposta). Prossimo passo: RFC A8 (tabelle compatte per `hull`, 28,5% del corpus), poi fori e `repeat`: da sole A1 e A2/A3 portano a −11,3% lessicale, lontano dal −40% di M2.
+A1, A2/A3 e A8 sono implementate (D-44 e D-45 in Proposta). Con tutte e tre il corpus migrato passa da 27.705 a 23.536 token lessicali (−15,0%), lontano dal −40% di M2. Prossimo passo: ricalcolare dove si concentra il costo (`mine_idioms.py` sul corpus migrato) e scegliere tra fori (O4), `repeat` e gli helper locali di `logo.sloth`.
 
 ## A1, unità implicite (16 dicembre 2026)
 
@@ -302,3 +302,10 @@ Test: `m2_us03_at_color` (12), `m2_us02_units` (13).
 
 Limiti: `.at(p)` con `p` vettore vale come asse x (si scrive `.at(by: p)`); la migrazione converte solo liste letterali da tre elementi in forma a metodo e, se la verifica fallisce, lascia il testo di A1; i `let` e `param` chiamati `at` o `color` non sono considerati.
 
+## A8, tabelle compatte (17 dicembre 2026)
+
+Misurato (stesso metodo di A2/A3, binario dev della 1.97): da 24.584 a 23.536 token lessicali (−1.048, −4,3% rispetto a prima di A8); in totale con A1 e A2/A3 da 27.705 a 23.536 (−15,0%). Mediana esempi 1.035 → 846 (invariata da A8), mediana cookbook 55 → 48. 51 tabelle prodotte, nessun file peggiora, 72 file identici in `ir_hash`, triangoli, volume, bbox e chiusura.
+
+La stima di partenza (circa 2.030 token) era un limite superiore: contava ogni vettore numerico, anche singolo o con nomi. Non misurati: BPE, `measure_baseline.py`.
+
+Test: `m2_us05_tables` (10). Limiti: le celle sono solo numeri; la migrazione converte le liste con almeno due righe letterali di pari larghezza (almeno due valori) e senza commenti.

@@ -427,6 +427,15 @@ Solo nei file `sloth 2.0;`, tre scorciatoie scrivono la stessa geometria con men
 - Esempio: `sphere(r: 2.8).at(14, -2.5, 16.5).color(#8a6242)`.
 - `sloth fmt` conserva le forme brevi; `sloth fmt --migrate` le usa dove il programma resta lo stesso.
 
+### Tabelle compatte in `sloth 2.0;` (in sviluppo)
+
+`rows { ... }` scrive una lista di liste di numeri senza parentesi né virgole: `hull(rows { 4.68 -32.82 41; 1.2 0 3; 0 0 0; 9 0 0 })` è `hull([[4.68, -32.82, 41], [1.2, 0, 3], [0, 0, 0], [9, 0, 0]])`, con meno della metà dei token per punto.
+
+- Le righe finiscono con `;` (l'ultimo è facoltativo) e hanno tutte lo stesso numero di valori, altrimenti `FRM-E2012` con la riga e i valori attesi.
+- Le celle sono numeri, anche negativi o con unità (`-2`, `1cm`): niente nomi né operatori, perché `4 -3` sono due celle. Per un valore calcolato usa la lista `[...]`.
+- Le unità implicite valgono nelle celle come in una lista. `rows` resta un nome valido per variabili e parametri.
+- In un file 1.x è `FRM-E2013`. `sloth fmt --migrate` converte le liste letterali di numeri.
+
 ## 6b. Campi (Field, SDF)
 
 Un `Field` è una funzione di distanza con segno: la superficie è dove vale 0, l'interno è negativo. Si costruisce, si combina e si trasforma come un solido, poi si estrae con `field_to_solid`.
@@ -736,6 +745,8 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E2007` | file non migrabile in automatico con `fmt --migrate` |
 | `E2008` | colore `#...` non valido (servono `#RRGGBB` o `#RRGGBBAA`) o scritto in un file 1.x |
 | `E2009` | `.at` con argomenti non validi (da 1 a 3 valori, oppure `x:`/`y:`/`z:`, una lista o `by:`) |
+| `E2012` | tabella `rows { ... }` non valida (righe di larghezza diversa, cella non numerica, tabella vuota) |
+| `E2013` | `rows { ... }` in un file 1.x: serve `sloth 2.0;` |
 | `E4016` | lo stesso nome usato come grandezze diverse (`sloth 2.0;`) |
 | `E4017` | numero senza unità dichiarato in un altro file (`sloth 2.0;`) |
 | `E2040` / `E2041` | `print` fuori dal corpo di una `part` / più di uno per `part` |
@@ -786,6 +797,8 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E2007` | this file cannot be migrated automatically: keep the unit suffixes and write `sloth 2.0;` by hand |
 | `E2008` | invalid color literal: write `#RRGGBB` or `#RRGGBBAA` in a `sloth 2.0;` file |
 | `E2009` | `.at` takes 1 to 3 values (`.at(x, y, z)`), `x:`/`y:`/`z:`, a list or `by:` |
+| `E2012` | invalid `rows { ... }` table: rows of numbers with the same count, separated by `;` |
+| `E2013` | `rows { ... }` needs `sloth 2.0;`: write it first or use a list of lists |
 | `E2010` | non-associative operators (e.g. comparisons) cannot be chained: add parentheses |
 | `E2011` | wrap a record literal used in an `if`/`for`/`where` condition in parentheses: `({ ... })` |
 | `E2020` | value discarded by `;`: bind it with `let` or return it as the last expression without `;` |

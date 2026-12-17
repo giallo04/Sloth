@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Gianluca Cinquegrana
 
-//! Seconda fase di `sloth fmt --migrate` (RFC A2 e A3): dal testo `sloth 2.0;` già privo di
-//! suffissi ridondanti passa a `.at(...)`, `.color(...)` e `#colore`.
+//! Seconda fase di `sloth fmt --migrate` (RFC A2, A3 e A8): dal testo `sloth 2.0;` già privo di
+//! suffissi ridondanti passa a `.at(...)`, `.color(...)`, `#colore` e `rows { ... }`.
 //!
 //! Si modificano solo gli intervalli di testo interessati, così commenti e impaginazione restano.
 //! Ogni passo è verificato: il programma riscritto, dopo le riscritture di `sugar`, deve dare lo
@@ -63,6 +63,57 @@ fn valid_color(c: &str) -> bool {
     (d.len() == 6 || d.len() == 8) && d.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+fn is_cell(e: &Expr) -> bool {
+    let num = |k: &ExprKind| {
+        matches!(
+            k,
+            ExprKind::Int(_) | ExprKind::Num(_) | ExprKind::Quantity { .. }
+        )
+    };
+    match &e.kind {
+        ExprKind::Unary {
+            op: UnaryOp::Neg,
+            expr,
+        } => num(&expr.kind),
+        k => num(k),
+    }
+}
+
+/// `[[1, 2, 3], [4, 5, 6]]` diventa `rows { 1 2 3; 4 5 6 }` (RFC A8): solo liste di almeno due
+/// righe di numeri letterali, tutte con lo stesso numero (almeno due) di valori, senza commenti.
+fn table_text(src: &str, e: &Expr, items: &[Expr]) -> Option<String> {
+    if items.len() < 2 || src[e.span.start..e.span.end].contains("//") {
+        return None;
+    }
+    if src[e.span.start..e.span.end].contains("/*") {
+        return None;
+    }
+    let mut rows: Vec<String> = Vec::new();
+    let mut width = 0;
+    for it in items {
+        let ExprKind::List(cells) = &it.kind else {
+            return None;
+        };
+        if cells.len() < 2 || !cells.iter().all(is_cell) || (width != 0 && cells.len() != width) {
+            return None;
+        }
+        width = cells.len();
+        let texts: Vec<&str> = cells.iter().map(|c| &src[c.span.start..c.span.end]).collect();
+        rows.push(texts.join(" "));
+    }
+    if rows.len() <= 2 {
+        return Some(format!("rows {{ {} }}", rows.join("; ")));
+    }
+    let line = src[..e.span.start].rfind('\n').map_or(0, |i| i + 1);
+    let indent: String = src[line..].chars().take_while(|c| *c == ' ').collect();
+    let mut out = String::from("rows {\n");
+    for r in &rows {
+        out.push_str(&format!("{indent}    {r};\n"));
+    }
+    out.push_str(&format!("{indent}}}"));
+    Some(out)
+}
+
 fn edits_for(src: &str, m: &mut Module) -> Vec<Edit> {
     let user: HashSet<String> = m
         .items
@@ -74,6 +125,16 @@ fn edits_for(src: &str, m: &mut Module) -> Vec<Edit> {
         .collect();
     let mut out = Vec::new();
     units::walk_module(m, &mut |e| {
+        if let ExprKind::List(items) = &e.kind {
+            if let Some(text) = table_text(src, e, items) {
+                out.push(Edit {
+                    start: e.span.start,
+                    end: e.span.end,
+                    text,
+                });
+            }
+            return;
+        }
         let ExprKind::Call { callee, args } = &e.kind else {
             return;
         };

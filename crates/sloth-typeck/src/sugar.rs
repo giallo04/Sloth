@@ -6,7 +6,8 @@
 //! Dopo il parsing e prima del risolutore:
 //! - `.at(x, y, z)` diventa `.move(by: [x, y, z])` (assi omessi a 0);
 //! - `.color(c)` diventa `.paint(c)`;
-//! - `#8a6242` diventa `hex("#8a6242")`.
+//! - `#8a6242` diventa `hex("#8a6242")`;
+//! - `rows { 1 2; 3 4 }` diventa `[[1, 2], [3, 4]]` (RFC A8).
 //!
 //! Nessun builtin nuovo: l'albero riscritto è quello della forma 1.x, quindi l'IR è identico.
 //! Il formattatore lavora sull'albero non riscritto e conserva le forme brevi.
@@ -139,6 +140,25 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                             span,
                         }],
                     };
+                }
+            }
+            ExprKind::Table(rows) => {
+                if v2 {
+                    let rows = std::mem::take(rows);
+                    let items = rows
+                        .into_iter()
+                        .map(|r| Expr {
+                            span: r[0].span.join(r[r.len() - 1].span),
+                            kind: ExprKind::List(r),
+                        })
+                        .collect();
+                    e.kind = ExprKind::List(items);
+                } else {
+                    diags.push(
+                        diag(sf, "E2013", "`rows { ... }` requires `sloth 2.0;`".into(), span)
+                            .with_help("write `sloth 2.0;` first, or use a list of lists"),
+                    );
+                    e.kind = ExprKind::Error;
                 }
             }
             ExprKind::Call { callee, args } if v2 => {

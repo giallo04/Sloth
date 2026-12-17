@@ -1272,6 +1272,98 @@ impl<'a> Parser<'a> {
         self.parse_primary(in_header)
     }
 
+    /// `rows { 1 2 3; 4 5 6 }` (RFC A8). `rows` non è una parola chiave: è una tabella solo se
+    /// seguita da `{` fuori dalle intestazioni di `if`/`for`/`where`.
+    fn parse_table(&mut self, start: Span) -> Option<Expr> {
+        self.bump(); // `{`
+        let open = self.prev_span();
+        let mut rows: Vec<Vec<Expr>> = Vec::new();
+        let mut cur: Vec<Expr> = Vec::new();
+        loop {
+            match self.cur().kind.clone() {
+                TokenKind::RBrace | TokenKind::Eof => break,
+                TokenKind::Semi => {
+                    self.bump();
+                    self.close_table_row(&mut rows, &mut cur);
+                }
+                TokenKind::Minus | TokenKind::Int(_) | TokenKind::Num(_) | TokenKind::Quantity { .. } => {
+                    cur.push(self.parse_table_cell()?);
+                }
+                _ => {
+                    self.err(
+                        "E2012",
+                        "a table cell is a number, optionally negative: for expressions write a list",
+                        self.cur_span(),
+                    );
+                    return None;
+                }
+            }
+        }
+        self.close_table_row(&mut rows, &mut cur);
+        self.expect_closing(TokenKind::RBrace, open, "}");
+        let sp = start.join(self.prev_span());
+        if rows.is_empty() {
+            self.err("E2012", "empty table: write at least one row of numbers", sp);
+        }
+        Some(Expr {
+            kind: ExprKind::Table(rows),
+            span: sp,
+        })
+    }
+
+    fn close_table_row(&mut self, rows: &mut Vec<Vec<Expr>>, cur: &mut Vec<Expr>) {
+        if cur.is_empty() {
+            return;
+        }
+        let row = std::mem::take(cur);
+        if let Some(first) = rows.first()
+            && first.len() != row.len()
+        {
+            let sp = row[0].span.join(row[row.len() - 1].span);
+            self.err(
+                "E2012",
+                &format!(
+                    "row {} has {} values, expected {}",
+                    rows.len() + 1,
+                    row.len(),
+                    first.len()
+                ),
+                sp,
+            );
+        }
+        rows.push(row);
+    }
+
+    fn parse_table_cell(&mut self) -> Option<Expr> {
+        let start = self.cur_span();
+        let neg = self.eat(&TokenKind::Minus);
+        let sp = self.cur_span();
+        let kind = match self.cur().kind.clone() {
+            TokenKind::Int(i) => ExprKind::Int(i),
+            TokenKind::Num(n) => ExprKind::Num(n),
+            TokenKind::Quantity { value, unit } => ExprKind::Quantity {
+                value,
+                unit: unit.to_string(),
+            },
+            _ => {
+                self.err("E2012", "expected a number after `-` in a table", sp);
+                return None;
+            }
+        };
+        self.bump();
+        let inner = Expr { kind, span: sp };
+        if !neg {
+            return Some(inner);
+        }
+        Some(Expr {
+            kind: ExprKind::Unary {
+                op: UnaryOp::Neg,
+                expr: Box::new(inner),
+            },
+            span: start.join(sp),
+        })
+    }
+
     fn parse_primary(&mut self, in_header: bool) -> Option<Expr> {
         let sp = self.cur_span();
         match self.cur().kind.clone() {
@@ -1329,6 +1421,9 @@ impl<'a> Parser<'a> {
             }
             TokenKind::Ident(_) => {
                 let first = self.parse_ident(false)?;
+                if first.name == "rows" && !in_header && self.at(&TokenKind::LBrace) {
+                    return self.parse_table(first.span);
+                }
                 if self.at(&TokenKind::ColonColon) {
                     let mut segs = vec![first];
                     while self.eat(&TokenKind::ColonColon) {

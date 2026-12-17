@@ -217,6 +217,16 @@ pub mod catalog {
             "`.at` accetta da 1 a 3 valori (`.at(x, y, z)`), `x:`/`y:`/`z:`, una lista o `by:`",
         ),
         e(
+            "FRM-E2012",
+            "invalid `rows { ... }` table: rows of numbers with the same count, separated by `;`",
+            "tabella `rows { ... }` non valida: righe di numeri, tutte con lo stesso numero di valori, separate da `;`",
+        ),
+        e(
+            "FRM-E2013",
+            "`rows { ... }` needs `sloth 2.0;`: write it first or use a list of lists",
+            "`rows { ... }` richiede `sloth 2.0;`: scrivilo prima oppure usa una lista di liste",
+        ),
+        e(
             "FRM-E2010",
             "non-associative operators (e.g. comparisons) cannot be chained: add parentheses",
             "gli operatori non associativi (es. i confronti) non si possono concatenare: aggiungi le parentesi",

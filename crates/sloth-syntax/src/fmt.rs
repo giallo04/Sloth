@@ -322,6 +322,35 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
             let _ = write!(out, "\"{s}\"");
         }
         ExprKind::ColorLit(c) => out.push_str(c),
+        ExprKind::Table(rows) => {
+            let line = |out: &mut String, row: &[Expr]| {
+                for (i, c) in row.iter().enumerate() {
+                    if i > 0 {
+                        out.push(' ');
+                    }
+                    fmt_expr(out, c, indent);
+                }
+            };
+            if rows.len() <= 2 {
+                out.push_str("rows { ");
+                for (i, r) in rows.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str("; ");
+                    }
+                    line(out, r);
+                }
+                out.push_str(" }");
+            } else {
+                out.push_str("rows {\n");
+                for r in rows {
+                    out.push_str(&"    ".repeat(indent + 1));
+                    line(out, r);
+                    out.push_str(";\n");
+                }
+                out.push_str(&"    ".repeat(indent));
+                out.push('}');
+            }
+        }
         ExprKind::Ident(n) => out.push_str(n),
         ExprKind::Lambda { params, body } => {
             out.push('|');

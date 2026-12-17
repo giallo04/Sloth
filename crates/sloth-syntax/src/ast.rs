@@ -270,6 +270,8 @@ pub enum ExprKind {
     Str(String),
     /// `#8a6242` (RFC A3): prima del risolutore diventa `hex("#8a6242")`.
     ColorLit(String),
+    /// `rows { 1 2 3; 4 5 6 }` (RFC A8): righe di numeri; prima del risolutore diventa una lista di liste.
+    Table(Vec<Vec<Expr>>),
     Ident(String),
     Path(Vec<Ident>),
     List(Vec<Expr>),

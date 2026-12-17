@@ -545,6 +545,7 @@ impl<'a> Infer<'a> {
             ExprKind::Bool(_)
             | ExprKind::Str(_)
             | ExprKind::ColorLit(_)
+            | ExprKind::Table(_)
             | ExprKind::Path(_)
             | ExprKind::Error => Sh::None,
             ExprKind::Ident(n) => {
@@ -1481,6 +1482,7 @@ fn walk(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
         | ExprKind::Ident(_)
         | ExprKind::Path(_)
         | ExprKind::Error => {}
+        ExprKind::Table(rows) => rows.iter_mut().flatten().for_each(|x| walk(x, f)),
         ExprKind::List(v) => v.iter_mut().for_each(|x| walk(x, f)),
         ExprKind::Record(v) => v.iter_mut().for_each(|x| walk(&mut x.1, f)),
         ExprKind::RecordUpdate { base, fields } => {

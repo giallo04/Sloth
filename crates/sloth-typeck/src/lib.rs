@@ -485,6 +485,7 @@ impl<'a> TypeChecker<'a> {
             ExprKind::Bool(_) => Ty::Bool,
             ExprKind::Str(_) => Ty::Str,
             ExprKind::ColorLit(_) => Ty::Color,
+            ExprKind::Table(_) => Ty::Error,
             ExprKind::Error => Ty::Error,
             ExprKind::Ident(name) => match name.as_str() {
                 "PI" | "TAU" => Ty::Num,

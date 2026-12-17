@@ -323,6 +323,7 @@ impl<'a> Resolver<'a> {
             | ExprKind::Bool(_)
             | ExprKind::Str(_)
             | ExprKind::ColorLit(_)
+            | ExprKind::Table(_)
             | ExprKind::Error => {}
             ExprKind::Ident(name) => {
                 if let Some(id) = self.lookup(name) {

@@ -448,6 +448,11 @@ impl<'a> Resolver<'a> {
                 self.pop_scope();
             }
             ExprKind::Block(b) => self.resolve_block(b),
+            ExprKind::Soft { k, body } => {
+                self.resolve_expr(k);
+                self.resolve_block(body);
+            }
+            ExprKind::Hard(body) => self.resolve_block(body),
             ExprKind::Match { scrutinee, arms } => {
                 self.resolve_expr(scrutinee);
                 for arm in arms {

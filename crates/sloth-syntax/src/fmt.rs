@@ -516,6 +516,16 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
             fmt_block(out, body, indent);
         }
         ExprKind::Block(b) => fmt_block(out, b, indent),
+        ExprKind::Soft { k, body } => {
+            out.push_str("soft(");
+            fmt_expr(out, k, indent);
+            out.push_str(") ");
+            fmt_block(out, body, indent);
+        }
+        ExprKind::Hard(body) => {
+            out.push_str("hard ");
+            fmt_block(out, body, indent);
+        }
         ExprKind::Error => out.push_str("<error>"),
     }
 }

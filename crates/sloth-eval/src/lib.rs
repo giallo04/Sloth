@@ -176,6 +176,7 @@ fn new_base_evaluator<'a>(file: &'a SourceFile, opts: &'a EvalOptions) -> Evalua
         process: opts.process,
         process_info: ProcessInfo::default(),
         active_print: None,
+        soft_k: None,
     };
 
     for &b in PRELUDE_BUILTINS {
@@ -245,6 +246,7 @@ pub fn evaluate_artifact(
         process: global.process_params,
         process_info: global.process_info.clone(),
         active_print: None,
+        soft_k: None,
     };
 
     let artifact = ev.eval_single_item(module, target);
@@ -283,6 +285,7 @@ struct Evaluator<'a> {
         sloth_ir::NodeId,
         std::collections::BTreeMap<String, crate::value::FrameVal>,
     >,
+    soft_k: Option<f64>,
     f: &'a SourceFile,
     opts: &'a EvalOptions,
     arena: IrArena,
@@ -1253,6 +1256,27 @@ impl<'a> Evaluator<'a> {
                 Ok(Value::List(results))
             }
             ExprKind::Block(b) => self.eval_block(b),
+            ExprKind::Soft { k, body } => {
+                let kv = self.eval_expr(k)?.as_f64().ok_or_else(|| {
+                    self.err("E4010", "expected Length for `soft(k)`", k.span);
+                })?;
+                if !(kv.is_finite() && kv > 0.0) {
+                    self.err("E5332", "`soft(k)` radius must be finite and > 0", k.span);
+                    return Err(());
+                }
+                let prev = self.soft_k;
+                self.soft_k = Some(kv);
+                let res = self.eval_block(body);
+                self.soft_k = prev;
+                res
+            }
+            ExprKind::Hard(body) => {
+                let prev = self.soft_k;
+                self.soft_k = None;
+                let res = self.eval_block(body);
+                self.soft_k = prev;
+                res
+            }
         }
     }
 
@@ -1831,6 +1855,43 @@ impl<'a> Evaluator<'a> {
         }
     }
 
+    fn eval_soft_solid_bool(
+        &mut self,
+        a: sloth_ir::NodeId,
+        b: sloth_ir::NodeId,
+        k: f64,
+        is_union: bool,
+        span: Span,
+    ) -> Result<Value, ()> {
+        let fa = self.arena.field_from_solid(a).map_err(|e| {
+            self.err("E5332", e, span);
+        })?;
+        let fb = self.arena.field_from_solid(b).map_err(|e| {
+            self.err("E5332", e, span);
+        })?;
+        let u = if is_union {
+            self.arena.field_smooth_union(fa, fb, k)
+        } else {
+            self.arena.field_smooth_bool(fa, fb, k, 1)
+        }
+        .map_err(|e| {
+            self.err("E5332", e, span);
+        })?;
+        let mut ctx = EvalContext {
+            arena: &mut self.arena,
+            kernel: &mut *self.kernel,
+            process: &self.process,
+            tolerances: &mut self.tolerances,
+            base_dir: self.opts.base_dir.as_deref(),
+            max_triangles: self.opts.max_triangles,
+            max_cells: self.opts.max_cells,
+            field_anchors: &mut self.field_anchors,
+        };
+        crate::stdlib::resolve_field_solid(&mut ctx, u, None, None).map_err(|msg| {
+            self.err("E5332", msg, span);
+        })
+    }
+
     fn eval_binary(
         &mut self,
         op: BinaryOp,
@@ -1859,13 +1920,20 @@ impl<'a> Evaluator<'a> {
 
         match op {
             BinaryOp::Add => match (&lv, &rv) {
-                (Value::Field(a), Value::Field(b)) => match self.arena.field_bool(*a, *b, 2) {
-                    Ok(id) => Ok(Value::Field(id)),
-                    Err(e) => {
-                        self.err("E5332", e, span);
-                        Err(())
+                (Value::Field(a), Value::Field(b)) => {
+                    let res = if let Some(k) = self.soft_k {
+                        self.arena.field_smooth_union(*a, *b, k)
+                    } else {
+                        self.arena.field_bool(*a, *b, 2)
+                    };
+                    match res {
+                        Ok(id) => Ok(Value::Field(id)),
+                        Err(e) => {
+                            self.err("E5332", e, span);
+                            Err(())
+                        }
                     }
-                },
+                }
                 (Value::Solid(a), Value::Solid(b)) => {
                     if a.role != b.role {
                         self.err(
@@ -1874,6 +1942,9 @@ impl<'a> Evaluator<'a> {
                             span,
                         );
                         return Err(());
+                    }
+                    if let Some(k) = self.soft_k {
+                        return self.eval_soft_solid_bool(a.node, b.node, k, true, span);
                     }
                     let node = self.arena.union(vec![a.node, b.node]);
                     Ok(Value::Solid(SolidVal {
@@ -1916,14 +1987,24 @@ impl<'a> Evaluator<'a> {
                 }
             },
             BinaryOp::Sub => match (&lv, &rv) {
-                (Value::Field(a), Value::Field(b)) => match self.arena.field_bool(*a, *b, 1) {
-                    Ok(id) => Ok(Value::Field(id)),
-                    Err(e) => {
-                        self.err("E5332", e, span);
-                        Err(())
+                (Value::Field(a), Value::Field(b)) => {
+                    let res = if let Some(k) = self.soft_k {
+                        self.arena.field_smooth_bool(*a, *b, k, 1)
+                    } else {
+                        self.arena.field_bool(*a, *b, 1)
+                    };
+                    match res {
+                        Ok(id) => Ok(Value::Field(id)),
+                        Err(e) => {
+                            self.err("E5332", e, span);
+                            Err(())
+                        }
                     }
-                },
+                }
                 (Value::Solid(a), Value::Solid(b)) => {
+                    if let Some(k) = self.soft_k {
+                        return self.eval_soft_solid_bool(a.node, b.node, k, false, span);
+                    }
                     let node = self.arena.difference(a.node, vec![b.node]);
                     Ok(Value::Solid(SolidVal {
                         node,

@@ -709,6 +709,12 @@ impl<'a> TypeChecker<'a> {
                 Ty::List(Box::new(bt))
             }
             ExprKind::Block(b) => self.check_block(b),
+            ExprKind::Soft { k, body } => {
+                let kt = self.check_expr(k);
+                self.expect_type(&Ty::Qty(Dim::LENGTH), &kt, k);
+                self.check_block(body)
+            }
+            ExprKind::Hard(body) => self.check_block(body),
             // Match (M-61e): il tipo e' quello dei bracci se concordano, altrimenti opaco.
             ExprKind::Match { scrutinee, arms } => {
                 let st = self.check_expr(scrutinee);

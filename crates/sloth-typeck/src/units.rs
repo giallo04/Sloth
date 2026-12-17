@@ -699,6 +699,12 @@ impl<'a> Infer<'a> {
                 Sh::L(Box::new(out))
             }
             ExprKind::Block(b) => self.block(b),
+            ExprKind::Soft { k, body } => {
+                let ks = self.expr(k);
+                self.demand(&ks, Dim::LENGTH, k.span, false);
+                self.block(body)
+            }
+            ExprKind::Hard(body) => self.block(body),
             ExprKind::Match { scrutinee, arms } => {
                 let s = self.expr(scrutinee);
                 let mut out = Sh::None;
@@ -1537,6 +1543,11 @@ fn walk(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
             walk_block(body, f);
         }
         ExprKind::Block(b) => walk_block(b, f),
+        ExprKind::Soft { k, body } => {
+            walk(k, f);
+            walk_block(body, f);
+        }
+        ExprKind::Hard(body) => walk_block(body, f),
         ExprKind::Match { scrutinee, arms } => {
             walk(scrutinee, f);
             for a in arms {

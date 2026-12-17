@@ -328,5 +328,12 @@ pub enum ExprKind {
         body: Block,
     },
     Block(Block),
+    /// `soft(k) { ... }` (RFC A5): dentro il blocco `+` e `-` diventano booleane lisce di raggio `k`.
+    Soft {
+        k: Box<Expr>,
+        body: Block,
+    },
+    /// `hard { ... }` (RFC A5): ripristina le booleane nette dentro `soft`.
+    Hard(Block),
     Error,
 }

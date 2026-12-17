@@ -1431,6 +1431,29 @@ impl<'a> Parser<'a> {
                 if first.name == "rows" && !in_header && self.at(&TokenKind::LBrace) {
                     return self.parse_table(first.span);
                 }
+                if first.name == "soft" && !in_header && self.at(&TokenKind::LParen) {
+                    let open_sp = self.cur_span();
+                    self.bump();
+                    let k = self.parse_expr(0, false)?;
+                    self.expect_closing(TokenKind::RParen, open_sp, ")");
+                    let body = self.parse_block(BlockContext::ValueBlock)?;
+                    let end = body.span;
+                    return Some(Expr {
+                        kind: ExprKind::Soft {
+                            k: Box::new(k),
+                            body,
+                        },
+                        span: first.span.join(end),
+                    });
+                }
+                if first.name == "hard" && !in_header && self.at(&TokenKind::LBrace) {
+                    let body = self.parse_block(BlockContext::ValueBlock)?;
+                    let end = body.span;
+                    return Some(Expr {
+                        kind: ExprKind::Hard(body),
+                        span: first.span.join(end),
+                    });
+                }
                 if self.at(&TokenKind::ColonColon) {
                     let mut segs = vec![first];
                     while self.eat(&TokenKind::ColonColon) {

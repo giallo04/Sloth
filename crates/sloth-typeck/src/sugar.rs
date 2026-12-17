@@ -496,6 +496,50 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                         }
                     }
                     "fillet" | "chamfer" => {
+                        if field.name == "fillet"
+                            && !args.is_empty()
+                            && let ExprKind::List(items) = &mut args[0].value.kind
+                            && items.len() == 2
+                        {
+                            let mut items = std::mem::take(items);
+                            let r1 = items.pop().unwrap();
+                            let r0 = items.pop().unwrap();
+                            let sp = args[0].span;
+                            field.name = "variable_fillet".into();
+                            let mut new_args = vec![
+                                CallArg {
+                                    name: Some(Ident {
+                                        name: "r_start".into(),
+                                        span: r0.span,
+                                    }),
+                                    value: r0,
+                                    span: sp,
+                                },
+                                CallArg {
+                                    name: Some(Ident {
+                                        name: "r_end".into(),
+                                        span: r1.span,
+                                    }),
+                                    value: r1,
+                                    span: sp,
+                                },
+                            ];
+                            for a in args.iter().skip(1) {
+                                let mut a = a.clone();
+                                if a.name.as_ref().is_some_and(|n| n.name == "along") {
+                                    if let Some(ref mut n) = a.name {
+                                        n.name = "axis".into();
+                                    }
+                                    if let ExprKind::Ident(ref ax) = a.value.kind
+                                        && matches!(ax.as_str(), "x" | "y" | "z")
+                                    {
+                                        a.value.kind = ExprKind::Str(ax.clone());
+                                    }
+                                }
+                                new_args.push(a);
+                            }
+                            *args = new_args;
+                        }
                         for a in args.iter_mut() {
                             let Some(aname) = a.name.as_ref().map(|n| n.name.as_str()) else {
                                 continue;

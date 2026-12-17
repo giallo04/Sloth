@@ -61,6 +61,7 @@ Ultimo aggiornamento: 17 dicembre 2026.
 | D-53 | Relazione `.on(...)` (O3): in `sloth 2.0;` `b.on(a)` e `b.on(a.top)` (`top`/`bottom`/`left`/`right`/`front`/`back`/`center`) si riscrivono in `b.place_on(a, to: "top")`. Nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; O3 | M2 |
 | D-54 | Forma posizionale `box(x, y, z)` e rampe `[1, b]`/`[0, b]` su `taper`/`twist` in `sloth 2.0;` (A9/O1): riscrittura sintattica prima del risolutore, nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; A9, O1 | M2 |
 | D-55 | Gradiente `.color([c1, c2], along: z)` (O1) e incisione/rilievo su faccia `.engrave("A1" \| shape2, on: top)` / `.emboss(...)` (O4) in `sloth 2.0;`: riscrittura sintattica in `gradient(...)` e `anchor(...)`/`text2d(...)`, nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; O1, O4 | M2 |
+| D-56 | Raccordo variabile `.fillet([r0, r1], along: z)` (O1) in `sloth 2.0;`: riscrittura in `variable_fillet` con `from`/`to` ricavati dal riquadro quando omessi. Nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; O1 | M2 |
 
 ## Come si cambia una decisione
 

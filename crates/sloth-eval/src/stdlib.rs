@@ -1110,12 +1110,18 @@ fn variable_fillet(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value,
             ));
         }
     };
-    let z0 = get_arg(args, usize::MAX, "from")
-        .and_then(Value::as_f64)
-        .ok_or("E5313: missing `from` (length where the ramp starts)")?;
-    let z1 = get_arg(args, usize::MAX, "to")
-        .and_then(Value::as_f64)
-        .ok_or("E5313: missing `to` (length where the ramp ends)")?;
+    let from_arg = get_arg(args, usize::MAX, "from").and_then(Value::as_f64);
+    let to_arg = get_arg(args, usize::MAX, "to").and_then(Value::as_f64);
+    let (z0, z1) = match (from_arg, to_arg) {
+        (Some(a), Some(b)) => (a, b),
+        _ => {
+            let bb = eval_bbox(ctx, src)?;
+            (
+                from_arg.unwrap_or(bb.min[axis as usize]),
+                to_arg.unwrap_or(bb.max[axis as usize]),
+            )
+        }
+    };
     if !(z0.is_finite() && z1.is_finite()) || z0 == z1 {
         return Err("E5332: `from` and `to` must be finite and different".into());
     }

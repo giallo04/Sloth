@@ -313,7 +313,126 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                     return;
                 };
                 match field.name.as_str() {
-                    "color" if !args.is_empty() => field.name = "paint".into(),
+                    "color" if !args.is_empty() => {
+                        if let ExprKind::List(items) = &mut args[0].value.kind
+                            && items.len() == 2
+                        {
+                            let mut items = std::mem::take(items);
+                            let to_expr = items.pop().unwrap();
+                            let from_expr = items.pop().unwrap();
+                            let sp = args[0].span;
+                            field.name = "gradient".into();
+                            let mut new_args = vec![
+                                CallArg {
+                                    name: Some(Ident {
+                                        name: "from".into(),
+                                        span: from_expr.span,
+                                    }),
+                                    value: from_expr,
+                                    span: sp,
+                                },
+                                CallArg {
+                                    name: Some(Ident {
+                                        name: "to".into(),
+                                        span: to_expr.span,
+                                    }),
+                                    value: to_expr,
+                                    span: sp,
+                                },
+                            ];
+                            for a in args.iter().skip(1) {
+                                let mut a = a.clone();
+                                if a.name.as_ref().is_some_and(|n| n.name == "along") {
+                                    if let Some(ref mut n) = a.name {
+                                        n.name = "axis".into();
+                                    }
+                                    if let ExprKind::Ident(ref ax) = a.value.kind
+                                        && matches!(ax.as_str(), "x" | "y" | "z")
+                                    {
+                                        a.value.kind = ExprKind::Str(ax.clone());
+                                    }
+                                }
+                                new_args.push(a);
+                            }
+                            *args = new_args;
+                        } else {
+                            field.name = "paint".into();
+                        }
+                    }
+                    "engrave" | "emboss" => {
+                        if let Some(first) = args.first_mut()
+                            && matches!(first.value.kind, ExprKind::Str(_))
+                        {
+                            let sp = first.value.span;
+                            let txt = first.value.clone();
+                            first.value = Expr {
+                                kind: ExprKind::Call {
+                                    callee: Box::new(Expr {
+                                        kind: ExprKind::Ident("text2d".into()),
+                                        span: sp,
+                                    }),
+                                    args: vec![
+                                        CallArg {
+                                            name: None,
+                                            value: txt,
+                                            span: sp,
+                                        },
+                                        CallArg {
+                                            name: Some(Ident {
+                                                name: "align".into(),
+                                                span: sp,
+                                            }),
+                                            value: Expr {
+                                                kind: ExprKind::Str("center".into()),
+                                                span: sp,
+                                            },
+                                            span: sp,
+                                        },
+                                    ],
+                                },
+                                span: sp,
+                            };
+                        }
+                        for a in args.iter_mut() {
+                            if a.name.as_ref().is_some_and(|n| n.name == "on")
+                                && let ExprKind::Ident(ref face) = a.value.kind
+                                && matches!(
+                                    face.as_str(),
+                                    "top" | "bottom" | "left" | "right" | "front" | "back" | "center"
+                                )
+                            {
+                                let sp = a.value.span;
+                                let face_str = face.clone();
+                                if let Some(ref mut n) = a.name {
+                                    n.name = "frame".into();
+                                }
+                                a.value = Expr {
+                                    kind: ExprKind::Call {
+                                        callee: Box::new(Expr {
+                                            kind: ExprKind::Ident("anchor".into()),
+                                            span: sp,
+                                        }),
+                                        args: vec![
+                                            CallArg {
+                                                name: None,
+                                                value: (**target).clone(),
+                                                span: sp,
+                                            },
+                                            CallArg {
+                                                name: None,
+                                                value: Expr {
+                                                    kind: ExprKind::Str(face_str),
+                                                    span: sp,
+                                                },
+                                                span: sp,
+                                            },
+                                        ],
+                                    },
+                                    span: sp,
+                                };
+                            }
+                        }
+                    }
                     "at" => match vec3_args("at", true, args, field.span) {
                         Ok(by) => {
                             field.name = "move".into();

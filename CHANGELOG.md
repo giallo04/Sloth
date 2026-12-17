@@ -29,6 +29,7 @@ All notable changes to this project will be documented in this file.
 - Switched project license to dual licensing: `AGPL-3.0-only` or a separate commercial license (`COMMERCIAL.md`).
 
 ### Added
+- M2 O1/O4: `.color([c1, c2], along: z)` (rewritten to `gradient`) and `.engrave("A1" | shape2, on: top)` / `.emboss(..., on: ...)` (rewritten with `anchor`/`text2d`) in `sloth 2.0;` (D-55).
 - M6 US-07: `GOVERNANCE.md` and `rfcs/0000-template.md`.
 - M2 A9/O1: `box(x, y, z)` positional form and `[1, s]` / `[0, a]` ramp forms on `taper` and `twist` in `sloth 2.0;` (D-54).
 - M4 US-01/US-03/US-05: `sloth inspect <file.sloth> [--part A,B] [--contacts] [--format text|json]` and `sloth docs --grammar gbnf`.

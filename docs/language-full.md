@@ -132,6 +132,7 @@ Solo nei file `sloth 2.0;`, tre scorciatoie scrivono la stessa geometria con men
 - Selettori semantici (O2) e `.shell` (O4) in `sloth 2.0;`: `s.fillet(1, edges: vertical)` (`vertical`/`convex`/`concave`), `s.chamfer(.5, faces: top)` (`top`/`bottom`/`left`/`right`/`front`/`back`) e `s.shell(2, open: top)` (riscritto in `.hollow(2, open: "top")`).
 - Relazione `.on(...)` (O3) in `sloth 2.0;`: `b.on(a.top)` (anche `bottom`, `left`, `right`, `front`, `back`, `center`, o `b.on(a)`) si riscrive in `b.place_on(a, to: "top")`.
 - `box(x, y, z)` in `sloth 2.0;` equivale a `box([x, y, z])`; `.taper([1, s])` e `.twist([0, a])` accettano la forma a rampa `[start, end]`.
+- Gradiente `.color([c1, c2], along: z)` (riscritto in `gradient`) e incisione/rilievo su faccia `.engrave("A1", on: top, depth: .8)` / `.emboss(shape2, on: front)` in `sloth 2.0;`.
 - `.color(c)` è `.paint(color: c)` e vale anche al posto di `material`.
 - `#8a6242` e `#8a6242cc` sono colori letterali, come `hex("#8a6242")`. Servono 6 o 8 cifre.
 - Esempio: `sphere(r: 2.8).at(14, -2.5, 16.5).color(#8a6242)`.

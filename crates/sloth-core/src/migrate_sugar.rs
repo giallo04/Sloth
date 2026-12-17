@@ -176,6 +176,39 @@ fn edits_for(src: &str, m: &mut Module) -> Vec<Edit> {
                         end: e.span.end,
                         text: format!("at({body})"),
                     });
+                } else if name == "rotate" && arg_name == Some("by") && !user.contains("rot") {
+                    let ExprKind::List(items) = &arg.value.kind else {
+                        return;
+                    };
+                    let sp = arg.value.span;
+                    if items.len() != 3 || !src[sp.start..sp.end].starts_with('[') {
+                        return;
+                    }
+                    let Some(parts) = split_items(&src[sp.start + 1..sp.end - 1]) else {
+                        return;
+                    };
+                    if parts.len() != 3 {
+                        return;
+                    }
+                    let mut named = Vec::new();
+                    for (ax, (it, txt)) in ["x", "y", "z"]
+                        .into_iter()
+                        .zip(items.iter().zip(parts.iter()))
+                    {
+                        if !is_zero(it) {
+                            named.push(format!("{ax}: {txt}"));
+                        }
+                    }
+                    let body = if named.is_empty() {
+                        format!("z: {}", parts[2])
+                    } else {
+                        named.join(", ")
+                    };
+                    out.push(Edit {
+                        start: field.span.start,
+                        end: e.span.end,
+                        text: format!("rot({body})"),
+                    });
                 } else if (name == "paint" || name == "material")
                     && matches!(arg_name, None | Some("color"))
                     && !user.contains("color")

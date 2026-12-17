@@ -33,8 +33,13 @@ fn valid_color(c: &str) -> bool {
     (d.len() == 6 || d.len() == 8) && d.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Vettore `by:` di `.at(...)`; `Err` con il motivo se gli argomenti non sono validi.
-fn at_args(args: &[CallArg], at: Span) -> Result<CallArg, String> {
+/// Vettore `by:` di `.at(...)` o `.rot(...)`; `Err` con il motivo se gli argomenti non sono validi.
+fn vec3_args(
+    method: &str,
+    allow_positional: bool,
+    args: &[CallArg],
+    at: Span,
+) -> Result<CallArg, String> {
     let by = |value: Expr| CallArg {
         name: Some(Ident {
             name: "by".into(),
@@ -44,22 +49,33 @@ fn at_args(args: &[CallArg], at: Span) -> Result<CallArg, String> {
         value,
     };
     if args.is_empty() {
-        return Err("`.at` needs at least one argument: `.at(x, y, z)`".into());
+        return Err(if allow_positional {
+            format!("`.{method}` needs at least one argument: `.{method}(x, y, z)`")
+        } else {
+            format!("`.{method}` needs at least one axis: `.{method}(x: 30)`")
+        });
     }
     let named = args.iter().filter(|a| a.name.is_some()).count();
     if named == 1 && args.len() == 1 && args[0].name.as_ref().is_some_and(|n| n.name == "by") {
         return Ok(args[0].clone());
     }
     if named > 0 && named < args.len() {
-        return Err("`.at` takes either positional values or `x:`/`y:`/`z:`, not both".into());
+        return Err(format!(
+            "`.{method}` takes either positional values or `x:`/`y:`/`z:`, not both"
+        ));
     }
     let mut axes: [Option<Expr>; 3] = [None, None, None];
     if named == 0 {
         if args.len() == 1 && matches!(args[0].value.kind, ExprKind::List(_)) {
             return Ok(by(args[0].value.clone()));
         }
+        if !allow_positional {
+            return Err(format!(
+                "`.{method}` needs axis names `x:`, `y:`, `z:` or a list (or `by:`)"
+            ));
+        }
         if args.len() > 3 {
-            return Err("`.at` takes at most 3 values (x, y, z)".into());
+            return Err(format!("`.{method}` takes at most 3 values (x, y, z)"));
         }
         for (i, a) in args.iter().enumerate() {
             axes[i] = Some(a.value.clone());
@@ -73,12 +89,12 @@ fn at_args(args: &[CallArg], at: Span) -> Result<CallArg, String> {
                 "z" => 2,
                 _ => {
                     return Err(format!(
-                        "`.at` has no argument `{n}`: use `x`, `y`, `z` or `by`"
+                        "`.{method}` has no argument `{n}`: use `x`, `y`, `z` or `by`"
                     ));
                 }
             };
             if axes[i].is_some() {
-                return Err(format!("`.at` repeats the axis `{n}`"));
+                return Err(format!("`.{method}` repeats the axis `{n}`"));
             }
             axes[i] = Some(a.value.clone());
         }
@@ -175,12 +191,19 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                 }
                 match field.name.as_str() {
                     "color" if !args.is_empty() => field.name = "paint".into(),
-                    "at" => match at_args(args, field.span) {
+                    "at" => match vec3_args("at", true, args, field.span) {
                         Ok(by) => {
                             field.name = "move".into();
                             *args = vec![by];
                         }
                         Err(msg) => diags.push(diag(sf, "E2009", msg, span)),
+                    },
+                    "rot" => match vec3_args("rot", false, args, field.span) {
+                        Ok(by) => {
+                            field.name = "rotate".into();
+                            *args = vec![by];
+                        }
+                        Err(msg) => diags.push(diag(sf, "E2014", msg, span)),
                     },
                     _ => {}
                 }

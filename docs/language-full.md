@@ -123,6 +123,7 @@ In un file che inizia con `sloth 2.0;` un numero senza suffisso usato come lungh
 Solo nei file `sloth 2.0;`, tre scorciatoie scrivono la stessa geometria con meno token. Le forme 1.x restano valide.
 
 - `.at(x, y, z)` è `.move(by: [x, y, z])`. Gli assi omessi valgono zero: `.at(14)`, `.at(1, 2)`, `.at(z: 5)`. Una lista sola passa così com'è (`.at([1, 2, 3])`); per un vettore già calcolato scrivi `.at(by: p)`. Un solo argomento che non è una lista è sempre l'asse x.
+- `.rot(x:, y:, z:)` è `.rotate(by: [x, y, z])` (gli assi omessi valgono zero): `.rot(x: 30).rot(z: 15)` si applica nell'ordine scritto; accetta anche una lista di 3 angoli o `by:`.
 - `.color(c)` è `.paint(color: c)` e vale anche al posto di `material`.
 - `#8a6242` e `#8a6242cc` sono colori letterali, come `hex("#8a6242")`. Servono 6 o 8 cifre.
 - Esempio: `sphere(r: 2.8).at(14, -2.5, 16.5).color(#8a6242)`.
@@ -500,6 +501,7 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E2009` | `.at` takes 1 to 3 values (`.at(x, y, z)`), `x:`/`y:`/`z:`, a list or `by:` |
 | `E2012` | invalid `rows { ... }` table: rows of numbers with the same count, separated by `;` |
 | `E2013` | `rows { ... }` needs `sloth 2.0;`: write it first or use a list of lists |
+| `E2014` | `.rot` takes `x:`/`y:`/`z:`, a 3-element list, or `by:` |
 | `E2010` | non-associative operators (e.g. comparisons) cannot be chained: add parentheses |
 | `E2011` | wrap a record literal used in an `if`/`for`/`where` condition in parentheses: `({ ... })` |
 | `E2020` | value discarded by `;`: bind it with `let` or return it as the last expression without `;` |

@@ -1,6 +1,6 @@
 # RFC O4 (prima parte): fori a intento in `sloth 2.0;`
 
-**Stato:** bozza del 17 dicembre 2026, in attesa di revisione del manutentore (BR-04, D-06). Decisione collegata: D-46 (Proposta). Nessun codice scritto. Tasche, gusci e incisioni restano a una RFC successiva.
+**Stato:** accettata e implementata il 17 dicembre 2026 (D-46). Tasche, gusci e incisioni restano a una RFC successiva.
 
 ## Proposta
 

@@ -113,6 +113,7 @@ fn param_dim(func: &str, param: &str, kind: Kind) -> Option<Dim> {
         | ("polygon", "points" | "holes")
         | ("slot", "w")
         | ("hole" | "counterbore" | "countersink" | "drill", "d")
+        | ("hole_at", "at" | "d" | "depth")
         | ("drill", "at" | "depth")
         | ("cut_at", "at")
         | ("field_capsule" | "field_cone", "a" | "b")

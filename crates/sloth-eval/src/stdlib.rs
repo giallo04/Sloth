@@ -3862,7 +3862,7 @@ fn call_builtin_inner(
             }
         }
         "slot" | "pocket" | "counterbore" | "countersink" | "rib" | "hollow" | "fastener"
-        | "screw_hole" | "nut_trap" | "heat_insert_hole" | "box_with_lid" => {
+        | "screw_hole" | "nut_trap" | "heat_insert_hole" | "hole_at" | "box_with_lid" => {
             crate::features::call(name, args, ctx)
         }
 

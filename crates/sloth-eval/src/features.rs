@@ -39,6 +39,7 @@ pub fn call(name: &str, args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
         "screw_hole" => screw_hole(args, ctx),
         "nut_trap" => nut_trap(args, ctx),
         "heat_insert_hole" => heat_insert_hole(args, ctx),
+        "hole_at" => hole_at(args, ctx),
         "box_with_lid" => box_with_lid(args, ctx),
         other => Err(format!("builtin `{other}` not implemented in features")),
     }
@@ -474,6 +475,132 @@ fn heat_insert_hole(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value
     let dm = modeled_diameter(ctx, sp[9], sp[9], gap, comp_flag(args));
     let node = void_cyl(ctx, dm, -depth, depth + EPS);
     Ok(Value::Solid(SolidVal::void(node)))
+}
+
+/// `hole_at(target, size?, at:, d?:, depth?:, head?:, insert?:, clearance?:, fit?:, comp?:)`.
+/// Implementa `.hole(...)` di `sloth 2.0;` (RFC O4, D-46).
+fn hole_at(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
+    let target = req_solid(args, 0, "target")?;
+    let at_arg = get_arg(args, usize::MAX, "at").ok_or("missing `at:` in `hole`")?;
+    let Value::List(raw_pts) = at_arg else {
+        return Err("`hole` `at:` must be a list of `[x, y]` points".into());
+    };
+    let mut points = Vec::with_capacity(raw_pts.len());
+    for pt in raw_pts {
+        match pt {
+            Value::Vec2(v, _) => points.push(*v),
+            Value::List(pair) if pair.len() == 2 => {
+                let x = pair[0]
+                    .as_f64()
+                    .ok_or("`hole` `at:` point x must be a Length")?;
+                let y = pair[1]
+                    .as_f64()
+                    .ok_or("`hole` `at:` point y must be a Length")?;
+                points.push([x, y]);
+            }
+            _ => {
+                return Err(
+                    "`hole` `at:` must be a list of `[x, y]` points (e.g. `[[0, 0]]` or `rows { -12 0; 8 0 }`)"
+                        .into(),
+                );
+            }
+        }
+    }
+
+    let size_arg = get_arg(args, 1, "size")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty());
+    let d_arg = get_arg(args, usize::MAX, "d");
+    if size_arg.is_some() && d_arg.is_some() {
+        return Err("`hole` takes either `d:` or a screw size (e.g. `\"M3\"`), not both".into());
+    }
+    if size_arg.is_none() && d_arg.is_none() {
+        return Err("missing `d:` or screw size in `hole`".into());
+    }
+
+    let depth_opt = get_arg(args, usize::MAX, "depth").and_then(Value::as_f64);
+    if let Some(dp) = depth_opt
+        && dp <= 0.0
+    {
+        return Err("`hole` `depth` must be > 0".into());
+    }
+    let insert = get_arg(args, usize::MAX, "insert")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let head = get_arg(args, usize::MAX, "head")
+        .and_then(Value::as_str)
+        .unwrap_or("none");
+
+    let bb = eval_bbox(ctx, target.node)?;
+    let z_top = bb.max[2];
+    let z_bot = bb.min[2];
+    let through_depth = (z_top - z_bot).max(0.0) + 1.0;
+
+    let gap = resolve_fit_gap(args, ctx.process)?;
+    let comp = comp_flag(args);
+    let local_hole = if let Some(sz) = size_arg {
+        let sp = table(sz).ok_or_else(|| format!("unknown fastener size `{sz}`"))?;
+        if insert {
+            let depth = depth_opt.unwrap_or(sp[10] + 1.0);
+            let dm = modeled_diameter(ctx, sp[9], sp[9], gap, comp);
+            void_cyl(ctx, dm, -depth, depth + 1.0)
+        } else {
+            let clearance = get_arg(args, usize::MAX, "clearance")
+                .and_then(Value::as_str)
+                .unwrap_or("normal");
+            let nominal = match clearance {
+                "close" => sp[1],
+                "normal" => sp[2],
+                "loose" => sp[3],
+                other => {
+                    return Err(format!(
+                        "`clearance` must be close/normal/loose, got `{other}`"
+                    ));
+                }
+            };
+            let dm = modeled_diameter(ctx, nominal, nominal, gap, comp);
+            let hc = if comp { ctx.process.hole_comp } else { 0.0 };
+            let head_m = sp[4] + 0.4 + 2.0 * (gap + hc);
+            let depth = depth_opt.unwrap_or(through_depth);
+            match head {
+                "none" => void_cyl(ctx, dm, -depth, depth + 1.0),
+                "counterbore" => cbore_node(ctx, dm, head_m, sp[5] + 0.3, depth)?,
+                "countersink" => csink_node(ctx, dm, head_m, PI * 0.5, depth)?,
+                other => {
+                    return Err(format!(
+                        "`head` must be none/counterbore/countersink, got `{other}`"
+                    ));
+                }
+            }
+        }
+    } else {
+        let dv = d_arg.expect("checked above");
+        if insert && depth_opt.is_none() {
+            return Err("missing `depth` for `hole(..., insert: true)` without screw size".into());
+        }
+        let (nominal, target_d) = nominal_target(dv)?;
+        if target_d <= 0.0 {
+            return Err("`hole` `d` must be > 0".into());
+        }
+        let dm = modeled_diameter(ctx, nominal, target_d, gap, comp);
+        let depth = depth_opt.unwrap_or(through_depth);
+        void_cyl(ctx, dm, -depth, depth + 1.0)
+    };
+
+    if points.is_empty() {
+        return Ok(Value::Solid(target.clone()));
+    }
+    let cutters: Vec<NodeId> = points
+        .into_iter()
+        .map(|[x, y]| ctx.arena.transform(local_hole, Mat4::translation(x, y, z_top)))
+        .collect();
+    let out_node = ctx.arena.difference(target.node, cutters);
+    Ok(Value::Solid(SolidVal {
+        node: out_node,
+        role: sloth_typeck::SolidRole::Body,
+        anchors: target.anchors.clone(),
+        print: None,
+    }))
 }
 
 // ---------------------------------------------------------------------------

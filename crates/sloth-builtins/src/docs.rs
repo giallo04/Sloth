@@ -1169,6 +1169,11 @@ pub static DOCS: &[(&str, &str, &str)] = &[
         r#"drill(box(20mm), anchor(box(20mm), "top"), 4mm, depth: 5mm)"#,
     ),
     (
+        "hole_at",
+        "Subtract vertical holes from the top of a solid at `[x, y]` points (through-hole when `depth` is omitted; `sloth 2.0;` `.hole(...)`).",
+        r#"hole_at(box(20mm), d: 4mm, at: [[0mm, 0mm]])"#,
+    ),
+    (
         "cut_at",
         "Subtract a void cutter from a target at a frame.",
         r#"cut_at(box(20mm), cutter(cylinder(h: 5mm, d: 4mm)), anchor(box(20mm), "top"))"#,

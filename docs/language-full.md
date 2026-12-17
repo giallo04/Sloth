@@ -1,7 +1,7 @@
 # Sloth: guida completa (1.2)
 
 > Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
-> Firme esatte e tipi di tutti i **244 builtin** in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
+> Firme esatte e tipi di tutti i **245 builtin** in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
 
 ---
 
@@ -124,6 +124,7 @@ Solo nei file `sloth 2.0;`, tre scorciatoie scrivono la stessa geometria con men
 
 - `.at(x, y, z)` è `.move(by: [x, y, z])`. Gli assi omessi valgono zero: `.at(14)`, `.at(1, 2)`, `.at(z: 5)`. Una lista sola passa così com'è (`.at([1, 2, 3])`); per un vettore già calcolato scrivi `.at(by: p)`. Un solo argomento che non è una lista è sempre l'asse x.
 - `.rot(x:, y:, z:)` è `.rotate(by: [x, y, z])` (gli assi omessi valgono zero): `.rot(x: 30).rot(z: 15)` si applica nell'ordine scritto; accetta anche una lista di 3 angoli o `by:`.
+- `s.hole(d:, at:, depth?:)` e `s.hole("M3", at:, depth?:, head?:, insert?:)` (riscritto in `hole_at`) sottraggono fori dall'alto (`-Z` dal massimo Z) ai punti `[x, y]` in `at:` (es. `rows { -12 0; 8 0 }`); senza `depth:` il foro è passante e sconfina automaticamente.
 - `.color(c)` è `.paint(color: c)` e vale anche al posto di `material`.
 - `#8a6242` e `#8a6242cc` sono colori letterali, come `hex("#8a6242")`. Servono 6 o 8 cifre.
 - Esempio: `sphere(r: 2.8).at(14, -2.5, 16.5).color(#8a6242)`.

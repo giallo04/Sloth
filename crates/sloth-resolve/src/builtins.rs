@@ -201,6 +201,7 @@ pub const PRELUDE_BUILTINS: &[&str] = &[
     "counterbore",
     "countersink",
     "drill",
+    "hole_at",
     "cut_at",
     "standoff",
     "rib",

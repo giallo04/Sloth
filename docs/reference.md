@@ -1,6 +1,6 @@
 # Sloth: reference dei builtin (generata)
 
-Generata da `sloth builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. Il registro ha 244 builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.
+Generata da `sloth builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. Il registro ha 245 builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.
 
 ## std::core
 
@@ -140,6 +140,8 @@ fill_hole(s: Solid) -> Solid
     Caps every boundary edge loop of a Solid mesh.
 hole(d: Any, depth: Length; fit?: Any, comp?: Bool) -> Solid
     Cylindrical void tool of diameter d and given depth.
+hole_at(target: Solid, size?: Str; at?: Any, d?: Length, depth?: Length, head?: Str, insert?: Bool, clearance?: Str, fit?: Any, comp?: Bool) -> Solid
+    Subtract vertical holes from the top of a solid at `[x, y]` points (through-hole when `depth` is omitted; `sloth 2.0;` `.hole(...)`).
 hollow(s: Solid, wall: Length, open?: Str; method?: Str, quality?: Str, cell?: Length) -> Solid
     Hollow out a solid with the given wall; open selects an open face (bbox method, prismatic shapes). method: "offset" gives a uniform wall for any shape (open is not supported); quality or cell set the grid.
 minkowski(a: Solid, b: Solid; quality?: Str, cell?: Length) -> Solid

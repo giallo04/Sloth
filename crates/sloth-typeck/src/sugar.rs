@@ -205,6 +205,7 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                         }
                         Err(msg) => diags.push(diag(sf, "E2014", msg, span)),
                     },
+                    "hole" => field.name = "hole_at".into(),
                     _ => {}
                 }
             }

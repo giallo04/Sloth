@@ -12,6 +12,7 @@ fn chk(closed: bool, boundary: usize, non_manifold: usize) -> ManifoldCheck {
         boundary_edges: boundary,
         non_manifold_edges: non_manifold,
         is_outward_oriented: true,
+        defect_center: None,
     }
 }
 

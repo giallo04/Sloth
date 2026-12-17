@@ -104,13 +104,16 @@ impl Aabb {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ManifoldCheck {
     pub is_closed_manifold: bool,
     pub boundary_edges: usize,
     pub non_manifold_edges: usize,
     /// Volume con segno > 0: le normali puntano verso l'esterno.
     pub is_outward_oriented: bool,
+    /// Posizione media (mm) dei bordi aperti o non-manifold, se presenti (M1 US-02).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defect_center: Option<[f64; 3]>,
 }
 
 impl ManifoldCheck {
@@ -601,14 +604,31 @@ impl Mesh {
         }
         let mut boundary_edges = 0;
         let mut non_manifold_edges = 0;
+        let mut defect_sum = [0.0f64; 3];
+        let mut defect_count = 0usize;
         for (&(u, v), &count) in &directed_edges {
-            if count > 1 {
+            let is_nm = count > 1;
+            let is_bd = !directed_edges.contains_key(&(v, u));
+            if is_nm {
                 non_manifold_edges += 1;
             }
-            if !directed_edges.contains_key(&(v, u)) {
+            if is_bd {
                 boundary_edges += 1;
             }
+            if (is_nm || is_bd)
+                && let (Some(va), Some(vb)) =
+                    (self.vertices.get(u as usize), self.vertices.get(v as usize))
+            {
+                defect_sum[0] += 0.5 * (va.x + vb.x);
+                defect_sum[1] += 0.5 * (va.y + vb.y);
+                defect_sum[2] += 0.5 * (va.z + vb.z);
+                defect_count += 1;
+            }
         }
+        let defect_center = (defect_count > 0).then(|| {
+            let n = defect_count as f64;
+            [defect_sum[0] / n, defect_sum[1] / n, defect_sum[2] / n]
+        });
         ManifoldCheck {
             is_closed_manifold: !self.triangles.is_empty()
                 && boundary_edges == 0
@@ -616,6 +636,7 @@ impl Mesh {
             boundary_edges,
             non_manifold_edges,
             is_outward_oriented: self.signed_volume_mm3() > 0.0,
+            defect_center,
         }
     }
 

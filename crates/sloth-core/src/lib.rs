@@ -718,21 +718,26 @@ fn build_single_target(
                 String::new()
             };
             if let Some(code) = open_mesh_code(&chk, mesh.triangles.len(), opts.allow_open_mesh) {
+                let near = chk
+                    .defect_center
+                    .map(|[x, y, z]| format!(", near ({x:.2}, {y:.2}, {z:.2}) mm"))
+                    .unwrap_or_default();
                 let message = match code {
                     "W9900" => format!(
-                        "generated mesh for `{}` has minor sub-millimeter boundary gaps (triangles={}, boundary_edges={}); safe for slicing{}",
-                        art.ir.name, p_rep.triangles, chk.boundary_edges, kernel_note
+                        "generated mesh for `{}` has minor sub-millimeter boundary gaps (triangles={}, boundary_edges={}{}); safe for slicing{}",
+                        art.ir.name, p_rep.triangles, chk.boundary_edges, near, kernel_note
                     ),
                     "W9902" => format!(
-                        "mesh for `{}` is not a closed 2-manifold but is exported anyway (triangles={}, boundary_edges={}, non_manifold_edges={}); fine for rendering, not for slicing",
-                        art.ir.name, p_rep.triangles, chk.boundary_edges, chk.non_manifold_edges
+                        "mesh for `{}` is not a closed 2-manifold but is exported anyway (triangles={}, boundary_edges={}, non_manifold_edges={}{}); fine for rendering, not for slicing",
+                        art.ir.name, p_rep.triangles, chk.boundary_edges, chk.non_manifold_edges, near
                     ),
                     _ => format!(
-                        "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={}){}",
+                        "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={}{}){}",
                         art.ir.name,
                         p_rep.triangles,
                         chk.boundary_edges,
                         chk.non_manifold_edges,
+                        near,
                         kernel_note
                     ),
                 };

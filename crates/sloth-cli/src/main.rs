@@ -636,44 +636,81 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         return ExitCode::from(4);
     }
 
-    for stl in &out.stl_files {
-        let stl_path = out_dir.join(&stl.file_name);
-        if let Err(e) = fs::write(&stl_path, &stl.bytes) {
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!("failed to write `{}`: {e}", stl_path.display()),
-                &stl_path.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-    }
-
-    for extra in &out.extra_files {
-        let extra_path = out_dir.join(&extra.file_name);
-        if let Err(e) = fs::write(&extra_path, &extra.bytes) {
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!("failed to write `{}`: {e}", extra_path.display()),
-                &extra_path.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-    }
-
-    let report_path = out_dir.join("report.json");
-    if let Ok(rep_json) = out.project_report.to_json_pretty()
-        && let Err(e) = fs::write(&report_path, &rep_json)
-    {
+    let stage_dir = out_dir.join(format!(".sloth-tmp-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&stage_dir);
+    if let Err(e) = fs::create_dir_all(&stage_dir) {
         cli_error(
             CODE_WRITE_FAILED,
-            format!("failed to write `{}`: {e}", report_path.display()),
-            &report_path.display().to_string(),
+            format!(
+                "failed to create staging directory `{}`: {e}",
+                stage_dir.display()
+            ),
+            &stage_dir.display().to_string(),
             json_format,
         );
         return ExitCode::from(4);
     }
+
+    let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for stl in &out.stl_files {
+        let tmp = stage_dir.join(&stl.file_name);
+        if let Err(e) = fs::write(&tmp, &stl.bytes) {
+            let _ = fs::remove_dir_all(&stage_dir);
+            cli_error(
+                CODE_WRITE_FAILED,
+                format!("failed to write `{}`: {e}", tmp.display()),
+                &tmp.display().to_string(),
+                json_format,
+            );
+            return ExitCode::from(4);
+        }
+        staged.push((tmp, out_dir.join(&stl.file_name)));
+    }
+
+    for extra in &out.extra_files {
+        let tmp = stage_dir.join(&extra.file_name);
+        if let Err(e) = fs::write(&tmp, &extra.bytes) {
+            let _ = fs::remove_dir_all(&stage_dir);
+            cli_error(
+                CODE_WRITE_FAILED,
+                format!("failed to write `{}`: {e}", tmp.display()),
+                &tmp.display().to_string(),
+                json_format,
+            );
+            return ExitCode::from(4);
+        }
+        staged.push((tmp, out_dir.join(&extra.file_name)));
+    }
+
+    let report_path = out_dir.join("report.json");
+    if let Ok(rep_json) = out.project_report.to_json_pretty() {
+        let tmp = stage_dir.join("report.json");
+        if let Err(e) = fs::write(&tmp, &rep_json) {
+            let _ = fs::remove_dir_all(&stage_dir);
+            cli_error(
+                CODE_WRITE_FAILED,
+                format!("failed to write `{}`: {e}", tmp.display()),
+                &tmp.display().to_string(),
+                json_format,
+            );
+            return ExitCode::from(4);
+        }
+        staged.push((tmp, report_path));
+    }
+
+    for (src, dst) in staged {
+        if let Err(e) = fs::rename(&src, &dst) {
+            let _ = fs::remove_dir_all(&stage_dir);
+            cli_error(
+                CODE_WRITE_FAILED,
+                format!("failed to move `{}` to `{}`: {e}", src.display(), dst.display()),
+                &dst.display().to_string(),
+                json_format,
+            );
+            return ExitCode::from(4);
+        }
+    }
+    let _ = fs::remove_dir_all(&stage_dir);
 
     if json_format {
         if let Ok(s) = out.project_report.to_json_pretty() {

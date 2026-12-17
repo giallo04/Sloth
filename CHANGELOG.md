@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 - Broken examples (`jotaro_ex/`, `bomb_devil_funko.sloth`), trivial or defective ones (`knob_loft.sloth`, `Doppia_Spirale.sloth`), development logs, one-off scripts and a stray crate lockfile.
 
 ### Changed
+- Measured the migrated corpus and benchmarks per domain (`docs/specs/idiomi.md`) and drafted RFC O4 for intent-level holes (D-46, proposed; not implemented).
+- RFCs A1, A2/A3 and A8 are accepted by the maintainer; decisions D-43, D-44 and D-45 are now final. Documentation only.
 - CI: macOS added to the cross-OS matrix (D-33); the Rust toolchain is read from `rust-toolchain.toml`; the redundant `manifold` job is replaced by `kit-example`; workflow `permissions` and `concurrency` added.
 - `SECURITY.md` rewritten (it was the GitHub template text with broken links); contact placeholders in `COMMERCIAL.md` and `CONTRIBUTING.md` filled; stale `forma` link in `.github/FUNDING.yml` fixed.
 - Guides and LLM prompt are titled with the language version (1.2) instead of the legacy `v1.9`.
@@ -33,7 +35,7 @@ All notable changes to this project will be documented in this file.
 - `scripts/check_docs.py` and CI job `docs-consistency`: links, decision identifiers, specification totals, the guide embedded in `docs/LLM/prompt.txt`, versions, SPDX headers and builtin counts.
 - `docs/specs/architettura-to-be.md`: target architecture for 2.0 compared with the current one.
 - `scripts/check_equivalence.py`: checks that rewriting examples and recipes leaves `ir_hash` and part measurements unchanged.
-- Accepted RFC for implicit units (`docs/specs/rfc-a1-unita-implicite.md`, D-18); not implemented yet.
+- Accepted RFC for implicit units (`docs/specs/rfc-a1-unita-implicite.md`, D-18); implemented, see M2 A1 above.
 - All pending decisions and open questions in `docs/specs/` are resolved (D-07 to D-42).
 - Rendering benchmarks `bench/` (B-01 to B-13, listed in `bench/banchi.json`) with a measured 1.x baseline; B-01 to B-03 are read from git history.
 - `scripts/measure_baseline.py` reports lexical and BPE (`o200k_base`, vendored in `scripts/tokenizer/`) tokens per benchmark and per domain, and exits non-zero when a file does not build or a benchmark is missing. It needs `tiktoken==0.14.0` and a full clone.

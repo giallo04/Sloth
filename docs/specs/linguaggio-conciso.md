@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Bozza da rivedere. Ready for build: US-01, US-16 e US-18; le leve 2.0 partono ognuna dopo la propria RFC |
+| **Status** | Bozza da rivedere. Ready for build: US-01, US-16 e US-18; le leve 2.0 partono ognuna dopo la propria RFC. RFC A1, A2/A3 e A8 accettate e implementate |
 | **Owner** | Manutentore del progetto (D-06) |
 | **Platforms** | Singola: desktop (compilatore, formattatore, studio, server per assistenti) |
 | **Milestone** | M2 della [Roadmap](../../Roadmap.md) |
-| **Last updated** | 16 dicembre 2026 |
+| **Last updated** | 17 dicembre 2026 |
 
 Stato di partenza in [baseline.md](baseline.md), idiomi misurati in [idiomi.md](idiomi.md). La 2.0 può rompere la compatibilità (D-01), a patto di migrazione automatica.
 

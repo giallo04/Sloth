@@ -1,6 +1,6 @@
 # RFC A1: unità implicite in `sloth 2.0;`
 
-**Stato:** accettata il 16 dicembre 2026 (D-18, delega del manutentore). Implementata, in attesa di revisione. Misure su una copia migrata del corpus: mediana cookbook da 55 a 50 token, esempi da 1035 a 918, `ir_hash` invariato sugli 83 file che compilano.
+**Stato:** accettata il 16 dicembre 2026 (D-18, delega del manutentore). Implementata; accettazione confermata dal manutentore il 17 dicembre 2026. Misure su una copia migrata del corpus: mediana cookbook da 55 a 50 token, esempi da 1035 a 918, `ir_hash` invariato sugli 83 file che compilano.
 
 ## Proposta
 - In un file `sloth 2.0;` un numero senza suffisso che rappresenta una lunghezza o un angolo vale `mm` o `deg`.

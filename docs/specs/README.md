@@ -5,7 +5,7 @@ Le specifiche dei traguardi della [Roadmap](../../Roadmap.md) (M3 ne ha due), tu
 Si parte da qui:
 
 1. [baseline.md](baseline.md): lo stato di partenza **misurato**, con i comandi per riprodurlo.
-2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-45`). Le regole delle specifiche rimandano a questi identificatori.
+2. [decisioni.md](decisioni.md): ogni scelta presa o proposta (`D-01`…`D-46`). Le regole delle specifiche rimandano a questi identificatori.
 3. [architettura-to-be.md](architettura-to-be.md): il modello di arrivo dei componenti, con il confronto con lo stato attuale.
 4. Le specifiche, nell'ordine di dipendenza.
 
@@ -41,7 +41,7 @@ M0 ──► M1 ──┐
 |---|---|---|
 | M0 | Pronto, in parte fatto (CI corretta, documentazione allineata) | 15 dic 2026 |
 | M1 | Pronto per l'implementazione | 15 dic 2026 |
-| M2 | Bozza da rivedere; leve dopo RFC | 16 dic 2026 |
+| M2 | Bozza da rivedere; A1, A2/A3 e A8 accettate e implementate, criterio di uscita non raggiunto | 17 dic 2026 |
 | M3 | Passo 1 pronto; forme in bozza | 16 dic 2026 |
 | M4 | Pronto, esteso (da rivedere) | 16 dic 2026 |
 | M5 | Bozza; Q1 da risolvere | 16 dic 2026 |

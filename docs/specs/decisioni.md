@@ -2,7 +2,7 @@
 
 Ogni regola delle specifiche che richiede una scelta rimanda a una decisione di questo registro (`D-xx`). Stato: **Decisa** (presa dal manutentore o delegata e registrata), **Proposta** (scelta consigliata, in vigore finché il manutentore non la cambia, senza bloccare storie "Must"), **Eseguita** (decisa e già applicata nel repository).
 
-Ultimo aggiornamento: 16 dicembre 2026.
+Ultimo aggiornamento: 17 dicembre 2026.
 
 | ID | Decisione | Stato | Fonte | Usata da |
 |---|---|---|---|---|
@@ -48,9 +48,10 @@ Ultimo aggiornamento: 16 dicembre 2026.
 | D-40 | Una rampa `[a, b]` va dal minimo al massimo del soggetto lungo l'asse, o dall'inizio alla fine di un percorso. La migrazione converte solo se la geometria resta identica. | Decisa | Delegata, 16 dic 2026 (Linguaggio conciso, Q2) | M2 |
 | D-41 | La linea di base del benchmark usa il modello `claude-sonnet-5-5`, 5 ripetizioni per compito e seme 1 per l'harness. Cambiare modello richiede di rifare le misure di 1.x e 2.0 insieme. | Decisa | Delegata, 16 dic 2026 (Strumenti, Q2) | M4 |
 | D-42 | Le licenze `ISC` e `BSD-3-Clause` sono consentite in `deny.toml`: sono permissive e richiedono di conservare le note di attribuzione. | Decisa | Delegata, 16 dic 2026 (Baseline) | M0 |
-| D-43 | Unità implicite (A1): l'inferenza riscrive l'AST prima di risolutore e type checker; segue lambda, `armature`, `pose` e `warp`; un `--set` senza unità vale nell'unità implicita del file del `param`. | Proposta | RFC A1, BR-02 | M2 |
-| D-44 | `.at(...)`, `.color(...)` e `#colore` (A2, A3) sono riscritture sintattiche dopo il parsing e prima del risolutore, per file `sloth 2.0;`: nessun builtin nuovo, stesso `ir_hash` della forma 1.x. `.at` completa gli assi omessi con 0; un solo argomento non lista è l'asse x, per un vettore si scrive `by:`. Il formattatore conserva le forme brevi; `fmt --migrate` le usa solo se verificate. Regole nella [RFC A2/A3](rfc-a2-a3-posizione-colore.md). | Proposta | RFC A2/A3, BR-02, D-19, D-21 | M2 |
-| D-45 | Tabelle compatte (A8): `rows { 1 2 3; 4 5 6 }` è una lista di liste di numeri, riscritta dopo il parsing come A2/A3. Celle solo numeriche (con segno e unità), righe della stessa larghezza, `rows` contestuale e non riservata. `fmt --migrate` converte le liste letterali con verifica. Regole nella [RFC A8](rfc-a8-tabelle-compatte.md). | Proposta | RFC A8, BR-02, D-44 | M2 |
+| D-43 | Unità implicite (A1): l'inferenza riscrive l'AST prima di risolutore e type checker; segue lambda, `armature`, `pose` e `warp`; un `--set` senza unità vale nell'unità implicita del file del `param`. | Decisa | Manutentore, 17 dic 2026; RFC A1, BR-02 | M2 |
+| D-44 | `.at(...)`, `.color(...)` e `#colore` (A2, A3) sono riscritture sintattiche dopo il parsing e prima del risolutore, per file `sloth 2.0;`: nessun builtin nuovo, stesso `ir_hash` della forma 1.x. `.at` completa gli assi omessi con 0; un solo argomento non lista è l'asse x, per un vettore si scrive `by:`. Il formattatore conserva le forme brevi; `fmt --migrate` le usa solo se verificate. Regole nella [RFC A2/A3](rfc-a2-a3-posizione-colore.md). | Decisa | Manutentore, 17 dic 2026; RFC A2/A3, BR-02, D-19, D-21 | M2 |
+| D-45 | Tabelle compatte (A8): `rows { 1 2 3; 4 5 6 }` è una lista di liste di numeri, riscritta dopo il parsing come A2/A3. Celle solo numeriche (con segno e unità), righe della stessa larghezza, `rows` contestuale e non riservata. `fmt --migrate` converte le liste letterali con verifica. Regole nella [RFC A8](rfc-a8-tabelle-compatte.md). | Decisa | Manutentore, 17 dic 2026; RFC A8, BR-02, D-44 | M2 |
+| D-46 | Fori a intento (O4, prima parte): metodo `.hole(...)` sui solidi in `sloth 2.0;`, `at:` sempre lista di punti, solo dall'alto, passante se manca `depth`; `fmt --migrate` non converte i fori. Regole nella [RFC O4](rfc-o4-fori.md). | Proposta | RFC O4, BR-02, D-30, D-31 | M2 |
 
 ## Come si cambia una decisione
 

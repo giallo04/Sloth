@@ -284,10 +284,6 @@ Nessun uso nel corpus: non c'è base per una forma breve (D-28). Rifiuto propost
 
 Saldo: 244 builtin − 74 + 14 nuovi = **184**.
 
-## Prossimo passo
-
-A1, A2/A3 e A8 sono implementate (D-44 e D-45 in Proposta). Con tutte e tre il corpus migrato passa da 27.705 a 23.536 token lessicali (−15,0%), lontano dal −40% di M2. Prossimo passo: ricalcolare dove si concentra il costo (`mine_idioms.py` sul corpus migrato) e scegliere tra fori (O4), `repeat` e gli helper locali di `logo.sloth`.
-
 ## A1, unità implicite (16 dicembre 2026)
 
 Misura con `scripts/measure_baseline.py` su una copia del corpus passata da `sloth fmt --migrate` (i file del repo restano 1.x): mediana cookbook da 55 a 50 token lessicali, mediana esempi da 1035 a 918. Triangoli e chiusura delle mesh invariati.
@@ -309,3 +305,26 @@ Misurato (stesso metodo di A2/A3, binario dev della 1.97): da 24.584 a 23.536 to
 La stima di partenza (circa 2.030 token) era un limite superiore: contava ogni vettore numerico, anche singolo o con nomi. Non misurati: BPE, `measure_baseline.py`.
 
 Test: `m2_us05_tables` (10). Limiti: le celle sono solo numeri; la migrazione converte le liste con almeno due righe letterali di pari larghezza (almeno due valori) e senza commenti.
+
+## Misura per dominio sul corpus e sui banchi migrati (17 dicembre 2026)
+
+Misurato su un clone passato da `sloth fmt --migrate` (84 file: 72 del corpus, 9 banchi in `bench/`, 3 banchi ricostruiti dalla storia; nessuna migrazione fallita), con le funzioni di conteggio di `scripts/measure_baseline.py` e i campi di `check_equivalence.py`. Binario release senza LTO, Rust 1.97. Geometria: 0 differenze (`ir_hash`, triangoli, volume, bbox, chiusura). Parti del corpus chiuse 72 su 73, triangoli 1.325.421; restano aperte `MechStatue` e `GradedCore` (B-12), prima e dopo.
+
+| Mediana | Lessicali 1.x → 2.0 | BPE 1.x → 2.0 | Obiettivo −40% lessicale |
+|---|---|---|---|
+| organico | 1.818,5 → 909 (−50,0%) | 2.501,5 → 2.081,5 (−16,8%) | raggiunto |
+| meccanica | 184 → 122 (−33,7%) | 197 → 150 (−23,9%) | no |
+| reticoli | 107 → 86 (−19,6%) | 129 → 108 (−16,3%) | no |
+| testo | 350 → 287 (−18,0%) | 359 → 310 (−13,6%) | no |
+| assiemi | 265 → 218 (−17,7%) | 279 → 235 (−15,8%) | no |
+| pattern | 97 → 83 (−14,4%) | 107 → 95 (−11,2%) | no |
+| esempi | 1.035 → 846 (−18,3%) | 1.140 → 982 (−13,9%) | no |
+| cookbook | 55 → 48 (−12,7%) | 71 → 64 (−9,9%) | no |
+
+Somma del corpus: 27.705 → 23.536 lessicali (−15,0%), 39.791 → 36.381 BPE (−8,6%). Nessun file o banco peggiora, in nessuna delle due metriche.
+
+**La metrica lessicale sovrastima il guadagno sulle tabelle.** B-01: −56,8% lessicale ma −13,7% BPE; B-03: −60,3% e −15,4%. `rows` toglie punteggiatura, che il BPE già raggruppa. Il criterio di uscita usa i lessicali (BR-05), quindi l'organico risulta raggiunto anche se il costo per un modello scende molto meno.
+
+## Prossimo passo
+
+[RFC O4, fori a intento](rfc-o4-fori.md) (D-46, Proposta): in attesa di approvazione, nessun codice scritto. `repeat` (O5) passa dopo: sulla forma di B-09 la stima è −1,2%.

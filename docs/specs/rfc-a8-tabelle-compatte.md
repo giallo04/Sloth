@@ -1,6 +1,6 @@
 # RFC A8: tabelle compatte `rows { ... }` in `sloth 2.0;`
 
-**Stato:** bozza del 17 dicembre 2026, in attesa di revisione del manutentore (BR-04, D-06). Decisione collegata: D-45 (Proposta).
+**Stato:** accettata dal manutentore il 17 dicembre 2026 (BR-04, D-06); bozza del 17 dicembre. Implementata. Decisione collegata: D-45.
 
 ## Proposta
 

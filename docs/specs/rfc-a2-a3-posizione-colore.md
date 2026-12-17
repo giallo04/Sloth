@@ -1,6 +1,6 @@
 # RFC A2/A3: `.at(...)`, `.color(...)` e `#colore` in `sloth 2.0;`
 
-**Stato:** bozza del 16 dicembre 2026, in attesa di revisione del manutentore (BR-04, D-06). Decisione collegata: D-44 (Proposta).
+**Stato:** accettata dal manutentore il 17 dicembre 2026 (BR-04, D-06); bozza del 16 dicembre. Implementata. Decisione collegata: D-44.
 
 ## Proposta
 

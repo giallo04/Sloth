@@ -85,9 +85,24 @@ fn m2_us05_ac03_row_with_a_missing_value() {
 
 #[test]
 fn m2_us05_bad_tables() {
-    fails("sloth 2.0;", "part A() { hull(rows { }) }", "E2012", "empty");
-    fails("sloth 2.0;", "part A() { hull(rows { 0 a 0; 1 1 1 }) }", "E2012", "number");
-    fails("sloth 2.0;", "part A() { hull(rows { 0 0 0 + 1; 1 1 1 }) }", "E2012", "number");
+    fails(
+        "sloth 2.0;",
+        "part A() { hull(rows { }) }",
+        "E2012",
+        "empty",
+    );
+    fails(
+        "sloth 2.0;",
+        "part A() { hull(rows { 0 a 0; 1 1 1 }) }",
+        "E2012",
+        "number",
+    );
+    fails(
+        "sloth 2.0;",
+        "part A() { hull(rows { 0 0 0 + 1; 1 1 1 }) }",
+        "E2012",
+        "number",
+    );
 }
 
 #[test]

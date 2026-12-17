@@ -1286,7 +1286,10 @@ impl<'a> Parser<'a> {
                     self.bump();
                     self.close_table_row(&mut rows, &mut cur);
                 }
-                TokenKind::Minus | TokenKind::Int(_) | TokenKind::Num(_) | TokenKind::Quantity { .. } => {
+                TokenKind::Minus
+                | TokenKind::Int(_)
+                | TokenKind::Num(_)
+                | TokenKind::Quantity { .. } => {
                     cur.push(self.parse_table_cell()?);
                 }
                 _ => {
@@ -1303,7 +1306,11 @@ impl<'a> Parser<'a> {
         self.expect_closing(TokenKind::RBrace, open, "}");
         let sp = start.join(self.prev_span());
         if rows.is_empty() {
-            self.err("E2012", "empty table: write at least one row of numbers", sp);
+            self.err(
+                "E2012",
+                "empty table: write at least one row of numbers",
+                sp,
+            );
         }
         Some(Expr {
             kind: ExprKind::Table(rows),
@@ -1322,7 +1329,7 @@ impl<'a> Parser<'a> {
             let sp = row[0].span.join(row[row.len() - 1].span);
             self.err(
                 "E2012",
-                &format!(
+                format!(
                     "row {} has {} values, expected {}",
                     rows.len() + 1,
                     row.len(),

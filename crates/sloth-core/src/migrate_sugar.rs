@@ -98,7 +98,10 @@ fn table_text(src: &str, e: &Expr, items: &[Expr]) -> Option<String> {
             return None;
         }
         width = cells.len();
-        let texts: Vec<&str> = cells.iter().map(|c| &src[c.span.start..c.span.end]).collect();
+        let texts: Vec<&str> = cells
+            .iter()
+            .map(|c| &src[c.span.start..c.span.end])
+            .collect();
         rows.push(texts.join(" "));
     }
     if rows.len() <= 2 {

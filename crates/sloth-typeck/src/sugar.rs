@@ -155,8 +155,13 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                     e.kind = ExprKind::List(items);
                 } else {
                     diags.push(
-                        diag(sf, "E2013", "`rows { ... }` requires `sloth 2.0;`".into(), span)
-                            .with_help("write `sloth 2.0;` first, or use a list of lists"),
+                        diag(
+                            sf,
+                            "E2013",
+                            "`rows { ... }` requires `sloth 2.0;`".into(),
+                            span,
+                        )
+                        .with_help("write `sloth 2.0;` first, or use a list of lists"),
                     );
                     e.kind = ExprKind::Error;
                 }

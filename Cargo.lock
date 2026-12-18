@@ -1828,6 +1828,7 @@ dependencies = [
  "sloth-ir",
  "sloth-kernel",
  "sloth-kernel-manifold",
+ "sloth-lower",
  "sloth-resolve",
  "sloth-syntax",
  "sloth-typeck",
@@ -1913,6 +1914,16 @@ dependencies = [
  "sloth-kernel",
  "sloth-spatial",
  "wasmtime",
+]
+
+[[package]]
+name = "sloth-lower"
+version = "1.2.0"
+dependencies = [
+ "sloth-builtins",
+ "sloth-diag",
+ "sloth-syntax",
+ "sloth-units",
 ]
 
 [[package]]

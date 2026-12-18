@@ -5,6 +5,7 @@
 
 pub mod branding;
 pub mod dfam;
+pub mod gate;
 mod imports;
 pub mod kernel;
 pub mod limits;
@@ -12,6 +13,7 @@ pub mod migrate;
 mod migrate_sugar;
 
 use branding::{COMPILER_VERSION, SPEC_VERSION};
+pub use gate::open_mesh_code;
 pub use kernel::{KernelChoice, default_kernel_name};
 use kernel::{kernel_factory, note_kernel};
 use rayon::prelude::*;
@@ -32,10 +34,11 @@ use sloth_export::{
     encode_stl_binary,
 };
 use sloth_kernel::{Mesh, Vec3};
+use sloth_lower::{sugar, units};
 use sloth_resolve::resolve;
 use sloth_syntax::ast::{ItemKind, Module, TypeKind};
 use sloth_syntax::{format_module, normalize_source, parse};
-use sloth_typeck::{sugar, typecheck, units};
+use sloth_typeck::typecheck;
 use sloth_units::{lookup_unit, to_canonical};
 use std::collections::{BTreeSet, HashMap};
 
@@ -140,31 +143,6 @@ fn check_pragma_version(
     }
 }
 
-/// Classifica l'esito del controllo di chiusura della mesh.
-/// `None` = mesh chiusa; `W9900` = pochi bordi aperti (sicura per lo slicing);
-/// `W9902` = mesh aperta esportata per scelta (`allow_open_mesh`); `E9900` = errore.
-/// Una mesh vuota resta sempre `E9900`.
-pub fn open_mesh_code(
-    chk: &sloth_kernel::ManifoldCheck,
-    triangles: usize,
-    allow_open_mesh: bool,
-) -> Option<&'static str> {
-    if chk.is_closed_manifold {
-        return None;
-    }
-    if triangles == 0 {
-        return Some("E9900");
-    }
-    if chk.non_manifold_edges == 0 && chk.boundary_edges <= 32 {
-        return Some("W9900");
-    }
-    if allow_open_mesh {
-        Some("W9902")
-    } else {
-        Some("E9900")
-    }
-}
-
 /// `.at`, `.color` e `#colore` dei file `sloth 2.0;` (RFC A2 e A3).
 fn apply_sugar(
     sf: &SourceFile,
@@ -222,20 +200,22 @@ fn with_implicit_unit(
     }
 }
 
-pub fn check_source(
-    file_name: &str,
-    raw_source: &str,
-    apply_fixes: bool,
-    deny_warnings: bool,
-) -> CheckOutput {
-    let normalized = normalize_source(raw_source);
-    let expansion = imports::expand(file_name, &normalized);
+/// Risultato del front end condiviso da `check_source` e `build_source` (D-57).
+struct Frontend {
+    expansion: imports::Expansion,
+    sf: SourceFile,
+    module: Module,
+    diagnostics: Vec<Diagnostic>,
+}
+
+/// Unica sequenza del front end: import, parsing, versione, riscritture di `sloth 2.0;`
+/// (forme brevi, poi unità implicite: l'ordine è un vincolo, vedi `sloth_lower::PASSES`),
+/// risoluzione e type checking. Con errori di import non si va oltre e si restituiscono
+/// solo quelli.
+fn frontend(file_name: &str, normalized: &str) -> Result<Frontend, Vec<Diagnostic>> {
+    let expansion = imports::expand(file_name, normalized);
     if expansion.has_errors() {
-        return CheckOutput {
-            report: Report::new(expansion.diagnostics.clone()),
-            fixed_source: None,
-            exit_code: 1,
-        };
+        return Err(expansion.diagnostics.clone());
     }
     let sf = SourceFile::new(file_name, &expansion.text);
 
@@ -250,6 +230,36 @@ pub fn check_source(
 
     let typeck_out = typecheck(&sf, &parse_out.module, &resolve_out.table);
     diagnostics.extend(typeck_out.diagnostics);
+
+    Ok(Frontend {
+        expansion,
+        sf,
+        module: parse_out.module,
+        diagnostics,
+    })
+}
+
+pub fn check_source(
+    file_name: &str,
+    raw_source: &str,
+    apply_fixes: bool,
+    deny_warnings: bool,
+) -> CheckOutput {
+    let normalized = normalize_source(raw_source);
+    let Frontend {
+        expansion,
+        diagnostics,
+        ..
+    } = match frontend(file_name, &normalized) {
+        Ok(f) => f,
+        Err(diagnostics) => {
+            return CheckOutput {
+                report: Report::new(diagnostics),
+                fixed_source: None,
+                exit_code: 1,
+            };
+        }
+    };
 
     let report = Report::new(expansion.remap(diagnostics));
     let fixed_source = if apply_fixes {
@@ -870,23 +880,15 @@ fn build_single_target(
 pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> BuildOutput {
     let t_start = std::time::Instant::now();
     let normalized = normalize_source(raw_source);
-    let expansion = imports::expand(file_name, &normalized);
-    if expansion.has_errors() {
-        return import_error_output(expansion.diagnostics.clone());
-    }
-    let sf = SourceFile::new(file_name, &expansion.text);
-
-    let mut parse_out = parse(&sf);
-    let mut diagnostics = parse_out.diagnostics;
-    check_pragma_version(&sf, parse_out.module.version, &mut diagnostics);
-    apply_sugar(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
-    apply_dialect(&sf, &expansion, &mut parse_out.module, &mut diagnostics);
-
-    let resolve_out = resolve(&sf, &parse_out.module);
-    diagnostics.extend(resolve_out.diagnostics);
-
-    let typeck_out = typecheck(&sf, &parse_out.module, &resolve_out.table);
-    diagnostics.extend(typeck_out.diagnostics);
+    let Frontend {
+        expansion,
+        sf,
+        module,
+        mut diagnostics,
+    } = match frontend(file_name, &normalized) {
+        Ok(f) => f,
+        Err(diagnostics) => return import_error_output(diagnostics),
+    };
 
     let t_front = std::time::Instant::now();
     let mut eval_opts = EvalOptions {
@@ -907,7 +909,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     for (k, raw_v) in &opts.set_overrides {
         match parse_set_value(raw_v) {
             Ok(v) => {
-                let v = with_implicit_unit(v, k, &expansion, &parse_out.module);
+                let v = with_implicit_unit(v, k, &expansion, &module);
                 eval_opts.set_overrides.insert(k.clone(), v);
             }
             Err(msg) => {
@@ -944,7 +946,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         };
     }
 
-    let global_state = evaluate_globals(&sf, &parse_out.module, &eval_opts);
+    let global_state = evaluate_globals(&sf, &module, &eval_opts);
     let t_globals = std::time::Instant::now();
     diagnostics.extend(global_state.diagnostics.iter().cloned());
 
@@ -975,8 +977,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         let real_max = opts.limits.max_cells;
         let mut estimates = Vec::new();
         for t in &selected {
-            let mut single =
-                evaluate_artifact(&sf, &parse_out.module, &global_state, t, &eval_opts);
+            let mut single = evaluate_artifact(&sf, &module, &global_state, t, &eval_opts);
             diagnostics.extend(std::mem::take(&mut single.diagnostics));
             estimates.push(estimate::PartEstimate {
                 name: t.name.clone(),
@@ -1017,16 +1018,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     let worker_results: Vec<(ItemBuildResult, f64)> = match opts.jobs {
         Some(1) => selected
             .iter()
-            .map(|t| {
-                build_single_target_timed(
-                    &sf,
-                    &parse_out.module,
-                    &global_state,
-                    t,
-                    &eval_opts,
-                    opts,
-                )
-            })
+            .map(|t| build_single_target_timed(&sf, &module, &global_state, t, &eval_opts, opts))
             .collect(),
         Some(n) if n > 1 => match rayon::ThreadPoolBuilder::new()
             .stack_size(64 * 1024 * 1024)
@@ -1037,43 +1029,20 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
                 selected
                     .par_iter()
                     .map(|t| {
-                        build_single_target_timed(
-                            &sf,
-                            &parse_out.module,
-                            &global_state,
-                            t,
-                            &eval_opts,
-                            opts,
-                        )
+                        build_single_target_timed(&sf, &module, &global_state, t, &eval_opts, opts)
                     })
                     .collect()
             }),
             Err(_) => selected
                 .par_iter()
                 .map(|t| {
-                    build_single_target_timed(
-                        &sf,
-                        &parse_out.module,
-                        &global_state,
-                        t,
-                        &eval_opts,
-                        opts,
-                    )
+                    build_single_target_timed(&sf, &module, &global_state, t, &eval_opts, opts)
                 })
                 .collect(),
         },
         _ => selected
             .par_iter()
-            .map(|t| {
-                build_single_target_timed(
-                    &sf,
-                    &parse_out.module,
-                    &global_state,
-                    t,
-                    &eval_opts,
-                    opts,
-                )
-            })
+            .map(|t| build_single_target_timed(&sf, &module, &global_state, t, &eval_opts, opts))
             .collect(),
     };
 

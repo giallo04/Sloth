@@ -97,9 +97,9 @@ Fatta leggendo il codice (non compilato né eseguito in questa sessione: i numer
 
 | # | Osservazione (verificata) | Rischio | Proposta |
 |---|---|---|---|
-| 1 | `check_source` e `build_source` (`sloth-core/src/lib.rs`) ripetono la stessa sequenza di sei passi front end. | Una modifica a un passo, per esempio una nuova riscrittura, può arrivare a `build` e non a `check` (o viceversa). | D-57: una sola funzione `frontend()`. |
-| 2 | Le riscritture dell'AST (`sugar.rs`, 636 righe; `units.rs`, 1.577) stanno in `sloth-typeck` ma girano prima di `sloth-resolve`; `migrate_sugar.rs` e `features.rs` (eval) toccano le stesse forme. | Il nome del crate dice "controllo dei tipi", il comportamento è "abbassamento della sintassi"; l'ordine `sugar` → unità è implicito. | D-57: crate `sloth-lower` dopo il passo 1, con un test sull'ordine. |
-| 3 | La soglia di 32 bordi aperti vive in `open_mesh_code`, non in un componente di M1. | D-03 e D-05 sono decisioni, ma il codice applica ancora la vecchia regola. | M1: cancello come modulo proprio, con i test `m1_us<NN>_ac<NN>`. |
+| 1 | *(risolto, D-57)* `check_source` e `build_source` ripetevano la stessa sequenza di sei passi front end; ora c'è `frontend()`. | Una modifica a un passo, per esempio una nuova riscrittura, può arrivare a `build` e non a `check` (o viceversa). | D-57: fatto, test `d57_frontend`. |
+| 2 | *(risolto, D-57)* Le riscritture dell'AST (`sugar.rs`, 636 righe; `units.rs`, 1.577) stavano in `sloth-typeck` ma giravano prima di `sloth-resolve`; ora sono in `sloth-lower`; `migrate_sugar.rs` e `features.rs` (eval) toccano le stesse forme. | Il nome del crate dice "controllo dei tipi", il comportamento è "abbassamento della sintassi"; l'ordine `sugar` → unità è implicito. | D-57: fatto; l'ordine è `sloth_lower::PASSES`. |
+| 3 | *(in parte, D-57)* La soglia di 32 bordi aperti vive ora in `sloth-core::gate` (`MAX_WARN_BOUNDARY_EDGES`), ma la regola non è cambiata. | D-03 e D-05 sono decisioni, ma il codice applica ancora la vecchia regola. | M1: portare la soglia a 0 (D-03) con i test `m1_us<NN>_ac<NN>`. |
 | 4 | `Cargo.toml` dichiara `rust-version = "1.85"`, `rust-toolchain.toml` fissa 1.100.0. | La minima dichiarata non è verificata. | D-58. |
 | 5 | `hole_at` porta i builtin a 245; `decisioni.md` e `idiomi.md` parlano ancora di 244 e di un limite di 184. Le riscritture lasciano visibili i nomi lunghi (D-19). | Il limite di D-21 non è più controllabile senza una regola di conteggio. | D-59. |
 | 6 | La metrica di uscita di M2 è lessicale. Misurato: −15,0% lessicale e −8,6% BPE sulla somma; B-01 −56,8% e −13,7%. | Un traguardo può risultare raggiunto con un guadagno reale molto minore per un modello. | D-60. |
@@ -119,3 +119,7 @@ Fatta leggendo il codice (non compilato né eseguito in questa sessione: i numer
 ### Cosa non è stato verificato
 
 Compilazione, `cargo test`, `clippy`, `fmt`, misure di token e geometria dopo D-54…D-56. Il conteggio di 245 viene da `docs/reference.md` (firme per modulo: 46, 1, 4, 20, 13, 10, 111, 7, 18, 9, 6), non da `sloth builtins --json`.
+
+### Aggiunta del 18 dicembre 2026 (eseguita)
+
+Eseguendo `examples_gate` è emersa una regressione già presente in `9df09fa`: 12 esempi non compilavano (`FRM-E4010`, `smooth_union` su un `Solid` dopo `field.move`). Causa e correzione in D-61. Confronto prima/dopo su 72 file (esempi e ricette, `sloth build`): 60 identici per `ir_hash`, triangoli, volume e chiusura; 12 corretti; 0 peggiorati; 72 parti chiuse su 73; 1.325.421 triangoli.

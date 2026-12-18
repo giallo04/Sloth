@@ -6,6 +6,7 @@ members = [
     "crates/sloth-syntax",
     "crates/sloth-resolve",
     "crates/sloth-typeck",
+    "crates/sloth-lower",
     "crates/sloth-ir",
     "crates/sloth-spatial",
     "crates/sloth-kernel",
@@ -38,6 +39,7 @@ sloth-units = { path = "crates/sloth-units" }
 sloth-syntax = { path = "crates/sloth-syntax" }
 sloth-resolve = { path = "crates/sloth-resolve" }
 sloth-typeck = { path = "crates/sloth-typeck" }
+sloth-lower = { path = "crates/sloth-lower" }
 sloth-ir = { path = "crates/sloth-ir" }
 sloth-spatial = { path = "crates/sloth-spatial" }
 sloth-geom2 = { path = "crates/sloth-geom2" }

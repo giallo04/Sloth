@@ -12,9 +12,9 @@
 //! le librerie possono contenere solo `fn`, `const` e `use` (piu' il pragma `sloth X.Y;`).
 
 use sloth_diag::{Diagnostic, Edit, Severity, SourceFile, Span as DiagSpan};
+use sloth_lower::units::FileDialect;
 use sloth_syntax::ast::{ItemKind, Module, UseSource, UseTarget};
 use sloth_syntax::{normalize_source, parse};
-use sloth_typeck::units::FileDialect;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 

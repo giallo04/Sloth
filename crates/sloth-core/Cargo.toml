@@ -16,6 +16,7 @@ sloth-eval.workspace = true
 sloth-export.workspace = true
 sloth-ir.workspace = true
 sloth-kernel.workspace = true
+sloth-lower.workspace = true
 sloth-kernel-manifold = { workspace = true, optional = true }
 sloth-resolve.workspace = true
 sloth-syntax.workspace = true

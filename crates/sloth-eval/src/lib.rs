@@ -1001,7 +1001,7 @@ impl<'a> Evaluator<'a> {
             }
             ExprKind::Bool(b) => Ok(Value::Bool(*b)),
             ExprKind::Str(s) => Ok(Value::Str(s.clone())),
-            // `sloth_typeck::sugar` lo riscrive in `hex(...)` prima della valutazione.
+            // `sloth_lower::sugar` lo riscrive in `hex(...)` prima della valutazione.
             ExprKind::Error | ExprKind::ColorLit(_) | ExprKind::Table(_) | ExprKind::Sym { .. } => {
                 Err(())
             }
@@ -1878,27 +1878,43 @@ impl<'a> Evaluator<'a> {
         })
     }
 
+    /// Converte in `Solid` gli argomenti `Field` solo dove nessuna firma del builtin li accetta.
+    ///
+    /// Un nome può avere più firme (`move` ne ha una per `Solid`/`Field` e una per `Shape2`):
+    /// se una qualsiasi accetta `Field` o `Any` in quella posizione, il campo resta un campo,
+    /// altrimenti `field_sphere(...).move(...)` diventerebbe un `Solid` (D-49, regressione).
     fn coerce_builtin_solid_args(
         &mut self,
         name: &str,
         eval_args: &mut [EvalArg],
         span: Span,
     ) -> Result<(), ()> {
-        let Some(sig) = sloth_builtins::find(name) else {
+        let sigs: Vec<&'static sloth_builtins::Sig> = sloth_builtins::find_all(name).collect();
+        if sigs.is_empty() {
             return Ok(());
-        };
-        let Some(params) = sig.params else {
-            return Ok(());
-        };
+        }
         for (idx, arg) in eval_args.iter_mut().enumerate() {
             if !matches!(arg.value, Value::Field(_)) {
                 continue;
             }
-            let p = match &arg.name {
-                Some(n) => params.iter().find(|p| p.name == n.as_str()),
-                None => params.iter().find(|p| p.pos == Some(idx)),
-            };
-            if p.is_some_and(|p| p.kind == sloth_builtins::Kind::Solid) {
+            let kinds: Vec<sloth_builtins::Kind> = sigs
+                .iter()
+                .filter_map(|sig| {
+                    let params = sig.params?;
+                    let p = match &arg.name {
+                        Some(n) => params.iter().find(|p| p.name == n.as_str()),
+                        None => params.iter().find(|p| p.pos == Some(idx)),
+                    };
+                    p.map(|p| p.kind)
+                })
+                .collect();
+            let takes_field = kinds
+                .iter()
+                .any(|k| matches!(k, sloth_builtins::Kind::Field | sloth_builtins::Kind::Any));
+            let takes_solid = kinds
+                .iter()
+                .any(|k| matches!(k, sloth_builtins::Kind::Solid));
+            if takes_solid && !takes_field {
                 let old = std::mem::replace(&mut arg.value, Value::Bool(false));
                 arg.value = self.coerce_field_to_solid(old, span)?;
             }

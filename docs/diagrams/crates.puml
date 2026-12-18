@@ -67,7 +67,8 @@ package "Orchestration & Export" {
 
 package "Evaluation & Front End" {
   rectangle "**sloth-eval**\n<color:$sub><size:10>AST → IR, stdlib</size></color>" as eval
-  rectangle "**sloth-typeck**\n<color:$sub><size:10>types, units</size></color>" as typeck
+  rectangle "**sloth-lower**\n<color:$sub><size:10>2.0 rewrites</size></color>" as lower
+  rectangle "**sloth-typeck**\n<color:$sub><size:10>types, dimensions</size></color>" as typeck
   rectangle "**sloth-resolve**\n<color:$sub><size:10>names, UFCS</size></color>" as resolve
   rectangle "**sloth-syntax**\n<color:$sub><size:10>lexer, parser</size></color>" as syntax
 }
@@ -81,7 +82,7 @@ package "Geometry Kernel" {
 }
 
 package "Shared Primitives" {
-  rectangle "**sloth-builtins**\n<color:$sub><size:10>244 builtins</size></color>" as builtins
+  rectangle "**sloth-builtins**\n<color:$sub><size:10>245 builtins</size></color>" as builtins
   rectangle "**sloth-diag**\n<color:$sub><size:10>diagnostics</size></color>" as diag
   rectangle "**sloth-units**\n<color:$sub><size:10>dimensions</size></color>" as units
 }
@@ -89,6 +90,7 @@ package "Shared Primitives" {
 mcp .[$accent,dashed].> cli : spawns
 serve .[$accent,dashed].> cli : spawns
 cli --> core
+core --> lower
 core --> export
 core --> analysis
 export --> eval
@@ -97,6 +99,8 @@ eval --> typeck
 eval --> kmf
 typeck --> resolve
 typeck --> builtins
+lower --> builtins
+lower --> syntax
 resolve --> syntax
 syntax --> diag
 syntax --> units

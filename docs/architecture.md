@@ -9,7 +9,7 @@ Sloth is a compiler: a `.sloth` text file goes in, print-ready files come out, a
 
 | Stage | Crates | What it does |
 |---|---|---|
-| Front end | `sloth-syntax`, `sloth-typeck`, `sloth-resolve` | Parses the source into an AST (the same crate formats code for `sloth fmt`). In files that start with `sloth 2.0;` two AST rewrites then run, in this order: the short forms (`.at`, `.color`, `#color`, `rows`, `sym`, `soft`/`hard`, `.hole`, `.shell`, `.on`, `.engrave`, ramps; `sloth_typeck::sugar`) and implicit units (`sloth_typeck::units`). Name resolution follows (`use std::...` modules, method-style calls such as `post.move(...)`, recursion check), then type, physical-dimension and `body`/`void` checks. The later stages never see the short forms: they get the same AST as the long form and therefore the same IR hash. `sloth-core` calls these steps in `check_source` and in `build_source`. |
+| Front end | `sloth-syntax`, `sloth-lower`, `sloth-resolve`, `sloth-typeck` | Parses the source into an AST (the same crate formats code for `sloth fmt`). In files that start with `sloth 2.0;` two AST rewrites then run, in this order: the short forms (`.at`, `.color`, `#color`, `rows`, `sym`, `soft`/`hard`, `.hole`, `.shell`, `.on`, `.engrave`, ramps; `sloth_lower::sugar`) and implicit units (`sloth_lower::units`). Name resolution follows (`use std::...` modules, method-style calls such as `post.move(...)`, recursion check), then type, physical-dimension and `body`/`void` checks. The later stages never see the short forms: they get the same AST as the long form and therefore the same IR hash. `sloth-core` runs all front-end steps in one function (`frontend()`), shared by `check_source` and `build_source`. |
 | Evaluate | `sloth-eval`, `sloth-ir` | Runs the program and the standard library and builds a geometry IR. Identical subtrees are stored once (hash-consing with BLAKE3). |
 | Kernel | `sloth-kernel-manifold`, `sloth-kernel` | Turns the IR into triangle meshes: booleans and meshing through Manifold, SDF fields sampled on a grid (`cell:` or `quality:`). |
 | Analysis | `sloth-analysis` | Design-for-additive checks (DFAM), print orientation and plate packing, on the finished meshes. |
@@ -31,10 +31,11 @@ An arrow means "uses". Edges already implied by a longer path are left out, so `
 | `sloth-cli` | The `sloth` binary: `check`, `build`, `estimate`, `preview`, `fmt`, `inspect`, `tokens`, `docs`, `builtins`, `schema`, `serve`, `calibrate`, `version` (see [cli.md](cli.md)). `tokens` counts lexical tokens for the idiom method. |
 | `sloth-serve` | The `sloth-serve` binary: local web studio. It runs the `sloth` binary as a subprocess (`SLOTH_BIN`). |
 | `sloth-mcp` | Model Context Protocol server: JSON-RPC 2.0 on stdio. It runs the `sloth` binary as a subprocess and does not link the compiler. |
-| `sloth-core` | End-to-end pipeline, parallel builds, open-mesh classification, import expansion and `sloth fmt --migrate` (`migrate`, `migrate_sugar`). |
+| `sloth-core` | End-to-end pipeline, parallel builds, open-mesh classification (`gate`), import expansion and `sloth fmt --migrate` (`migrate`, `migrate_sugar`). |
 | `sloth-syntax` | Lexer, parser, AST, formatter. The lexer is fuzzed weekly in CI. |
 | `sloth-resolve` | Symbols, standard-library modules, method-call syntax, recursion check. |
-| `sloth-typeck` | Static types, dimensional analysis, `body`/`void` roles. It also holds the two 2.0 AST rewrites (`sugar`, `units`) that run before resolution. |
+| `sloth-lower` | The `sloth 2.0;` AST rewrites that run before resolution: short forms (`sugar`) and implicit units (`units`). Depends on `sloth-syntax`, `sloth-diag`, `sloth-units` and `sloth-builtins`. |
+| `sloth-typeck` | Static types, dimensional analysis, `body`/`void` roles. |
 | `sloth-units` | Dimensions as integer exponents of length, angle and mass; canonical units mm, rad, g. |
 | `sloth-eval` | Evaluator and standard library: AST to IR. |
 | `sloth-ir` | Geometry IR with BLAKE3 hash-consing. |
@@ -49,7 +50,7 @@ An arrow means "uses". Edges already implied by a longer path are left out, so `
 
 ## Where this is going
 
-The target architecture for 2.0 (closed-mesh gate, adaptive mesher, migration tool, embedded `std/*.sloth` kits, conformance suite) is modelled in [specs/architettura-to-be.md](specs/architettura-to-be.md), in Italian like the other specifications. This page describes only what exists today. Known gaps between the two, found by reading the code, are listed in section 7 of that document (single front-end function, a `sloth-lower` crate, the closed-mesh gate still allowing up to 32 open edges).
+The target architecture for 2.0 (closed-mesh gate, adaptive mesher, migration tool, embedded `std/*.sloth` kits, conformance suite) is modelled in [specs/architettura-to-be.md](specs/architettura-to-be.md), in Italian like the other specifications. This page describes only what exists today. Known gaps between the two, found by reading the code, are listed in section 7 of that document (the closed-mesh gate still allowing up to 32 open edges, the remaining proposals).
 
 ## Determinism
 

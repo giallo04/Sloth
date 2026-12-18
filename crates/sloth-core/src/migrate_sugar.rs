@@ -10,9 +10,9 @@
 
 use crate::migrate::canonical;
 use sloth_diag::SourceFile;
+use sloth_lower::{sugar, units};
 use sloth_syntax::ast::*;
 use sloth_syntax::parse;
-use sloth_typeck::{sugar, units};
 use std::collections::HashSet;
 
 struct Edit {

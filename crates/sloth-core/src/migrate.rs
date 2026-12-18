@@ -8,9 +8,9 @@
 //! Il file è analizzato da solo (RFC A1, regola 5): ciò che dipende da un `use` resta col suffisso.
 
 use sloth_diag::{Diagnostic, Report, SourceFile, Span as DiagSpan};
+use sloth_lower::units::{self, FileDialect, Inferred};
 use sloth_syntax::ast::{Expr, ExprKind, Module};
 use sloth_syntax::{format_module, normalize_source, parse};
-use sloth_typeck::units::{self, FileDialect, Inferred};
 use std::collections::HashSet;
 
 /// Un suffisso candidato: span del letterale nel sorgente originale.

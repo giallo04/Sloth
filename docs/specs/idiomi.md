@@ -331,7 +331,9 @@ Verificato leggendo il repository (commit `9df09fa`): `docs/reference.md` elenca
 
 Da D-46 a D-56 sono implementate riscritture che non figurano nelle misure sopra: **le misure di token, triangoli, volume e chiusura sono ferme al 17 dicembre** (somma del corpus migrato 27.705 → 23.536 lessicali, −15,0%; BPE 39.791 → 36.381, −8,6%) e non sono state rieseguite. Il traguardo −40% per dominio non è raggiunto (solo l'organico, a −50,0% lessicale ma −16,8% BPE: vedi D-60).
 
-Non verificato in questa sessione: compilazione, `cargo test --workspace`, `clippy`, `fmt`, `scripts/check_equivalence.py`, `scripts/measure_baseline.py`.
+Aggiornamento dello stesso giorno (codice): D-57 (crate `sloth-lower`, `frontend()` unico, modulo `gate`) e D-61 (correzione della conversione `Field` → `Solid`) sono eseguiti. Misurato con `sloth build` su tutti i 72 file di `examples/` e `docs/cookbook/`, prima e dopo: 60 identici per `ir_hash`, triangoli, volume e chiusura; 12 corretti (non compilavano su `9df09fa`); 0 peggiorati; parti chiuse 72 su 73; 1.325.421 triangoli. Questo è il corpus 1.x del commit; i banchi e il corpus migrato a 2.0 non sono stati rimisurati (token invariati: nessun idioma è cambiato).
+
+Non verificato: `scripts/check_equivalence.py`, `scripts/measure_baseline.py`, Rust 1.100 (provato solo con 1.97). `clippy` 1.97 segnala 3 errori in `sloth-kernel/src/field.rs` (file non toccato).
 
 ## Prossimo passo
 

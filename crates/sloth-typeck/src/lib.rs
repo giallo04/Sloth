@@ -3,9 +3,7 @@
 
 //! Type checker statico, algebra dimensionale e ruoli `body`/`void` (M-05, v1.2).
 
-pub mod sugar;
 pub mod types;
-pub mod units;
 
 pub use types::{SolidRole, Ty};
 

@@ -34,7 +34,7 @@ Most CAD tools are built around a mouse. Sloth is built around a **text file**, 
 - **Printability built in.** `sloth build` runs DFAM checks on every part (overhangs, long bridges, narrow gaps, first-layer contact, tipping, floating bodies, color count) with configurable severity.
 - **LLM-native diagnostics.** Every diagnostic has a code (`FRM-E4012`, `FRM-P0002`, ...), a span, a help line and, where it is safe, a fix. `sloth check --format json` and `sloth check --fix` give machines something they can act on.
 - **Organic and mechanical in one language.** Boolean solids and fasteners next to smooth-blended fields, lattices and posable armatures.
-- **Self-documenting.** 244 builtins in one registry, and a test keeps the guide in sync with it. `sloth docs` hands an LLM exactly the context it needs.
+- **Self-documenting.** 245 builtins in one registry, and a test keeps the guide in sync with it. `sloth docs` hands an LLM exactly the context it needs.
 
 <p align="center">
   <img src="docs/img/pipeline.svg#gh-light-mode-only" alt="Sloth pipeline: .sloth source, front end, evaluate, kernel, analysis, export, deterministic bytes. sloth check reports front-end errors; sloth build adds evaluation, kernel and DFAM findings." width="100%">

@@ -10,12 +10,14 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - Documentation realigned with the code: `docs/cli.md` lists `sloth inspect`, `sloth tokens`, `sloth serve`, `sloth docs --card` and `--grammar gbnf`; builtin count is 245 in `docs/language.md`, `docs/language-full.md` and `docs/LLM/prompt.txt` (matches `sloth builtins --json`; `docs/reference.md` regenerated, unchanged); `docs/specs/README.md` decision range is `D-01`..`D-56` and the M2 status row covers D-54..D-56; `docs/specs/idiomi.md` next-step list and `docs/specs/valutazione-proposte.md` (update note) follow D-54..D-56. Orphan documents are linked from `CONTRIBUTING.md`, `docs/cli.md` and `docs/specs/README.md`. Documentation only.
 - Removed a UTF-8 BOM from `examples/logo.sloth` (same STL and `ir_hash`).
-- Measured the migrated corpus and benchmarks per domain (`docs/specs/idiomi.md`) and drafted RFC O4 for intent-level holes (D-46, proposed; not implemented).
+- Architecture review (documentation only, no code changed, nothing built or run): `docs/architecture.md` now describes the `sloth 2.0;` AST rewrites (short forms, implicit units) and the full CLI command list; `docs/specs/architettura-to-be.md` has the As-Is column realigned and a new section 7 with the findings; `docs/specs/decisioni.md` records proposals D-57..D-60 (single front-end function and `sloth-lower` crate, MSRV vs toolchain, builtin counting rule after `hole_at`, BPE as an exit metric); `docs/specs/idiomi.md` states that measures stop at 17 December 2026 and that the registry has 245 builtins; `Roadmap.md` baseline table updated for `sloth serve` and the builtin count. The stray, already-applied `docs_cleanup.patch` was removed from the repository root.
+- Known inconsistency left for the maintainer: `README.md` says 244 builtins, the registry and the guides say 245 (`python3 scripts/check_docs.py` fails on this one check).
+- Measured the migrated corpus and benchmarks per domain (`docs/specs/idiomi.md`) and drafted RFC O4 for intent-level holes (D-46; implemented later, see the `.hole(...)` entry below).
 - RFCs A1, A2/A3 and A8 are accepted by the maintainer; decisions D-43, D-44 and D-45 are now final. Documentation only.
 - CI: macOS added to the cross-OS matrix (D-33); the Rust toolchain is read from `rust-toolchain.toml`; the redundant `manifold` job is replaced by `kit-example`; workflow `permissions` and `concurrency` added.
 - `SECURITY.md` rewritten (it was the GitHub template text with broken links); contact placeholders in `COMMERCIAL.md` and `CONTRIBUTING.md` filled; stale `forma` link in `.github/FUNDING.yml` fixed.
 - Guides and LLM prompt are titled with the language version (1.2) instead of the legacy `v1.9`.
-- `docs/specs/README.md`: M2 has 69 acceptance criteria (total 222, was 216); decision range is `D-01`..`D-42`.
+- `docs/specs/README.md`: M2 has 69 acceptance criteria (total 222, was 216).
 - SPDX headers added to `sloth-serve`, `hull3.rs` and `scripts/gen_language_ref.py`.
 - `docs/diagrams/crates.puml` lists `sloth-serve` (the SVG renders still need regenerating with `scripts/render_diagrams.ps1`).
 - `scripts/mine_idioms.py` reports a missing path instead of a Python traceback.

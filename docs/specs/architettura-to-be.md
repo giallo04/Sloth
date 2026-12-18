@@ -2,7 +2,7 @@
 
 Modello dell'architettura di arrivo, ricavato dalla [Roadmap](../../Roadmap.md), dalle specifiche M0–M6 e dal [registro delle decisioni](decisioni.md). Descrive **ciò che è pianificato**, non ciò che esiste: lo stato attuale è in [architecture.md](../architecture.md). Ogni elemento rimanda al traguardo e alla decisione che lo motivano; ciò che non ha ancora una decisione è marcato *proposta*.
 
-Ultimo aggiornamento: 16 dicembre 2026.
+Ultimo aggiornamento: 18 dicembre 2026 (colonna As-Is riallineata al codice; aggiunto il §7).
 
 ## 1. Requisiti che guidano il modello
 
@@ -54,15 +54,15 @@ Superfici di accesso: sloth (CLI, con `sloth serve`) · sloth-serve · sloth-mcp
 
 | Area | As-Is (misurato nella repo) | To-Be | Traguardo | Decisioni |
 |---|---|---|---|---|
-| Esportazione | Fino a 32 bordi aperti esportati con avviso `FRM-W9900` | Il cancello controlla la mesh finale (BR-06); scrittura in cartella temporanea e rinomina; build atomica su più parti | M1 | D-03, D-04, D-05, D-07 |
-| Sintassi | Prefissa e a catena; unità sempre esplicite | Catena canonica, `+` per le unioni, unità implicite per file, rampe `[a, b]`, `repeat`, `soft`, `sym` | M2 | D-18, D-19, D-29, D-31 |
-| Migrazione | Assente | `sloth fmt --migrate [--check]`; converte solo se l'hash della geometria resta identico | M2 | D-01, D-40 |
+| Esportazione | Fino a 32 bordi aperti esportati con avviso `FRM-W9900` (`open_mesh_code`, `sloth-core`); `defect_center` e scrittura atomica del singolo file già presenti | Il cancello controlla la mesh finale (BR-06); scrittura in cartella temporanea e rinomina; build atomica su più parti | M1 | D-03, D-04, D-05, D-07 |
+| Sintassi | **Parziale.** Le riscritture di `sloth 2.0;` (`.at`, `.color`, `#colore`, `rows`, `sym`, `soft`/`hard`, `.hole`, `.shell`, `.on`, `.engrave`, rampe, `for` indicizzato) e le unità implicite sono implementate; prefissa e a catena restano valide | Catena canonica, `+` per le unioni, unità implicite per file, rampe `[a, b]`, `repeat`, `soft`, `sym` | M2 | D-18, D-19, D-29, D-31 |
+| Migrazione | `sloth fmt --migrate` esiste (`sloth-core::migrate`, `migrate_sugar`); `--check` non verificato | `sloth fmt --migrate [--check]`; converte solo se l'hash della geometria resta identico | M2 | D-01, D-40 |
 | Tipi | `Solid` e `Field` distinti, conversioni a mano | Nessun tipo `Shape`; conversione implicita `Field`→`Solid` | M2 | D-20 |
-| Registro builtin | 244, molti alias | ≤ 184 visibili; ogni nuova primitiva ne elimina una o rende almeno 5× | M2 | D-21 |
-| Contesto LLM | `prompt.txt` di 83 KB scritto a mano, con la guida copiata dentro | Language Card ≤ 3.000 token generata da grammatica e registro (`sloth docs --card`) | M2, M4 | D-24 |
+| Registro builtin | 245 (244 + `hole_at`, D-46), molti alias; conteggio da ridefinire (D-59) | ≤ 184 visibili; ogni nuova primitiva ne elimina una o rende almeno 5× | M2 | D-21 |
+| Contesto LLM | `prompt.txt` ancora a mano (guida copiata dentro); `sloth docs --card` e `--grammar gbnf` esistono | Language Card ≤ 3.000 token generata da grammatica e registro (`sloth docs --card`) | M2, M4 | D-24 |
 | Meshing campi | Griglia densa, limite 8 milioni di celle | Meshing adattivo; la griglia resta come `--mesher grid` | M3 | D-16 |
 | Forme | Primitive e tabelle di punti nel progetto utente | `body`, `sil`, `along` nel nucleo; convenzione angolare θ | M3 | D-23, D-34, D-35 |
-| Strumenti | `check`, `build`, `estimate`, `preview`, `docs` | Aggiunti `inspect`, `compare`, `trace`, `fit` (deterministico), `schema`, `sloth serve` | M4 | D-27, D-37 |
+| Strumenti | `check`, `build`, `estimate`, `preview`, `docs`, `inspect`, `tokens`, `serve`, `schema` | Mancano `compare`, `trace`, `fit` (deterministico) e `check --expand` | M4 | D-27, D-37 |
 | Kit | Nessuno | `std/*.sloth` incorporati: `std::anatomy`, `std::mech`, `std::character`; vietati nomi doppi con i builtin | M5 | D-23, D-38 |
 | Diagnostica | Prefisso `FRM-` | Prefisso `SLO-`; i vecchi codici sono alias per un ciclo | M0, M6 | D-14 |
 | CI | Linux, macOS, Windows; `docs-consistency` | Esecuzioni verdi consecutive; confronto degli hash tra sistemi; rigenerazione di `reference.md` | M0 | D-33 |
@@ -89,4 +89,33 @@ Superfici di accesso: sloth (CLI, con `sloth serve`) · sloth-serve · sloth-mcp
 
 - `sloth-lsp` compare nelle specifiche M6 ma non ha una decisione: *proposta*.
 - Le soglie di tempo e memoria del meshing adattivo (testa a 0,2 mm in 60 s e 2 GB) sono obiettivi di M3, non misure.
-- Il cancello di chiusura non esiste ancora: oggi la classificazione dei bordi aperti sta in `sloth-core`. La sua collocazione in un crate separato è una scelta di implementazione ancora da fare.
+- Il cancello di chiusura non esiste ancora come componente: oggi la classificazione dei bordi aperti (`open_mesh_code`, con la soglia di 32 che D-03 elimina) sta in `sloth-core`. La sua collocazione in un crate separato è una scelta di implementazione ancora da fare.
+
+## 7. Revisione architetturale del 18 dicembre 2026
+
+Fatta leggendo il codice (non compilato né eseguito in questa sessione: i numeri di riga sono quelli del commit `9df09fa`). Ogni punto dice cosa si è osservato, perché conta e cosa si propone. Le proposte sono registrate come D-57…D-60 e **non sono implementate**.
+
+| # | Osservazione (verificata) | Rischio | Proposta |
+|---|---|---|---|
+| 1 | `check_source` e `build_source` (`sloth-core/src/lib.rs`) ripetono la stessa sequenza di sei passi front end. | Una modifica a un passo, per esempio una nuova riscrittura, può arrivare a `build` e non a `check` (o viceversa). | D-57: una sola funzione `frontend()`. |
+| 2 | Le riscritture dell'AST (`sugar.rs`, 636 righe; `units.rs`, 1.577) stanno in `sloth-typeck` ma girano prima di `sloth-resolve`; `migrate_sugar.rs` e `features.rs` (eval) toccano le stesse forme. | Il nome del crate dice "controllo dei tipi", il comportamento è "abbassamento della sintassi"; l'ordine `sugar` → unità è implicito. | D-57: crate `sloth-lower` dopo il passo 1, con un test sull'ordine. |
+| 3 | La soglia di 32 bordi aperti vive in `open_mesh_code`, non in un componente di M1. | D-03 e D-05 sono decisioni, ma il codice applica ancora la vecchia regola. | M1: cancello come modulo proprio, con i test `m1_us<NN>_ac<NN>`. |
+| 4 | `Cargo.toml` dichiara `rust-version = "1.85"`, `rust-toolchain.toml` fissa 1.100.0. | La minima dichiarata non è verificata. | D-58. |
+| 5 | `hole_at` porta i builtin a 245; `decisioni.md` e `idiomi.md` parlano ancora di 244 e di un limite di 184. Le riscritture lasciano visibili i nomi lunghi (D-19). | Il limite di D-21 non è più controllabile senza una regola di conteggio. | D-59. |
+| 6 | La metrica di uscita di M2 è lessicale. Misurato: −15,0% lessicale e −8,6% BPE sulla somma; B-01 −56,8% e −13,7%. | Un traguardo può risultare raggiunto con un guadagno reale molto minore per un modello. | D-60. |
+| 7 | File molto grandi: `sloth-kernel/src/field.rs` 4.912 righe, `sloth-eval/src/stdlib.rs` 4.626, `sloth-builtins/src/lib.rs` 3.415, `sloth-cli/src/main.rs` 2.216 con aiuto scritto a mano. | Costi di revisione e rischio di divergenza (già osservato tra aiuto e documenti, M0). | Dopo M3: dividere per modulo `std::*`; generare l'aiuto della CLI dal registro. Nessuna decisione ancora. |
+
+### Scelte già prese: cosa terrei e cosa rivedrei
+
+| Scelta | Giudizio | Motivo (dai dati del repo) |
+|---|---|---|
+| D-19, D-44 e seguenti: sintassi corta come riscrittura prima del risolutore | Tenere | Stesso `ir_hash` della forma lunga; migrazione verificabile. Il costo è il punto 2. |
+| D-10 Manifold in WASM | Tenere, con un'avvertenza | Determinismo tra sistemi; prima compilazione di circa 18 minuti su un solo core (misura delle sessioni precedenti). Un secondo motore resta fuori finché la suite di conformità non esiste (M6). |
+| D-16 meshing adattivo | Tenere, è il collo di bottiglia | Il blocco è la griglia a 8 milioni di celle; `field_to_solid_adaptive` esiste ma M3 passo 1 non è fatto. |
+| D-21 limite di 184 | Rivedere la regola di conteggio | Punto 5. |
+| D-22/BR-05 metrica lessicale | Rivedere | Punto 6. |
+| D-33 macOS in CI a ogni push | Tenere | Repository pubblico: costo nullo. |
+
+### Cosa non è stato verificato
+
+Compilazione, `cargo test`, `clippy`, `fmt`, misure di token e geometria dopo D-54…D-56. Il conteggio di 245 viene da `docs/reference.md` (firme per modulo: 46, 1, 4, 20, 13, 10, 111, 7, 18, 9, 6), non da `sloth builtins --json`.

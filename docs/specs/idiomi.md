@@ -325,7 +325,16 @@ Somma del corpus: 27.705 → 23.536 lessicali (−15,0%), 39.791 → 36.381 BPE 
 
 **La metrica lessicale sovrastima il guadagno sulle tabelle.** B-01: −56,8% lessicale ma −13,7% BPE; B-03: −60,3% e −15,4%. `rows` toglie punteggiatura, che il BPE già raggruppa. Il criterio di uscita usa i lessicali (BR-05), quindi l'organico risulta raggiunto anche se il costo per un modello scende molto meno.
 
+## Stato al 18 dicembre 2026 (revisione, nessun codice toccato)
+
+Verificato leggendo il repository (commit `9df09fa`): `docs/reference.md` elenca **245 builtin** (core 46, enclosure 1, fasteners 4, features 20, geom2 13, measure 10, ops 111, pattern 7, shapes 18, spatial 9, tolerance 6). Le schede di audit qui sopra e il saldo `244 − 74 + 14 = 184` sono del 16 dicembre e contano 244 (features 19): il builtin in più è `hole_at` (D-46). Se `hole_at` è tra i 14 nuovi il saldo resta 184, altrimenti sale a 185 e supera il limite di D-21: la regola di conteggio è in D-59 (proposta). Le tabelle non sono state rigenerate (`scripts/audit_std.py` non eseguito).
+
+Da D-46 a D-56 sono implementate riscritture che non figurano nelle misure sopra: **le misure di token, triangoli, volume e chiusura sono ferme al 17 dicembre** (somma del corpus migrato 27.705 → 23.536 lessicali, −15,0%; BPE 39.791 → 36.381, −8,6%) e non sono state rieseguite. Il traguardo −40% per dominio non è raggiunto (solo l'organico, a −50,0% lessicale ma −16,8% BPE: vedi D-60).
+
+Non verificato in questa sessione: compilazione, `cargo test --workspace`, `clippy`, `fmt`, `scripts/check_equivalence.py`, `scripts/measure_baseline.py`.
+
 ## Prossimo passo
 
 - Implementati nella sessione del 17 dicembre 2026: M0 US-03 (`sloth serve`), M1 US-02/BR-05 (`defect_center` in `ManifoldCheck` e scrittura atomica), M2 A9 (`.rot(x:, y:, z:)`), M2 O4 (`.hole(...)` / `hole_at`, D-46), M2 A5 (`soft(k) { }` / `hard { }`, D-48), M2 A6 (`Field -> Solid` implicito, D-49), M2 O6 (`center`/`over` impliciti nelle deformazioni, D-50), M2 A4 (`sym x { }`, D-51), M2 O2/O4 (selettori semantici `edges:`/`faces:` e `.shell(...)`, D-52), M2 O3 (`.on(a.top)`, D-53), M2 US-14 (`sloth docs --card`), M4 US-01/US-03 (`sloth inspect`), M4 US-05 (`sloth docs --grammar gbnf`), M2 A9/O1 (`box(x, y, z)` e rampe `taper`/`twist`, D-54), M2 O1/O4 (gradiente `.color([c1, c2])` e `.engrave`/`.emboss` con `on:`, D-55), M2 O1 (`.fillet([r0, r1], along: z)`, D-56), M6 US-07 (`GOVERNANCE.md` e template RFC). Le misure di token e geometria non sono state rieseguite dopo D-54…D-56: non verificato / da rimisurare.
 - Da eseguire: suite completa (`cargo test --workspace`, `cargo clippy --workspace --all-targets`, `cargo fmt --check`, `scripts/measure_baseline.py`) e progettazione/implementazione di M3 (`body`, `sil`, `along`) e meshing adattivo.
+- Ordine proposto dopo la suite: (1) rieseguire `measure_baseline.py` e `check_equivalence.py` su corpus e banchi migrati per fissare il nuovo punto di partenza; (2) decidere D-57…D-60; (3) M3 passo 1 (meshing adattivo) e `body`/`sil`/`along`, che è dove il resto del −40% può venire (gli esempi organici contano 1.818 token mediani, la meccanica 184).

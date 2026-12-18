@@ -2,7 +2,7 @@
 
 Ogni regola delle specifiche che richiede una scelta rimanda a una decisione di questo registro (`D-xx`). Stato: **Decisa** (presa dal manutentore o delegata e registrata), **Proposta** (scelta consigliata, in vigore finché il manutentore non la cambia, senza bloccare storie "Must"), **Eseguita** (decisa e già applicata nel repository).
 
-Ultimo aggiornamento: 17 dicembre 2026.
+Ultimo aggiornamento: 18 dicembre 2026.
 
 | ID | Decisione | Stato | Fonte | Usata da |
 |---|---|---|---|---|
@@ -62,6 +62,10 @@ Ultimo aggiornamento: 17 dicembre 2026.
 | D-54 | Forma posizionale `box(x, y, z)` e rampe `[1, b]`/`[0, b]` su `taper`/`twist` in `sloth 2.0;` (A9/O1): riscrittura sintattica prima del risolutore, nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; A9, O1 | M2 |
 | D-55 | Gradiente `.color([c1, c2], along: z)` (O1) e incisione/rilievo su faccia `.engrave("A1" \| shape2, on: top)` / `.emboss(...)` (O4) in `sloth 2.0;`: riscrittura sintattica in `gradient(...)` e `anchor(...)`/`text2d(...)`, nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; O1, O4 | M2 |
 | D-56 | Raccordo variabile `.fillet([r0, r1], along: z)` (O1) in `sloth 2.0;`: riscrittura in `variable_fillet` con `from`/`to` ricavati dal riquadro quando omessi. Nessun builtin nuovo. | Decisa | Revisione del 17 dic 2026; O1 | M2 |
+| D-57 | Un solo front end: `check_source` e `build_source` di `sloth-core` ripetono la stessa sequenza (`parse`, versione, `apply_sugar`, `apply_dialect`, `resolve`, `typecheck`). Si estrae in una funzione unica; poi `sugar` e `units`, che riscrivono l'AST prima del risolutore ma stanno in `sloth-typeck`, passano in un crate `sloth-lower` (proposto). L'ordine `sugar` → unità implicite diventa un vincolo scritto e testato. Nessun cambiamento di comportamento. | Proposta | Revisione architetturale del 18 dic 2026 ([architettura-to-be.md](architettura-to-be.md), §7) | M2, M6 |
+| D-58 | `rust-version` di `Cargo.toml` (1.85) e `rust-toolchain.toml` (1.100.0) devono dire la stessa cosa: o si dichiara la 1.100 come minima, o si prova e si documenta la minima reale in CI. Oggi il valore in `Cargo.toml` non è verificato da nessuno. | Proposta | Revisione del 18 dic 2026 | M0, M6 |
+| D-59 | Conteggio dei builtin per D-21: `hole_at` (D-46) è il 245° builtin e porta il saldo di `idiomi.md` (244 − 74 + 14) a 185 se non è già tra i 14 nuovi. Si propone di contare come "visibili" i soli builtin che compaiono nella Language Card e nella guida, e di elencare a parte i bersagli delle riscritture (`hole_at`, `place_on`, `variable_fillet`, `gradient`, ...). Da decidere prima di rimisurare il limite. | Proposta | Revisione del 18 dic 2026; D-21 | M2 |
+| D-60 | Il criterio di uscita di M2 (BR-05, D-22) usa i token lessicali, che sovrastimano il guadagno sulle tabelle (B-01: −56,8% lessicale, −13,7% BPE). Si propone di riportare sempre le due misure e di fissare la soglia anche sul BPE `o200k_base` (valore da decidere con i dati). | Proposta | Revisione del 18 dic 2026; misura per dominio del 17 dic | M2 |
 
 ## Come si cambia una decisione
 

@@ -115,10 +115,10 @@ Token lessicali con un lessicatore semplice (identificatori, numeri, stringhe, p
 | Campi organici | Estrazione deterministica a marching tetrahedra su griglia di celle; limite predefinito di 8 milioni di celle |
 | Dettaglio | Testa di 80 × 90 × 110 mm: a celle da 0,8 mm produce 381.756 triangoli (STL di 19 MB, circa 5 s). A 0,4 mm servono circa 14 milioni di celle, a 0,2 mm circa 110 milioni: entrambi oltre il limite predefinito |
 | Concisione | Token mediani: 55 per ricetta del cookbook, 1.035 per esempio completo. La sintassi a metodi esiste già (56 catene contro 279 chiamate annidate negli esempi). `[10, 10, 10]mm` non è accettato |
-| Superficie del linguaggio | 244 builtin, molti alias (`cap`/`fill_hole`, `cut_plane`/`clip`, `pinch`/`crease`, `groove_along`/`panel_cut`) |
+| Superficie del linguaggio | 244 builtin alla stesura (245 al 18 dic 2026, con `hole_at`: D-59), molti alias (`cap`/`fill_hole`, `cut_plane`/`clip`, `pinch`/`crease`, `groove_along`/`panel_cut`) |
 | Forme organiche di dettaglio | Solo composizione di primitive e campi, oppure tabelle di punti scritte a mano nel progetto dell'utente (`grid_solid`, `full_rings`) |
 | Contesto per LLM | `docs/LLM/prompt.txt` di 82.459 byte, scritto a mano |
-| Studio web | `sloth-serve` è un binario separato; il sottocomando `sloth serve` non è collegato |
+| Studio web | `sloth-serve` è un binario separato; il sottocomando `sloth serve` lo avvia (M0 US-03, 17 dic 2026) |
 | CLI | Parsing e testi di aiuto scritti a mano, quindi soggetti a divergere |
 | CI | Matrice Linux, macOS e Windows (D-33); toolchain letta da `rust-toolchain.toml`; job `docs-consistency` e `kit-example`. Era: matrice senza macOS e job `manifold` ridondante |
 | Diagnostica | 106 codici distinti con il prefisso `FRM-`, resto del vecchio nome |

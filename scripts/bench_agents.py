@@ -150,7 +150,15 @@ def main():
     fails = []
     tasks = [t for t in tasks if t.get("status") != "blocked_assembly_pose"]
     for t in tasks:  # l'agente finto e' deterministico: stesso esito a ogni run
-        ok, why = verify(t, t["solution"], a.sloth)
+        answer = t["solution"]
+        if t.get("patch"):  # l'agente finto usa `sloth patch` invece del testo di riferimento
+            with tempfile.TemporaryDirectory() as tmp:
+                f = Path(tmp) / "src.sloth"
+                f.write_text(t["source"])
+                r = subprocess.run([a.sloth, "patch", str(f), t["patch"]["addr"], t["patch"]["value"], "--stdout"],
+                                   capture_output=True, text=True)
+                answer = r.stdout if r.returncode == 0 else ""
+        ok, why = verify(t, answer, a.sloth)
         passed += ok
         if not ok:
             fails.append(f"{t['id']}: {why}")

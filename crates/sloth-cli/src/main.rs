@@ -191,6 +191,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
 mod bpe;
 mod cli_spec;
 mod export;
+mod patch;
 mod progress_ui;
 mod tokens;
 
@@ -265,6 +266,7 @@ fn real_main() -> ExitCode {
         "builtins" => cmd_builtins(&args[1..]),
         "docs" => cmd_docs(&args[1..]),
         "calibrate" => cmd_calibrate(&args[1..]),
+        "patch" => cmd_patch(&args[1..]),
         "serve" => cmd_serve(&args[1..]),
         "version" | "--version" | "-V" => {
             println!(
@@ -1605,6 +1607,47 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+/// `sloth patch <file> <addr> <val> [--stdout]`: modifica chirurgica, verificata con `check`.
+fn cmd_patch(args: &[String]) -> ExitCode {
+    let stdout = args.iter().any(|a| a == "--stdout");
+    let pos: Vec<&String> = args.iter().filter(|a| *a != "--stdout").collect();
+    let [file, addr, val] = pos[..] else {
+        eprintln!("usage: sloth patch <file.sloth> <const.NOME|param.NOME> <valore> [--stdout]");
+        return ExitCode::from(2);
+    };
+    let raw = match fs::read_to_string(file) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cannot read `{file}`: {e}");
+            return ExitCode::from(4);
+        }
+    };
+    let patched = match patch::apply_patch(&raw, addr, val) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let out = check_source(file, &patched, false, false);
+    if out
+        .report
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == sloth_diag::Severity::Error)
+    {
+        eprintln!("la modifica produce errori: file non scritto");
+        return ExitCode::from(1);
+    }
+    if stdout {
+        print!("{patched}");
+    } else if let Err(e) = fs::write(file, patched) {
+        eprintln!("cannot write `{file}`: {e}");
+        return ExitCode::from(4);
+    }
+    ExitCode::SUCCESS
 }
 
 fn cmd_schema(args: &[String]) -> ExitCode {

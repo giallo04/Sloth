@@ -26,10 +26,13 @@ pub enum Severity {
 
 impl Severity {
     /// Severita' dedotta dalla lettera del codice (`E`/`W`/`I`; `P` = warning DFAM).
-    /// Accetta il codice con o senza il prefisso `FRM-`. Fonte unica per `Diagnostic::new`
-    /// e per il catalogo.
+    /// Accetta il codice con o senza il prefisso `FRM-` o `SLO-`. Fonte unica per
+    /// `Diagnostic::new` e per il catalogo.
     pub fn for_code(code: &str) -> Severity {
-        let bare = code.strip_prefix("FRM-").unwrap_or(code);
+        let bare = code
+            .strip_prefix("FRM-")
+            .or_else(|| code.strip_prefix("SLO-"))
+            .unwrap_or(code);
         match bare.as_bytes().first() {
             Some(b'E') => Severity::Error,
             Some(b'I') => Severity::Info,
@@ -112,17 +115,23 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    /// `code` senza prefisso (`"E1001"`): il prefisso `FRM-` è aggiunto qui.
+    /// `code` senza prefisso (`"E1001"`): il prefisso `FRM-` è aggiunto qui. I codici nati con
+    /// il prefisso `SLO-` (D-14, es. `"SLO-E9901"`) restano com'è.
     /// La severità è dedotta dalla lettera (`E`/`W`/`I`; `P` = warning DFAM).
     pub fn new(code: &str, message: impl Into<String>, span: Span) -> Self {
         let severity = Severity::for_code(code);
+        let full = if code.starts_with("SLO-") {
+            code.to_string()
+        } else {
+            format!("FRM-{code}")
+        };
         Diagnostic {
-            code: format!("FRM-{code}"),
+            code: full.clone(),
             severity,
             message: message.into(),
             span,
             labels: Vec::new(),
-            help: i18n::catalog::entry(&format!("FRM-{code}"))
+            help: i18n::catalog::entry(&full)
                 .map(|e| e.en_help.to_string())
                 .unwrap_or_default(),
             fixes: Vec::new(),
@@ -483,6 +492,22 @@ mod tests {
             let (m, _) = i18n::localize(&d, Lang::It);
             assert_ne!(m, "english fallback", "code {code} has no IT translation");
         }
+    }
+
+    #[test]
+    fn slo_prefixed_codes_are_kept_and_use_the_catalog() {
+        let f = SourceFile::new("a.sloth", "x");
+        let d = Diagnostic::new("SLO-E9901", "open", f.span(0, 1));
+        assert_eq!(d.code, "SLO-E9901");
+        assert_eq!(d.severity, Severity::Error);
+        assert!(!d.help.is_empty());
+        let w = Diagnostic::new("SLO-W9900", "defective", f.span(0, 1));
+        assert_eq!(w.severity, Severity::Warning);
+        // I codici senza prefisso restano `FRM-`.
+        assert_eq!(
+            Diagnostic::new("E1001", "x", f.span(0, 1)).code,
+            "FRM-E1001"
+        );
     }
 
     #[test]

@@ -167,11 +167,6 @@ pub mod catalog {
             "scrivi `use \"percorso.sloth\";`: ogni `fn` e `const` del file diventa disponibile; `as`, liste di nomi e `::*` non sono supportati per i file",
         ),
         e(
-            "FRM-E9901",
-            "the mesh is closed but its normals point inward (negative signed volume): typical of a mirrored or hand-built solid; if it comes from a plain builtin call it is a compiler bug, please report it with the source",
-            "la mesh \u{e8} chiusa ma le normali puntano verso l'interno (volume con segno negativo): tipico di un solido specchiato o costruito a mano; se nasce da una normale chiamata a un builtin \u{e8} un bug del compilatore, segnalalo con il sorgente",
-        ),
-        e(
             "FRM-E6105",
             "the geometry kernel failed on this part: build it alone with `--only <part>` to isolate it; the message carries the kernel error",
             "il kernel geometrico \u{e8} fallito su questa parte: costruiscila da sola con `--only <parte>` per isolarla; il messaggio riporta l'errore del kernel",
@@ -587,24 +582,44 @@ pub mod catalog {
             "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",
         ),
         e(
-            "FRM-E9900",
-            "mesh not closed or not a valid 2-manifold (more than 32 open edges, non-manifold edges, or empty): the message gives boundary_edges and non_manifold_edges; build the part alone with `--only <part>` and check the geometry (faces or edges that only touch, zero-thickness walls); `--allow-open-mesh` exports it anyway for rendering",
-            "mesh non chiusa o non 2-manifold (piu' di 32 spigoli aperti, spigoli non-manifold o mesh vuota): il messaggio riporta boundary_edges e non_manifold_edges; costruisci la parte da sola con `--only <parte>` e controlla la geometria (facce o spigoli che si toccano soltanto, pareti di spessore nullo); `--allow-open-mesh` la esporta comunque per il render",
+            "SLO-E9901",
+            "the final mesh has open (free) edges, so it is not a closed solid: no file is exported; the message gives the part, the number of edges and the area in mm; build the part alone with `--only <part>` and check faces or edges that only touch and zero-thickness walls; `--allow-open-mesh` exports it anyway to inspect it",
+            "la mesh finale ha spigoli aperti (bordi liberi), quindi non \u{e8} un solido chiuso: nessun file viene esportato; il messaggio d\u{e0} la parte, il numero di spigoli e la zona in mm; costruisci la parte da sola con `--only <parte>` e controlla facce o spigoli che si toccano soltanto e pareti di spessore nullo; `--allow-open-mesh` la esporta comunque per ispezionarla",
+        ),
+        e(
+            "SLO-E9902",
+            "the final mesh has non-manifold edges (an edge shared by more than two faces): no file is exported; typical of two solids that only touch along an edge; overlap them a little or merge them with `+`",
+            "la mesh finale ha spigoli non-manifold (uno spigolo condiviso da pi\u{f9} di due facce): nessun file viene esportato; tipico di due solidi che si toccano solo lungo uno spigolo; sovrapponili un poco o uniscili con `+`",
+        ),
+        e(
+            "SLO-E9903",
+            "the final mesh intersects itself (non-adjacent triangles cross each other): no file is exported; typical of overlapping shells that were not united; combine them with `+` or `-`",
+            "la mesh finale si interseca da sola (triangoli non adiacenti si attraversano): nessun file viene esportato; tipico di gusci sovrapposti non uniti; combinali con `+` o `-`",
+        ),
+        e(
+            "SLO-E9904",
+            "the final mesh has degenerate triangles (area below 1e-9 mm\u{b2}): no file is exported; features thinner than the mesh resolution produce them; make them thicker or remove them",
+            "la mesh finale ha triangoli degeneri (area sotto 1e-9 mm\u{b2}): nessun file viene esportato; li producono dettagli pi\u{f9} sottili della risoluzione della mesh; ispessiscili o toglili",
+        ),
+        e(
+            "SLO-E9905",
+            "the final mesh has inconsistent or inverted face orientation (normals point inward or disagree between neighbouring faces): no file is exported; typical of a mirrored or hand-built solid; if it comes from a plain builtin call it is a compiler bug, please report it with the source",
+            "la mesh finale ha l'orientamento delle facce incoerente o invertito (le normali puntano verso l'interno o discordano tra facce vicine): nessun file viene esportato; tipico di un solido specchiato o costruito a mano; se nasce da una normale chiamata a un builtin \u{e8} un bug del compilatore, segnalalo con il sorgente",
+        ),
+        e(
+            "SLO-E9906",
+            "the part produced no geometry (empty mesh): no file is exported, not even with `--allow-open-mesh`; check that the part returns a solid and that booleans do not remove everything",
+            "la parte non ha prodotto geometria (mesh vuota): nessun file viene esportato, nemmeno con `--allow-open-mesh`; controlla che la parte restituisca un solido e che le booleane non tolgano tutto",
+        ),
+        e(
+            "SLO-W9900",
+            "a defective mesh was exported because of `--allow-open-mesh`: check it before printing; remove the flag to make the defect an error again; `--lenient` never enables this export",
+            "\u{e8} stata esportata una mesh difettosa per `--allow-open-mesh`: controllala prima di stampare; togli il flag per riavere l'errore; `--lenient` non abilita mai questa esportazione",
         ),
         e(
             "FRM-W5301",
             "unknown field in `process`/`print`: ignored; check the allowed field names",
             "campo sconosciuto in `process`/`print`: ignorato; controlla i nomi ammessi",
-        ),
-        e(
-            "FRM-W9900",
-            "a few open boundary edges in the mesh (at most 32, none non-manifold): safe for slicing; check the geometry only if you need a watertight mesh",
-            "pochi spigoli di bordo aperti nella mesh (al massimo 32, nessuno non-manifold): sicura per lo slicing; controlla la geometria solo se serve una mesh a tenuta",
-        ),
-        e(
-            "FRM-W9902",
-            "open mesh exported because of `--allow-open-mesh`: fine for rendering (Blender), not for slicing; remove the flag to make it an error again",
-            "mesh aperta esportata per `--allow-open-mesh`: va bene per il render (Blender), non per lo slicing; togli il flag per riavere l'errore",
         ),
         e(
             "FRM-W9903",
@@ -715,6 +730,16 @@ mod catalog_tests {
                 // Solo codice di produzione: i moduli di test usano codici finti
                 // (es. `E9999`, `P0011`) per provare il rifiuto dei codici sconosciuti.
                 let src = production_source(&full);
+                for w in src.windows(11) {
+                    if w[0] == b'"'
+                        && w[1..5] == *b"SLO-"
+                        && matches!(w[5], b'E' | b'W' | b'I' | b'P')
+                        && w[6..10].iter().all(u8::is_ascii_digit)
+                        && matches!(w[10], b'"' | b':')
+                    {
+                        out.insert(String::from_utf8_lossy(&w[1..10]).into_owned());
+                    }
+                }
                 for w in src.windows(7) {
                     if w[0] == b'"'
                         && matches!(w[1], b'E' | b'W' | b'I' | b'P')
@@ -799,7 +824,8 @@ mod catalog_tests {
         let f = SourceFile::new("a.sloth", "x");
         for e in catalog::ENTRIES {
             let bare = e.code.trim_start_matches("FRM-");
-            let expected = match bare.as_bytes()[0] {
+            let letter = bare.trim_start_matches("SLO-");
+            let expected = match letter.as_bytes()[0] {
                 b'E' => Severity::Error,
                 b'W' | b'P' => Severity::Warning,
                 b'I' => Severity::Info,
@@ -821,7 +847,11 @@ mod catalog_tests {
     #[test]
     fn catalog_entries_have_both_helps() {
         for e in catalog::ENTRIES {
-            assert!(e.code.starts_with("FRM-"), "{}", e.code);
+            assert!(
+                e.code.starts_with("FRM-") || e.code.starts_with("SLO-"),
+                "{}",
+                e.code
+            );
             assert!(!e.en_help.is_empty() && !e.it_help.is_empty(), "{}", e.code);
         }
     }

@@ -9,6 +9,7 @@
 
 pub mod base;
 pub mod bvh;
+pub mod closure;
 pub mod colors;
 pub mod geom;
 pub mod orient;

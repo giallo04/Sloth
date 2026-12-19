@@ -15,7 +15,7 @@ Sloth is a compiler: a `.sloth` text file goes in, print-ready files come out, a
 | Analysis | `sloth-analysis` | Design-for-additive checks (DFAM), print orientation and plate packing, on the finished meshes. |
 | Export | `sloth-export` | Writes STL, 3MF, OBJ/MTL, PLY, GLB, PNG previews and `report.json`. |
 
-`sloth-core` drives the stages for every part, assembly and plate, builds parts in parallel (`--jobs`), checks that each mesh is closed (`FRM-E9900`, `FRM-W9900`) and turns analysis results into diagnostics.
+`sloth-core` drives the stages for every part, assembly and plate, builds parts in parallel (`--jobs`), checks that each final mesh is closed and free of self-intersections and degenerate triangles (`sloth-core::gate`, `SLO-E9901`…`SLO-E9906`, `SLO-W9900`) and turns analysis results into diagnostics.
 
 `sloth check` runs the front end only. It is fast and needs no geometry, but it cannot see problems that appear only while the model runs, such as a wrong value passed to a builtin or an unknown anchor. Those, and every DFAM finding, come from `sloth build`.
 

@@ -25,7 +25,7 @@ The first digit of an `E` or `W` code tells where it comes from:
 | 6xxx | geometry kernel | `E6104` self-intersecting polygon, `E6105` kernel failure |
 | 7xxx | files | `E7001` STL encoding, `E7002` source not readable, `E7003` output not writable |
 | 8xxx | command line | `E8001` invalid option or environment value |
-| 9xxx | limits and mesh validity | `E9001` step limit, `E9003` triangle limit, `E9900` mesh not closed, `W9900` a few open edges |
+| 9xxx | limits and mesh validity | `E9001` step limit, `E9003` triangle limit, `SLO-E9901`…`SLO-E9906` mesh not exportable (open edges, non-manifold, self-intersections, degenerate triangles, orientation, empty), `SLO-W9900` defective mesh exported with `--allow-open-mesh` |
 
 The full catalog, with one line per code, is in [`language-full.md`, section 8](language-full.md) (Italian).
 

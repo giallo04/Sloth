@@ -13,7 +13,7 @@ pub mod migrate;
 mod migrate_sugar;
 
 use branding::{COMPILER_VERSION, SPEC_VERSION};
-pub use gate::open_mesh_code;
+pub use gate::{DefectKind, GateDecision, GateReport};
 pub use kernel::{KernelChoice, default_kernel_name};
 use kernel::{kernel_factory, note_kernel};
 use rayon::prelude::*;
@@ -53,7 +53,7 @@ pub struct BuildOptions {
     pub limits: limits::LimitsConfig,
     pub jobs: Option<usize>,
     pub kernel: KernelChoice,
-    /// Esporta anche mesh non chiuse (E9900 diventa W9902): uso render, non stampa.
+    /// Esporta anche una mesh difettosa (al posto di un errore esce `SLO-W9900`): uso ispezione, non stampa. Mai con mesh vuota.
     pub allow_open_mesh: bool,
     /// Scrive anche `<parte>.3mf` (con il colore per triangolo, M-41).
     pub export_3mf: bool,
@@ -705,57 +705,24 @@ fn build_single_target(
             );
             let tri_count = p_rep.triangles;
 
-            let chk = mesh.check_manifold();
-            if chk.is_closed_manifold && !chk.is_outward_oriented {
-                local_diags.push(Diagnostic::new(
-                    "E9901",
-                    format!(
-                        "generated mesh for `{}` is closed but inverted (signed volume <= 0): normals point inward",
-                        art.ir.name
-                    ),
-                    sf.span(0, 0),
-                ));
-            }
-            let ks = single.kernel.stats();
-            let kernel_note = if ks.csg.booleans > 0 {
-                format!(
-                    " [kernel={}, booleans={}, triangles={}]",
-                    single.kernel.backend_name(),
-                    ks.csg.booleans,
-                    p_rep.triangles
-                )
-            } else {
-                String::new()
+            // Cancello di chiusura sulla mesh finale esportata (M1, BR-06).
+            let gate_rep = gate::check_mesh(&mesh);
+            let decision = gate::decide(&gate_rep, opts.allow_open_mesh);
+            let mut p_rep = p_rep;
+            p_rep.is_closed_manifold = gate_rep.is_closed_manifold();
+            p_rep.defects = sloth_export::report::DefectCounts {
+                free_edges: gate_rep.closure.free_edges,
+                non_manifold_edges: gate_rep.closure.non_manifold_edges,
+                self_intersections: gate_rep.closure.self_intersections,
+                degenerate_triangles: gate_rep.closure.degenerate_triangles,
+                orientation: gate_rep.closure.incoherent_edges
+                    + usize::from(gate_rep.closure.inverted),
             };
-            if let Some(code) = open_mesh_code(&chk, mesh.triangles.len(), opts.allow_open_mesh) {
-                let near = chk
-                    .defect_center
-                    .map(|[x, y, z]| format!(", near ({x:.2}, {y:.2}, {z:.2}) mm"))
-                    .unwrap_or_default();
-                let message = match code {
-                    "W9900" => format!(
-                        "generated mesh for `{}` has minor sub-millimeter boundary gaps (triangles={}, boundary_edges={}{}); safe for slicing{}",
-                        art.ir.name, p_rep.triangles, chk.boundary_edges, near, kernel_note
-                    ),
-                    "W9902" => format!(
-                        "mesh for `{}` is not a closed 2-manifold but is exported anyway (triangles={}, boundary_edges={}, non_manifold_edges={}{}); fine for rendering, not for slicing",
-                        art.ir.name,
-                        p_rep.triangles,
-                        chk.boundary_edges,
-                        chk.non_manifold_edges,
-                        near
-                    ),
-                    _ => format!(
-                        "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={}{}){}",
-                        art.ir.name,
-                        p_rep.triangles,
-                        chk.boundary_edges,
-                        chk.non_manifold_edges,
-                        near,
-                        kernel_note
-                    ),
-                };
-                local_diags.push(Diagnostic::new(code, message, sf.span(0, 0)));
+            p_rep.exported_defective = decision == GateDecision::ExportDefective;
+            for (code, message, data) in gate::diagnostics(&art.ir.name, &gate_rep, decision) {
+                let mut d = Diagnostic::new(code, message, sf.span(0, 0));
+                d.data = data;
+                local_diags.push(d);
             }
 
             let has_color = mesh.regions.iter().any(|&r| r != 0);
@@ -1077,6 +1044,17 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         if let Some(rep) = res.report {
             part_reports.push(rep);
         }
+    }
+
+    // BR-02: se il cancello blocca una parte, nessuna parte produce file.
+    if diagnostics.iter().any(|d| {
+        matches!(
+            d.code.as_str(),
+            "SLO-E9901" | "SLO-E9902" | "SLO-E9903" | "SLO-E9904" | "SLO-E9905" | "SLO-E9906"
+        )
+    }) {
+        stl_files.clear();
+        extra_files.clear();
     }
 
     let diag_report = Report::new(expansion.remap(diagnostics));

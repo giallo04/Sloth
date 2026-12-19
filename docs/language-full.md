@@ -297,7 +297,7 @@ part Plug() {
 - **Da 2D a 3D:**
   - `extrude(profilo, h:, twist:, scale:)`: `h > 0`; `twist` (angolo) e `scale` (`Num` o `Vec2` > 0, faccia superiore) solo col nome.
   - `revolve(sloth, angle:, segments:)`: rivoluzione attorno a Z (`angle` non numerico vale `360deg` senza errore).
-  - **Profili con parti che si toccano in un punto** (per esempio `a + b` con due quadrati a contatto d'angolo): `extrude` estrude ogni parte e unisce i solidi. `revolve` e `sweep` ingrandiscono ogni parte di 0,005 mm (deviazione dal modello nominale, molto sotto `sag`) e uniscono i solidi; `loft` ingrandisce di 0,005 mm l'intero profilo di ogni sezione. Senza il margine il contatto darebbe uno spigolo non-manifold (`E9900`).
+  - **Profili con parti che si toccano in un punto** (per esempio `a + b` con due quadrati a contatto d'angolo): `extrude` estrude ogni parte e unisce i solidi. `revolve` e `sweep` ingrandiscono ogni parte di 0,005 mm (deviazione dal modello nominale, molto sotto `sag`) e uniscono i solidi; `loft` ingrandisce di 0,005 mm l'intero profilo di ogni sezione. Senza il margine il contatto darebbe uno spigolo non-manifold (`E9902`).
   - `patch(source, thickness:, u_steps:, v_steps:)`: costruisce un solido chiuso ispessito da 4 curve `Path3` di bordo (superficie di Coons) oppure da una griglia 2D di punti di controllo 3D (superficie di Bézier).
   - `thread(d:, pitch:, length:, depth:, internal:, lead_in:, segments:)`: genera una filettatura elicoidale trapezoidale ISO parametrica (vite esterna o utensile interno con `internal: true`).
 
@@ -480,10 +480,13 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | `E5320`–`E5323` | `mesh`: percorso, formato, mesh non valida, troppo grande |
 | `E9001`–`E9004` | limiti di valutazione superati (`--limit k=v`) |
 | `E5330` · `E5332` | campi (SDF): griglia oltre `max_cells` · parametro non valido (raggio, `k`, `cell`, `by`, `wall`, `period`, `thickness`, `amp`, `scale`) |
-| `E9900` | mesh non chiusa o non 2-manifold (oltre 32 spigoli aperti, spigoli non-manifold o mesh vuota): isola la parte con `--only`; `--allow-open-mesh` la esporta per il render |
-| `W9900` | pochi spigoli di bordo aperti (al massimo 32, nessuno non-manifold): sicura per lo slicing |
-| `W9902` | mesh non chiusa esportata per `--allow-open-mesh`: va bene per il render, non per lo slicing |
-| `E9901` | mesh chiusa ma con normali verso l'interno (oggi non raggiungibile da codice valido) |
+| `E9901` | la mesh finale ha spigoli aperti (bordi liberi): nessun file esportato; isola la parte con `--only` e controlla facce o spigoli che si toccano soltanto; `--allow-open-mesh` la esporta solo per ispezionarla (codice `SLO-E9901`) |
+| `E9902` | spigoli non-manifold (uno spigolo condiviso da più di due facce): nessun file esportato (`SLO-E9902`) |
+| `E9903` | auto-intersezioni: triangoli non adiacenti si attraversano; nessun file esportato (`SLO-E9903`) |
+| `E9904` | triangoli degeneri (area sotto 1e-9 mm²): nessun file esportato (`SLO-E9904`) |
+| `E9905` | orientamento delle facce incoerente o invertito (normali verso l'interno): nessun file esportato (`SLO-E9905`) |
+| `E9906` | la parte non ha prodotto geometria: nessun file, nemmeno con `--allow-open-mesh` (`SLO-E9906`) |
+| `W9900` | mesh difettosa esportata per `--allow-open-mesh`: controllala prima di stampare; `--lenient` da solo non esporta mai (`SLO-W9900`) |
 | `E9910` | builtin dichiarato ma non implementato (oggi nessuno) |
 | `P0001`–`P0011` | rilievi DFAM, con `help` proprio e i valori misurati |
 
@@ -588,8 +591,12 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `E9002` | loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in sloth.toml) |
 | `E9003` | triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in sloth.toml) |
 | `E9004` | evaluation time limit exceeded: simplify the model or raise `timeout_ms` (`--limit`, `[limits]` in sloth.toml) |
-| `E9900` | mesh not closed or not a valid 2-manifold (more than 32 open edges, non-manifold edges, or empty): the message gives boundary_edges and non_manifold_edges; build the part alone with `--only <part>` and check the geometry; `--allow-open-mesh` exports it anyway for rendering |
-| `E9901` | the mesh is closed but its normals point inward (negative signed volume): typical of a mirrored or hand-built solid; if it comes from a plain builtin call it is a compiler bug, please report it with the source |
+| `E9901` | the final mesh has open (free) edges, so it is not a closed solid: no file is exported; build the part alone with `--only <part>` and check faces or edges that only touch; `--allow-open-mesh` exports it only to inspect it (code `SLO-E9901`) |
+| `E9902` | the final mesh has non-manifold edges (shared by more than two faces): no file is exported (`SLO-E9902`) |
+| `E9903` | the final mesh intersects itself (non-adjacent triangles cross): no file is exported (`SLO-E9903`) |
+| `E9904` | the final mesh has degenerate triangles (area below 1e-9 mm²): no file is exported (`SLO-E9904`) |
+| `E9905` | face orientation is inconsistent or inverted (normals point inward): no file is exported; if it comes from a plain builtin call it is a compiler bug, report it (`SLO-E9905`) |
+| `E9906` | the part produced no geometry: no file, not even with `--allow-open-mesh` (`SLO-E9906`) |
 | `I5001` | assumption recorded in the report: nothing to fix |
 | `P0001` | rilievo DFAM (guida e valori misurati nel diagnostico) |
 | `P0002` | rilievo DFAM (guida e valori misurati nel diagnostico) |
@@ -605,8 +612,7 @@ Elenco completo dei codici con la guida (`help`) del catalogo. Il test `m36_diag
 | `W5201` | an `expect` failed: evaluation continues; fix the model or the condition |
 | `W5301` | unknown field in `process`/`print`: ignored; check the allowed field names |
 | `W5344` | the part has colors but STL cannot store them: export with `--export 3mf` to keep them |
-| `W9900` | a few open boundary edges in the mesh (at most 32, none non-manifold): safe for slicing; check the geometry only if you need a watertight mesh |
-| `W9902` | open mesh exported because of `--allow-open-mesh`: fine for rendering (Blender), not for slicing; remove the flag to make it an error again |
+| `W9900` | a defective mesh was exported because of `--allow-open-mesh`: check it before printing; `--lenient` never enables this export (`SLO-W9900`) |
 | `W9903` | disconnected fragments smaller than one grid cell (volume < cell^3) were dropped from a field solid; use a finer `cell` or `quality` if they were intended |
 
 ---

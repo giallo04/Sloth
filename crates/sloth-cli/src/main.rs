@@ -1613,8 +1613,9 @@ fn cmd_schema(args: &[String]) -> ExitCode {
         match arg.as_str() {
             "diagnostic" | "diagnostics" | "diag" => target = "diagnostic",
             "report" | "reports" => target = "report",
+            "inspect" => target = "inspect",
             "-h" | "--help" => {
-                eprintln!("usage: sloth schema [diagnostic|report]");
+                eprintln!("usage: sloth schema [diagnostic|report|inspect]");
                 return ExitCode::SUCCESS;
             }
             flag if flag.starts_with('-') => {
@@ -1630,6 +1631,9 @@ fn cmd_schema(args: &[String]) -> ExitCode {
     let s = match target {
         "diagnostic" => sloth_diag::schema_json_pretty(),
         "report" => sloth_diag::report_schema_json_pretty(),
+        "inspect" => {
+            serde_json::to_string_pretty(&sloth_core::inspect::schema()).unwrap_or_default()
+        }
         _ => unreachable!(),
     };
     println!("{s}");
@@ -2101,72 +2105,66 @@ fn cmd_inspect(args: &[String], default_json: bool) -> ExitCode {
         })
         .collect();
 
-    let contact_rows: Vec<serde_json::Value> = if contacts {
-        let mut rows = Vec::new();
-        for idx in 0..selected.len() {
-            for jdx in (idx + 1)..selected.len() {
-                let a = selected[idx];
-                let b = selected[jdx];
-                let gap = (0..3)
-                    .map(|ax| {
-                        let d1 = a.bbox.min[ax] - b.bbox.max[ax];
-                        let d2 = b.bbox.min[ax] - a.bbox.max[ax];
-                        d1.max(d2).max(0.0)
-                    })
-                    .fold(0.0_f64, |acc, d| (acc * acc + d * d).sqrt());
-                let kind = if gap == 0.0 {
-                    "intersect"
-                } else if gap <= 0.05 {
-                    "touch"
-                } else if gap < 50.0 {
-                    "clearance"
-                } else {
-                    "separate"
-                };
-                rows.push(serde_json::json!({
-                    "a": a.name,
-                    "b": b.name,
-                    "relation": kind,
-                    "gap_mm": (gap * 1000.0).round() / 1000.0,
-                }));
+    // Mesh in memoria dai file STL gia' costruiti (nessuna scrittura su disco).
+    let meshes: Vec<_> = selected
+        .iter()
+        .filter_map(|p| {
+            let f = out
+                .stl_files
+                .iter()
+                .find(|f| f.file_name == format!("{}.stl", p.name))?;
+            Some((p.name.clone(), sloth_core::inspect::decode_stl(&f.bytes)?))
+        })
+        .collect();
+    let part_rows: Vec<serde_json::Value> = meshes
+        .iter()
+        .map(|(n, m)| sloth_core::inspect::inspect_part(n, m))
+        .collect();
+    let mut contact_rows: Vec<serde_json::Value> = Vec::new();
+    if contacts {
+        for idx in 0..meshes.len() {
+            for jdx in (idx + 1)..meshes.len() {
+                let c = sloth_core::inspect::classify_contact(&meshes[idx].1, &meshes[jdx].1);
+                contact_rows.push(sloth_core::inspect::contact_row(
+                    &meshes[idx].0,
+                    &meshes[jdx].0,
+                    &c,
+                    None,
+                ));
             }
         }
-        rows
-    } else {
-        Vec::new()
-    };
+    }
 
     if json_format {
         let payload = serde_json::json!({
+            "schema": sloth_core::inspect::SCHEMA_ID,
             "file": file_name,
-            "parts": selected,
+            "parts": part_rows,
             "contacts": contact_rows,
         });
         if let Ok(s) = serde_json::to_string_pretty(&payload) {
             println!("{s}");
         }
     } else {
-        for p in &selected {
+        for r in &part_rows {
             println!(
-                "part {}: triangles={}, closed={}, bbox=[{:.2}, {:.2}, {:.2}] mm, vol={:.2} mm3, components={}, min_wall={:.2} mm",
-                p.name,
-                p.triangles,
-                p.is_closed_manifold,
-                p.bbox.size[0],
-                p.bbox.size[1],
-                p.bbox.size[2],
-                p.volume_mm3,
-                p.dfam.components,
-                p.dfam.min_wall_mm
+                "part {}: bbox={} mm, vol={} mm3, components={}, holes={}, min_thickness={}",
+                r["name"].as_str().unwrap_or(""),
+                r["bbox"]["size"],
+                r["volume_mm3"],
+                r["components"],
+                r["holes"].as_array().map_or(0, Vec::len),
+                r["min_thickness"]["mm"]
             );
         }
         for c in &contact_rows {
             println!(
-                "contact {} <-> {}: {} (gap={} mm)",
+                "contact {} <-> {}: {} (gap={} mm, overlap={} mm3)",
                 c["a"].as_str().unwrap_or(""),
                 c["b"].as_str().unwrap_or(""),
                 c["relation"].as_str().unwrap_or(""),
-                c["gap_mm"]
+                c["gap_mm"],
+                c["overlap_mm3"]
             );
         }
     }

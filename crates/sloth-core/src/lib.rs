@@ -9,6 +9,7 @@ pub mod gate;
 pub mod grammar;
 pub mod idioms;
 mod imports;
+pub mod inspect;
 pub mod kernel;
 pub mod limits;
 mod lints;

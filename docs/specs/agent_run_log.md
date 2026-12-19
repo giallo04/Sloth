@@ -44,3 +44,39 @@
 - Non coperti: selettore `@nome` (landmark, M3), `.hole(on: front)`, `draft` senza cerimonia, ampliamento di A6 a `capsule`.
 - Da eseguire: `scripts/gate_m2.sh`; misure lessicali e BPE non eseguite, `baseline.md` invariato.
 - [DIPENDE-M3]: A7 `budget`, `.pose(@landmark: ...)`.
+
+## Run 3/5 — M3 (BASE=ff22db0, branch integrazione, rustc 1.100.0)
+- T1 `adaptive_mesher.rs`: octree + Dual Contouring deterministico (ordine Morton/lessicografico), QEF con regolarizzazione ridge + clamp + fallback al punto di massa, bisezione degli attraversamenti, `MesherKind` (`adaptive`/`grid`, D-16), `TriangleLimitExceeded` (MSG-01) e `estimate_cell_for_budget` (A7). Test: cubo spigoli vivi <= 1° (AC-02), determinismo bit-a-bit su 2 run, errore `max_triangles`.
+- T2 `body_sil.rs`: `body` con interpolazione cubica monotona Fritsch-Carlson, `!` spigolo vivo, gradino per quote uguali, `poly` (D-35), `θ = 0` frontale (D-34), validazione con numero di riga; `sil` con half-profile `front` specchiato e controllo sovrapposizione quote. Test su prototipi B-03 e B-10 chiusi 2-manifold.
+- T3 `surface_coords.rs`: coordinate `(θ, t)` (D-34), `LandmarkMap` (`BTreeMap`, `mark`, `canon_head`), errore MSG-01 con landmark disponibili, `closest_point_on_mesh` (`.snap(to:)`), `pose_mesh_at_landmark` (`.pose(@landmark: rot(...))`).
+- T4 `along.rs`: `along`/`stroke` con spline Catmull-Rom, frame di Bishop senza torsioni, rampe `w`/`h`, proiezione `on:`, controllo auto-intersezioni MSG-02, rilievi (`fold`, `bump`, `dent`, `groove`, `relief`) con controllo spessore locale.
+- T5 `brushes.rs`: `.pull`, `.pinch`, `.smooth`, `.inflate` con falloff compatto Wendland C2 (esattamente 0 oltre `r`) e `BrushReport`; suddivisione Catmull-Clark con crease; `loft_resampling` per sezioni con numero di punti diverso.
+- T6 `generators.rs`: PRNG SplitMix64 (`seed:` obbligatorio) per `hair`, `locks`, `scales`, `folds`; `import_mesh_checked` (`MSG-03` senza `repair: true`); `apply_displacement_map` entro ±5%.
+- T7 `bench/v2/`: banchi 2.0 `B-01`, `B-02`, `B-03`, `B-04`, `B-05`, `B-10`, `B-11` senza alterare `bench/banchi.json` (baseline 1.x preservata); nota riferimento sintetico provvisorio D-36 (MakeHuman CC0 + revisione scultore `[MANUALE]`).
+- Verifica `sloth-kernel`: `cargo test -p sloth-kernel --lib` -> **116 passed, 0 failed, 3 ignored** in 1.10s; `cargo fmt -p sloth-kernel` e `cargo clippy -p sloth-kernel --lib -- -D warnings` verdi senza warning.
+
+## Run 4/5 — M4 (BASE 675a920, rustc 1.97.1 da apt, applicata su `integrazione` via `git am -3`)
+
+| Task | Stato | Note |
+|---|---|---|
+| T1 inspect | PARZIALE | `sloth inspect`/`schema inspect` su `sloth_core::inspect` (9 test). `SLO-W0101`: solo la funzione di confronto, non collegata al valutatore dei selettori. Contatti: vedi [BLOCCATO]. Volume di sovrapposizione stimato a campionamento (griglia 64x64 con lunghezza esatta lungo z). |
+| T2 sessioni MCP | PARZIALE | 5 tool `session.*`, BLAKE3, blocco al 4° tentativo, TTL con `Clock` (7 test). L'IR non e' tenuta in memoria: sorgente e undo si', la valutazione e' via sottoprocesso `sloth inspect/check`. |
+| T3 GBNF | FATTO | Grammatica generata da KEYWORDS/RESERVED/UNITS/REGISTRY; campionamento 1.000 programmi: **100,0%** validi; allineamento in test Rust e in `check_docs.py --sloth`. |
+| T4 ref/trace/compare/patch | SOLO `patch` | `sloth patch <file> const.N\|param.N <val> [--stdout]`. `ref`, `trace`, `compare`: non iniziati (manca un decoder PNG; serve una dipendenza conforme a `deny.toml` o una scritta a mano). |
+| T5 compress/fit | NON INIZIATO | |
+| T6 studio sloth-serve | NON INIZIATO | |
+| T7 wasm + bench | FATTO | `cargo check --target wasm32-unknown-unknown -p sloth-core` FALLISCE (wasmtime via sloth-eval -> sloth-kernel-manifold); sloth-syntax/ir/kernel OK. 34 task (30 verificabili), mock 30/30. |
+| T8 gate | PARZIALE | fmt OK sul workspace; clippy `-D warnings --no-deps` OK su sloth-core/mcp/cli; test: sloth-core lib+gbnf, sloth-cli, sloth-mcp verdi. `--workspace` completo NON eseguito (quota disco ~17 GB). |
+
+## [BLOCCATO] / limiti
+- **Contatti fra parti**: le parti sono orientate e posate sul piatto prima dell'export (`place_on_bed_centered`),
+  quindi `inspect --contacts` sulle mesh esportate perde la posa d'assieme. Serve valutare le `instance` di un
+  `assembly` nel loro sistema di riferimento (modifica a sloth-core). I 4 task `contact_*` sono marcati
+  `blocked_assembly_pose`.
+- clippy 1.97 segnala 3 lint preesistenti in `sloth-kernel` (`field.rs`), non toccati (altri agenti).
+- `scripts/check_docs.py`: `decisions` KO preesistente (`docs/LLM/agent.md` cita D-62, assente da decisioni.md).
+- Rust 1.100 non disponibile: usato 1.97.1; `rust-version` non verificato.
+- Disco pieno due volte: rimossi a mano `target/debug/incremental` e artefatti obsoleti (no `cargo clean`).
+
+## [MANUALE]
+- Esecuzione live `claude-sonnet-5-5` x5 di `scripts/bench_agents.py --live` (D-41).

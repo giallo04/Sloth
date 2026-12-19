@@ -8,6 +8,9 @@
 //! eseguibile, oppure `sloth` nel PATH): nessun accoppiamento con le API interne.
 //! Risorse: `sloth://llms-min.txt` e `sloth://llms-full.txt`.
 
+mod mcp_session;
+
+use mcp_session::{Evaluator, Outcome, SessionError, Sessions, SystemClock};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -90,6 +93,14 @@ fn tool_def(name: &str, desc: &str, props: Value, required: &[&str]) -> Value {
 }
 
 fn tools_list() -> Value {
+    let mut all = base_tools();
+    if let Some(a) = all.as_array_mut() {
+        a.extend(session_tool_defs());
+    }
+    all
+}
+
+fn base_tools() -> Value {
     let source = json!({"type": "string", "description": "Sorgente Sloth (.sloth)"});
     let set = json!({"type": "object", "description": "Override dei param: {nome: valore}", "additionalProperties": {"type": ["string", "number"]}});
     json!([
@@ -175,9 +186,164 @@ fn list_files(dir: &Path, ext: Option<&str>) -> Vec<PathBuf> {
     v
 }
 
+/// Valutatore di produzione: invoca `sloth inspect`/`check`/`patch` su file temporanei
+/// (nessuna scrittura accanto al sorgente dell'utente, BR-02).
+struct SubprocessEvaluator {
+    counter: u64,
+}
+
+impl SubprocessEvaluator {
+    fn temp_file(&mut self, source: &str) -> Result<PathBuf, String> {
+        self.counter += 1;
+        let dir = work_dir(1_000_000 + self.counter)?;
+        write_source(&dir, source)
+    }
+}
+
+impl Evaluator for SubprocessEvaluator {
+    fn evaluate(&mut self, source: &str) -> Outcome {
+        let fail = |msg: String| Outcome {
+            ok: false,
+            diagnostics: vec![json!({"code": "SLO-E0000", "message": msg})],
+            parts: Default::default(),
+        };
+        let file = match self.temp_file(source) {
+            Ok(f) => f.to_string_lossy().into_owned(),
+            Err(e) => return fail(e),
+        };
+        let inspect = [
+            "inspect".to_string(),
+            file.clone(),
+            "--format".into(),
+            "json".into(),
+        ];
+        match run_sloth(&inspect) {
+            Ok(r) if r.ok => {
+                let v: Value = serde_json::from_str(&r.stdout).unwrap_or(Value::Null);
+                let parts = v["parts"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|p| Some((p["name"].as_str()?.to_string(), p.clone())))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                Outcome {
+                    ok: true,
+                    diagnostics: Vec::new(),
+                    parts,
+                }
+            }
+            Ok(_) => {
+                let check = ["check".to_string(), file, "--format".into(), "json".into()];
+                match run_sloth(&check) {
+                    Ok(r) => {
+                        let v: Value = serde_json::from_str(&r.stdout).unwrap_or(Value::Null);
+                        let diagnostics = v["diagnostics"].as_array().cloned().unwrap_or_default();
+                        Outcome {
+                            ok: false,
+                            diagnostics,
+                            parts: Default::default(),
+                        }
+                    }
+                    Err(e) => fail(e),
+                }
+            }
+            Err(e) => fail(e),
+        }
+    }
+
+    fn patch(&mut self, source: &str, addr: &str, val: &str) -> Result<String, String> {
+        let file = self.temp_file(source)?.to_string_lossy().into_owned();
+        let r = run_sloth(&[
+            "patch".into(),
+            file,
+            addr.into(),
+            val.into(),
+            "--stdout".into(),
+        ])?;
+        if r.ok {
+            Ok(r.stdout)
+        } else {
+            Err(r.stderr.trim().to_string())
+        }
+    }
+}
+
+type LiveSessions = Sessions<SystemClock, SubprocessEvaluator>;
+
+fn session_error(e: &SessionError) -> Value {
+    json!({"content": [text_content(e.message())], "isError": true})
+}
+
+fn session_ok(v: Value) -> Value {
+    json!({"content": [text_content(v.to_string())], "isError": false})
+}
+
+fn session_tool(s: &mut LiveSessions, name: &str, args: &Value) -> Value {
+    let id = args.get("session").and_then(Value::as_str).unwrap_or("");
+    let text = |k: &str| args.get(k).and_then(Value::as_str);
+    let r = match name {
+        "session.open" => s.session_open(
+            text("path").map(PathBuf::from),
+            text("source").map(String::from),
+        ),
+        "session.edit" => s.session_edit(id, text("old"), text("new"), text("source")),
+        "session.patch" => match (text("addr"), text("value")) {
+            (Some(a), Some(v)) => s.session_patch(id, a, v),
+            _ => Err(SessionError::Invalid(
+                "`session.patch` richiede `addr` e `value`".into(),
+            )),
+        },
+        "session.undo" => s.session_undo(id),
+        _ => s.session_close(id),
+    };
+    match r {
+        Ok(v) => session_ok(v),
+        Err(e) => session_error(&e),
+    }
+}
+
+fn session_tool_defs() -> Vec<Value> {
+    let sid = json!({"type": "string", "description": "Id restituito da session.open"});
+    vec![
+        tool_def(
+            "session.open",
+            "Apre una sessione transazionale in memoria (TTL 30 min). Non scrive file. Passa `path` o `source`.",
+            json!({"path": {"type": "string"}, "source": {"type": "string"}}),
+            &[],
+        ),
+        tool_def(
+            "session.edit",
+            "Modifica il sorgente della sessione (`old`->`new`, univoco, oppure `source` intero). Restituisce solo l'esito incrementale.",
+            json!({"session": sid, "old": {"type": "string"}, "new": {"type": "string"}, "source": {"type": "string"}}),
+            &["session"],
+        ),
+        tool_def(
+            "session.patch",
+            "Modifica chirurgica `patch <addr> <value>` del sorgente della sessione.",
+            json!({"session": sid, "addr": {"type": "string"}, "value": {"type": "string"}}),
+            &["session", "addr", "value"],
+        ),
+        tool_def(
+            "session.undo",
+            "Annulla l'ultima modifica e ripristina l'esito precedente (sblocca dopo 3 errori).",
+            json!({"session": sid}),
+            &["session"],
+        ),
+        tool_def(
+            "session.close",
+            "Chiude la sessione e restituisce il sorgente finale. Non esporta nulla: chiudi con una build completa.",
+            json!({"session": sid}),
+            &["session"],
+        ),
+    ]
+}
+
 struct Server {
     failures: u32,
     counter: u64,
+    sessions: LiveSessions,
 }
 
 impl Server {
@@ -185,6 +351,7 @@ impl Server {
         Server {
             failures: 0,
             counter: 0,
+            sessions: Sessions::new(SystemClock::new(), SubprocessEvaluator { counter: 0 }),
         }
     }
 
@@ -210,6 +377,7 @@ impl Server {
 
     fn call_tool(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
+            n if n.starts_with("session.") => Ok(session_tool(&mut self.sessions, n, args)),
             "docs" => {
                 let mut a = vec!["docs".to_string()];
                 if let Some(b) = args.get("bundle").and_then(Value::as_str) {
@@ -407,14 +575,28 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_ha_i_cinque_tool() {
+    fn tools_list_ha_i_dieci_tool() {
         let names: Vec<String> = tools_list()
             .as_array()
             .unwrap()
             .iter()
             .map(|t| t["name"].as_str().unwrap().to_string())
             .collect();
-        assert_eq!(names, ["check", "build", "estimate", "preview", "docs"]);
+        assert_eq!(
+            names,
+            [
+                "check",
+                "build",
+                "estimate",
+                "preview",
+                "docs",
+                "session.open",
+                "session.edit",
+                "session.patch",
+                "session.undo",
+                "session.close"
+            ]
+        );
     }
 
     #[test]

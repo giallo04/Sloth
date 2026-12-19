@@ -1930,6 +1930,7 @@ dependencies = [
 name = "sloth-mcp"
 version = "1.2.0"
 dependencies = [
+ "blake3",
  "serde_json",
 ]
 

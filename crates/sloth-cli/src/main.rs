@@ -1811,43 +1811,10 @@ part Plate {
 ```
 "##;
 
-fn gbnf_grammar() -> &'static str {
-    r##"root ::= header? item*
-header ::= "sloth" ws number ";" ws ("unit" ws ident ";" ws)?
-item ::= param-decl | const-decl | fn-decl | part-decl | assembly-decl | plate-decl | stmt
-param-decl ::= "param" ws ident (":" ws type)? ("=" ws expr)? ("in" ws expr)? ("step" ws expr)? ";" ws
-const-decl ::= "const" ws ident (":" ws type)? "=" ws expr ";" ws
-fn-decl ::= "fn" ws ident "(" params? ")" ("->" ws type)? block
-part-decl ::= "part" ws ident ("(" params? ")")? block
-assembly-decl ::= "assembly" ws ident block
-plate-decl ::= "plate" ws ident block
-block ::= "{" ws stmt* expr? "}" ws
-stmt ::= let-stmt | expr ";" ws
-let-stmt ::= "let" ws ident (":" ws type)? "=" ws expr ";" ws
-expr ::= binary-expr
-binary-expr ::= unary-expr (ws binop ws unary-expr)*
-unary-expr ::= ("-" | "!")? postfix-expr
-postfix-expr ::= primary ("." ident ("(" args? ")")? | "(" args? ")" | "[" expr "]")*
-primary ::= number unit? | string | color-lit | bool | ident | list | record | table | soft-expr | hard-expr | sym-expr | for-expr | if-expr | match-expr | "(" expr ")"
-soft-expr ::= "soft" "(" expr ")" ws block
-hard-expr ::= "hard" ws block
-sym-expr ::= "sym" ws ("x" | "y" | "z") ws block
-table ::= "rows" ws "{" ws (num-cell+ (";" ws num-cell+)* ";"? ws)? "}" ws
-for-expr ::= "for" ws for-bind ("," ws for-bind)* ("where" ws expr)? block
-for-bind ::= (ident "," ws)? ident ws "in" ws expr
-if-expr ::= "if" ws expr block ("else" ws (if-expr | block))?
-match-expr ::= "match" ws expr "{" ws match-arm* "}" ws
-match-arm ::= pattern ("if" ws expr)? "=>" ws expr ","? ws
-list ::= "[" ws (expr ("," ws expr)* ","? ws)? "]" ws
-color-lit ::= "#" [0-9a-fA-F]{6} ([0-9a-fA-F]{2})?
-unit ::= "mm" | "cm" | "m" | "deg" | "rad"
-ident ::= [a-zA-Z_][a-zA-Z0-9_]*
-number ::= [0-9]+ ("." [0-9]+)?
-string ::= "\"" [^"]* "\""
-bool ::= "true" | "false"
-binop ::= "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||"
-ws ::= ([ \t\r\n] | "//" [^\n]* "\n")*
-"##
+/// Grammatica GBNF generata dalle tabelle del parser (M4 US-05, `sloth_core::grammar`).
+fn gbnf_grammar() -> String {
+    let names: Vec<&str> = sloth_builtins::REGISTRY.iter().map(|s| s.name).collect();
+    sloth_core::grammar::gbnf(&names, &sloth_builtins::docs::modules())
 }
 
 /// Sorgente `.sloth` di calibrazione: fori a diametro crescente, perni,

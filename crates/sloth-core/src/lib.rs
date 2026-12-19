@@ -6,6 +6,7 @@
 pub mod branding;
 pub mod dfam;
 pub mod gate;
+pub mod grammar;
 pub mod idioms;
 mod imports;
 pub mod kernel;

@@ -18,6 +18,8 @@ Controlli:
   builtins    le cifre "N builtin" sono le stesse in tutta la documentazione
               (e uguali a --builtins N, se dato)
   placeholders nessun segnaposto `[NOME]`/`[CONTATTO]` rimasto
+  crates      ogni membro del workspace in Cargo.toml compare in
+              docs/diagrams/crates.puml (M0 US-06)
 
 Esce con 1 se un controllo fallisce.
 """
@@ -183,6 +185,24 @@ def check_placeholders():
     return errs
 
 
+def check_crates():
+    """M0 US-06: ogni crate del workspace e' nel diagramma docs/diagrams/crates.puml."""
+    manifest = read(ROOT / "Cargo.toml")
+    block = re.search(r"members\s*=\s*\[(.*?)\]", manifest, re.S)
+    if not block:
+        return ["Cargo.toml: elenco `members` non trovato"]
+    members = [Path(m).name for m in re.findall(r'"([^"]+)"', block.group(1))]
+    puml_path = ROOT / "docs" / "diagrams" / "crates.puml"
+    if not puml_path.exists():
+        return ["docs/diagrams/crates.puml: file mancante"]
+    puml = read(puml_path)
+    missing = [
+        m for m in members
+        if not re.search(rf"(?<![\w-]){re.escape(m)}(?![\w-])", puml)
+    ]
+    return [f"docs/diagrams/crates.puml: manca il crate `{m}` (workspace: {len(members)} crate)" for m in missing]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--builtins", type=int, help="numero di builtin del registro (sloth builtins --json)")
@@ -196,6 +216,7 @@ def main():
         ("spdx", check_spdx),
         ("builtins", lambda: check_builtins(args.builtins)),
         ("placeholders", check_placeholders),
+        ("crates", check_crates),
     ]
     failed = 0
     for name, fn in checks:

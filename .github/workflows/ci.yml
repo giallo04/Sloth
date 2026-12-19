@@ -35,6 +35,18 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/check_docs.py
 
+  # Documentazione e codice (M0 US-05): `docs/reference.md` rigenerato e blocchi
+  # ```sloth compilati con `sloth check` (o marcati `ignore: <motivo>`).
+  docs-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p sloth-cli
+      - run: python3 scripts/check_docs.py --reference --sloth-blocks target/debug/sloth
+
   # Determinismo cross-OS (M-35, D-33): stessa suite su Linux, macOS e Windows.
   cross-os:
     strategy:

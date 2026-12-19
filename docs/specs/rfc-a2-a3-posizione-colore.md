@@ -18,7 +18,7 @@ Le forme 1.x (`move`, `paint`, `material`, `hex`) restano valide anche in 2.0 co
 
 ## Esempi prima e dopo
 
-```sloth
+```sloth ignore: confronto 1.x/2.0 in un solo blocco
 // 1.x
 sphere(r: 2.8mm).move(by: [14mm, -2.5mm, 16.5mm]).paint(color: hex("#8a6242"))
 

@@ -20,7 +20,7 @@
 9. **Propagazione:** con `let a = 5; let b = a; sphere(r: b)` anche `a` è una lunghezza. Un nome usato anche dove serve un numero puro (estremo di un intervallo, indice) è un conflitto.
 
 ## Esempi prima e dopo
-```sloth
+```sloth ignore: confronto 1.x/2.0 in un solo blocco
 // 1.x
 let r = 5mm;
 sphere(r: r).move(by: [14mm, 0mm, 2mm])
@@ -30,7 +30,7 @@ let r = 5;
 sphere(r: r).move(by: [14, 0, 2])
 ```
 
-```sloth
+```sloth ignore: due file (lib.sloth e main.sloth) in un solo blocco
 // lib.sloth
 const R = 5;          // nessun uso dimensionale qui: resta adimensionale
 

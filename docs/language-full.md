@@ -20,7 +20,7 @@
 
 `assume`, `expect`, `assert` sono ammessi anche a primo livello.
 
-```sloth
+```sloth ignore: frammento: usa i pezzi Base e Lid definiti altrove
 assembly Closed {
     instance base = Base();
     instance lid = Lid();

@@ -4,7 +4,7 @@
 
 ## Proposta
 
-```sloth
+```sloth ignore: confronto oggi/proposta in un solo blocco
 // oggi (2.0)
 let drill = hole(d: 5.5, depth: t + 2).at(z: t + 1);
 foot + wall + stud - drill.at(-12) - drill.at(8)

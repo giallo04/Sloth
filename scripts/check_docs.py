@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Gianluca Cinquegrana
 """Controlli di coerenza della repository, senza compilare nulla.
 
-Uso: python3 scripts/check_docs.py [--builtins N]
+Uso: python3 scripts/check_docs.py [--builtins N] [--reference] [--sloth-blocks BIN]
 
 Controlli:
   links       i link relativi dei file .md puntano a file esistenti
@@ -21,11 +21,23 @@ Controlli:
   crates      ogni membro del workspace in Cargo.toml compare in
               docs/diagrams/crates.puml (M0 US-06)
 
+Controlli che richiedono di compilare (solo se richiesti):
+  reference     `docs/reference.md` coincide con l'output di `scripts/gen_language_ref.py`
+                (M0 US-05 AC-02); il file non viene lasciato modificato
+  sloth-blocks  ogni blocco ```sloth passa `BIN check`; i frammenti senza `sloth X.Y;`
+                sono controllati con `sloth 2.0;` implicito; per saltare un blocco si scrive
+                ```sloth ignore: <motivo> (M0 US-05 AC-01)
+
+Una decisione citata come `D-NN+` (notazione "da NN in avanti") non e' un riferimento.
+
 Esce con 1 se un controllo fallisce.
 """
 import argparse
+import json
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,13 +63,15 @@ def check_links():
     errs = []
     link = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
     for md in files("*.md", "docs/**/*.md", "bench/**/*.md", "tests/**/*.md"):
-        for m in link.finditer(read(md)):
+        text = read(md)
+        for m in link.finditer(text):
             url = m.group(1)
             if re.match(r"^(https?:|mailto:|#)", url):
                 continue
             target = url.split("#")[0]
             if target and not (md.parent / target).resolve().exists():
-                errs.append(f"{rel(md)}: link rotto -> {url}")
+                line = text.count("\n", 0, m.start()) + 1
+                errs.append(f"{rel(md)}:{line}: link rotto -> {url}")
     return errs
 
 
@@ -69,7 +83,7 @@ def check_decisions():
     if len(ids) != len(known):
         errs.append("decisioni.md: identificatori duplicati")
     for p in files("*.md", "docs/**/*.md", "docs/**/*.txt", "scripts/*.py", "crates/**/*.rs"):
-        for d in sorted(set(re.findall(r"\bD-\d{2}\b", read(p)))):
+        for d in sorted(set(re.findall(r"\bD-\d{2}\b(?!\+)", read(p)))):
             if d not in known:
                 errs.append(f"{rel(p)}: decisione inesistente {d}")
     last = max(known, key=lambda d: int(d[2:])) if known else "nessuna"
@@ -203,9 +217,70 @@ def check_crates():
     return [f"docs/diagrams/crates.puml: manca il crate `{m}` (workspace: {len(members)} crate)" for m in missing]
 
 
+SLOTH_FENCE = re.compile(
+    r"^(?P<ind>[ \t]*)(?P<tick>`{3,})sloth(?P<info>[^\n]*)\n(?P<body>.*?)^(?P=ind)(?P=tick)[ \t]*$",
+    re.S | re.M,
+)
+SLOTH_HEADER = re.compile(r"^\s*sloth\s+\d+\.\d+\s*;", re.M)
+
+
+def check_reference():
+    """M0 US-05 AC-02 (MSG-02): docs/reference.md deve essere quello generato."""
+    path = ROOT / "docs" / "reference.md"
+    before = path.read_bytes()
+    run = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "gen_language_ref.py")],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    after = path.read_bytes()
+    path.write_bytes(before)  # il controllo non modifica il working tree
+    if run.returncode != 0:
+        return ["scripts/gen_language_ref.py fallito: " + (run.stderr.strip().splitlines() or ["?"])[-1]]
+    if after != before:
+        return ["docs/reference.md non e' aggiornato: esegui `python3 scripts/gen_language_ref.py`."]
+    return []
+
+
+def check_sloth_blocks(binary):
+    """M0 US-05 AC-01: i blocchi ```sloth compilano con `sloth check`, o sono `ignore: motivo`."""
+    errs = []
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "block.sloth"
+        for md in files("*.md", "docs/**/*.md", "bench/**/*.md", "tests/**/*.md"):
+            text = read(md)
+            for m in SLOTH_FENCE.finditer(text):
+                line = text.count("\n", 0, m.start()) + 1
+                where = f"{rel(md)}:{line}"
+                info = m.group("info").strip()
+                if info.startswith("ignore"):
+                    if not re.match(r"ignore:\s*\S", info):
+                        errs.append(f"{where}: `ignore` senza motivo (scrivi ```sloth ignore: <motivo>)")
+                    continue
+                body = m.group("body")
+                if not SLOTH_HEADER.search(body):
+                    body = "sloth 2.0;\n" + body
+                src.write_text(body, encoding="utf-8")
+                run = subprocess.run(
+                    [binary, "check", str(src), "--format", "json"],
+                    capture_output=True, text=True,
+                )
+                if run.returncode == 0:
+                    continue
+                detail = "exit " + str(run.returncode)
+                try:
+                    first = next(d for d in json.loads(run.stdout)["diagnostics"] if d["severity"] == "error")
+                    detail = f"{first['code']}: {first['message']}"
+                except (ValueError, KeyError, StopIteration):
+                    pass
+                errs.append(f"{where}: il blocco sloth non passa `sloth check` ({detail}); correggilo o marcalo `ignore: <motivo>`")
+    return errs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--builtins", type=int, help="numero di builtin del registro (sloth builtins --json)")
+    ap.add_argument("--reference", action="store_true", help="verifica docs/reference.md rigenerandolo (richiede cargo)")
+    ap.add_argument("--sloth-blocks", metavar="BIN", help="compila i blocchi ```sloth con BIN check")
     args = ap.parse_args()
     checks = [
         ("links", check_links),
@@ -218,6 +293,10 @@ def main():
         ("placeholders", check_placeholders),
         ("crates", check_crates),
     ]
+    if args.reference:
+        checks.append(("reference", check_reference))
+    if args.sloth_blocks:
+        checks.append(("sloth-blocks", lambda: check_sloth_blocks(args.sloth_blocks)))
     failed = 0
     for name, fn in checks:
         errs = fn()

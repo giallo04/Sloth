@@ -87,7 +87,7 @@ The binary is `sloth` (crate `sloth-cli`). During development: `cargo run -p slo
 
 Create `mascot_sloth.sloth` (excerpt; full source in [docs/cookbook/mascot_sloth.sloth](docs/cookbook/mascot_sloth.sloth)):
 
-```sloth
+```sloth ignore: estratto: il sorgente completo e' in docs/cookbook/mascot_sloth.sloth
 sloth 1.2;
 
 const c_marrone_medio  = hex("#8a6242");

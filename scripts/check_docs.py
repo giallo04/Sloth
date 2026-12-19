@@ -298,11 +298,37 @@ def check_diagnostics():
     return errs
 
 
+def check_gbnf(sloth=None):
+    """docs/LLM/sloth.gbnf: regole usate e definite; con --sloth, identico a `sloth docs --grammar gbnf`."""
+    path = ROOT / "docs" / "LLM" / "sloth.gbnf"
+    if not path.is_file():
+        return ["docs/LLM/sloth.gbnf mancante"]
+    text = read(path)
+    defined = set(re.findall(r"^([a-z0-9-]+) ::=", text, re.M))
+    errs = []
+    if "root" not in defined:
+        errs.append("regola `root` mancante")
+    for line in text.splitlines():
+        _, _, body = line.partition(" ::= ")
+        body = re.sub(r'"(?:\\.|[^"\\])*"|\[(?:\\.|[^\]\\])*\]', " ", body)
+        for ref in re.findall(r"[a-z][a-z0-9-]*", body):
+            if ref not in defined:
+                errs.append(f"regola `{ref}` usata ma non definita")
+    if sloth:
+        import subprocess
+
+        out = subprocess.run([sloth, "docs", "--grammar", "gbnf"], capture_output=True, text=True).stdout
+        if out.rstrip() != text.rstrip():
+            errs.append("docs/LLM/sloth.gbnf disallineato da `sloth docs --grammar gbnf`")
+    return sorted(set(errs))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--builtins", type=int, help="numero di builtin del registro (sloth builtins --json)")
     ap.add_argument("--reference", action="store_true", help="verifica docs/reference.md rigenerandolo (richiede cargo)")
     ap.add_argument("--sloth-blocks", metavar="BIN", help="compila i blocchi ```sloth con BIN check")
+    ap.add_argument("--sloth", help="binario sloth per il controllo di allineamento GBNF")
     args = ap.parse_args()
     checks = [
         ("links", check_links),
@@ -315,6 +341,7 @@ def main():
         ("placeholders", check_placeholders),
         ("crates", check_crates),
         ("diagnostics", check_diagnostics),
+        ("gbnf", lambda: check_gbnf(args.sloth)),
     ]
     if args.reference:
         checks.append(("reference", check_reference))

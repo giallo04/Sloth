@@ -16,28 +16,8 @@ use std::process::ExitCode;
 
 fn print_usage() {
     eprintln!(
-        "\
-{COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
-
-USAGE:
-    sloth build <file.sloth> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,glb,png]
-    sloth check <file.sloth> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
-    sloth estimate <file.sloth> [--set N=V] [--limit N=V]   (stima celle/triangoli, = build --dry-run)
-    sloth preview <file.sloth> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>] [--zoom <f>] [--size <px>] [--turntable <N>] [--set k=v]... [--out <dir>]
-    sloth fmt <file.sloth> [--check] [--migrate] [--lang en|it]
-    sloth tokens <file.sloth|dir>... [--items] [--top <N>] [--format text|json]   (costo in token lessicali)
-    sloth schema [diagnostic|report]
-    sloth builtins [--json]
-    sloth docs [--topic <module>] [--format md|json] [--bundle min|full] [--card] [--grammar gbnf]
-    sloth calibrate [--printer <id>] [--out <file.sloth>]   (genera un file di calibrazione: fori, perni, ponti, sbalzi)
-    sloth serve [<file.sloth>] [options]   (avvia lo studio web locale `sloth-serve`)
-    sloth version
-
-ENV:
-    SLOTH_FORMAT=json     default --format
-    SLOTH_LANG=en|it      default --lang
-    SLOTH_KERNEL=auto|manifold   default --kernel
-"
+        "{COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing\n\nUSAGE:\n{}\nENV:\n    SLOTH_FORMAT=json     default --format\n    SLOTH_LANG=en|it      default --lang\n    SLOTH_KERNEL=auto|manifold   default --kernel",
+        cli_spec::usage_lines()
     );
 }
 
@@ -205,6 +185,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
     })
 }
 
+mod cli_spec;
 mod progress_ui;
 mod tokens;
 
@@ -2012,47 +1993,9 @@ fn cmd_inspect(args: &[String], default_json: bool) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Testo di `sloth <cmd> --help` (M-62 debito CLI).
-fn help_for(cmd: &str) -> Option<&'static str> {
-    Some(match cmd {
-        "build" => {
-            "sloth build <file.sloth> [options]\n\nCompila le parti del file ed esporta STL.\n\nOpzioni:\n  -o, --out <dir>        cartella di output (default: out)\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite (max_steps, max_triangles, max_cells, ...)\n  -j, --jobs <n>         numero di worker\n  --export <formati>     stl, 3mf, obj, ply, glb, png\n  --only <A,B>           compila solo queste parti\n  --kernel <k>           auto|manifold\n  --format <f>           text|json\n  --lang <l>             en|it\n  --dfam <CODICE=livello> severita' di una regola DFAM\n  --lenient              export permissivo\n  --allow-open-mesh      esporta anche mesh non chiuse\n  --stats                tempi per fase e picco triangoli su stderr\n  --deny-warnings        i warning diventano errori\n  --dry-run              solo stima (come `sloth estimate`)\n  -h, --help             mostra questo aiuto\n"
-        }
-        "calibrate" => {
-            "sloth calibrate [--printer <id>] [--out <file.sloth>]\n\nGenera un file .sloth di calibrazione (fori, perni, ponti, sbalzi).\n"
-        }
-        "check" => {
-            "sloth check <file.sloth> [options]\n\nControlla il file senza costruire la geometria.\n\nOpzioni:\n  --fix                  applica le correzioni automatiche\n  --deny-warnings        i warning diventano errori\n  --format text|json     formato dei diagnostici\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        "estimate" => {
-            "sloth estimate <file.sloth> [options]\n\nStima bbox, celle e triangoli di ogni `field_to_solid` senza meshing\ne segnala i campi oltre `max_cells` (E5330).\n\nOpzioni:\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        "preview" => {
-            "sloth preview <file.sloth> [options]\n\nRende un'anteprima PNG deterministica di ogni parte (o piatto) senza scrivere STL.\n\nOpzioni:\n  --part A,B             solo queste parti\n  --view <lista>         viste: iso, front, back, left, right, top, bottom (default: iso,front,top,right)\n  --cutaway x|y|z=<mm>   sezione: tiene il lato <= quota\n  --zoom <f>             ingrandimento (default 1)\n  --size <px>            lato di ogni cella (default 400, 16..2048)\n  --turntable <N>        N fotogrammi di una rotazione completa invece della griglia\n  --smooth <gradi>       soglia normali lisce (default 40, 0 = piatto)\n  --no-legend            niente legenda colori\n  --set NAME=VALUE       sovrascrive un `param`\n  -o, --out <dir>        cartella di output (default: out)\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        "fmt" => {
-            "sloth fmt <file.sloth>\n\nFormatta il sorgente.\n\n  --check                esce con 1 se il file non e' formattato\n  --migrate              porta a `sloth 2.0;` e toglie i suffissi mm/deg ridondanti\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        "tokens" => {
-            "sloth tokens <file.sloth|dir>... [options]\n\nConta i token lessicali (identificatori, numeri, stringhe, punteggiatura; commenti esclusi),\ncon la stessa regola di scripts/measure_baseline.py. Le cartelle sono lette ricorsivamente.\n\nOpzioni:\n  --items                dettaglio per elemento di primo livello (fn, part, let, ...)\n  --top <N>              con --items, solo i N elementi piu' costosi per file\n  --format text|json     formato di uscita (default: SLOTH_FORMAT)\n  -h, --help             mostra questo aiuto\n"
-        }
-        "schema" => {
-            "sloth schema\n\nStampa lo schema JSON dei report.\n\n  -h, --help             mostra questo aiuto\n"
-        }
-        "builtins" => {
-            "sloth builtins [--json]\n\nElenca i builtin registrati.\n\n  -h, --help             mostra questo aiuto\n"
-        }
-        "docs" => {
-            "sloth docs [opzioni]\n\nMostra la documentazione dei builtin, la Language Card (`--card`) e la grammatica (`--grammar gbnf`).\n\n  --topic <modulo>       filtra per modulo\n  --format md|json       formato di uscita\n  --bundle min|full      guida completa per LLM\n  --card                 Language Card 2.0 compatta\n  --grammar gbnf         grammatica GBNF per generazione vincolata\n  -h, --help             mostra questo aiuto\n"
-        }
-        "serve" => {
-            "sloth serve [<file.sloth>] [options]\n\nAvvia lo studio web locale (`sloth-serve`) con gli stessi argomenti.\n\n  -h, --help             mostra questo aiuto\n"
-        }
-        "inspect" => {
-            "sloth inspect <file.sloth> [options]\n\nIspeziona volume, ingombro, componenti, spessore minimo e contatti delle parti.\n\nOpzioni:\n  --part A,B             ispeziona solo queste parti\n  --contacts             stima i contatti/giochi tra le parti\n  --set NAME=VALUE       sovrascrive un `param`\n  --format text|json     formato di uscita (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        _ => return None,
-    })
+/// Testo di `sloth <cmd> --help`, generato da `cli_spec::COMMANDS` (M-62, M0 US-04).
+fn help_for(cmd: &str) -> Option<String> {
+    cli_spec::render_help(cmd)
 }
 
 #[cfg(test)]

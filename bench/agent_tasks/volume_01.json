@@ -1,0 +1,15 @@
+{
+  "id": "volume_01",
+  "category": "volume",
+  "prompt": "Un perno cilindrico `Pin` alto 30 mm e di diametro 10 mm.",
+  "source": null,
+  "solution": "sloth 1.2;\npart Pin() {\n    cylinder(h: 30mm, d: 10mm)\n}\n",
+  "checks": [
+    {
+      "kind": "volume",
+      "part": "Pin",
+      "value": 2356.2,
+      "tol_pct": 3.0
+    }
+  ]
+}

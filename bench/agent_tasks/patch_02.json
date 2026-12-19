@@ -1,0 +1,24 @@
+{
+  "id": "patch_02",
+  "category": "patch",
+  "prompt": "Cambia soltanto la costante `d` da 30 mm a 12 mm senza toccare altro.",
+  "source": "sloth 1.2;\nconst w: Length = 20mm;\nconst d: Length = 30mm;\nconst h: Length = 10mm;\n\npart Block() {\n    box([w, d, h])\n}\n",
+  "patch": {
+    "addr": "const.d",
+    "value": "12mm"
+  },
+  "solution": "sloth 1.2;\nconst w: Length = 20mm;\nconst d: Length = 12mm;\nconst h: Length = 10mm;\n\npart Block() {\n    box([w, d, h])\n}\n",
+  "max_changed_lines": 1,
+  "checks": [
+    {
+      "kind": "bbox_size",
+      "part": "Block",
+      "size": [
+        20,
+        12,
+        10
+      ],
+      "tol": 0.1
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "hole_01",
+  "category": "holes",
+  "prompt": "Piastra quadrata 40 x 40 mm, spessa 5 mm, con un foro passante centrale da 6 mm. Parte `Plate`.",
+  "source": null,
+  "solution": "sloth 1.2;\npart Plate() {\n    box([40mm, 40mm, 5mm]) - cylinder(h: 5mm, d: 6mm)\n}\n",
+  "checks": [
+    {
+      "kind": "bbox_size",
+      "part": "Plate",
+      "size": [
+        40,
+        40,
+        5
+      ],
+      "tol": 0.1
+    },
+    {
+      "kind": "holes",
+      "part": "Plate",
+      "count": 1,
+      "diameter": 6,
+      "through": true,
+      "tol": 0.3
+    }
+  ]
+}

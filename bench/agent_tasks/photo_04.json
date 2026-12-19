@@ -1,0 +1,20 @@
+{
+  "id": "photo_04",
+  "category": "photo_to_model",
+  "prompt": "La silhouette frontale nera in `photo_04.png` (2 px = 1 mm) e' un cerchio. Modellalo come parte `Shape` spessa 5 mm{' (cilindro con asse verticale)' if kind != 'rect' else ''}.",
+  "fixture": "fixtures/photo_04.png",
+  "source": null,
+  "solution": "sloth 1.2;\npart Shape() {\n    cylinder(h: 5mm, d: 50.0mm)\n}\n",
+  "checks": [
+    {
+      "kind": "bbox_size",
+      "part": "Shape",
+      "size": [
+        50.0,
+        50.0,
+        5
+      ],
+      "tol": 0.5
+    }
+  ]
+}

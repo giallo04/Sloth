@@ -900,10 +900,37 @@ impl Mesh {
             self.triangles.clear();
             return;
         }
+        // Invariante: la canonicalizzazione non trasforma mai una mesh chiusa in una aperta.
+        // La cucitura delle T-junction serve per i bordi liberi del BSP; su una mesh chiusa puo'
+        // soltanto spezzare un lato senza il vicino (grappoli di vertici quasi coincidenti).
+        // Se succede, si rifa' la canonicalizzazione senza cucitura.
+        let start_closed = {
+            let c = self.check_manifold();
+            c.boundary_edges == 0 && c.non_manifold_edges == 0
+        };
+        let backup = start_closed.then(|| self.clone());
+        self.canonicalize_with(true);
+        if let Some(original) = backup {
+            let c = self.check_manifold();
+            if c.boundary_edges != 0 || c.non_manifold_edges != 0 {
+                *self = original;
+                self.canonicalize_with(false);
+            }
+        }
+    }
+
+    fn canonicalize_with(&mut self, stitch: bool) {
+        if self.vertices.is_empty() || self.triangles.is_empty() {
+            self.vertices.clear();
+            self.triangles.clear();
+            return;
+        }
 
         // 0. Salda e cuci T-junction in precisione f64 prima della quantizzazione f32
         self.weld_vertices(1e-5);
-        self.stitch_t_junctions(2e-4);
+        if stitch {
+            self.stitch_t_junctions(2e-4);
+        }
 
         // 1. Arrotonda le coordinate a f32 (round-to-nearest-even) e normalizza -0.0 -> +0.0
         for v in &mut self.vertices {

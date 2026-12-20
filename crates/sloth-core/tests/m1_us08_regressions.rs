@@ -53,3 +53,10 @@ fn m1_us08_ac01_pinguino_nodi_is_closed() {
 fn m1_us08_cappello_ciocche_is_closed() {
     assert_closed("tests/regressions/open_mesh/cappello_ciocche.sloth");
 }
+
+/// B-12: il reticolo con parete graduata aveva ~300 bordi liberi e auto-intersezioni. La
+/// canonicalizzazione ora non apre mai una mesh chiusa (se la cucitura la apre, si rifà senza).
+#[test]
+fn m1_us08_b12_reticolo_parete_is_closed() {
+    assert_closed("tests/regressions/open_mesh/reticolo_parete.sloth");
+}

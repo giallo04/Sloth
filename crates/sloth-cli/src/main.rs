@@ -186,6 +186,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
 }
 
 mod cli_spec;
+mod export;
 mod progress_ui;
 mod tokens;
 
@@ -594,15 +595,29 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         print_stats(&out);
     }
 
-    if out.exit_code != 0 {
+    // Controllo difensivo sul 100% delle parti (BR-02): una parte difettosa non autorizzata
+    // da `--allow-open-mesh` blocca l'esportazione di tutte, anche se il core non l'avesse segnalato.
+    let defective_unauthorized = out.project_report.parts.iter().any(|p| {
+        p.defects != sloth_export::report::DefectCounts::default() && !p.exported_defective
+    });
+    let exit_code = if out.exit_code == 0 && defective_unauthorized {
+        1
+    } else {
+        out.exit_code
+    };
+    if exit_code != 0 {
         if json_format {
             if let Ok(s) = out.project_report.to_json_pretty() {
                 println!("{s}");
             }
         } else {
             emit_diagnostics(&file_name, &raw, &out.diagnostic_report, false, lang);
+            print_part_status(&out);
         }
-        return ExitCode::from(out.exit_code);
+        if export::has_previous_outputs(&out_dir) {
+            eprintln!("{}", export::MSG_STALE_FILES);
+        }
+        return ExitCode::from(exit_code);
     }
 
     if let Err(e) = fs::create_dir_all(&out_dir) {
@@ -618,85 +633,26 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         return ExitCode::from(4);
     }
 
-    let stage_dir = out_dir.join(format!(".sloth-tmp-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&stage_dir);
-    if let Err(e) = fs::create_dir_all(&stage_dir) {
+    let mut to_write: Vec<(String, Vec<u8>)> = Vec::new();
+    for stl in &out.stl_files {
+        to_write.push((stl.file_name.clone(), stl.bytes.clone()));
+    }
+    for extra in &out.extra_files {
+        to_write.push((extra.file_name.clone(), extra.bytes.clone()));
+    }
+    if let Ok(rep_json) = out.project_report.to_json_pretty() {
+        to_write.push(("report.json".to_string(), rep_json.into_bytes()));
+    }
+    let tag = export::ir_tag(out.project_report.parts.iter().map(|p| p.ir_hash.as_str()));
+    if let Err(e) = export::commit_atomic(&out_dir, &tag, &to_write) {
         cli_error(
             CODE_WRITE_FAILED,
-            format!(
-                "failed to create staging directory `{}`: {e}",
-                stage_dir.display()
-            ),
-            &stage_dir.display().to_string(),
+            format!("failed to write `{}`: {}", e.path.display(), e.reason),
+            &e.path.display().to_string(),
             json_format,
         );
         return ExitCode::from(4);
     }
-
-    let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
-    for stl in &out.stl_files {
-        let tmp = stage_dir.join(&stl.file_name);
-        if let Err(e) = fs::write(&tmp, &stl.bytes) {
-            let _ = fs::remove_dir_all(&stage_dir);
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!("failed to write `{}`: {e}", tmp.display()),
-                &tmp.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-        staged.push((tmp, out_dir.join(&stl.file_name)));
-    }
-
-    for extra in &out.extra_files {
-        let tmp = stage_dir.join(&extra.file_name);
-        if let Err(e) = fs::write(&tmp, &extra.bytes) {
-            let _ = fs::remove_dir_all(&stage_dir);
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!("failed to write `{}`: {e}", tmp.display()),
-                &tmp.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-        staged.push((tmp, out_dir.join(&extra.file_name)));
-    }
-
-    let report_path = out_dir.join("report.json");
-    if let Ok(rep_json) = out.project_report.to_json_pretty() {
-        let tmp = stage_dir.join("report.json");
-        if let Err(e) = fs::write(&tmp, &rep_json) {
-            let _ = fs::remove_dir_all(&stage_dir);
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!("failed to write `{}`: {e}", tmp.display()),
-                &tmp.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-        staged.push((tmp, report_path));
-    }
-
-    for (src, dst) in staged {
-        if let Err(e) = fs::rename(&src, &dst) {
-            let _ = fs::remove_dir_all(&stage_dir);
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!(
-                    "failed to move `{}` to `{}`: {e}",
-                    src.display(),
-                    dst.display()
-                ),
-                &dst.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-    }
-    let _ = fs::remove_dir_all(&stage_dir);
 
     if json_format {
         if let Ok(s) = out.project_report.to_json_pretty() {
@@ -722,6 +678,35 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     }
 
     ExitCode::SUCCESS
+}
+
+/// Stato di ogni parte dopo una build fallita (M1 US-05 AC-03): chiusa o difettosa.
+fn print_part_status(out: &sloth_core::BuildOutput) {
+    if out.project_report.parts.is_empty() {
+        return;
+    }
+    eprintln!("Stato delle parti:");
+    for p in &out.project_report.parts {
+        let d = &p.defects;
+        let total = d.free_edges
+            + d.non_manifold_edges
+            + d.self_intersections
+            + d.degenerate_triangles
+            + d.orientation;
+        if total == 0 {
+            eprintln!("  {}: chiusa", p.name);
+        } else {
+            eprintln!(
+                "  {}: difettosa (bordi liberi {}, non-manifold {}, auto-intersezioni {}, degeneri {}, orientamento {})",
+                p.name,
+                d.free_edges,
+                d.non_manifold_edges,
+                d.self_intersections,
+                d.degenerate_triangles,
+                d.orientation
+            );
+        }
+    }
 }
 
 /// Opzioni di `sloth preview` gia' validate.

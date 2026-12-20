@@ -407,6 +407,23 @@ impl Mesh {
 
         let mut cells: Vec<(i64, i64, i64)> = Vec::new();
         for _pass in 0..4 {
+            // Vertici opposti di ogni spigolo (uno per ogni triangolo che lo contiene e che
+            // sopravvive alla rimozione dei degeneri di `canonicalize`, |prodotto vettoriale|
+            // >= 2e-12): vedi il controllo sul candidato piu' sotto.
+            let mut apex: HashMap<(u32, u32), Vec<u32>> =
+                HashMap::with_capacity(self.triangles.len() * 3 / 2);
+            for &[a, b, c] in &self.triangles {
+                for (u, v, w) in [(a, b, c), (b, c, a), (c, a, b)] {
+                    let (pu, pv, pw) = (
+                        self.vertices[u as usize],
+                        self.vertices[v as usize],
+                        self.vertices[w as usize],
+                    );
+                    if pv.sub(pu).cross(pw.sub(pu)).length() >= 2e-12 {
+                        apex.entry((u.min(v), u.max(v))).or_default().push(w);
+                    }
+                }
+            }
             let mut split_count = 0usize;
             let mut next_tris = Vec::with_capacity(self.triangles.len());
             let mut next_regions: Vec<u32> = Vec::new();
@@ -493,6 +510,21 @@ impl Mesh {
                                 || p.y > max_y
                                 || p.z < min_z
                                 || p.z > max_z
+                            {
+                                continue;
+                            }
+                            // Apice opposto di un triangolo vero che sta fuori retta (> 1e-5 mm)
+                            // o in un grappolo di vertici vicino a un estremo (<= 2 * eps): non e'
+                            // una T-junction. Spezzare solo il triangolo adiacente su di lui
+                            // aprirebbe un bordo libero. Se invece l'apice sta a meta' spigolo e
+                            // sulla retta (d < 1e-5) il triangolo opposto collassa e la cucitura
+                            // procede come sempre.
+                            if apex
+                                .get(&(u.min(v), u.max(v)))
+                                .is_some_and(|opp| opp.contains(&idx))
+                                && (uv.cross(p.sub(pu)).length() * inv_len_sq.sqrt() > 1e-5
+                                    || p.sub(pu).length() <= 2.0 * eps
+                                    || p.sub(pv).length() <= 2.0 * eps)
                             {
                                 continue;
                             }

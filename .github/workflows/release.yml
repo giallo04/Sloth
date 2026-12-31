@@ -1,0 +1,118 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-studio:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact_name: windows-x64
+            linux_deps: false
+          - os: macos-latest
+            target: universal-apple-darwin
+            artifact_name: macos-universal
+            linux_deps: false
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact_name: linux-x64
+            linux_deps: true
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.linux_deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/studio/package-lock.json
+
+      - name: Toolchain (from rust-toolchain.toml)
+        shell: bash
+        run: rustup show active-toolchain
+
+      - name: Add macOS targets for universal build
+        if: matrix.os == 'macos-latest'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            apps/studio/src-tauri
+
+      - name: Build CLI and MCP companion binaries
+        run: cargo build --release -p sloth-cli -p sloth-mcp
+
+      - name: Test frontend
+        working-directory: apps/studio
+        run: |
+          npm ci
+          npm test
+          npm run check
+
+      - name: Build Tauri bundles
+        working-directory: apps/studio
+        env:
+          # Optional code signing secrets; release succeeds unsigned if unset.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npx tauri build --target ${{ matrix.target }}
+
+      - name: Compute SHA-256 checksums
+        shell: bash
+        working-directory: apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle
+        run: |
+          find . -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.zip' \) -print0 \
+            | sort -z \
+            | xargs -0 sha256sum > "SHA256SUMS-${{ matrix.artifact_name }}.txt"
+
+      - name: Upload bundle artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sloth-studio-${{ matrix.artifact_name }}
+          path: |
+            apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.exe
+            apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.dmg
+            apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.AppImage
+            apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/**/*.deb
+            apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/SHA256SUMS-*.txt
+
+  draft-release:
+    needs: build-studio
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create draft GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: true
+          generate_release_notes: true
+          files: artifacts/**/*

@@ -22,13 +22,13 @@ export const GALLERY_TEMPLATES: readonly GalleryTemplate[] = [
     source: `sloth 1.2;
 
 // Larghezza esterna
-param width = 50mm;
+param width: Length = 50mm;
 // Profondità esterna
-param depth = 36mm;
+param depth: Length = 36mm;
 // Altezza esterna
-param height = 22mm;
+param height: Length = 22mm;
 // Spessore parete
-param wall = 2.4mm;
+param wall: Length = 2.4mm;
 
 part Scatola() {
     let outer = box(size: [width, depth, height]);
@@ -50,11 +50,11 @@ part Scatola() {
     source: `sloth 1.2;
 
 // Diametro base
-param diameter = 48mm;
+param diameter: Length = 48mm;
 // Altezza totale
-param height = 75mm;
+param height: Length = 75mm;
 // Spessore parete
-param wall = 3mm;
+param wall: Length = 3mm;
 
 part Vaso() {
     let outer = cylinder(d: diameter, h: height, segments: 48);
@@ -76,11 +76,11 @@ part Vaso() {
     source: `sloth 1.2;
 
 // Larghezza staffa
-param width = 30mm;
+param width: Length = 30mm;
 // Spessore
-param thickness = 5mm;
+param thickness: Length = 5mm;
 // Diametro foro
-param hole_d = 5mm;
+param hole_d: Length = 5mm;
 
 part Staffa() {
     let base = box(size: [width, 32mm, thickness]);

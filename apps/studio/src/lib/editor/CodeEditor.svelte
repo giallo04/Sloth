@@ -37,7 +37,7 @@
       fontSize: '13px',
     },
     '.cm-content': {
-      caretColor: 'var(--bark)',
+      caretColor: 'var(--accent-strong)',
       padding: '8px 0',
     },
     '.cm-gutters': {
@@ -59,10 +59,10 @@
   });
 
   const slothHighlight = HighlightStyle.define([
-    { tag: tags.keyword, color: 'var(--bark)', fontWeight: '600' },
+    { tag: tags.keyword, color: 'var(--accent-strong)', fontWeight: '600' },
     { tag: tags.function(tags.variableName), color: 'var(--success)' },
     { tag: tags.string, color: 'var(--warning)' },
-    { tag: tags.number, color: 'var(--bark)' },
+    { tag: tags.number, color: 'var(--accent-strong)' },
     { tag: tags.comment, color: 'var(--text-muted)', fontStyle: 'italic' },
     { tag: tags.color, color: 'var(--error)' },
   ]);
@@ -80,6 +80,12 @@
     view.dispatch({
       changes: changes.map((c) => ({ from: c.from, to: c.to, insert: c.insert })),
     });
+    view.focus();
+  }
+
+  export function insertAtCursor(text: string): void {
+    if (!view) return;
+    view.dispatch(view.state.replaceSelection(text));
     view.focus();
   }
 
@@ -125,7 +131,7 @@
           indentWithTab,
         ]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
+          if (update.docChanged && !ignoreExternal) {
             ignoreExternal = true;
             onchange(update.state.doc.toString());
             ignoreExternal = false;
@@ -141,9 +147,12 @@
     if (!view || ignoreExternal) return;
     const current = view.state.doc.toString();
     if (next !== current) {
+      // External update: must not echo back through onchange.
+      ignoreExternal = true;
       view.dispatch({
         changes: { from: 0, to: current.length, insert: next },
       });
+      ignoreExternal = false;
     }
   });
 

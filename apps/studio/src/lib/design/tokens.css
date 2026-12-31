@@ -5,31 +5,26 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* Core palette (spec §5) */
-  --bg: #f3f4f2;
+  --bg: #f4f6f8;
   --surface: #ffffff;
-  --surface-subtle: #ebeae7;
-  --text: #211c18;
-  --text-muted: #5c534a;
-  --border: #d6d1ca;
-
-  /* Brand & accents */
-  --honey: #f2aa5e;
-  --honey-hover: #ea9c49;
-  --honey-text: #241404;
-  --bark: #8a5214;
-
-  /* Semantics */
-  --error: #b3341f;
-  --warning: #855400;
-  --success: #2a6e45;
-  --error-bg: #fbeae7;
-  --warning-bg: #f8efd9;
-  --success-bg: #e7f3ec;
+  --surface-subtle: #e8ecf1;
+  --text: #05070a;
+  --text-muted: #4a5361;
+  --border: #cfd6df;
+  --accent: #05070a;
+  --accent-hover: #232a35;
+  --accent-text: #ffffff;
+  --accent-strong: #00688a;
+  --error: #b42335;
+  --warning: #7a5200;
+  --success: #17693f;
+  --error-bg: #fdeaec;
+  --warning-bg: #faf0d7;
+  --success-bg: #e4f5ec;
 
   /* Shadows (only for overlays) */
-  --shadow-popover: 0 8px 24px rgba(33, 28, 24, 0.14);
-  --shadow-dialog: 0 18px 48px rgba(33, 28, 24, 0.22);
+  --shadow-popover: 0 8px 24px rgba(5, 7, 10, 0.14);
+  --shadow-dialog: 0 18px 48px rgba(5, 7, 10, 0.22);
 
   /* Typography */
   --font-ui: 'Instrument Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -59,24 +54,22 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #1d1a17;
-  --surface: #27221e;
-  --surface-subtle: #322b26;
-  --text: #eee8e1;
-  --text-muted: #b8aea3;
-  --border: #433a33;
-
-  --honey: #f2aa5e;
-  --honey-hover: #f5b978;
-  --honey-text: #241404;
-  --bark: #f2b574;
-
-  --error: #f28472;
-  --warning: #e6b450;
-  --success: #78c795;
-  --error-bg: #3d221e;
-  --warning-bg: #3a2f19;
-  --success-bg: #1d3226;
+  --bg: #000000;
+  --surface: #08090b;
+  --surface-subtle: #15181e;
+  --text: #eef2f7;
+  --text-muted: #97a1b0;
+  --border: #232831;
+  --accent: #4cc9f0;
+  --accent-hover: #7ad8f5;
+  --accent-text: #00141c;
+  --accent-strong: #4cc9f0;
+  --error: #ff7a85;
+  --warning: #f2c14e;
+  --success: #4ade9b;
+  --error-bg: #240b0f;
+  --warning-bg: #1f1805;
+  --success-bg: #06190f;
 
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-dialog: 0 18px 48px rgba(0, 0, 0, 0.58);
@@ -86,24 +79,22 @@
   :root[data-theme='system'] {
     color-scheme: dark;
 
-    --bg: #1d1a17;
-    --surface: #27221e;
-    --surface-subtle: #322b26;
-    --text: #eee8e1;
-    --text-muted: #b8aea3;
-    --border: #433a33;
-
-    --honey: #f2aa5e;
-    --honey-hover: #f5b978;
-    --honey-text: #241404;
-    --bark: #f2b574;
-
-    --error: #f28472;
-    --warning: #e6b450;
-    --success: #78c795;
-    --error-bg: #3d221e;
-    --warning-bg: #3a2f19;
-    --success-bg: #1d3226;
+    --bg: #000000;
+    --surface: #08090b;
+    --surface-subtle: #15181e;
+    --text: #eef2f7;
+    --text-muted: #97a1b0;
+    --border: #232831;
+    --accent: #4cc9f0;
+    --accent-hover: #7ad8f5;
+    --accent-text: #00141c;
+    --accent-strong: #4cc9f0;
+    --error: #ff7a85;
+    --warning: #f2c14e;
+    --success: #4ade9b;
+    --error-bg: #240b0f;
+    --warning-bg: #1f1805;
+    --success-bg: #06190f;
 
     --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45);
     --shadow-dialog: 0 18px 48px rgba(0, 0, 0, 0.58);
@@ -144,7 +135,7 @@ body,
 }
 
 :focus-visible {
-  outline: 2px solid var(--bark);
+  outline: 2px solid var(--accent-strong);
   outline-offset: 2px;
 }
 

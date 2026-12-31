@@ -164,7 +164,10 @@
       modelBounds.getCenter(center);
       modelBounds.getSize(size);
     }
-    const dist = Math.max(size.x, size.y, size.z, 15) * 1.9;
+    // Fit the bounding sphere in the narrower of the two fields of view (panes are resizable).
+    const vHalf = THREE.MathUtils.degToRad(camera.fov / 2);
+    const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+    const dist = (Math.max(size.length() / 2, 8) / Math.sin(Math.min(vHalf, hHalf))) * 1.1;
     const dir = new THREE.Vector3(...viewDirection(view)).normalize();
     const endPos = center.clone().addScaledVector(dir, dist);
     const startPos = camera.position.clone();
@@ -209,6 +212,9 @@
       const sceneObj = await new Promise<THREE.Group>((resolve, reject) => {
         loader.parse(part.bytes, '', (gltf) => resolve(gltf.scene), reject);
       });
+      // The engine writes standard glTF (metres, Y-up); the viewport is millimetres, Z-up.
+      sceneObj.scale.setScalar(1000);
+      sceneObj.rotation.x = Math.PI / 2;
       nextGroup.add(sceneObj);
     }
 
@@ -216,6 +222,7 @@
     while (nextGroup.children.length > 0) {
       modelGroup.add(nextGroup.children[0]);
     }
+    modelGroup.updateMatrixWorld(true);
     modelBounds.setFromObject(modelGroup);
     outOfBounds = anyOverflow;
     applyMaterialState();
@@ -239,8 +246,8 @@
     gridHelper = new THREE.GridHelper(
       size,
       Math.max(4, Math.round(size / 10)),
-      dark ? 0x5c4f44 : 0xb8b0a6,
-      dark ? 0x332c26 : 0xd8d3cc,
+      dark ? 0x2c3a4a : 0xaab4c0,
+      dark ? 0x141a22 : 0xd5dbe3,
     );
     gridHelper.rotation.x = Math.PI / 2;
     scene.add(gridHelper);
@@ -270,7 +277,7 @@
     renderer.domElement.addEventListener('webglcontextrestored', scheduleRender);
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(dark ? 0x1d1a17 : 0xf3f4f2);
+    scene.background = new THREE.Color(dark ? 0x000000 : 0xf4f6f8);
 
     camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 5000);
     camera.up.set(0, 0, 1);
@@ -282,11 +289,11 @@
     controls.update();
     controls.addEventListener('change', scheduleRender);
 
-    const hemi = new THREE.HemisphereLight(0xffffff, dark ? 0x3b312a : 0xd0cbc4, 1.1);
+    const hemi = new THREE.HemisphereLight(0xffffff, dark ? 0x1a2230 : 0xc5ccd6, 1.1);
     hemi.position.set(0, 0, 300);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff4e6, 1.4);
+    const key = new THREE.DirectionalLight(0xffffff, 1.4);
     key.position.set(150, -120, 220);
     scene.add(key);
 
@@ -315,7 +322,7 @@
   $effect(() => {
     void dark;
     if (scene) {
-      scene.background = new THREE.Color(dark ? 0x1d1a17 : 0xf3f4f2);
+      scene.background = new THREE.Color(dark ? 0x000000 : 0xf4f6f8);
       rebuildGrid();
       scheduleRender();
     }

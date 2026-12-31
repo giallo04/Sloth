@@ -38,7 +38,7 @@
     >
       <header class="dialog-head">
         <h2>{title}</h2>
-        <button type="button" class="close-btn" aria-label={closeLabel} onclick={onclose}>
+        <button type="button" class="close-btn" aria-label={closeLabel} data-tip={closeLabel} onclick={onclose}>
           <X size={16} />
         </button>
       </header>
@@ -59,7 +59,7 @@
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(15, 12, 10, 0.45);
+    background: rgba(0, 0, 0, 0.7);
     display: grid;
     place-items: center;
     padding: var(--space-4);

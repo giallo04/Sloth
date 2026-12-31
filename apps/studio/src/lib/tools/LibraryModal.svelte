@@ -134,7 +134,7 @@
   .sig {
     font-family: var(--font-mono);
     font-size: 11px;
-    color: var(--bark);
+    color: var(--accent-strong);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

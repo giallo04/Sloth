@@ -15,7 +15,7 @@ use std::time::Duration;
 
 /// Singolo processo worker JSON-RPC su stdio.
 pub struct WorkerProcess {
-    child: Child,
+    child: Arc<Mutex<Child>>,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
 }
@@ -32,19 +32,18 @@ impl WorkerProcess {
         let stdin = child.stdin.take().ok_or("worker stdin unavailable")?;
         let stdout = BufReader::new(child.stdout.take().ok_or("worker stdout unavailable")?);
         Ok(Self {
-            child,
+            child: Arc::new(Mutex::new(child)),
             stdin,
             stdout,
         })
     }
 
     pub fn pid(&self) -> u32 {
-        self.child.id()
+        self.child.lock().map(|c| c.id()).unwrap_or(0)
     }
 
     pub fn kill(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        kill_child(&self.child);
     }
 
     pub fn call(&mut self, req: &WorkerRequest) -> Result<Value, String> {
@@ -71,6 +70,13 @@ impl WorkerProcess {
     }
 }
 
+fn kill_child(child: &Mutex<Child>) {
+    if let Ok(mut c) = child.lock() {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+}
+
 impl Drop for WorkerProcess {
     fn drop(&mut self) {
         self.kill();
@@ -85,6 +91,8 @@ pub struct WorkerPool {
     check_worker: Mutex<Option<WorkerProcess>>,
     build_active: Mutex<Option<WorkerProcess>>,
     build_standby: Mutex<Option<WorkerProcess>>,
+    /// Handle of the worker running a build, so it can be killed while `build_active` is locked.
+    running: Mutex<Option<Arc<Mutex<Child>>>>,
 }
 
 impl WorkerPool {
@@ -96,6 +104,7 @@ impl WorkerPool {
             check_worker: Mutex::new(None),
             build_active: Mutex::new(None),
             build_standby: Mutex::new(None),
+            running: Mutex::new(None),
         })
     }
 
@@ -170,19 +179,29 @@ impl WorkerPool {
             self.warm_standby_async();
         }
         let mut worker = guard.take().ok_or("build worker missing")?;
+        let child = Arc::clone(&worker.child);
+        if let Ok(mut running) = self.running.lock() {
+            *running = Some(Arc::clone(&child));
+        }
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let res = worker.call(&req);
             let _ = tx.send((worker, res));
         });
 
-        match rx.recv_timeout(timeout) {
+        let outcome = rx.recv_timeout(timeout);
+        if let Ok(mut running) = self.running.lock() {
+            *running = None;
+        }
+
+        match outcome {
             Ok((worker, Ok(val))) => {
                 *guard = Some(worker);
                 Ok(val)
             }
             Ok((_dead, Err(e))) => Err(e),
             Err(_) => {
+                kill_child(&child);
                 // Timeout: non rimettiamo il worker scaduto; ne verrà promosso/avviato uno nuovo.
                 Err(format!("build timed out after {} ms", timeout.as_millis()))
             }
@@ -191,6 +210,9 @@ impl WorkerPool {
 
     /// Annulla la build corrente terminando il worker attivo e promuovendo la riserva calda.
     pub fn cancel_build(self: &Arc<Self>) {
+        if let Some(child) = self.running.lock().ok().and_then(|mut r| r.take()) {
+            kill_child(&child);
+        }
         if let Ok(mut active) = self.build_active.try_lock()
             && let Some(mut w) = active.take()
         {

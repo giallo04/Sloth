@@ -30,7 +30,7 @@
   {type}
   class={['sl-btn', `sl-btn-${variant}`, `sl-btn-${size}`]}
   {disabled}
-  {title}
+  data-tip={title ?? ariaLabel}
   aria-label={ariaLabel}
   {onclick}
 >
@@ -58,14 +58,14 @@
     font-size: var(--text-sm);
   }
   .sl-btn-primary {
-    background: var(--honey);
-    color: var(--honey-text);
-    border-color: var(--honey);
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
     font-weight: 600;
   }
   .sl-btn-primary:hover:not(:disabled) {
-    background: var(--honey-hover);
-    border-color: var(--honey-hover);
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
   .sl-btn-secondary {
     background: var(--surface);

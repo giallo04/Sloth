@@ -47,39 +47,39 @@ fn find_repo_file(rel_path: &str) -> Result<PathBuf, String> {
     Err(format!("cannot find `{rel_path}` from `{}`", cwd.display()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn language_metadata(state: State<'_, EngineState>) -> Result<Value, String> {
     state.pool.call_check("language_metadata", json!({}))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn check_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
     state.pool.call_check("check", params)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn format_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
     state.pool.call_check("format", params)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn migrate_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
     state.pool.call_check("migrate", params)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn estimate_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
     state
         .pool
         .call_build("estimate", params, Duration::from_secs(60))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn tokens_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
     state.pool.call_check("tokens", params)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn generate_calibrate(
     state: State<'_, EngineState>,
     printer: Option<String>,
@@ -89,7 +89,7 @@ fn generate_calibrate(
         .call_check("calibrate", json!({ "printer": printer }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn build_buffer(
     state: State<'_, EngineState>,
     mut params: Value,
@@ -112,7 +112,7 @@ fn cancel_build(state: State<'_, EngineState>) {
     state.pool.cancel_build();
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn build_example(state: State<'_, EngineState>, rel_path: String) -> Result<Value, String> {
     let file = find_repo_file(&rel_path)?;
     state.pool.call_build(
@@ -148,7 +148,31 @@ fn write_text_file_atomic(path: String, content: String) -> Result<(), String> {
     })
 }
 
-#[tauri::command]
+#[derive(serde::Serialize)]
+struct SlothFile {
+    name: String,
+    path: String,
+}
+
+#[tauri::command(async)]
+fn list_sloth_files(dir: String) -> Result<Vec<SlothFile>, String> {
+    let entries = std::fs::read_dir(&dir).map_err(|e| format!("cannot open `{dir}`: {e}"))?;
+    let mut files: Vec<SlothFile> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "sloth"))
+        .filter_map(|p| {
+            Some(SlothFile {
+                name: p.file_name()?.to_string_lossy().into_owned(),
+                path: p.to_string_lossy().into_owned(),
+            })
+        })
+        .collect();
+    files.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(files)
+}
+
+#[tauri::command(async)]
 fn read_glb(state: State<'_, EngineState>, glb_path: String) -> Result<Response, String> {
     let p = Path::new(&glb_path)
         .canonicalize()
@@ -175,6 +199,7 @@ fn main() {
 
     let state = EngineState::new().expect("failed to initialize engine pool");
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             language_metadata,
@@ -188,6 +213,7 @@ fn main() {
             generate_calibrate,
             build_example,
             read_text_file,
+            list_sloth_files,
             write_text_file_atomic,
             read_glb
         ])

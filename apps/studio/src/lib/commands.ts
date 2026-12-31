@@ -13,6 +13,10 @@ export interface CommandDef {
 }
 
 export const COMMANDS: readonly CommandDef[] = [
+  { id: 'file.new', labelKey: 'file.new', groupKey: 'cmd.group.file' },
+  { id: 'file.open', labelKey: 'file.open', groupKey: 'cmd.group.file' },
+  { id: 'file.openFolder', labelKey: 'file.openFolder', groupKey: 'cmd.group.file' },
+  { id: 'file.save', labelKey: 'file.save', groupKey: 'cmd.group.file' },
   { id: 'build.run', labelKey: 'cmd.build', groupKey: 'cmd.group.build', shortcut: 'Ctrl+Enter' },
   { id: 'file.export', labelKey: 'cmd.export', groupKey: 'cmd.group.file', shortcut: 'Ctrl+E' },
   { id: 'view.mode.simple', labelKey: 'cmd.modeSimple', groupKey: 'cmd.group.view' },

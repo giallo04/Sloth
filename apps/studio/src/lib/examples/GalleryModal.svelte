@@ -51,7 +51,7 @@
     transition: border-color var(--motion-fast), background var(--motion-fast);
   }
   .card:hover {
-    border-color: var(--bark);
+    border-color: var(--accent-strong);
     background: var(--surface-subtle);
   }
   .card strong {

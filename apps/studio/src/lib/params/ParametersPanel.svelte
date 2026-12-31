@@ -150,7 +150,7 @@
   }
   .write-btn:hover {
     background: var(--surface-subtle);
-    color: var(--bark);
+    color: var(--accent-strong);
   }
   .param-desc {
     margin: 2px 0 6px;
@@ -164,7 +164,7 @@
   }
   .num-controls input[type='range'] {
     flex: 1;
-    accent-color: var(--bark);
+    accent-color: var(--accent-strong);
   }
   .num-box {
     display: flex;

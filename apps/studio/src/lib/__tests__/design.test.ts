@@ -24,19 +24,22 @@ function contrastRatio(fg: string, bg: string): number {
 
 describe('design tokens WCAG AA contrast', () => {
   const pairs: Array<[string, string, string]> = [
-    ['light text on bg', '#211C18', '#F3F4F2'],
-    ['light text on surface', '#211C18', '#FFFFFF'],
-    ['light bark on surface', '#8A5214', '#FFFFFF'],
-    ['light error on surface', '#B3341F', '#FFFFFF'],
-    ['light warning on surface', '#855400', '#FFFFFF'],
-    ['light success on surface', '#2A6E45', '#FFFFFF'],
-    ['honey text on honey', '#241404', '#F2AA5E'],
-    ['dark text on bg', '#EEE8E1', '#1D1A17'],
-    ['dark text on surface', '#EEE8E1', '#27221E'],
-    ['dark bark on surface', '#F2B574', '#27221E'],
-    ['dark error on surface', '#F28472', '#27221E'],
-    ['dark warning on surface', '#E6B450', '#27221E'],
-    ['dark success on surface', '#78C795', '#27221E'],
+    ['light text on bg', '#05070a', '#f4f6f8'],
+    ['light text on surface', '#05070a', '#ffffff'],
+    ['light text-muted on surface', '#4a5361', '#ffffff'],
+    ['light accent-strong on surface', '#00688a', '#ffffff'],
+    ['light error on surface', '#b42335', '#ffffff'],
+    ['light warning on surface', '#7a5200', '#ffffff'],
+    ['light success on surface', '#17693f', '#ffffff'],
+    ['light accent-text on accent', '#ffffff', '#05070a'],
+    ['dark text on bg', '#eef2f7', '#000000'],
+    ['dark text on surface', '#eef2f7', '#08090b'],
+    ['dark text-muted on surface', '#97a1b0', '#08090b'],
+    ['dark accent-strong on surface', '#4cc9f0', '#08090b'],
+    ['dark error on surface', '#ff7a85', '#08090b'],
+    ['dark warning on surface', '#f2c14e', '#08090b'],
+    ['dark success on surface', '#4ade9b', '#08090b'],
+    ['dark accent-text on accent', '#00141c', '#4cc9f0'],
   ];
 
   for (const [label, fg, bg] of pairs) {

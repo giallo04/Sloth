@@ -1,0 +1,19 @@
+[package]
+name = "sloth-ops"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.85"
+license.workspace = true
+description = "Shared compiler operations extracted for sloth-cli and sloth-engine"
+
+[dependencies]
+serde_json.workspace = true
+sloth-builtins.workspace = true
+sloth-core.workspace = true
+sloth-diag.workspace = true
+sloth-protocol.workspace = true
+sloth-syntax.workspace = true
+sloth-units.workspace = true
+
+[lints]
+workspace = true

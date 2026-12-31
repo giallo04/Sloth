@@ -4,12 +4,16 @@ on:
   push:
     paths:
       - 'apps/studio/**'
+      - 'crates/sloth-protocol/**'
+      - 'crates/sloth-ops/**'
       - 'crates/sloth-engine/**'
       - 'crates/sloth-kernel-manifold/**'
       - '.github/workflows/studio.yml'
   pull_request:
     paths:
       - 'apps/studio/**'
+      - 'crates/sloth-protocol/**'
+      - 'crates/sloth-ops/**'
       - 'crates/sloth-engine/**'
       - 'crates/sloth-kernel-manifold/**'
       - '.github/workflows/studio.yml'
@@ -57,8 +61,8 @@ jobs:
           workspaces: |
             .
             apps/studio/src-tauri
-      - name: Test sloth-engine
-        run: cargo test -p sloth-engine
+      - name: Test sloth-protocol, sloth-ops, sloth-engine
+        run: cargo test -p sloth-protocol -p sloth-ops -p sloth-engine
       - name: Build frontend
         working-directory: apps/studio
         run: |

@@ -68,6 +68,28 @@ fn migrate_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value,
 }
 
 #[tauri::command]
+fn estimate_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
+    state
+        .pool
+        .call_build("estimate", params, Duration::from_secs(60))
+}
+
+#[tauri::command]
+fn tokens_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
+    state.pool.call_check("tokens", params)
+}
+
+#[tauri::command]
+fn generate_calibrate(
+    state: State<'_, EngineState>,
+    printer: Option<String>,
+) -> Result<Value, String> {
+    state
+        .pool
+        .call_check("calibrate", json!({ "printer": printer }))
+}
+
+#[tauri::command]
 fn build_buffer(
     state: State<'_, EngineState>,
     mut params: Value,
@@ -161,6 +183,9 @@ fn main() {
             cancel_build,
             format_buffer,
             migrate_buffer,
+            estimate_buffer,
+            tokens_buffer,
+            generate_calibrate,
             build_example,
             read_text_file,
             write_text_file_atomic,

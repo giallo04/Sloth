@@ -29,6 +29,9 @@
   import CodeEditor from './lib/editor/CodeEditor.svelte';
   import ParametersPanel from './lib/params/ParametersPanel.svelte';
   import GalleryModal from './lib/examples/GalleryModal.svelte';
+  import LibraryModal from './lib/tools/LibraryModal.svelte';
+  import HelpModal from './lib/tools/HelpModal.svelte';
+  import { printabilityDiagnostics } from './lib/tools/helpers';
   import { GALLERY_TEMPLATES, type GalleryTemplate } from './lib/examples/gallery';
   import {
     buildSetOverrides,
@@ -55,11 +58,13 @@
   import { detectLocale, t, type Locale } from './lib/i18n';
   import type {
     BuildResponse,
+    CalibrateResponse,
     CheckResponse,
     DiagFix,
     Diagnostic,
     LanguageMetadata,
     TextTransformResponse,
+    TokensResponse,
   } from './lib/protocol/types';
 
   type Mode = 'simple' | 'code' | 'view';
@@ -77,7 +82,11 @@
   let problemsOpen = $state(false);
   let paletteOpen = $state(false);
   let galleryOpen = $state(false);
+  let libraryOpen = $state(false);
+  let helpOpen = $state(false);
   let exportOpen = $state(false);
+  let tokenCount = $state<number | null>(null);
+  let printFindings = $derived(printabilityDiagnostics(diagnostics));
   let exportFormat = $state<'3mf' | 'stl' | 'obj' | 'ply' | 'glb' | 'png'>('3mf');
 
   let activePath = $state(GALLERY_TEMPLATES[0].fileName);
@@ -177,6 +186,74 @@
       errorMsg = String(e);
       problemsOpen = true;
     }
+  }
+
+  async function migrateDocument(): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      const res = await invoke<TextTransformResponse>('migrate_buffer', {
+        params: { path: activePath, source, lang: locale },
+      });
+      if (res.text && res.changed) {
+        handleSourceChange(res.text);
+        statusText = locale === 'it' ? 'Migrato a Sloth 2.0' : 'Migrated to Sloth 2.0';
+      } else if (res.diagnostics.length > 0) {
+        diagnostics = res.diagnostics;
+        problemsOpen = true;
+      }
+    } catch (e) {
+      errorMsg = String(e);
+    }
+  }
+
+  async function openCalibration(): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      const res = await invoke<CalibrateResponse>('generate_calibrate', { printer: 'bambu-a1' });
+      activePath = 'calibrate.sloth';
+      lineMeta = detectLineMeta(res.source);
+      source = normalizeForEditor(res.source);
+      savedSource = source;
+      paramValues = {};
+      bufferRev += 1;
+      void buildCurrent();
+    } catch (e) {
+      errorMsg = String(e);
+    }
+  }
+
+  async function runEstimate(): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      const res = await invoke<BuildResponse>('estimate_buffer', {
+        params: {
+          path: activePath,
+          rev: bufferRev,
+          buffers: { [activePath]: source },
+          options: { lang: locale, dry_run: true, set: buildSetOverrides(parsedParams, paramValues) },
+        },
+      });
+      diagnostics = res.diagnostics;
+      statusText = `Stima completata (${res.elapsed_ms.toFixed(0)} ms)`;
+    } catch (e) {
+      errorMsg = String(e);
+    }
+  }
+
+  async function refreshTokens(): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      const res = await invoke<TokensResponse>('tokens_buffer', {
+        params: { path: activePath, source },
+      });
+      tokenCount = res.total;
+    } catch {
+      // Non-blocking stat.
+    }
+  }
+
+  function insertSnippet(snippet: string): void {
+    handleSourceChange(`${source}\n${snippet}`);
   }
 
   async function formatDocument(): Promise<void> {
@@ -460,8 +537,8 @@
     <nav class="rail" aria-label="Navigation">
       <button type="button" class={{ 'rail-btn': true, active: activeRail === 'files' }} aria-label={t(locale, 'sidebar.files')} title={t(locale, 'sidebar.files')} onclick={() => (activeRail = 'files')}><Folder size={17} /></button>
       <button type="button" class={{ 'rail-btn': true, active: activeRail === 'examples' }} aria-label={t(locale, 'sidebar.examples')} title={t(locale, 'sidebar.examples')} onclick={() => { activeRail = 'examples'; galleryOpen = true; }}><LayoutGrid size={17} /></button>
-      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'library' }} aria-label={t(locale, 'sidebar.library')} title={t(locale, 'sidebar.library')} onclick={() => (activeRail = 'library')}><BookOpen size={17} /></button>
-      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'help' }} aria-label={t(locale, 'sidebar.help')} title={t(locale, 'sidebar.help')} onclick={() => (activeRail = 'help')}><HelpCircle size={17} /></button>
+      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'library' }} aria-label={t(locale, 'sidebar.library')} title={t(locale, 'sidebar.library')} onclick={() => { activeRail = 'library'; libraryOpen = true; }}><BookOpen size={17} /></button>
+      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'help' }} aria-label={t(locale, 'sidebar.help')} title={t(locale, 'sidebar.help')} onclick={() => { activeRail = 'help'; helpOpen = true; }}><HelpCircle size={17} /></button>
     </nav>
 
     {#if mode === 'code'}
@@ -551,6 +628,26 @@
               <div class="stat tabular"><span>{t(locale, 'stats.total')}</span><strong>{lastBuild.elapsed_ms.toFixed(1)} ms</strong></div>
               <div class="stat tabular"><span>{t(locale, 'stats.warningsErrors')}</span><strong>{lastBuild.warnings} / {lastBuild.errors}</strong></div>
             {/if}
+            <div class="stat tabular"><span>Token</span><strong>{tokenCount ?? '—'}</strong></div>
+            <div style="margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+              <Button variant="secondary" size="sm" onclick={() => void refreshTokens()}>Conta token</Button>
+              <Button variant="secondary" size="sm" onclick={() => void runEstimate()}>Stima</Button>
+            </div>
+          {:else if rightTab === 'printability'}
+            {#if printFindings.length === 0}
+              <p class="muted">{t(locale, 'panel.emptyProblems')}</p>
+            {:else}
+              <ul class="diag-list">
+                {#each printFindings as f}
+                  <li class={['diag-item', f.severity]}>
+                    <div class="diag-main">
+                      <span class="diag-code">{f.code}</span>
+                      <span>{f.message}</span>
+                    </div>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           {:else}
             <p class="muted">{t(locale, 'panel.emptyProblems')}</p>
           {/if}
@@ -607,6 +704,24 @@
 <CommandPalette open={paletteOpen} {locale} onclose={() => (paletteOpen = false)} onrun={runCommand} />
 
 <GalleryModal open={galleryOpen} {locale} onclose={() => (galleryOpen = false)} onselect={loadTemplate} />
+
+<LibraryModal
+  open={libraryOpen}
+  {locale}
+  metadata={langMeta}
+  onclose={() => (libraryOpen = false)}
+  oninsert={insertSnippet}
+/>
+
+<HelpModal
+  open={helpOpen}
+  {locale}
+  lastError={errorMsg}
+  diagCount={diagnostics.length}
+  onclose={() => (helpOpen = false)}
+  oncalibrate={() => void openCalibration()}
+  onmigrate={() => void migrateDocument()}
+/>
 
 <Dialog open={exportOpen} title={t(locale, 'export.title')} closeLabel={t(locale, 'dialog.close')} onclose={() => (exportOpen = false)}>
   {#if hasErrors}

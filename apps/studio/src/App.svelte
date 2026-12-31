@@ -27,6 +27,15 @@
   import Dialog from './lib/design/Dialog.svelte';
   import CommandPalette from './lib/design/CommandPalette.svelte';
   import CodeEditor from './lib/editor/CodeEditor.svelte';
+  import ParametersPanel from './lib/params/ParametersPanel.svelte';
+  import GalleryModal from './lib/examples/GalleryModal.svelte';
+  import { GALLERY_TEMPLATES, type GalleryTemplate } from './lib/examples/gallery';
+  import {
+    buildSetOverrides,
+    parseParams,
+    writeParamToSource,
+    type ParamDef,
+  } from './lib/params/params';
   import Viewport3D, { type PartGlbPayload } from './lib/viewport/Viewport3D.svelte';
   import {
     AUTO_BUILD_DEBOUNCE_MS,
@@ -57,7 +66,7 @@
   type RightTab = 'parameters' | 'inspect' | 'printability';
   type Theme = 'system' | 'light' | 'dark';
 
-  const DEFAULT_SOURCE = `sloth 1.2;\n\nparam width = 40mm;\nparam depth = 28mm;\nparam height = 16mm;\n\npart Box() {\n    box(size: [width, depth, height])\n}\n`;
+  const DEFAULT_SOURCE = GALLERY_TEMPLATES[0].source;
 
   let locale = $state<Locale>(detectLocale());
   let theme = $state<Theme>('system');
@@ -67,15 +76,18 @@
   let activeRail = $state<'files' | 'examples' | 'library' | 'help'>('files');
   let problemsOpen = $state(false);
   let paletteOpen = $state(false);
+  let galleryOpen = $state(false);
   let exportOpen = $state(false);
   let exportFormat = $state<'3mf' | 'stl' | 'obj' | 'ply' | 'glb' | 'png'>('3mf');
 
-  let activePath = $state('untitled.sloth');
+  let activePath = $state(GALLERY_TEMPLATES[0].fileName);
   let source = $state(DEFAULT_SOURCE);
   let savedSource = $state(DEFAULT_SOURCE);
   let lineMeta = $state<FileLineMeta>({ hasBom: false, eol: '\n' });
   let isDirty = $derived(source !== savedSource);
   let bufferRev = $state(1);
+  let parsedParams = $derived(parseParams(source));
+  let paramValues = $state<Record<string, string | number | boolean>>({});
   let langMeta = $state<LanguageMetadata | null>(null);
   let diagnostics = $state<Diagnostic[]>([]);
   let hasErrors = $derived(diagnostics.some((d) => d.severity === 'error'));
@@ -205,6 +217,73 @@
     statusText = 'Build cancelled';
   }
 
+  function handleParamChange(name: string, val: string | number | boolean): void {
+    paramValues = { ...paramValues, [name]: val };
+    clearTimeout(buildTimer);
+    buildTimer = setTimeout(() => {
+      void buildCurrent();
+    }, AUTO_BUILD_DEBOUNCE_MS);
+  }
+
+  function resetParams(): void {
+    paramValues = {};
+    void buildCurrent();
+  }
+
+  function writeParamBack(p: ParamDef, formatted: string): void {
+    const next = writeParamToSource(source, p, formatted);
+    const nextVals = { ...paramValues };
+    delete nextVals[p.name];
+    paramValues = nextVals;
+    handleSourceChange(next);
+  }
+
+  function loadTemplate(tpl: GalleryTemplate): void {
+    activePath = tpl.fileName;
+    lineMeta = detectLineMeta(tpl.source);
+    const norm = normalizeForEditor(tpl.source);
+    source = norm;
+    savedSource = norm;
+    paramValues = {};
+    bufferRev += 1;
+    rightTab = 'parameters';
+    void buildCurrent();
+  }
+
+  async function runExport(): Promise<void> {
+    if (hasErrors) {
+      problemsOpen = true;
+      exportOpen = false;
+      return;
+    }
+    exportOpen = false;
+    if (!isTauri()) {
+      viewportRef?.playLayerReveal(700);
+      return;
+    }
+    try {
+      const res = await invoke<BuildResponse>('build_buffer', {
+        params: {
+          path: activePath,
+          rev: bufferRev,
+          buffers: { [activePath]: source },
+          options: {
+            lang: locale,
+            exports: [exportFormat],
+            set: buildSetOverrides(parsedParams, paramValues),
+          },
+        },
+      });
+      lastBuild = res;
+      diagnostics = res.diagnostics;
+      statusText = `Esportato (${exportFormat.toUpperCase()}) · ${res.files.length} file`;
+      viewportRef?.playLayerReveal(700);
+    } catch (e) {
+      errorMsg = String(e);
+      problemsOpen = true;
+    }
+  }
+
   async function buildCurrent(): Promise<void> {
     if (building || !isTauri()) return;
     building = true;
@@ -217,7 +296,10 @@
           path: activePath,
           rev,
           buffers: { [activePath]: source },
-          options: { lang: locale },
+          options: {
+            lang: locale,
+            set: buildSetOverrides(parsedParams, paramValues),
+          },
         },
       });
       if (!isCurrentRev(res.rev, bufferRev)) return;
@@ -377,7 +459,7 @@
   <div class={{ workspace: true, 'mode-simple': mode === 'simple', 'mode-view': mode === 'view' }}>
     <nav class="rail" aria-label="Navigation">
       <button type="button" class={{ 'rail-btn': true, active: activeRail === 'files' }} aria-label={t(locale, 'sidebar.files')} title={t(locale, 'sidebar.files')} onclick={() => (activeRail = 'files')}><Folder size={17} /></button>
-      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'examples' }} aria-label={t(locale, 'sidebar.examples')} title={t(locale, 'sidebar.examples')} onclick={() => (activeRail = 'examples')}><LayoutGrid size={17} /></button>
+      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'examples' }} aria-label={t(locale, 'sidebar.examples')} title={t(locale, 'sidebar.examples')} onclick={() => { activeRail = 'examples'; galleryOpen = true; }}><LayoutGrid size={17} /></button>
       <button type="button" class={{ 'rail-btn': true, active: activeRail === 'library' }} aria-label={t(locale, 'sidebar.library')} title={t(locale, 'sidebar.library')} onclick={() => (activeRail = 'library')}><BookOpen size={17} /></button>
       <button type="button" class={{ 'rail-btn': true, active: activeRail === 'help' }} aria-label={t(locale, 'sidebar.help')} title={t(locale, 'sidebar.help')} onclick={() => (activeRail = 'help')}><HelpCircle size={17} /></button>
     </nav>
@@ -444,7 +526,15 @@
         </div>
 
         <div class="panel-body">
-          {#if rightTab === 'inspect'}
+          {#if rightTab === 'parameters'}
+            <ParametersPanel
+              params={parsedParams}
+              values={paramValues}
+              onchange={handleParamChange}
+              onreset={resetParams}
+              onwrite={writeParamBack}
+            />
+          {:else if rightTab === 'inspect'}
             <div class="stat tabular"><span>{t(locale, 'stats.startup')}</span><strong>{startupMs ?? '—'} ms</strong></div>
             <div class="stat tabular">
               <span>{t(locale, 'stats.wasmCompiles')}</span>
@@ -516,22 +606,28 @@
 
 <CommandPalette open={paletteOpen} {locale} onclose={() => (paletteOpen = false)} onrun={runCommand} />
 
+<GalleryModal open={galleryOpen} {locale} onclose={() => (galleryOpen = false)} onselect={loadTemplate} />
+
 <Dialog open={exportOpen} title={t(locale, 'export.title')} closeLabel={t(locale, 'dialog.close')} onclose={() => (exportOpen = false)}>
-  <p>{t(locale, 'export.description')}</p>
-  <label class="field">
-    <span>{t(locale, 'export.formatLabel')}</span>
-    <select bind:value={exportFormat}>
-      <option value="3mf">3MF (recommended, with colors)</option>
-      <option value="stl">STL</option>
-      <option value="obj">OBJ</option>
-      <option value="ply">PLY</option>
-      <option value="glb">GLB</option>
-      <option value="png">PNG</option>
-    </select>
-  </label>
+  {#if hasErrors}
+    <p class="error">L'esportazione è bloccata perché ci sono errori nel modello. Correggi i problemi nel pannello inferiore.</p>
+  {:else}
+    <p>{t(locale, 'export.description')}</p>
+    <label class="field">
+      <span>{t(locale, 'export.formatLabel')}</span>
+      <select bind:value={exportFormat}>
+        <option value="3mf">3MF (recommended, with colors)</option>
+        <option value="stl">STL</option>
+        <option value="obj">OBJ</option>
+        <option value="ply">PLY</option>
+        <option value="glb">GLB</option>
+        <option value="png">PNG</option>
+      </select>
+    </label>
+  {/if}
   {#snippet footer()}
     <Button variant="secondary" onclick={() => (exportOpen = false)}>{t(locale, 'dialog.close')}</Button>
-    <Button variant="primary" onclick={() => { exportOpen = false; viewportRef?.playLayerReveal(700); }}>{t(locale, 'export.confirm')} ({exportFormat.toUpperCase()})</Button>
+    <Button variant="primary" disabled={hasErrors} onclick={() => void runExport()}>{t(locale, 'export.confirm')} ({exportFormat.toUpperCase()})</Button>
   {/snippet}
 </Dialog>
 

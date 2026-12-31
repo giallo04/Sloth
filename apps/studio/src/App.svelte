@@ -6,35 +6,51 @@
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
   import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-  import { Box, Play, Flame, RefreshCw } from '@lucide/svelte';
+  import {
+    Menu,
+    Search,
+    Download,
+    Folder,
+    LayoutGrid,
+    BookOpen,
+    HelpCircle,
+    ChevronDown,
+    ChevronUp,
+    Sun,
+    Moon,
+    Languages,
+    Play,
+    RefreshCw,
+    Flame,
+  } from '@lucide/svelte';
+  import Button from './lib/design/Button.svelte';
+  import Dialog from './lib/design/Dialog.svelte';
+  import CommandPalette from './lib/design/CommandPalette.svelte';
+  import { detectLocale, t, type Locale } from './lib/i18n';
+  import type { BuildResponse } from './lib/protocol/types';
 
-  interface BuiltPartInfo {
-    name: string;
-    glb_path: string;
-    triangles: number;
-    size_mm: [number, number, number];
-    volume_mm3: number;
-  }
+  type Mode = 'simple' | 'code' | 'view';
+  type RightTab = 'parameters' | 'inspect' | 'printability';
+  type Theme = 'system' | 'light' | 'dark';
 
-  interface BuildResponse {
-    parts: BuiltPartInfo[];
-    elapsed_ms: number;
-    front_ms: number;
-    globals_ms: number;
-    parts_ms: number;
-    wasm_compile_count: number;
-    wasm_warm: boolean;
-    errors: number;
-    warnings: number;
-  }
+  let locale = $state<Locale>(detectLocale());
+  let theme = $state<Theme>('system');
+  let reducedMotion = $state(false);
+  let mode = $state<Mode>('code');
+  let rightTab = $state<RightTab>('parameters');
+  let activeRail = $state<'files' | 'examples' | 'library' | 'help'>('files');
+  let problemsOpen = $state(false);
+  let paletteOpen = $state(false);
+  let exportOpen = $state(false);
+  let exportFormat = $state<'3mf' | 'stl' | 'obj' | 'ply' | 'glb' | 'png'>('3mf');
 
   let viewportEl: HTMLDivElement | undefined = $state();
-  let status = $state('Pronto');
   let building = $state(false);
   let errorMsg = $state<string | null>(null);
   let lastBuild = $state<BuildResponse | null>(null);
-  let buildHistory = $state<Array<{ label: string; elapsed_ms: number; wasm_compile_count: number }>>([]);
   let startupMs = $state<number | null>(null);
+  let statusText = $state<string>('');
+  let buildHistory = $state<Array<{ label: string; elapsed_ms: number; wasm_compile_count: number }>>([]);
 
   let renderer: THREE.WebGLRenderer | null = null;
   let scene: THREE.Scene | null = null;
@@ -44,6 +60,26 @@
   let resizeObserver: ResizeObserver | null = null;
   let needsRender = false;
   let rafId = 0;
+
+  $effect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  });
+
+  $effect(() => {
+    document.documentElement.setAttribute('data-reduced-motion', String(reducedMotion));
+  });
+
+  function isDarkActive(): boolean {
+    if (theme === 'dark') return true;
+    if (theme === 'light') return false;
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function syncSceneTheme(): void {
+    if (!scene) return;
+    scene.background = new THREE.Color(isDarkActive() ? 0x1d1a17 : 0xf3f4f2);
+    scheduleRender();
+  }
 
   function scheduleRender(): void {
     if (needsRender) return;
@@ -59,12 +95,11 @@
   function initViewport(container: HTMLDivElement): void {
     const w = Math.max(container.clientWidth, 1);
     const h = Math.max(container.clientHeight, 1);
+    const dark = isDarkActive();
 
     scene = new THREE.Scene();
-    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    scene.background = new THREE.Color(isDark ? 0x1d1a17 : 0xf3f4f2);
+    scene.background = new THREE.Color(dark ? 0x1d1a17 : 0xf3f4f2);
 
-    // Z-up coordinate system (matches Sloth / 3D printing bed)
     camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 5000);
     camera.up.set(0, 0, 1);
     camera.position.set(160, -180, 130);
@@ -80,8 +115,7 @@
     controls.update();
     controls.addEventListener('change', scheduleRender);
 
-    // Lighting
-    const hemi = new THREE.HemisphereLight(0xffffff, isDark ? 0x3b312a : 0xd0cbc4, 1.1);
+    const hemi = new THREE.HemisphereLight(0xffffff, dark ? 0x3b312a : 0xd0cbc4, 1.1);
     hemi.position.set(0, 0, 300);
     scene.add(hemi);
 
@@ -89,12 +123,7 @@
     key.position.set(150, -120, 220);
     scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0xdbe8ff, 0.5);
-    rim.position.set(-140, 160, 120);
-    scene.add(rim);
-
-    // Build plate grid (220 x 220 mm, Z = 0)
-    const grid = new THREE.GridHelper(220, 22, isDark ? 0x5c4f44 : 0xb8b0a6, isDark ? 0x332c26 : 0xd8d3cc);
+    const grid = new THREE.GridHelper(220, 22, dark ? 0x5c4f44 : 0xb8b0a6, dark ? 0x332c26 : 0xd8d3cc);
     grid.rotation.x = Math.PI / 2;
     scene.add(grid);
 
@@ -111,7 +140,6 @@
       scheduleRender();
     });
     resizeObserver.observe(container);
-
     scheduleRender();
   }
 
@@ -124,8 +152,7 @@
     box.getSize(size);
     box.getCenter(center);
 
-    const maxDim = Math.max(size.x, size.y, size.z, 10);
-    const dist = maxDim * 1.9;
+    const dist = Math.max(size.x, size.y, size.z, 10) * 1.9;
     controls.target.copy(center);
     camera.position.set(center.x + dist * 0.75, center.y - dist * 0.85, center.z + dist * 0.6);
     camera.near = Math.max(0.1, dist / 500);
@@ -145,46 +172,100 @@
     if (building) return;
     building = true;
     errorMsg = null;
-    status = 'Compilazione di examples/mech_statue.sloth...';
+    statusText = t(locale, 'app.building');
     try {
       const res = await invoke<BuildResponse>('build_example', {
         relPath: 'examples/mech_statue.sloth',
       });
       lastBuild = res;
-      const label = buildHistory.length === 0 ? 'Fredda' : `Calda #${buildHistory.length}`;
+      const label = buildHistory.length === 0 ? 'Cold' : `Warm #${buildHistory.length}`;
       buildHistory = [
         ...buildHistory,
         { label, elapsed_ms: res.elapsed_ms, wasm_compile_count: res.wasm_compile_count },
       ];
-
       if (modelGroup) {
         modelGroup.clear();
         const loader = new GLTFLoader();
         for (const part of res.parts) {
+          if (!part.glb_path) continue;
           const raw = await invoke<ArrayBuffer>('read_glb', { glbPath: part.glb_path });
-          const obj = await loadGlbBytes(raw, loader);
-          modelGroup.add(obj);
+          modelGroup.add(await loadGlbBytes(raw, loader));
         }
         frameModel(modelGroup);
       }
-
       const tris = res.parts.reduce((acc, p) => acc + p.triangles, 0);
-      status = `${res.parts.length} parte/i · ${tris.toLocaleString('it-IT')} triangoli · ${res.elapsed_ms.toFixed(0)} ms`;
+      statusText = `${res.parts.length} · ${tris.toLocaleString(locale)} tris · ${res.elapsed_ms.toFixed(0)} ms`;
     } catch (e) {
       errorMsg = String(e);
-      status = 'Errore di build';
+      statusText = t(locale, 'app.buildError');
     } finally {
       building = false;
     }
   }
 
+  function runCommand(id: string): void {
+    switch (id) {
+      case 'build.run':
+        void buildExample();
+        break;
+      case 'file.export':
+        exportOpen = true;
+        break;
+      case 'view.mode.simple':
+        mode = 'simple';
+        break;
+      case 'view.mode.code':
+        mode = 'code';
+        break;
+      case 'view.mode.view':
+        mode = 'view';
+        break;
+      case 'view.toggleProblems':
+        problemsOpen = !problemsOpen;
+        break;
+      case 'settings.toggleTheme':
+        theme = isDarkActive() ? 'light' : 'dark';
+        syncSceneTheme();
+        break;
+      case 'settings.toggleLang':
+        locale = locale === 'it' ? 'en' : 'it';
+        break;
+      case 'settings.toggleMotion':
+        reducedMotion = !reducedMotion;
+        break;
+      case 'palette.open':
+        paletteOpen = true;
+        break;
+    }
+  }
+
+  function handleGlobalKeydown(e: KeyboardEvent): void {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      paletteOpen = !paletteOpen;
+    } else if (mod && e.key.toLowerCase() === 'j') {
+      e.preventDefault();
+      problemsOpen = !problemsOpen;
+    } else if (mod && e.key.toLowerCase() === 'e') {
+      e.preventDefault();
+      exportOpen = true;
+    } else if (mod && e.key === 'Enter') {
+      e.preventDefault();
+      void buildExample();
+    }
+  }
+
   onMount(async () => {
     const t0 = performance.now();
+    statusText = t(locale, 'app.ready');
     if (viewportEl) {
       initViewport(viewportEl);
     }
     startupMs = Math.round(performance.now() - t0);
-    await buildExample();
+    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+      await buildExample();
+    }
   });
 
   onDestroy(() => {
@@ -195,83 +276,284 @@
   });
 </script>
 
+<svelte:window onkeydown={handleGlobalKeydown} />
+
 <div class="shell">
   <header class="topbar">
-    <div class="brand">
-      <Box size={18} />
-      <strong>Sloth Studio</strong>
-      <span class="badge">M0 prototipo</span>
+    <div class="top-left">
+      <Button variant="ghost" size="sm" ariaLabel={t(locale, 'app.menu')}>
+        <Menu size={16} />
+      </Button>
+      <span class="file-name">mech_statue.sloth</span>
     </div>
-    <div class="actions">
-      <button class="btn primary" onclick={buildExample} disabled={building}>
-        {#if building}
-          <RefreshCw size={14} class="spin" />
-          Compilazione…
+
+    <button type="button" class="palette-trigger" onclick={() => (paletteOpen = true)}>
+      <Search size={14} />
+      <span>{t(locale, 'app.searchPlaceholder')}</span>
+      <kbd>Ctrl+K</kbd>
+    </button>
+
+    <div class="top-right">
+      <div class="mode-switch" role="tablist" aria-label="Studio mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'simple'}
+          class={{ active: mode === 'simple' }}
+          onclick={() => (mode = 'simple')}
+        >
+          {t(locale, 'mode.simple')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'code'}
+          class={{ active: mode === 'code' }}
+          onclick={() => (mode = 'code')}
+        >
+          {t(locale, 'mode.code')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'view'}
+          class={{ active: mode === 'view' }}
+          onclick={() => (mode = 'view')}
+        >
+          {t(locale, 'mode.view')}
+        </button>
+      </div>
+
+      <Button
+        variant="ghost"
+        size="sm"
+        ariaLabel={t(locale, 'cmd.toggleTheme')}
+        onclick={() => runCommand('settings.toggleTheme')}
+      >
+        {#if isDarkActive()}
+          <Sun size={15} />
         {:else}
-          <Play size={14} />
-          Ricompila mech_statue.sloth
+          <Moon size={15} />
         {/if}
-      </button>
+      </Button>
+
+      <Button
+        variant="ghost"
+        size="sm"
+        ariaLabel={t(locale, 'cmd.toggleLang')}
+        onclick={() => runCommand('settings.toggleLang')}
+      >
+        <Languages size={15} />
+      </Button>
+
+      <Button variant="primary" size="sm" onclick={() => (exportOpen = true)}>
+        <Download size={14} />
+        {t(locale, 'app.export')}
+      </Button>
     </div>
   </header>
 
-  <main class="main">
-    <div class="viewport" bind:this={viewportEl}></div>
-    <aside class="panel">
-      <h2>Worker &amp; prestazioni</h2>
-      <div class="stat"><span>Avvio UI</span><strong>{startupMs ?? '—'} ms</strong></div>
-      <div class="stat">
-        <span>WASM compilazioni</span>
-        <strong class={{ ok: lastBuild?.wasm_compile_count === 1 }}>
-          {lastBuild?.wasm_compile_count ?? '—'}
-        </strong>
-      </div>
-      <div class="stat">
-        <span>WASM caldo</span>
-        <strong>
-          {#if lastBuild?.wasm_warm}
-            <Flame size={13} class="inline-icon" /> Sì
+  <div class={{ workspace: true, 'mode-simple': mode === 'simple', 'mode-view': mode === 'view' }}>
+    <nav class="rail" aria-label="Navigation">
+      <button
+        type="button"
+        class={{ 'rail-btn': true, active: activeRail === 'files' }}
+        aria-label={t(locale, 'sidebar.files')}
+        title={t(locale, 'sidebar.files')}
+        onclick={() => (activeRail = 'files')}
+      >
+        <Folder size={17} />
+      </button>
+      <button
+        type="button"
+        class={{ 'rail-btn': true, active: activeRail === 'examples' }}
+        aria-label={t(locale, 'sidebar.examples')}
+        title={t(locale, 'sidebar.examples')}
+        onclick={() => (activeRail = 'examples')}
+      >
+        <LayoutGrid size={17} />
+      </button>
+      <button
+        type="button"
+        class={{ 'rail-btn': true, active: activeRail === 'library' }}
+        aria-label={t(locale, 'sidebar.library')}
+        title={t(locale, 'sidebar.library')}
+        onclick={() => (activeRail = 'library')}
+      >
+        <BookOpen size={17} />
+      </button>
+      <button
+        type="button"
+        class={{ 'rail-btn': true, active: activeRail === 'help' }}
+        aria-label={t(locale, 'sidebar.help')}
+        title={t(locale, 'sidebar.help')}
+        onclick={() => (activeRail = 'help')}
+      >
+        <HelpCircle size={17} />
+      </button>
+    </nav>
+
+    {#if mode === 'code'}
+      <section class="editor-pane" aria-label="Editor">
+        <div class="editor-placeholder">
+          <code>// CodeMirror 6 editor (M3)</code>
+          <p>{statusText || t(locale, 'app.ready')}</p>
+        </div>
+      </section>
+    {/if}
+
+    <section class="viewport-pane" aria-label="3D Viewport">
+      <div class="viewport" bind:this={viewportEl}></div>
+      <div class="viewport-toolbar">
+        <Button variant="secondary" size="sm" onclick={buildExample} disabled={building}>
+          {#if building}
+            <RefreshCw size={13} class="spin" />
+            {t(locale, 'app.building')}
           {:else}
-            No
+            <Play size={13} />
+            {t(locale, 'viewport.rebuild')}
           {/if}
-        </strong>
+        </Button>
       </div>
-      {#if lastBuild}
-        <div class="stat"><span>Front-end</span><strong>{lastBuild.front_ms.toFixed(1)} ms</strong></div>
-        <div class="stat"><span>Globals</span><strong>{lastBuild.globals_ms.toFixed(1)} ms</strong></div>
-        <div class="stat"><span>Parti</span><strong>{lastBuild.parts_ms.toFixed(1)} ms</strong></div>
-        <div class="stat"><span>Totale build</span><strong>{lastBuild.elapsed_ms.toFixed(1)} ms</strong></div>
-        <div class="stat"><span>Avvisi / Errori</span><strong>{lastBuild.warnings} / {lastBuild.errors}</strong></div>
-      {/if}
+    </section>
 
-      {#if buildHistory.length > 0}
-        <h3>Cronologia build</h3>
-        <ul class="history">
-          {#each buildHistory as entry}
-            <li>
-              <span>{entry.label}</span>
-              <span>{entry.elapsed_ms.toFixed(0)} ms (wasm={entry.wasm_compile_count})</span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
+    {#if mode !== 'view'}
+      <aside class="right-panel" aria-label="Inspector">
+        <div class="tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightTab === 'parameters'}
+            class={{ active: rightTab === 'parameters' }}
+            onclick={() => (rightTab = 'parameters')}
+          >
+            {t(locale, 'panel.parameters')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightTab === 'inspect'}
+            class={{ active: rightTab === 'inspect' }}
+            onclick={() => (rightTab = 'inspect')}
+          >
+            {t(locale, 'panel.inspect')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightTab === 'printability'}
+            class={{ active: rightTab === 'printability' }}
+            onclick={() => (rightTab = 'printability')}
+          >
+            {t(locale, 'panel.printability')}
+          </button>
+        </div>
 
-      {#if errorMsg}
-        <p class="error">{errorMsg}</p>
-      {/if}
-    </aside>
-  </main>
+        <div class="panel-body">
+          {#if rightTab === 'inspect'}
+            <div class="stat tabular">
+              <span>{t(locale, 'stats.startup')}</span>
+              <strong>{startupMs ?? '—'} ms</strong>
+            </div>
+            <div class="stat tabular">
+              <span>{t(locale, 'stats.wasmCompiles')}</span>
+              <strong class={{ ok: lastBuild?.wasm_compile_count === 1 }}>
+                {lastBuild?.wasm_compile_count ?? '—'}
+              </strong>
+            </div>
+            <div class="stat">
+              <span>{t(locale, 'stats.wasmWarm')}</span>
+              <strong>
+                {#if lastBuild?.wasm_warm}
+                  <Flame size={13} /> {t(locale, 'stats.yes')}
+                {:else}
+                  {t(locale, 'stats.no')}
+                {/if}
+              </strong>
+            </div>
+            {#if lastBuild}
+              <div class="stat tabular"><span>{t(locale, 'stats.front')}</span><strong>{lastBuild.stats.front_ms.toFixed(1)} ms</strong></div>
+              <div class="stat tabular"><span>{t(locale, 'stats.globals')}</span><strong>{lastBuild.stats.globals_ms.toFixed(1)} ms</strong></div>
+              <div class="stat tabular"><span>{t(locale, 'stats.parts')}</span><strong>{lastBuild.stats.parts_ms.toFixed(1)} ms</strong></div>
+              <div class="stat tabular"><span>{t(locale, 'stats.total')}</span><strong>{lastBuild.elapsed_ms.toFixed(1)} ms</strong></div>
+              <div class="stat tabular"><span>{t(locale, 'stats.warningsErrors')}</span><strong>{lastBuild.warnings} / {lastBuild.errors}</strong></div>
+            {/if}
+          {:else}
+            <p class="muted">{t(locale, 'panel.emptyProblems')}</p>
+          {/if}
+        </div>
+      </aside>
+    {/if}
+  </div>
 
-  <footer class="statusbar">
-    <span>{status}</span>
-    <span>examples/mech_statue.sloth</span>
+  <footer class="bottom">
+    {#if problemsOpen}
+      <div class="problems-drawer">
+        {#if errorMsg}
+          <p class="error">{errorMsg}</p>
+        {:else}
+          <p class="muted">{t(locale, 'panel.emptyProblems')}</p>
+        {/if}
+      </div>
+    {/if}
+    <div class="statusbar tabular">
+      <button
+        type="button"
+        class="problems-toggle"
+        aria-label={t(locale, 'panel.toggleProblems')}
+        onclick={() => (problemsOpen = !problemsOpen)}
+      >
+        {#if problemsOpen}
+          <ChevronDown size={13} />
+        {:else}
+          <ChevronUp size={13} />
+        {/if}
+        {t(locale, 'panel.problems')} ({lastBuild ? lastBuild.errors + lastBuild.warnings : 0})
+      </button>
+      <span>{statusText || t(locale, 'app.ready')}</span>
+    </div>
   </footer>
 </div>
+
+<CommandPalette
+  open={paletteOpen}
+  {locale}
+  onclose={() => (paletteOpen = false)}
+  onrun={runCommand}
+/>
+
+<Dialog
+  open={exportOpen}
+  title={t(locale, 'export.title')}
+  closeLabel={t(locale, 'dialog.close')}
+  onclose={() => (exportOpen = false)}
+>
+  <p>{t(locale, 'export.description')}</p>
+  <label class="field">
+    <span>{t(locale, 'export.formatLabel')}</span>
+    <select bind:value={exportFormat}>
+      <option value="3mf">3MF (recommended, with colors)</option>
+      <option value="stl">STL</option>
+      <option value="obj">OBJ</option>
+      <option value="ply">PLY</option>
+      <option value="glb">GLB</option>
+      <option value="png">PNG</option>
+    </select>
+  </label>
+  {#snippet footer()}
+    <Button variant="secondary" onclick={() => (exportOpen = false)}>
+      {t(locale, 'dialog.close')}
+    </Button>
+    <Button variant="primary" onclick={() => (exportOpen = false)}>
+      {t(locale, 'export.confirm')} ({exportFormat.toUpperCase()})
+    </Button>
+  {/snippet}
+</Dialog>
 
 <style>
   .shell {
     display: grid;
-    grid-template-rows: 44px 1fr 26px;
+    grid-template-rows: 44px 1fr auto;
     height: 100%;
     width: 100%;
   }
@@ -279,114 +561,233 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 12px;
+    gap: var(--space-3);
+    padding: 0 var(--space-2);
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
-  .brand {
+  .top-left,
+  .top-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
   }
-  .badge {
-    font-size: 11px;
-    padding: 2px 6px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    color: var(--muted);
+  .file-name {
+    font-weight: 600;
+    font-size: var(--text-sm);
   }
-  .btn {
-    display: inline-flex;
+  .palette-trigger {
+    flex: 0 1 320px;
+    display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 6px;
+    gap: var(--space-2);
+    padding: 5px 10px;
     border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--bg);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+  .palette-trigger span {
+    flex: 1;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .palette-trigger kbd {
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+  .mode-switch {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: var(--radius-control);
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+  .mode-switch button {
+    border: none;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: var(--text-xs);
+    background: transparent;
+    color: var(--text-muted);
+    transition: background var(--motion-fast), color var(--motion-fast);
+  }
+  .mode-switch button.active {
     background: var(--surface);
     color: var(--text);
-  }
-  .btn.primary {
-    background: var(--honey);
-    color: var(--honey-text);
-    border-color: var(--honey);
     font-weight: 600;
   }
-  .btn:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .main {
+  .workspace {
     display: grid;
-    grid-template-columns: 1fr 260px;
+    grid-template-columns: 44px minmax(260px, 38%) 1fr 270px;
     min-height: 0;
+    transition: grid-template-columns var(--motion-panel);
   }
-  .viewport {
+  .workspace.mode-simple {
+    grid-template-columns: 44px 1fr 300px;
+  }
+  .workspace.mode-view {
+    grid-template-columns: 44px 1fr;
+  }
+  .rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2) 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
+  .rail-btn {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text-muted);
+    transition: background var(--motion-fast), color var(--motion-fast);
+  }
+  .rail-btn.active,
+  .rail-btn:hover {
+    background: var(--surface-subtle);
+    color: var(--text);
+  }
+  .editor-pane {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    min-width: 0;
+    overflow: hidden;
+  }
+  .editor-placeholder {
+    padding: var(--space-4);
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+  }
+  .viewport-pane {
     position: relative;
     min-width: 0;
     min-height: 0;
   }
-  .panel {
-    padding: 12px;
+  .viewport {
+    width: 100%;
+    height: 100%;
+  }
+  .viewport-toolbar {
+    position: absolute;
+    left: var(--space-3);
+    bottom: var(--space-3);
+    display: flex;
+    gap: var(--space-2);
+  }
+  .right-panel {
+    display: flex;
+    flex-direction: column;
     background: var(--surface);
     border-left: 1px solid var(--border);
+    min-width: 0;
+    overflow: hidden;
+  }
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabs button {
+    flex: 1;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    padding: 8px 6px;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .tabs button.active {
+    color: var(--bark);
+    border-bottom-color: var(--bark);
+    font-weight: 600;
+  }
+  .panel-body {
+    padding: var(--space-3);
     overflow-y: auto;
-  }
-  h2 {
-    margin: 0 0 10px;
-    font-size: 13px;
-  }
-  h3 {
-    margin: 14px 0 6px;
-    font-size: 12px;
-    color: var(--muted);
+    flex: 1;
   }
   .stat {
     display: flex;
     justify-content: space-between;
-    padding: 4px 0;
+    padding: 5px 0;
     border-bottom: 1px solid var(--border);
-    font-variant-numeric: tabular-nums;
   }
   .stat span {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .ok {
-    color: var(--ok);
+    color: var(--success);
   }
-  .history {
-    list-style: none;
-    padding: 0;
+  .muted {
+    color: var(--text-muted);
     margin: 0;
-    font-variant-numeric: tabular-nums;
-  }
-  .history li {
-    display: flex;
-    justify-content: space-between;
-    padding: 3px 0;
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
   .error {
-    margin-top: 12px;
-    color: var(--err);
+    color: var(--error);
+    margin: 0;
     white-space: pre-wrap;
-    font-size: 12px;
+    font-size: var(--text-xs);
+  }
+  .bottom {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .problems-drawer {
+    max-height: 160px;
+    overflow-y: auto;
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border);
   }
   .statusbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 12px;
-    font-size: 12px;
-    color: var(--muted);
+    height: 26px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .problems-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .problems-toggle:hover {
+    background: var(--surface-subtle);
+    color: var(--text);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-top: var(--space-3);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .field select {
+    padding: 6px 8px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border);
     background: var(--surface);
-    border-top: 1px solid var(--border);
-    font-variant-numeric: tabular-nums;
+    color: var(--text);
   }
   :global(.spin) {
     animation: spin 1s linear infinite;
-  }
-  :global(.inline-icon) {
-    vertical-align: -2px;
   }
   @keyframes spin {
     from {
@@ -394,6 +795,14 @@
     }
     to {
       transform: rotate(360deg);
+    }
+  }
+  @media (max-width: 1100px) {
+    .workspace {
+      grid-template-columns: 44px minmax(220px, 42%) 1fr;
+    }
+    .right-panel {
+      display: none;
     }
   }
 </style>

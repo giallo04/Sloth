@@ -67,6 +67,7 @@ jobs:
         working-directory: apps/studio
         run: |
           npm ci
+          npm test
           npm run check
           npm run build
       - name: Check Tauri shell

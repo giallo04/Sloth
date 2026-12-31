@@ -4,105 +4,27 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Write};
+use sloth_engine::pool::WorkerPool;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 use tauri::State;
 use tauri::ipc::Response;
 
-struct WorkerProcess {
-    child: Child,
-    stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
-}
-
-impl WorkerProcess {
-    fn spawn() -> Result<Self, String> {
-        let exe = std::env::current_exe().map_err(|e| format!("current_exe failed: {e}"))?;
-        let mut child = Command::new(exe)
-            .arg("--engine-worker")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| format!("cannot spawn engine worker: {e}"))?;
-        let stdin = child.stdin.take().ok_or("worker stdin unavailable")?;
-        let stdout = BufReader::new(child.stdout.take().ok_or("worker stdout unavailable")?);
-        Ok(Self {
-            child,
-            stdin,
-            stdout,
-        })
-    }
-
-    fn call(&mut self, id: u64, method: &str, params: Value) -> Result<Value, String> {
-        let line = serde_json::to_string(&json!({
-            "id": id,
-            "method": method,
-            "params": params,
-        }))
-        .map_err(|e| e.to_string())?;
-        writeln!(self.stdin, "{line}").map_err(|e| format!("worker write failed: {e}"))?;
-        self.stdin
-            .flush()
-            .map_err(|e| format!("worker flush failed: {e}"))?;
-
-        let mut resp_line = String::new();
-        let n = self
-            .stdout
-            .read_line(&mut resp_line)
-            .map_err(|e| format!("worker read failed: {e}"))?;
-        if n == 0 {
-            return Err("engine worker exited unexpectedly".into());
-        }
-        let resp: Value =
-            serde_json::from_str(&resp_line).map_err(|e| format!("invalid worker JSON: {e}"))?;
-        if let Some(err) = resp.get("error").filter(|v| !v.is_null()) {
-            return Err(err["message"].as_str().unwrap_or("worker error").to_string());
-        }
-        Ok(resp["result"].clone())
-    }
-}
-
-impl Drop for WorkerProcess {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
 struct EngineState {
-    worker: Mutex<Option<WorkerProcess>>,
-    next_id: AtomicU64,
+    pool: Arc<WorkerPool>,
     out_dir: PathBuf,
 }
 
 impl EngineState {
-    fn new() -> Self {
-        Self {
-            worker: Mutex::new(None),
-            next_id: AtomicU64::new(1),
+    fn new() -> Result<Self, String> {
+        let exe = std::env::current_exe().map_err(|e| format!("current_exe failed: {e}"))?;
+        let pool = WorkerPool::new(exe, vec!["--engine-worker".into()]);
+        pool.warm_standby_async();
+        Ok(Self {
+            pool,
             out_dir: std::env::temp_dir().join("sloth-studio-preview"),
-        }
-    }
-
-    fn call(&self, method: &str, params: Value) -> Result<Value, String> {
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let mut guard = self.worker.lock().map_err(|_| "worker mutex poisoned")?;
-        if guard.is_none() {
-            *guard = Some(WorkerProcess::spawn()?);
-        }
-        let worker = guard.as_mut().ok_or("worker missing")?;
-        match worker.call(id, method, params) {
-            Ok(v) => Ok(v),
-            Err(e) => {
-                // Drop dead worker so the next call restarts cleanly.
-                *guard = None;
-                Err(e)
-            }
-        }
+        })
     }
 }
 
@@ -126,15 +48,82 @@ fn find_repo_file(rel_path: &str) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
+fn language_metadata(state: State<'_, EngineState>) -> Result<Value, String> {
+    state.pool.call_check("language_metadata", json!({}))
+}
+
+#[tauri::command]
+fn check_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
+    state.pool.call_check("check", params)
+}
+
+#[tauri::command]
+fn format_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
+    state.pool.call_check("format", params)
+}
+
+#[tauri::command]
+fn migrate_buffer(state: State<'_, EngineState>, params: Value) -> Result<Value, String> {
+    state.pool.call_check("migrate", params)
+}
+
+#[tauri::command]
+fn build_buffer(
+    state: State<'_, EngineState>,
+    mut params: Value,
+    timeout_s: Option<u64>,
+) -> Result<Value, String> {
+    if params.get("out_dir").is_none()
+        && let Some(obj) = params.as_object_mut()
+    {
+        obj.insert(
+            "out_dir".into(),
+            Value::String(state.out_dir.to_string_lossy().into_owned()),
+        );
+    }
+    let timeout = Duration::from_secs(timeout_s.unwrap_or(120).clamp(5, 900));
+    state.pool.call_build("build", params, timeout)
+}
+
+#[tauri::command]
+fn cancel_build(state: State<'_, EngineState>) {
+    state.pool.cancel_build();
+}
+
+#[tauri::command]
 fn build_example(state: State<'_, EngineState>, rel_path: String) -> Result<Value, String> {
     let file = find_repo_file(&rel_path)?;
-    state.call(
+    state.pool.call_build(
         "build",
         json!({
             "path": file.to_string_lossy(),
+            "rev": 1,
             "out_dir": state.out_dir.to_string_lossy(),
         }),
+        Duration::from_secs(120),
     )
+}
+
+#[tauri::command]
+fn read_text_file(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|e| format!("cannot read `{path}`: {e}"))
+}
+
+#[tauri::command]
+fn write_text_file_atomic(path: String, content: String) -> Result<(), String> {
+    let dest = Path::new(&path);
+    let parent = dest.parent().ok_or("invalid destination path")?;
+    let file_name = dest
+        .file_name()
+        .ok_or("missing file name")?
+        .to_string_lossy();
+    let tmp = parent.join(format!(".{file_name}.sloth.tmp"));
+    std::fs::write(&tmp, content.as_bytes())
+        .map_err(|e| format!("cannot write temporary file `{}`: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, dest).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("cannot save `{}`: {e}", dest.display())
+    })
 }
 
 #[tauri::command]
@@ -162,9 +151,21 @@ fn main() {
         return;
     }
 
+    let state = EngineState::new().expect("failed to initialize engine pool");
     tauri::Builder::default()
-        .manage(EngineState::new())
-        .invoke_handler(tauri::generate_handler![build_example, read_glb])
+        .manage(state)
+        .invoke_handler(tauri::generate_handler![
+            language_metadata,
+            check_buffer,
+            build_buffer,
+            cancel_build,
+            format_buffer,
+            migrate_buffer,
+            build_example,
+            read_text_file,
+            write_text_file_atomic,
+            read_glb
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Sloth Studio");
 }

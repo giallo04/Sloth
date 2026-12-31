@@ -22,16 +22,36 @@
     Play,
     RefreshCw,
     Flame,
+    Wrench,
   } from '@lucide/svelte';
   import Button from './lib/design/Button.svelte';
   import Dialog from './lib/design/Dialog.svelte';
   import CommandPalette from './lib/design/CommandPalette.svelte';
+  import CodeEditor from './lib/editor/CodeEditor.svelte';
+  import { editsForFix, isCurrentRev, machineFixChanges } from './lib/diagnostics/fixes';
+  import {
+    clearDraft,
+    detectLineMeta,
+    normalizeForEditor,
+    restoreLineMeta,
+    saveDraft,
+    type FileLineMeta,
+  } from './lib/project/fileMeta';
   import { detectLocale, t, type Locale } from './lib/i18n';
-  import type { BuildResponse } from './lib/protocol/types';
+  import type {
+    BuildResponse,
+    CheckResponse,
+    DiagFix,
+    Diagnostic,
+    LanguageMetadata,
+    TextTransformResponse,
+  } from './lib/protocol/types';
 
   type Mode = 'simple' | 'code' | 'view';
   type RightTab = 'parameters' | 'inspect' | 'printability';
   type Theme = 'system' | 'light' | 'dark';
+
+  const DEFAULT_SOURCE = `sloth 1.2;\n\nparam width = 40mm;\nparam depth = 28mm;\nparam height = 16mm;\n\npart Box() {\n    box(size: [width, depth, height])\n}\n`;
 
   let locale = $state<Locale>(detectLocale());
   let theme = $state<Theme>('system');
@@ -44,13 +64,26 @@
   let exportOpen = $state(false);
   let exportFormat = $state<'3mf' | 'stl' | 'obj' | 'ply' | 'glb' | 'png'>('3mf');
 
+  let activePath = $state('untitled.sloth');
+  let source = $state(DEFAULT_SOURCE);
+  let savedSource = $state(DEFAULT_SOURCE);
+  let lineMeta = $state<FileLineMeta>({ hasBom: false, eol: '\n' });
+  let isDirty = $derived(source !== savedSource);
+  let bufferRev = $state(1);
+  let langMeta = $state<LanguageMetadata | null>(null);
+  let diagnostics = $state<Diagnostic[]>([]);
+  let editorRef: { applyChanges: (changes: ReturnType<typeof editsForFix>) => void } | undefined =
+    $state();
+
   let viewportEl: HTMLDivElement | undefined = $state();
   let building = $state(false);
   let errorMsg = $state<string | null>(null);
   let lastBuild = $state<BuildResponse | null>(null);
   let startupMs = $state<number | null>(null);
   let statusText = $state<string>('');
-  let buildHistory = $state<Array<{ label: string; elapsed_ms: number; wasm_compile_count: number }>>([]);
+
+  let checkTimer: ReturnType<typeof setTimeout> | undefined;
+  let draftTimer: ReturnType<typeof setInterval> | undefined;
 
   let renderer: THREE.WebGLRenderer | null = null;
   let scene: THREE.Scene | null = null;
@@ -60,6 +93,8 @@
   let resizeObserver: ResizeObserver | null = null;
   let needsRender = false;
   let rafId = 0;
+
+  const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
   $effect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -168,21 +203,97 @@
     });
   }
 
-  async function buildExample(): Promise<void> {
-    if (building) return;
+  function handleSourceChange(next: string): void {
+    source = next;
+    bufferRev += 1;
+    const rev = bufferRev;
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => {
+      void runCheck(rev);
+    }, 150);
+  }
+
+  async function runCheck(rev: number): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      const res = await invoke<CheckResponse>('check_buffer', {
+        params: {
+          path: activePath,
+          rev,
+          buffers: { [activePath]: source },
+          lang: locale,
+        },
+      });
+      if (!isCurrentRev(res.rev, bufferRev)) return;
+      diagnostics = res.diagnostics;
+    } catch (e) {
+      errorMsg = String(e);
+    }
+  }
+
+  async function saveFile(): Promise<void> {
+    if (!isTauri() || activePath === 'untitled.sloth') return;
+    try {
+      const raw = restoreLineMeta(source, lineMeta);
+      await invoke('write_text_file_atomic', { path: activePath, content: raw });
+      savedSource = source;
+      clearDraft(activePath);
+      statusText = activePath;
+    } catch (e) {
+      errorMsg = String(e);
+      problemsOpen = true;
+    }
+  }
+
+  async function formatDocument(): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      const res = await invoke<TextTransformResponse>('format_buffer', {
+        params: { path: activePath, source, lang: locale },
+      });
+      if (res.text && res.changed) {
+        handleSourceChange(res.text);
+      } else if (res.diagnostics.length > 0) {
+        diagnostics = res.diagnostics;
+        problemsOpen = true;
+      }
+    } catch (e) {
+      errorMsg = String(e);
+    }
+  }
+
+  function applySingleFix(fix: DiagFix): void {
+    const changes = editsForFix(fix, activePath, source.length);
+    if (changes.length > 0) {
+      editorRef?.applyChanges(changes);
+    }
+  }
+
+  function applyAllMachineFixes(): void {
+    const changes = machineFixChanges(diagnostics, activePath, source.length);
+    if (changes.length > 0) {
+      editorRef?.applyChanges(changes);
+    }
+  }
+
+  async function buildCurrent(): Promise<void> {
+    if (building || !isTauri()) return;
     building = true;
     errorMsg = null;
     statusText = t(locale, 'app.building');
+    const rev = bufferRev;
     try {
-      const res = await invoke<BuildResponse>('build_example', {
-        relPath: 'examples/mech_statue.sloth',
+      const res = await invoke<BuildResponse>('build_buffer', {
+        params: {
+          path: activePath,
+          rev,
+          buffers: { [activePath]: source },
+          options: { lang: locale },
+        },
       });
+      if (!isCurrentRev(res.rev, bufferRev)) return;
       lastBuild = res;
-      const label = buildHistory.length === 0 ? 'Cold' : `Warm #${buildHistory.length}`;
-      buildHistory = [
-        ...buildHistory,
-        { label, elapsed_ms: res.elapsed_ms, wasm_compile_count: res.wasm_compile_count },
-      ];
+      diagnostics = res.diagnostics;
       if (modelGroup) {
         modelGroup.clear();
         const loader = new GLTFLoader();
@@ -198,6 +309,7 @@
     } catch (e) {
       errorMsg = String(e);
       statusText = t(locale, 'app.buildError');
+      problemsOpen = true;
     } finally {
       building = false;
     }
@@ -206,7 +318,7 @@
   function runCommand(id: string): void {
     switch (id) {
       case 'build.run':
-        void buildExample();
+        void buildCurrent();
         break;
       case 'file.export':
         exportOpen = true;
@@ -252,23 +364,38 @@
       exportOpen = true;
     } else if (mod && e.key === 'Enter') {
       e.preventDefault();
-      void buildExample();
+      void buildCurrent();
     }
   }
 
   onMount(async () => {
     const t0 = performance.now();
     statusText = t(locale, 'app.ready');
+    lineMeta = detectLineMeta(DEFAULT_SOURCE);
+    source = normalizeForEditor(DEFAULT_SOURCE);
+    savedSource = source;
     if (viewportEl) {
       initViewport(viewportEl);
     }
     startupMs = Math.round(performance.now() - t0);
-    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
-      await buildExample();
+
+    draftTimer = setInterval(() => {
+      if (isDirty) saveDraft(activePath, source);
+    }, 2000);
+
+    if (isTauri()) {
+      try {
+        langMeta = await invoke<LanguageMetadata>('language_metadata');
+      } catch (e) {
+        errorMsg = String(e);
+      }
+      await buildCurrent();
     }
   });
 
   onDestroy(() => {
+    clearTimeout(checkTimer);
+    clearInterval(draftTimer);
     cancelAnimationFrame(rafId);
     resizeObserver?.disconnect();
     controls?.dispose();
@@ -284,7 +411,9 @@
       <Button variant="ghost" size="sm" ariaLabel={t(locale, 'app.menu')}>
         <Menu size={16} />
       </Button>
-      <span class="file-name">mech_statue.sloth</span>
+      <span class="file-name">
+        {activePath}{#if isDirty} <span class="dirty-dot" title={t(locale, 'app.unsaved')}>•</span>{/if}
+      </span>
     </div>
 
     <button type="button" class="palette-trigger" onclick={() => (paletteOpen = true)}>
@@ -295,54 +424,22 @@
 
     <div class="top-right">
       <div class="mode-switch" role="tablist" aria-label="Studio mode">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'simple'}
-          class={{ active: mode === 'simple' }}
-          onclick={() => (mode = 'simple')}
-        >
+        <button type="button" role="tab" aria-selected={mode === 'simple'} class={{ active: mode === 'simple' }} onclick={() => (mode = 'simple')}>
           {t(locale, 'mode.simple')}
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'code'}
-          class={{ active: mode === 'code' }}
-          onclick={() => (mode = 'code')}
-        >
+        <button type="button" role="tab" aria-selected={mode === 'code'} class={{ active: mode === 'code' }} onclick={() => (mode = 'code')}>
           {t(locale, 'mode.code')}
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'view'}
-          class={{ active: mode === 'view' }}
-          onclick={() => (mode = 'view')}
-        >
+        <button type="button" role="tab" aria-selected={mode === 'view'} class={{ active: mode === 'view' }} onclick={() => (mode = 'view')}>
           {t(locale, 'mode.view')}
         </button>
       </div>
 
-      <Button
-        variant="ghost"
-        size="sm"
-        ariaLabel={t(locale, 'cmd.toggleTheme')}
-        onclick={() => runCommand('settings.toggleTheme')}
-      >
-        {#if isDarkActive()}
-          <Sun size={15} />
-        {:else}
-          <Moon size={15} />
-        {/if}
+      <Button variant="ghost" size="sm" ariaLabel={t(locale, 'cmd.toggleTheme')} onclick={() => runCommand('settings.toggleTheme')}>
+        {#if isDarkActive()}<Sun size={15} />{:else}<Moon size={15} />{/if}
       </Button>
 
-      <Button
-        variant="ghost"
-        size="sm"
-        ariaLabel={t(locale, 'cmd.toggleLang')}
-        onclick={() => runCommand('settings.toggleLang')}
-      >
+      <Button variant="ghost" size="sm" ariaLabel={t(locale, 'cmd.toggleLang')} onclick={() => runCommand('settings.toggleLang')}>
         <Languages size={15} />
       </Button>
 
@@ -355,57 +452,37 @@
 
   <div class={{ workspace: true, 'mode-simple': mode === 'simple', 'mode-view': mode === 'view' }}>
     <nav class="rail" aria-label="Navigation">
-      <button
-        type="button"
-        class={{ 'rail-btn': true, active: activeRail === 'files' }}
-        aria-label={t(locale, 'sidebar.files')}
-        title={t(locale, 'sidebar.files')}
-        onclick={() => (activeRail = 'files')}
-      >
+      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'files' }} aria-label={t(locale, 'sidebar.files')} title={t(locale, 'sidebar.files')} onclick={() => (activeRail = 'files')}>
         <Folder size={17} />
       </button>
-      <button
-        type="button"
-        class={{ 'rail-btn': true, active: activeRail === 'examples' }}
-        aria-label={t(locale, 'sidebar.examples')}
-        title={t(locale, 'sidebar.examples')}
-        onclick={() => (activeRail = 'examples')}
-      >
+      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'examples' }} aria-label={t(locale, 'sidebar.examples')} title={t(locale, 'sidebar.examples')} onclick={() => (activeRail = 'examples')}>
         <LayoutGrid size={17} />
       </button>
-      <button
-        type="button"
-        class={{ 'rail-btn': true, active: activeRail === 'library' }}
-        aria-label={t(locale, 'sidebar.library')}
-        title={t(locale, 'sidebar.library')}
-        onclick={() => (activeRail = 'library')}
-      >
+      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'library' }} aria-label={t(locale, 'sidebar.library')} title={t(locale, 'sidebar.library')} onclick={() => (activeRail = 'library')}>
         <BookOpen size={17} />
       </button>
-      <button
-        type="button"
-        class={{ 'rail-btn': true, active: activeRail === 'help' }}
-        aria-label={t(locale, 'sidebar.help')}
-        title={t(locale, 'sidebar.help')}
-        onclick={() => (activeRail = 'help')}
-      >
+      <button type="button" class={{ 'rail-btn': true, active: activeRail === 'help' }} aria-label={t(locale, 'sidebar.help')} title={t(locale, 'sidebar.help')} onclick={() => (activeRail = 'help')}>
         <HelpCircle size={17} />
       </button>
     </nav>
 
     {#if mode === 'code'}
       <section class="editor-pane" aria-label="Editor">
-        <div class="editor-placeholder">
-          <code>// CodeMirror 6 editor (M3)</code>
-          <p>{statusText || t(locale, 'app.ready')}</p>
-        </div>
+        <CodeEditor
+          bind:this={editorRef}
+          value={source}
+          metadata={langMeta}
+          onchange={handleSourceChange}
+          onsave={() => void saveFile()}
+          onformat={() => void formatDocument()}
+        />
       </section>
     {/if}
 
     <section class="viewport-pane" aria-label="3D Viewport">
       <div class="viewport" bind:this={viewportEl}></div>
       <div class="viewport-toolbar">
-        <Button variant="secondary" size="sm" onclick={buildExample} disabled={building}>
+        <Button variant="secondary" size="sm" onclick={() => void buildCurrent()} disabled={building}>
           {#if building}
             <RefreshCw size={13} class="spin" />
             {t(locale, 'app.building')}
@@ -420,56 +497,27 @@
     {#if mode !== 'view'}
       <aside class="right-panel" aria-label="Inspector">
         <div class="tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={rightTab === 'parameters'}
-            class={{ active: rightTab === 'parameters' }}
-            onclick={() => (rightTab = 'parameters')}
-          >
+          <button type="button" role="tab" aria-selected={rightTab === 'parameters'} class={{ active: rightTab === 'parameters' }} onclick={() => (rightTab = 'parameters')}>
             {t(locale, 'panel.parameters')}
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={rightTab === 'inspect'}
-            class={{ active: rightTab === 'inspect' }}
-            onclick={() => (rightTab = 'inspect')}
-          >
+          <button type="button" role="tab" aria-selected={rightTab === 'inspect'} class={{ active: rightTab === 'inspect' }} onclick={() => (rightTab = 'inspect')}>
             {t(locale, 'panel.inspect')}
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={rightTab === 'printability'}
-            class={{ active: rightTab === 'printability' }}
-            onclick={() => (rightTab = 'printability')}
-          >
+          <button type="button" role="tab" aria-selected={rightTab === 'printability'} class={{ active: rightTab === 'printability' }} onclick={() => (rightTab = 'printability')}>
             {t(locale, 'panel.printability')}
           </button>
         </div>
 
         <div class="panel-body">
           {#if rightTab === 'inspect'}
-            <div class="stat tabular">
-              <span>{t(locale, 'stats.startup')}</span>
-              <strong>{startupMs ?? '—'} ms</strong>
-            </div>
+            <div class="stat tabular"><span>{t(locale, 'stats.startup')}</span><strong>{startupMs ?? '—'} ms</strong></div>
             <div class="stat tabular">
               <span>{t(locale, 'stats.wasmCompiles')}</span>
-              <strong class={{ ok: lastBuild?.wasm_compile_count === 1 }}>
-                {lastBuild?.wasm_compile_count ?? '—'}
-              </strong>
+              <strong class={{ ok: lastBuild?.wasm_compile_count === 1 }}>{lastBuild?.wasm_compile_count ?? '—'}</strong>
             </div>
             <div class="stat">
               <span>{t(locale, 'stats.wasmWarm')}</span>
-              <strong>
-                {#if lastBuild?.wasm_warm}
-                  <Flame size={13} /> {t(locale, 'stats.yes')}
-                {:else}
-                  {t(locale, 'stats.no')}
-                {/if}
-              </strong>
+              <strong>{#if lastBuild?.wasm_warm}<Flame size={13} /> {t(locale, 'stats.yes')}{:else}{t(locale, 'stats.no')}{/if}</strong>
             </div>
             {#if lastBuild}
               <div class="stat tabular"><span>{t(locale, 'stats.front')}</span><strong>{lastBuild.stats.front_ms.toFixed(1)} ms</strong></div>
@@ -491,43 +539,51 @@
       <div class="problems-drawer">
         {#if errorMsg}
           <p class="error">{errorMsg}</p>
-        {:else}
+        {/if}
+        {#if diagnostics.length === 0 && !errorMsg}
           <p class="muted">{t(locale, 'panel.emptyProblems')}</p>
+        {:else}
+          <div class="diag-actions">
+            <Button variant="secondary" size="sm" onclick={applyAllMachineFixes}>
+              <Wrench size={12} /> Fix all (machine)
+            </Button>
+          </div>
+          <ul class="diag-list">
+            {#each diagnostics as d}
+              <li class={['diag-item', d.severity]}>
+                <div class="diag-main">
+                  <span class="diag-code">{d.code}</span>
+                  <span>{d.message}</span>
+                  <span class="diag-loc tabular">{d.span.start.line}:{d.span.start.col}</span>
+                </div>
+                {#if d.fixes.length > 0}
+                  <div class="diag-fixes">
+                    {#each d.fixes as fix}
+                      <Button variant="ghost" size="sm" onclick={() => applySingleFix(fix)}>
+                        <Wrench size={12} /> {fix.description}
+                      </Button>
+                    {/each}
+                  </div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
         {/if}
       </div>
     {/if}
     <div class="statusbar tabular">
-      <button
-        type="button"
-        class="problems-toggle"
-        aria-label={t(locale, 'panel.toggleProblems')}
-        onclick={() => (problemsOpen = !problemsOpen)}
-      >
-        {#if problemsOpen}
-          <ChevronDown size={13} />
-        {:else}
-          <ChevronUp size={13} />
-        {/if}
-        {t(locale, 'panel.problems')} ({lastBuild ? lastBuild.errors + lastBuild.warnings : 0})
+      <button type="button" class="problems-toggle" aria-label={t(locale, 'panel.toggleProblems')} onclick={() => (problemsOpen = !problemsOpen)}>
+        {#if problemsOpen}<ChevronDown size={13} />{:else}<ChevronUp size={13} />{/if}
+        {t(locale, 'panel.problems')} ({diagnostics.length})
       </button>
       <span>{statusText || t(locale, 'app.ready')}</span>
     </div>
   </footer>
 </div>
 
-<CommandPalette
-  open={paletteOpen}
-  {locale}
-  onclose={() => (paletteOpen = false)}
-  onrun={runCommand}
-/>
+<CommandPalette open={paletteOpen} {locale} onclose={() => (paletteOpen = false)} onrun={runCommand} />
 
-<Dialog
-  open={exportOpen}
-  title={t(locale, 'export.title')}
-  closeLabel={t(locale, 'dialog.close')}
-  onclose={() => (exportOpen = false)}
->
+<Dialog open={exportOpen} title={t(locale, 'export.title')} closeLabel={t(locale, 'dialog.close')} onclose={() => (exportOpen = false)}>
   <p>{t(locale, 'export.description')}</p>
   <label class="field">
     <span>{t(locale, 'export.formatLabel')}</span>
@@ -541,12 +597,8 @@
     </select>
   </label>
   {#snippet footer()}
-    <Button variant="secondary" onclick={() => (exportOpen = false)}>
-      {t(locale, 'dialog.close')}
-    </Button>
-    <Button variant="primary" onclick={() => (exportOpen = false)}>
-      {t(locale, 'export.confirm')} ({exportFormat.toUpperCase()})
-    </Button>
+    <Button variant="secondary" onclick={() => (exportOpen = false)}>{t(locale, 'dialog.close')}</Button>
+    <Button variant="primary" onclick={() => (exportOpen = false)}>{t(locale, 'export.confirm')} ({exportFormat.toUpperCase()})</Button>
   {/snippet}
 </Dialog>
 
@@ -575,6 +627,9 @@
   .file-name {
     font-weight: 600;
     font-size: var(--text-sm);
+  }
+  .dirty-dot {
+    color: var(--bark);
   }
   .palette-trigger {
     flex: 0 1 320px;
@@ -622,7 +677,7 @@
   }
   .workspace {
     display: grid;
-    grid-template-columns: 44px minmax(260px, 38%) 1fr 270px;
+    grid-template-columns: 44px minmax(280px, 40%) 1fr 270px;
     min-height: 0;
     transition: grid-template-columns var(--motion-panel);
   }
@@ -661,12 +716,8 @@
     background: var(--surface);
     border-right: 1px solid var(--border);
     min-width: 0;
+    min-height: 0;
     overflow: hidden;
-  }
-  .editor-placeholder {
-    padding: var(--space-4);
-    font-family: var(--font-mono);
-    color: var(--text-muted);
   }
   .viewport-pane {
     position: relative;
@@ -734,7 +785,7 @@
   }
   .error {
     color: var(--error);
-    margin: 0;
+    margin: 0 0 var(--space-2);
     white-space: pre-wrap;
     font-size: var(--text-xs);
   }
@@ -743,10 +794,56 @@
     border-top: 1px solid var(--border);
   }
   .problems-drawer {
-    max-height: 160px;
+    max-height: 180px;
     overflow-y: auto;
-    padding: var(--space-3);
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--border);
+  }
+  .diag-actions {
+    margin-bottom: var(--space-2);
+  }
+  .diag-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .diag-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 8px;
+    border-radius: var(--radius-control);
+    border-left: 3px solid var(--border);
+    font-size: var(--text-xs);
+  }
+  .diag-item.error {
+    border-left-color: var(--error);
+    background: var(--error-bg);
+  }
+  .diag-item.warning {
+    border-left-color: var(--warning);
+    background: var(--warning-bg);
+  }
+  .diag-main {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .diag-code {
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+  .diag-loc {
+    margin-left: auto;
+    color: var(--text-muted);
+  }
+  .diag-fixes {
+    display: flex;
+    gap: var(--space-1);
+    flex-wrap: wrap;
   }
   .statusbar {
     display: flex;

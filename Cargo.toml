@@ -20,6 +20,7 @@ members = [
     "crates/sloth-builtins",
     "crates/sloth-mcp",
     "crates/sloth-serve",
+    "crates/sloth-engine",
 ]
 
 [workspace.package]

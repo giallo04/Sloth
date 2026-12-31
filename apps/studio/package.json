@@ -1,0 +1,25 @@
+{
+  "name": "sloth-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@lucide/svelte": "^1.98.0",
+    "@tauri-apps/api": "2.13.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/three": "0.188.0",
+    "svelte": "5.64.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

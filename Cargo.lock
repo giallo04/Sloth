@@ -1845,6 +1845,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sloth-engine"
+version = "1.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sloth-core",
+ "sloth-kernel-manifold",
+]
+
+[[package]]
 name = "sloth-eval"
 version = "1.2.0"
 dependencies = [

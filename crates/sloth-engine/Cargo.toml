@@ -1,0 +1,16 @@
+[package]
+name = "sloth-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Sloth Studio engine worker (JSON-RPC over stdio, warm WASM kernel)"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sloth-core.workspace = true
+sloth-kernel-manifold.workspace = true
+
+[lints]
+workspace = true

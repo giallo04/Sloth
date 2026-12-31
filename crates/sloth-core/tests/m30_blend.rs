@@ -62,16 +62,20 @@ fn blend_radius_changes_the_result() {
 }
 
 #[test]
-fn blend_rejects_a_field_argument() {
+fn blend_accepts_field_argument_via_d61_coercion() {
     let source = r#"
 sloth 1.2;
 
-part Bad() {
+part Ok() {
     blend(field_sphere(r: 3mm), box([4mm, 4mm, 4mm]), r: 1mm)
 }
 "#;
-    let out = build_source("bad.sloth", source, &BuildOptions::default());
-    assert!(!blocking(&out).is_empty(), "atteso un errore non DFAM");
+    let out = build_source("ok.sloth", source, &BuildOptions::default());
+    assert!(
+        blocking(&out).is_empty(),
+        "D-61 permette la conversione implicita Field -> Solid: {:?}",
+        blocking(&out)
+    );
 }
 
 #[cfg(feature = "manifold")]

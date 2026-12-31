@@ -62,7 +62,8 @@ fn m54e_invalid_arguments_are_errors() {
     assert!(has_error(&build(&format!(
         "variable_fillet({BOX}, 0mm, 2mm, from: 0mm, to: 10mm, cell: 0.5mm)"
     ))));
-    assert!(has_error(&build(&format!(
+    // D-56: `from` e `to` sono impliciti quando omessi.
+    assert!(!has_error(&build(&format!(
         "variable_fillet({BOX}, 1mm, 2mm, cell: 0.5mm)"
     ))));
     assert!(has_error(&build(&format!(

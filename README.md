@@ -141,7 +141,13 @@ That recipe is `docs/cookbook/mascot_sloth.sloth`, compiled by the test suite on
 
 ## Interactive Studio
 
-The studio is a separate binary, `sloth-serve`: live code editing, 3D preview, mesh metrics, inline DFAM diagnostics and GLB export on `127.0.0.1`. It runs the `sloth` binary as a subprocess, taken from `SLOTH_BIN`, from its own folder or from the `PATH`:
+**Sloth Studio** (`apps/studio`) is the desktop application built with Tauri 2, Svelte 5, CodeMirror 6 and Three.js, running the compiler in a warm background worker (`--engine-worker`) so `manifold.wasm` is compiled once per process.
+
+- **Prebuilt installers** (Windows x64 NSIS, macOS universal `.dmg`, Linux AppImage/deb) are built from `v*` tags via [`.github/workflows/release.yml`](.github/workflows/release.yml).
+- **Develop locally** (from `apps/studio`): `npm install && npm run tauri dev`.
+- **Architecture baseline & release checklist:** [`docs/studio/baseline.md`](docs/studio/baseline.md) · [`docs/studio/release-checklist.md`](docs/studio/release-checklist.md).
+
+The legacy local browser studio (`sloth-serve`) is still available as a separate binary while Sloth Studio reaches full cross-platform release verification:
 
 ```bash
 cargo build --release -p sloth-cli -p sloth-serve

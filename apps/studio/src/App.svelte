@@ -4,6 +4,7 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { ask, open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
   import Tooltip from './lib/design/Tooltip.svelte';
+  import { declaredPrinter, PRINTERS } from './lib/viewport/printers';
   import Splitter from './lib/layout/Splitter.svelte';
   import { clampPane, DEFAULT_PANES, loadPanes, savePanes, type PaneSizes } from './lib/layout/panes';
   import FilesPanel from './lib/project/FilesPanel.svelte';
@@ -83,7 +84,7 @@
   const DEFAULT_SOURCE = GALLERY_TEMPLATES[0].source;
 
   const PREFS_KEY = 'sloth-studio:prefs';
-  function loadPrefs(): { theme?: Theme; locale?: Locale; mode?: Mode; folder?: string | null; recent?: string[] } {
+  function loadPrefs(): { theme?: Theme; locale?: Locale; mode?: Mode; folder?: string | null; recent?: string[]; printer?: string } {
     try {
       return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') ?? {};
     } catch {
@@ -92,6 +93,9 @@
   }
   const prefs = loadPrefs();
   let docId = $state(0);
+  let printer = $state(prefs.printer && prefs.printer in PRINTERS ? prefs.printer : 'bambu-a1');
+  let hiddenParts = $state<string[]>([]);
+  let bounds = $state({ min: [-100, -100, 0], max: [100, 100, 150] });
   let recent = $state<string[]>(prefs.recent ?? []);
 
   let locale = $state<Locale>(prefs.locale ?? detectLocale());
@@ -125,6 +129,8 @@
   let paramValues = $state<Record<string, string | number | boolean>>({});
   let langMeta = $state<LanguageMetadata | null>(null);
   let diagnostics = $state<Diagnostic[]>([]);
+  const modelPrinter = $derived(declaredPrinter(source));
+  const activePrinter = $derived(modelPrinter ?? printer);
   let printFindings = $derived(printabilityDiagnostics(diagnostics));
   let errorCount = $derived(diagnostics.filter((d) => d.severity === 'error').length);
   let warningCount = $derived(diagnostics.filter((d) => d.severity === 'warning').length);
@@ -143,6 +149,12 @@
   let wireframe = $state(false);
   let sectionAxis = $state<SectionAxis>('none');
   let sectionOffset = $state(20);
+  const axisIndex = $derived(sectionAxis === 'y' ? 1 : sectionAxis === 'z' ? 2 : 0);
+
+  function cycleSection(): void {
+    sectionAxis = sectionAxis === 'none' ? 'z' : sectionAxis === 'z' ? 'x' : sectionAxis === 'x' ? 'y' : 'none';
+    sectionOffset = Math.round((bounds.min[axisIndex] + bounds.max[axisIndex]) / 2);
+  }
 
   let building = $state(false);
   let errorMsg = $state<string | null>(null);
@@ -169,7 +181,7 @@
   });
 
   $effect(() => {
-    const data = JSON.stringify({ theme, locale, mode, folder, recent });
+    const data = JSON.stringify({ theme, locale, mode, folder, recent, printer });
     try {
       localStorage.setItem(PREFS_KEY, data);
     } catch {
@@ -254,6 +266,8 @@
     savedSource = source;
     paramValues = {};
     diagnostics = [];
+    hiddenParts = [];
+    lastBuild = null;
     errorMsg = null;
     autoBuildPaused = false;
     bufferRev += 1;
@@ -350,7 +364,7 @@
   async function openCalibration(): Promise<void> {
     if (!isTauri()) return;
     try {
-      const res = await invoke<CalibrateResponse>('generate_calibrate', { printer: 'bambu-a1' });
+      const res = await invoke<CalibrateResponse>('generate_calibrate', { printer: activePrinter });
       if (!(await confirmDiscard())) return;
       openDocument('calibrate.sloth', res.source, false);
     } catch (e) {
@@ -816,10 +830,26 @@
       <Splitter axis="x" value={panes.editor} label={t(locale, 'layout.resize')} onresize={(v) => resize('editor', v)} onreset={() => resize('editor', DEFAULT_PANES.editor)} />
     {/if}
 
+    {#if mode === 'simple'}
+      <aside class="guide" aria-label={t(locale, 'mode.simple')}>
+        <h2>{t(locale, 'guide.step1')}</h2>
+        <Button onclick={() => (galleryOpen = true)}>{t(locale, 'sidebar.examples')}</Button>
+        <Button onclick={() => void pickFile()}>{t(locale, 'file.open')}</Button>
+        <h2>{t(locale, 'guide.step2')}</h2>
+        <p class="muted">{t(locale, 'guide.params')}</p>
+        <h2>{t(locale, 'guide.step3')}</h2>
+        <Button variant="primary" disabled={hasErrors} onclick={() => (exportOpen = true)}>{t(locale, 'app.export')}</Button>
+        {#if hasErrors}<p class="error">{t(locale, 'export.blocked')}</p>{/if}
+      </aside>
+    {/if}
+
     <section class="viewport-pane" aria-label="3D Viewport">
       <Viewport3D
         bind:this={viewportRef}
         dark={isDark}
+        bed={PRINTERS[activePrinter]}
+        hidden={hiddenParts}
+        onbounds={(min, max) => (bounds = { min, max })}
         {locale}
         {reducedMotion}
         outdated={hasErrors}
@@ -851,12 +881,12 @@
           size="sm"
           ariaLabel={t(locale, 'view.sectionAxis')}
           pressed={sectionAxis !== 'none'}
-          onclick={() => (sectionAxis = sectionAxis === 'none' ? 'z' : sectionAxis === 'z' ? 'x' : sectionAxis === 'x' ? 'y' : 'none')}
+          onclick={cycleSection}
         >
           <Scissors size={13} /> {sectionAxis === 'none' ? '' : sectionAxis.toUpperCase()}
         </Button>
         {#if sectionAxis !== 'none'}
-          <input class="section-slider" type="range" min="-100" max="150" bind:value={sectionOffset} aria-label="Section offset" data-tip={t(locale, 'viewport.section')} />
+          <input class="section-slider" type="range" min={Math.floor(bounds.min[axisIndex])} max={Math.ceil(bounds.max[axisIndex])} bind:value={sectionOffset} aria-label="Section offset" data-tip={t(locale, 'viewport.section')} />
         {/if}
       </div>
     </section>
@@ -864,14 +894,17 @@
     {#if mode !== 'view'}
       <Splitter axis="x" value={panes.inspector} direction={-1} label={t(locale, 'layout.resize')} onresize={(v) => resize('inspector', v)} onreset={() => resize('inspector', DEFAULT_PANES.inspector)} />
       <aside class="right-panel" style="width: {panes.inspector}px" aria-label="Inspector">
+        {#if mode !== 'simple'}
         <div class="tabs" role="tablist">
           <button type="button" role="tab" aria-selected={rightTab === 'parameters'} data-tip={t(locale, 'panel.parameters')} class={{ active: rightTab === 'parameters' }} onclick={() => (rightTab = 'parameters')}>{t(locale, 'panel.parameters')}</button>
           <button type="button" role="tab" aria-selected={rightTab === 'inspect'} data-tip={t(locale, 'panel.inspect')} class={{ active: rightTab === 'inspect' }} onclick={() => (rightTab = 'inspect')}>{t(locale, 'panel.inspect')}</button>
           <button type="button" role="tab" aria-selected={rightTab === 'printability'} data-tip={t(locale, 'panel.printability')} class={{ active: rightTab === 'printability' }} onclick={() => (rightTab = 'printability')}>{t(locale, 'panel.printability')}</button>
         </div>
 
+        {/if}
+
         <div class="panel-body">
-          {#if rightTab === 'parameters'}
+          {#if mode === 'simple' || rightTab === 'parameters'}
             <ParametersPanel
               {locale}
               params={parsedParams}
@@ -903,6 +936,25 @@
               <Button variant="secondary" size="sm" title={t(locale, 'stats.estimateTip')} onclick={() => void runEstimate()}>{t(locale, 'stats.estimate')}</Button>
             </div>
           {:else if rightTab === 'printability'}
+            <label class="field printer">
+              <span>{t(locale, 'print.printer')}</span>
+              <select value={activePrinter} disabled={!!modelPrinter} onchange={(e) => (printer = e.currentTarget.value)}>
+                {#each Object.entries(PRINTERS) as [name, v] (name)}
+                  <option value={name}>{name} ({v.x}×{v.y}×{v.z})</option>
+                {/each}
+              </select>
+            </label>
+            {#if modelPrinter}<p class="muted">{t(locale, 'print.fromModel')}</p>{/if}
+            {#if lastBuild}
+              <h3>{t(locale, 'stats.parts')}</h3>
+              {#each lastBuild.parts as part (part.name)}
+                <label class="part">
+                  <input type="checkbox" checked={!hiddenParts.includes(part.name)} onchange={() => (hiddenParts = hiddenParts.includes(part.name) ? hiddenParts.filter((n) => n !== part.name) : [...hiddenParts, part.name])} />
+                  <span>{part.name}</span>
+                  <span class="muted tabular">{part.size_mm.map((n) => n.toFixed(1)).join(' × ')} mm</span>
+                </label>
+              {/each}
+            {/if}
             {#if printFindings.length === 0}
               <p class="muted">{t(locale, 'panel.emptyProblems')}</p>
             {:else}
@@ -1069,6 +1121,10 @@
   .statusbar { display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
   .problems-toggle { display: inline-flex; align-items: center; gap: 4px; border: none; background: transparent; color: var(--text-muted); padding: 2px 6px; border-radius: 4px; }
   .problems-toggle:hover { background: var(--surface-subtle); color: var(--text); }
+  .guide { flex: 0 0 220px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); overflow-y: auto; background: var(--surface); border-right: 1px solid var(--border); }
+  .guide h2, h3 { margin: var(--space-3) 0 0; font-size: var(--text-sm); }
+  .part { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; font-size: var(--text-xs); }
+  .printer { margin: 0 0 var(--space-2); }
   .field { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-3); font-size: var(--text-xs); color: var(--text-muted); }
   .field select { padding: 6px 8px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 

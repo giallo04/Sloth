@@ -19,3 +19,9 @@
 - Clic su un problema per saltare alla riga.
 - Formattazione, migrazione, calibrazione e comandi vista nella palette.
 - Elenco dei file recenti e avviso di modifiche esterne.
+
+## Sloth Studio: stampa e modalità Semplice
+- Scelta della stampante, con volume di stampa corrispondente nella vista 3D.
+- Cursore di sezione limitato alle dimensioni del modello.
+- Elenco delle parti con dimensioni e mostra/nascondi.
+- Modalità Semplice guidata in tre passi.

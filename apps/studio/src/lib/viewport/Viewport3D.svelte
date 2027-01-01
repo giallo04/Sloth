@@ -32,6 +32,8 @@
     sectionAxis?: SectionAxis;
     sectionOffset?: number;
     oncontextlost?: () => void;
+    hidden?: readonly string[];
+    onbounds?: (min: number[], max: number[]) => void;
     locale: Locale;
   }
 
@@ -45,6 +47,8 @@
     sectionOffset = 0,
     oncontextlost,
     locale,
+    hidden = [],
+    onbounds,
   }: Props = $props();
 
   let containerEl: HTMLDivElement | undefined = $state();
@@ -219,6 +223,8 @@
       // The engine writes standard glTF (metres, Y-up); the viewport is millimetres, Z-up.
       sceneObj.scale.setScalar(1000);
       sceneObj.rotation.x = Math.PI / 2;
+      sceneObj.name = part.name;
+      sceneObj.visible = !hidden.includes(part.name);
       nextGroup.add(sceneObj);
     }
 
@@ -226,9 +232,11 @@
     while (nextGroup.children.length > 0) {
       modelGroup.add(nextGroup.children[0]);
     }
+    partSizes = parts.map((p) => p.size_mm);
     modelGroup.updateMatrixWorld(true);
     modelBounds.setFromObject(modelGroup);
     outOfBounds = anyOverflow;
+    onbounds?.(modelBounds.min.toArray(), modelBounds.max.toArray());
     applyMaterialState();
 
     if (!hasLoadedOnce) {
@@ -330,6 +338,21 @@
       rebuildGrid();
       scheduleRender();
     }
+  });
+
+  let partSizes: PartGlbPayload['size_mm'][] = [];
+
+  $effect(() => {
+    const volume = bed;
+    outOfBounds = partSizes.some((s) => isOutOfBounds(s, volume));
+    rebuildGrid();
+    scheduleRender();
+  });
+
+  $effect(() => {
+    const names = hidden;
+    modelGroup?.children.forEach((c) => (c.visible = !names.includes(c.name)));
+    scheduleRender();
   });
 
   $effect(() => {

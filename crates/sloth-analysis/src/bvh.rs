@@ -174,11 +174,11 @@ impl<'a> Bvh<'a> {
             if node.count > 0 {
                 for k in node.start..node.start + node.count {
                     let ti = self.order[k as usize] as usize;
-                    if let Some(t) = ray_tri(o, d, &self.tris[ti]) {
-                        if t < best_t {
-                            best_t = t;
-                            best = Some(ti);
-                        }
+                    if let Some(t) = ray_tri(o, d, &self.tris[ti])
+                        && t < best_t
+                    {
+                        best_t = t;
+                        best = Some(ti);
                     }
                 }
             } else {

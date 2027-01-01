@@ -274,15 +274,14 @@ fn detect_path_up(pts: &[Pt], closed: bool) -> Pt {
         } else {
             None
         };
-        if let (Some(p), Some(nx)) = (prev, next) {
-            if let (Some(d1), Some(d2)) = (
+        if let (Some(p), Some(nx)) = (prev, next)
+            && let (Some(d1), Some(d2)) = (
                 normalize3(sub3(pts[i], pts[p])),
                 normalize3(sub3(pts[nx], pts[i])),
-            ) {
-                if let Some(u) = normalize3(cross3(d1, d2)) {
-                    return u;
-                }
-            }
+            )
+            && let Some(u) = normalize3(cross3(d1, d2))
+        {
+            return u;
         }
     }
     [0.0, 0.0, 1.0]
@@ -1271,16 +1270,16 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
             }
         }
     }
-    if let Some(orig) = arg(args, usize::MAX, "at") {
-        if let Some(d) = orig.vec_dim() {
-            if d == sloth_units::Dim::NUM {
-                return Err(
-                    "E4012: `loft` `at` needs lengths with a unit, e.g. `[0mm, 10mm, 30mm]`".into(),
-                );
-            }
-            if d != sloth_units::Dim::LENGTH {
-                return Err("E4010: `loft` `at` expects lengths, e.g. `[0mm, 10mm, 30mm]`".into());
-            }
+    if let Some(orig) = arg(args, usize::MAX, "at")
+        && let Some(d) = orig.vec_dim()
+    {
+        if d == sloth_units::Dim::NUM {
+            return Err(
+                "E4012: `loft` `at` needs lengths with a unit, e.g. `[0mm, 10mm, 30mm]`".into(),
+            );
+        }
+        if d != sloth_units::Dim::LENGTH {
+            return Err("E4010: `loft` `at` expects lengths, e.g. `[0mm, 10mm, 30mm]`".into());
         }
     }
     let zs: Vec<f64> = match (h, at) {

@@ -1842,10 +1842,10 @@ fn field_anchor_frame(
     id: NodeId,
     aname: &str,
 ) -> Result<(FrameVal, bool), String> {
-    if let Some(map) = ctx.field_anchors.get(&id) {
-        if let Some(custom) = map.get(aname) {
-            return Ok((*custom, true));
-        }
+    if let Some(map) = ctx.field_anchors.get(&id)
+        && let Some(custom) = map.get(aname)
+    {
+        return Ok((*custom, true));
     }
     let bb = field_bbox_val(ctx, id)?;
     bbox_anchor_frame(&bb, aname).map_err(|e| {

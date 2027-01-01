@@ -333,10 +333,10 @@ pub fn text_region(
         for &(x0, y0, x1, y1) in glyph_segs(*ch) {
             let a = [cx + x0 * scale, y_off + y0 * scale];
             let b = [cx + x1 * scale, y_off + y1 * scale];
-            if let Ok(r) = capsule_2d(a, b, hw) {
-                if !r.is_empty() {
-                    parts.push(r);
-                }
+            if let Ok(r) = capsule_2d(a, b, hw)
+                && !r.is_empty()
+            {
+                parts.push(r);
             }
         }
     }

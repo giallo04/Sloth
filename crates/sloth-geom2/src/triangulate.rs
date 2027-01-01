@@ -220,14 +220,14 @@ fn verify(region: &Region, tris: &[Tri]) -> bool {
     for t in tris {
         for k in 0..3 {
             let (a, b) = (t[k], t[(k + 1) % 3]);
-            if let Some(c) = open.get_mut(&(b, a)) {
-                if *c > 0 {
-                    *c -= 1;
-                    if *c == 0 {
-                        open.remove(&(b, a));
-                    }
-                    continue;
+            if let Some(c) = open.get_mut(&(b, a))
+                && *c > 0
+            {
+                *c -= 1;
+                if *c == 0 {
+                    open.remove(&(b, a));
                 }
+                continue;
             }
             *open.entry((a, b)).or_insert(0) += 1;
         }

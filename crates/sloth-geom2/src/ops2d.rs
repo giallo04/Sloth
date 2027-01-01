@@ -260,12 +260,11 @@ pub fn minkowski_regions(a: &Region, b: &Region) -> Result<Region, Shape2Error> 
                 }
             }
             let hull = convex_hull_2d(sum);
-            if hull.len() >= 3 {
-                if let Ok(r) = Region::polygon(&hull, &[]) {
-                    if !r.is_empty() {
-                        parts.push(r);
-                    }
-                }
+            if hull.len() >= 3
+                && let Ok(r) = Region::polygon(&hull, &[])
+                && !r.is_empty()
+            {
+                parts.push(r);
             }
         }
     }
@@ -381,12 +380,11 @@ pub fn voronoi_region(
             }
         }
         let clean = dedupe_ring_mm(&poly);
-        if clean.len() >= 3 {
-            if let Ok(r) = Region::polygon(&clean, &[]) {
-                if !r.is_empty() {
-                    cell_regs.push(r);
-                }
-            }
+        if clean.len() >= 3
+            && let Ok(r) = Region::polygon(&clean, &[])
+            && !r.is_empty()
+        {
+            cell_regs.push(r);
         }
     }
 

@@ -206,10 +206,10 @@ async fn find_parts(out_dir: &Path, key: &str) -> Vec<Part> {
     let mut names = Vec::new();
     if let Ok(mut rd) = tokio::fs::read_dir(out_dir).await {
         while let Ok(Some(e)) = rd.next_entry().await {
-            if let Ok(name) = e.file_name().into_string() {
-                if name.ends_with(".glb") {
-                    names.push(name);
-                }
+            if let Ok(name) = e.file_name().into_string()
+                && name.ends_with(".glb")
+            {
+                names.push(name);
             }
         }
     }

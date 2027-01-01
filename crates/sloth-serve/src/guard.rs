@@ -25,30 +25,27 @@ pub async fn guard(State(st): State<Arc<AppState>>, req: Request, next: Next) ->
         return (StatusCode::FORBIDDEN, "unexpected Host header").into_response();
     }
 
-    if !matches!(*req.method(), Method::GET | Method::HEAD) {
-        if let Some(o) = req
+    if !matches!(*req.method(), Method::GET | Method::HEAD)
+        && let Some(o) = req
             .headers()
             .get(header::ORIGIN)
             .and_then(|o| o.to_str().ok())
-        {
-            if o != format!("http://{host}") {
-                return (StatusCode::FORBIDDEN, "cross-origin request").into_response();
-            }
-        }
+        && o != format!("http://{host}")
+    {
+        return (StatusCode::FORBIDDEN, "cross-origin request").into_response();
     }
 
     // Se l'URL contiene ?token= valido, imposta il cookie HttpOnly e pulisci l'URL con un redirect
-    if req.uri().path() == "/" {
-        if let Some(q_tok) = query_token(&req) {
-            if ct_eq(q_tok.as_bytes(), st.token.as_bytes()) {
-                let mut resp = Redirect::to("/").into_response();
-                let cookie = format!("{COOKIE_NAME}={}; Path=/; HttpOnly; SameSite=Lax", st.token);
-                if let Ok(val) = HeaderValue::from_str(&cookie) {
-                    resp.headers_mut().insert(header::SET_COOKIE, val);
-                }
-                return apply_security_headers(resp);
-            }
+    if req.uri().path() == "/"
+        && let Some(q_tok) = query_token(&req)
+        && ct_eq(q_tok.as_bytes(), st.token.as_bytes())
+    {
+        let mut resp = Redirect::to("/").into_response();
+        let cookie = format!("{COOKIE_NAME}={}; Path=/; HttpOnly; SameSite=Lax", st.token);
+        if let Ok(val) = HeaderValue::from_str(&cookie) {
+            resp.headers_mut().insert(header::SET_COOKIE, val);
         }
+        return apply_security_headers(resp);
     }
 
     if req.uri().path().starts_with("/api/") {

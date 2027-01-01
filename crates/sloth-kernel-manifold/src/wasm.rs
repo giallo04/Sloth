@@ -216,13 +216,11 @@ impl Wasm {
         // `manifold_meshgl64_merge` la si usa per ricucirli per posizione (se manca, o fallisce,
         // si procede con il MeshGL originale: Manifold fa comunque il merge in costruzione).
         let mut merged: Option<i32> = None;
-        if colored {
-            if let Ok(mem2) = self.call::<(), i32>("manifold_alloc_meshgl64", ()) {
-                if let Ok(g2) = self.call::<(i32, i32), i32>("manifold_meshgl64_merge", (mem2, gl))
-                {
-                    merged = Some(g2);
-                }
-            }
+        if colored
+            && let Ok(mem2) = self.call::<(), i32>("manifold_alloc_meshgl64", ())
+            && let Ok(g2) = self.call::<(i32, i32), i32>("manifold_meshgl64_merge", (mem2, gl))
+        {
+            merged = Some(g2);
         }
         let src = merged.unwrap_or(gl);
         let mem = self.alloc_manifold()?;

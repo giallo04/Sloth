@@ -1564,12 +1564,12 @@ impl Qem {
                 best = (c, p);
             }
         }
-        if let Some(o) = q.optimal() {
-            if o.sub(mid).length() <= pb.sub(pa).length() {
-                let c = q.eval(o);
-                if c < best.0 {
-                    best = (c, o);
-                }
+        if let Some(o) = q.optimal()
+            && o.sub(mid).length() <= pb.sub(pa).length()
+        {
+            let c = q.eval(o);
+            if c < best.0 {
+                best = (c, o);
             }
         }
         (best.0.max(0.0), best.1)

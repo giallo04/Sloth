@@ -13,3 +13,9 @@
 - La cronologia di annullamento riparte a ogni cambio di file.
 - Tema, lingua, modalità e cartella vengono ricordati.
 - Pannello Parametri e avvisi della vista 3D tradotti (IT/EN).
+
+## Sloth Studio: editor e diagnostica
+- Errori e avvisi sottolineati nell’editor, con indicatori a margine.
+- Clic su un problema per saltare alla riga.
+- Formattazione, migrazione, calibrazione e comandi vista nella palette.
+- Elenco dei file recenti e avviso di modifiche esterne.

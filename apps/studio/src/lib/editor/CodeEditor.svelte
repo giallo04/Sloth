@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Copyright (C) 2026 Gianluca Cinquegrana -->
 <script lang="ts">
+  import { lintGutter, setDiagnostics } from '@codemirror/lint';
+  import type { Diagnostic as SlothDiagnostic, DiagPos } from '../protocol/types';
   import { onDestroy, onMount } from 'svelte';
   import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view';
   import { EditorState, Compartment } from '@codemirror/state';
@@ -19,9 +21,11 @@
     onchange: (next: string) => void;
     onsave?: () => void;
     onformat?: () => void;
+    diagnostics?: readonly SlothDiagnostic[];
+    activePath?: string;
   }
 
-  let { value, metadata, onchange, onsave, onformat }: Props = $props();
+  let { value, metadata, onchange, onsave, onformat, diagnostics = [], activePath = '' }: Props = $props();
 
   let hostEl: HTMLDivElement | undefined = $state();
   let view: EditorView | null = null;
@@ -75,6 +79,19 @@
     ];
   }
 
+  /** Line/column (1-based) to document offset, clamped: diagnostics may lag behind edits. */
+  function offsetOf(pos: Pick<DiagPos, 'line' | 'col'>): number {
+    const doc = view!.state.doc;
+    const line = doc.line(Math.max(1, Math.min(pos.line, doc.lines)));
+    return Math.min(line.to, line.from + Math.max(0, pos.col - 1));
+  }
+
+  export function goTo(line: number, col: number): void {
+    if (!view) return;
+    view.dispatch({ selection: { anchor: offsetOf({ line, col }) }, scrollIntoView: true });
+    view.focus();
+  }
+
   export function applyChanges(changes: readonly TextChange[]): void {
     if (!view || changes.length === 0) return;
     view.dispatch({
@@ -95,6 +112,7 @@
       doc: value,
       extensions: [
         lineNumbers(),
+        lintGutter(),
         drawSelection(),
         highlightActiveLine(),
         history(),
@@ -162,6 +180,19 @@
     view.dispatch({
       effects: langCompartment.reconfigure(languageExtensions(meta)),
     });
+  });
+
+  $effect(() => {
+    const list = diagnostics.filter((d) => !d.span.file || d.span.file === activePath);
+    if (!view) return;
+    const marks = list
+      .map((d) => {
+        const from = offsetOf(d.span.start);
+        const to = Math.max(from, offsetOf(d.span.end));
+        return { from, to, severity: d.severity, message: `${d.code}: ${d.message}` };
+      })
+      .sort((a, b) => a.from - b.from);
+    view.dispatch(setDiagnostics(view.state, marks));
   });
 
   onDestroy(() => {

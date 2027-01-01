@@ -83,7 +83,7 @@
   const DEFAULT_SOURCE = GALLERY_TEMPLATES[0].source;
 
   const PREFS_KEY = 'sloth-studio:prefs';
-  function loadPrefs(): { theme?: Theme; locale?: Locale; mode?: Mode; folder?: string | null } {
+  function loadPrefs(): { theme?: Theme; locale?: Locale; mode?: Mode; folder?: string | null; recent?: string[] } {
     try {
       return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') ?? {};
     } catch {
@@ -92,6 +92,7 @@
   }
   const prefs = loadPrefs();
   let docId = $state(0);
+  let recent = $state<string[]>(prefs.recent ?? []);
 
   let locale = $state<Locale>(prefs.locale ?? detectLocale());
   let theme = $state<Theme>(prefs.theme ?? 'dark');
@@ -129,7 +130,7 @@
   let warningCount = $derived(diagnostics.filter((d) => d.severity === 'warning').length);
   let hasErrors = $derived(diagnostics.some((d) => d.severity === 'error'));
   let autoBuildPaused = $state(false);
-  let editorRef: { applyChanges: (changes: ReturnType<typeof editsForFix>) => void; insertAtCursor: (text: string) => void } | undefined =
+  let editorRef: { applyChanges: (changes: ReturnType<typeof editsForFix>) => void; insertAtCursor: (text: string) => void; goTo: (line: number, col: number) => void } | undefined =
     $state();
   let viewportRef:
     | {
@@ -168,7 +169,7 @@
   });
 
   $effect(() => {
-    const data = JSON.stringify({ theme, locale, mode, folder });
+    const data = JSON.stringify({ theme, locale, mode, folder, recent });
     try {
       localStorage.setItem(PREFS_KEY, data);
     } catch {
@@ -246,6 +247,8 @@
     clearTimeout(buildTimer);
     activePath = path;
     onDisk = fromDisk;
+    ignoredDiskText = null;
+    if (fromDisk) remember(path);
     lineMeta = detectLineMeta(text);
     source = normalizeForEditor(text);
     savedSource = source;
@@ -269,6 +272,7 @@
     try {
       openDocument(path, await invoke<string>('read_text_file', { path }), true);
     } catch (e) {
+      recent = recent.filter((p) => p !== path);
       fail(e);
     }
   }
@@ -317,6 +321,7 @@
       activePath = path;
       onDisk = true;
       savedSource = snapshot;
+      remember(path);
       statusText = `${t(locale, 'file.saved')}: ${path}`;
       await refreshFolder();
     } catch (e) {
@@ -404,6 +409,40 @@
     } catch (e) {
       errorMsg = String(e);
     }
+  }
+
+  async function jumpTo(d: Diagnostic): Promise<void> {
+    mode = 'code';
+    await tick();
+    editorRef?.goTo(d.span.start.line, d.span.start.col);
+  }
+
+  /** Detects edits made by another program while the window was not focused. */
+  let checkingDisk = false;
+  let ignoredDiskText: string | null = null;
+  async function checkDisk(): Promise<void> {
+    if (!isTauri() || !onDisk || checkingDisk) return;
+    checkingDisk = true;
+    const path = activePath;
+    try {
+      const raw = await invoke<string>('read_text_file', { path });
+      const text = normalizeForEditor(raw);
+      if (path !== activePath || text === savedSource || text === ignoredDiskText) return;
+      if (await ask(t(locale, 'file.changedOnDisk'), { title: 'Sloth Studio', kind: 'warning' })) {
+        clearDraft(path);
+        openDocument(path, raw, true);
+      } else {
+        ignoredDiskText = text;
+      }
+    } catch {
+      // File moved or deleted: saving will recreate it.
+    } finally {
+      checkingDisk = false;
+    }
+  }
+
+  function remember(path: string): void {
+    recent = [path, ...recent.filter((p) => p !== path)].slice(0, 8);
   }
 
   function applySingleFix(fix: DiagFix): void {
@@ -553,6 +592,26 @@
 
   function runCommand(id: string): void {
     switch (id) {
+      case 'file.format':
+        void formatDocument();
+        break;
+      case 'file.migrate':
+        void migrateDocument();
+        break;
+      case 'file.calibrate':
+        void openCalibration();
+        break;
+      case 'view.iso':
+      case 'view.top':
+      case 'view.front':
+        viewportRef?.setView(id.slice(5) as CameraView);
+        break;
+      case 'view.wireframe':
+        wireframe = !wireframe;
+        break;
+      case 'view.files':
+        filesOpen = !filesOpen;
+        break;
       case 'file.new':
         void newFile();
         break;
@@ -686,7 +745,7 @@
   });
 </script>
 
-<svelte:window onkeydown={handleGlobalKeydown} />
+<svelte:window onkeydown={handleGlobalKeydown} onfocus={() => void checkDisk()} />
 
 <div class="shell">
   <header class="topbar">
@@ -734,7 +793,7 @@
 
     {#if filesOpen}
       <aside class="files-pane" style="width: {panes.files}px" aria-label={t(locale, 'sidebar.files')}>
-        <FilesPanel {locale} {folder} files={folderFiles} {activePath} onnew={() => void newFile()} onopen={() => void pickFile()} onfolder={() => void pickFolder()} onsave={() => void saveFile()} onpick={(p) => void openPath(p)} />
+        <FilesPanel {locale} {recent} {folder} files={folderFiles} {activePath} onnew={() => void newFile()} onopen={() => void pickFile()} onfolder={() => void pickFolder()} onsave={() => void saveFile()} onpick={(p) => void openPath(p)} />
       </aside>
       <Splitter axis="x" value={panes.files} label={t(locale, 'layout.resize')} onresize={(v) => resize('files', v)} onreset={() => resize('files', DEFAULT_PANES.files)} />
     {/if}
@@ -747,6 +806,8 @@
           value={source}
           metadata={langMeta}
           onchange={handleSourceChange}
+          {diagnostics}
+          {activePath}
           onsave={() => void saveFile()}
           onformat={() => void formatDocument()}
         />
@@ -882,11 +943,11 @@
           <ul class="diag-list">
             {#each diagnostics as d}
               <li class={['diag-item', d.severity]}>
-                <div class="diag-main">
+                <button type="button" class="diag-main diag-jump" onclick={() => void jumpTo(d)}>
                   <span class="diag-code">{d.code}</span>
                   <span>{d.message}</span>
                   <span class="diag-loc tabular">{d.span.start.line}:{d.span.start.col}</span>
-                </div>
+                </button>
                 {#if d.fixes.length > 0}
                   <div class="diag-fixes">
                     {#each d.fixes as fix}
@@ -1000,6 +1061,8 @@
   .diag-item.error { border-left-color: var(--error); background: var(--error-bg); }
   .diag-item.warning { border-left-color: var(--warning); background: var(--warning-bg); }
   .diag-main { display: flex; align-items: center; gap: var(--space-2); }
+  .diag-jump { width: 100%; border: none; background: transparent; padding: 0; text-align: left; }
+  .diag-jump:hover { text-decoration: underline; }
   .diag-code { font-family: var(--font-mono); font-weight: 600; }
   .diag-loc { margin-left: auto; color: var(--text-muted); }
   .diag-fixes { display: flex; gap: var(--space-1); flex-wrap: wrap; }

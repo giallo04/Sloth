@@ -9,6 +9,7 @@
     locale: Locale;
     folder: string | null;
     files: { name: string; path: string }[];
+    recent: string[];
     activePath: string;
     onnew: () => void;
     onopen: () => void;
@@ -17,7 +18,7 @@
     onpick: (path: string) => void;
   }
 
-  let { locale, folder, files, activePath, onnew, onopen, onfolder, onsave, onpick }: Props = $props();
+  let { locale, folder, files, recent, activePath, onnew, onopen, onfolder, onsave, onpick }: Props = $props();
 </script>
 
 <div class="actions">
@@ -39,7 +40,15 @@
   {/each}
 {/if}
 
+{#if recent.length > 0}
+  <p class="hint recent">{t(locale, 'file.recent')}</p>
+  {#each recent as path (path)}
+    <button type="button" class={['row', { active: path === activePath }]} data-tip={path} onclick={() => onpick(path)}>{path.split(/[\\/]/).pop()}</button>
+  {/each}
+{/if}
+
 <style>
+  .recent { margin-top: var(--space-3); }
   .actions { display: flex; gap: var(--space-1); margin-bottom: var(--space-2); }
   .hint { margin: 0 0 var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
   .row { display: block; width: 100%; padding: 4px 6px; border: none; border-radius: 4px; background: transparent; text-align: left; font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

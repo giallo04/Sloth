@@ -26,5 +26,13 @@ export const COMMANDS: readonly CommandDef[] = [
   { id: 'settings.toggleTheme', labelKey: 'cmd.toggleTheme', groupKey: 'cmd.group.settings' },
   { id: 'settings.toggleLang', labelKey: 'cmd.toggleLang', groupKey: 'cmd.group.settings' },
   { id: 'settings.toggleMotion', labelKey: 'cmd.toggleMotion', groupKey: 'cmd.group.settings' },
+  { id: 'file.format', labelKey: 'cmd.format', groupKey: 'cmd.group.file', shortcut: 'Shift+Alt+F' },
+  { id: 'file.migrate', labelKey: 'cmd.migrate', groupKey: 'cmd.group.file' },
+  { id: 'file.calibrate', labelKey: 'cmd.calibrate', groupKey: 'cmd.group.build' },
+  { id: 'view.iso', labelKey: 'view.iso', groupKey: 'cmd.group.view' },
+  { id: 'view.top', labelKey: 'view.top', groupKey: 'cmd.group.view' },
+  { id: 'view.front', labelKey: 'view.front', groupKey: 'cmd.group.view' },
+  { id: 'view.wireframe', labelKey: 'view.wireframe', groupKey: 'cmd.group.view' },
+  { id: 'view.files', labelKey: 'sidebar.files', groupKey: 'cmd.group.view' },
   { id: 'palette.open', labelKey: 'cmd.openPalette', groupKey: 'cmd.group.view', shortcut: 'Ctrl+K' },
 ];

@@ -26,6 +26,22 @@ Sono i **casi di regressione iniziali di M1**: con D-03 nessuno dei due può pi�
 
 Dove nasce la tolleranza: `sloth-core` classifica una mesh con al massimo 32 bordi liberi e senza spigoli non-manifold come "sicura per la stampa" e la esporta con `FRM-W9900`. Il test `examples_gate` compila gli esempi con `allow_open_mesh: false`, ma passa lo stesso perché questa classificazione non è un errore.
 
+### Dopo M1 (run autonoma 1, `feat/sloth-2.0-complete`)
+
+Stesso comando, con il cancello stretto di `sloth-core::gate` (nessuna soglia, D-03) e `target/release/sloth` compilato **senza LTO** (`CARGO_PROFILE_RELEASE_LTO=off`, `rustc` 1.97.1: il container non ha la 1.100 e ha 4 GB di RAM). Snapshot in `target/baseline_m1.json` e `target/equiv_m1.json` (non tracciati).
+
+| Misura | Valore |
+|---|---|
+| File compilati | 72, tutti con codice di uscita 0 (con `--lenient --allow-open-mesh`) |
+| Parti prodotte | 73 |
+| Parti chiuse topologicamente (`is_closed_manifold: true`) | **73/73** |
+| Parti senza alcun difetto per il cancello (bordi liberi, non-manifold, auto-intersezioni, degeneri, orientamento) | **72/73** |
+| Triangoli totali | 1.325.418 |
+
+Le due parti aperte della baseline sono corrette dalla causa radice in `Mesh::canonicalize` e `Mesh::stitch_t_junctions` (le 9 + 9 bordi di `mech_statue` e del pinguino; anche `cappello_ciocche` e `reticolo_parete`, B-12). **Resta una parte difettosa: `PiCase` in `docs/cookbook/gallery_mechanical_enclosure.sloth`, 4 coppie di triangoli che si attraversano** (penetrazione 0,05-0,47 mm, vicino a (45.7, 10.6, 4.4) mm). Il vecchio gate non guardava le auto-intersezioni. `[BLOCCATO]`: causa non analizzata; senza `--allow-open-mesh` quella parte non viene esportata (`SLO-E9903`).
+
+Fuzzer deterministico (seed `0x51070001`, 10.000 alberi): 111 difetti, tutti bloccati dal cancello e elencati in `tests/regressions/open_mesh/fuzz_known.txt` (60 `SLO-E9904`, 50 `SLO-E9903`, 15 `SLO-E9901`, 1 `SLO-E9902`); sono bug aperti del kernel, non corretti.
+
 ## Concisione
 
 | Misura | Valore |

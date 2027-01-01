@@ -4,8 +4,10 @@
   import { RotateCcw, Code2 } from '@lucide/svelte';
   import Button from '../design/Button.svelte';
   import type { ParamDef } from './params';
+  import { t, type Locale } from '../i18n';
 
   interface Props {
+    locale: Locale;
     params: readonly ParamDef[];
     values: Record<string, string | number | boolean>;
     onchange: (name: string, val: string | number | boolean) => void;
@@ -13,7 +15,7 @@
     onwrite: (param: ParamDef, formatted: string) => void;
   }
 
-  let { params, values, onchange, onreset, onwrite }: Props = $props();
+  let { locale, params, values, onchange, onreset, onwrite }: Props = $props();
 
   function currentOf(p: ParamDef): string | number | boolean {
     return (
@@ -34,12 +36,12 @@
 </script>
 
 {#if params.length === 0}
-  <p class="empty">Nessun parametro <code>param</code> dichiarato in questo file.</p>
+  <p class="empty">{t(locale, 'params.empty')}</p>
 {:else}
   <div class="param-header">
     <span class="count tabular">{params.length} param</span>
     <Button variant="ghost" size="sm" onclick={onreset}>
-      <RotateCcw size={12} /> Ripristina
+      <RotateCcw size={12} /> {t(locale, 'params.reset')}
     </Button>
   </div>
 
@@ -51,8 +53,8 @@
           <button
             type="button"
             class="write-btn"
-            title="Scrivi nel codice"
-            aria-label={`Scrivi ${p.name} nel codice`}
+            title={t(locale, 'params.write')}
+            aria-label={`${t(locale, 'params.write')}: ${p.name}`}
             onclick={() => onwrite(p, formatForSource(p, currentOf(p)))}
           >
             <Code2 size={12} />

@@ -21,6 +21,8 @@
     size_mm: [number, number, number];
   }
 
+  import { t, type Locale } from '../i18n';
+
   interface Props {
     dark: boolean;
     reducedMotion: boolean;
@@ -30,6 +32,7 @@
     sectionAxis?: SectionAxis;
     sectionOffset?: number;
     oncontextlost?: () => void;
+    locale: Locale;
   }
 
   let {
@@ -41,6 +44,7 @@
     sectionAxis = 'none',
     sectionOffset = 0,
     oncontextlost,
+    locale,
   }: Props = $props();
 
   let containerEl: HTMLDivElement | undefined = $state();
@@ -353,14 +357,14 @@
 
 <div class={{ 'vp-wrap': true, outdated }}>
   {#if webglError}
-    <div class="vp-fallback">{webglError}</div>
+    <div class="vp-fallback">{t(locale, 'vp.noWebgl')}</div>
   {:else}
     <div class="vp-canvas" bind:this={containerEl}></div>
   {/if}
   {#if outdated}
-    <div class="vp-badge warn">Anteprima non aggiornata</div>
+    <div class="vp-badge warn">{t(locale, 'vp.outdated')}</div>
   {:else if outOfBounds}
-    <div class="vp-badge warn">Fuori dal volume di stampa ({bed.x}×{bed.y}×{bed.z} mm)</div>
+    <div class="vp-badge warn">{t(locale, 'vp.outOfBounds')} ({bed.x}×{bed.y}×{bed.z} mm)</div>
   {/if}
 </div>
 

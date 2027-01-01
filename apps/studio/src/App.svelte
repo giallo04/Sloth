@@ -8,6 +8,7 @@
   import { clampPane, DEFAULT_PANES, loadPanes, savePanes, type PaneSizes } from './lib/layout/panes';
   import FilesPanel from './lib/project/FilesPanel.svelte';
   import { invoke } from '@tauri-apps/api/core';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
   import {
     Menu,
     Search,
@@ -56,6 +57,7 @@
   import { editsForFix, isCurrentRev, machineFixChanges } from './lib/diagnostics/fixes';
   import {
     clearDraft,
+    loadDraft,
     detectLineMeta,
     normalizeForEditor,
     restoreLineMeta,
@@ -80,17 +82,28 @@
 
   const DEFAULT_SOURCE = GALLERY_TEMPLATES[0].source;
 
-  let locale = $state<Locale>(detectLocale());
-  let theme = $state<Theme>('dark');
+  const PREFS_KEY = 'sloth-studio:prefs';
+  function loadPrefs(): { theme?: Theme; locale?: Locale; mode?: Mode; folder?: string | null } {
+    try {
+      return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') ?? {};
+    } catch {
+      return {};
+    }
+  }
+  const prefs = loadPrefs();
+  let docId = $state(0);
+
+  let locale = $state<Locale>(prefs.locale ?? detectLocale());
+  let theme = $state<Theme>(prefs.theme ?? 'dark');
   let panes = $state(loadPanes());
   let filesOpen = $state(false);
-  let folder = $state<string | null>(null);
+  let folder = $state<string | null>(prefs.folder ?? null);
   let folderFiles = $state<{ name: string; path: string }[]>([]);
   let onDisk = $state(false);
   let rebuildQueued = false;
   let cancelled = false;
   let reducedMotion = $state(false);
-  let mode = $state<Mode>('code');
+  let mode = $state<Mode>(prefs.mode ?? 'code');
   let rightTab = $state<RightTab>('parameters');
   let problemsOpen = $state(false);
   let paletteOpen = $state(false);
@@ -154,8 +167,29 @@
     document.documentElement.setAttribute('data-reduced-motion', String(reducedMotion));
   });
 
+  $effect(() => {
+    const data = JSON.stringify({ theme, locale, mode, folder });
+    try {
+      localStorage.setItem(PREFS_KEY, data);
+    } catch {
+      // Storage unavailable: preferences are not kept.
+    }
+  });
+
+  async function offerDraft(path: string): Promise<void> {
+    const draft = loadDraft(path);
+    if (!draft || !isTauri() || draft.content === source) return;
+    const restore = await ask(t(locale, 'file.restoreDraft'), { title: 'Sloth Studio', kind: 'info' });
+    if (activePath !== path) return;
+    if (!restore) return clearDraft(path);
+    source = draft.content;
+    bufferRev += 1;
+    docId += 1;
+  }
+
   function handleSourceChange(next: string): void {
     source = next;
+    if (next === savedSource) clearDraft(activePath);
     bufferRev += 1;
     const rev = bufferRev;
     clearTimeout(checkTimer);
@@ -202,7 +236,9 @@
 
   async function confirmDiscard(): Promise<boolean> {
     if (!isDirty || !isTauri()) return true;
-    return ask(t(locale, 'file.discard'), { title: 'Sloth Studio', kind: 'warning' });
+    const discard = await ask(t(locale, 'file.discard'), { title: 'Sloth Studio', kind: 'warning' });
+    if (discard) clearDraft(activePath);
+    return discard;
   }
 
   function openDocument(path: string, text: string, fromDisk: boolean): void {
@@ -218,7 +254,8 @@
     errorMsg = null;
     autoBuildPaused = false;
     bufferRev += 1;
-    void buildCurrent();
+    docId += 1;
+    void offerDraft(path).then(() => buildCurrent());
   }
 
   async function newFile(): Promise<void> {
@@ -607,11 +644,32 @@
         } catch (e) {
           errorMsg = String(e);
         }
-        await buildCurrent();
+        try {
+          await refreshFolder();
+        } catch {
+          folder = null;
+        }
+        try {
+          const path = await invoke<string | null>('startup_file');
+          if (path) {
+            openDocument(path, await invoke<string>('read_text_file', { path }), true);
+            return;
+          }
+        } catch (e) {
+          fail(e);
+        }
+        openDocument(activePath, DEFAULT_SOURCE, false);
       })();
     }
 
+    const unlisten = isTauri()
+      ? getCurrentWindow().onCloseRequested(async (event) => {
+          if (!(await confirmDiscard())) event.preventDefault();
+        })
+      : undefined;
+
     return () => {
+      void unlisten?.then((off) => off());
       mq.removeEventListener('change', onMq);
     };
   });
@@ -683,6 +741,7 @@
 
     {#if mode === 'code'}
       <section class="editor-pane" style="width: {panes.editor}px" aria-label="Editor">
+        {#key docId}
         <CodeEditor
           bind:this={editorRef}
           value={source}
@@ -691,6 +750,7 @@
           onsave={() => void saveFile()}
           onformat={() => void formatDocument()}
         />
+        {/key}
       </section>
       <Splitter axis="x" value={panes.editor} label={t(locale, 'layout.resize')} onresize={(v) => resize('editor', v)} onreset={() => resize('editor', DEFAULT_PANES.editor)} />
     {/if}
@@ -699,6 +759,7 @@
       <Viewport3D
         bind:this={viewportRef}
         dark={isDark}
+        {locale}
         {reducedMotion}
         outdated={hasErrors}
         {wireframe}
@@ -751,6 +812,7 @@
         <div class="panel-body">
           {#if rightTab === 'parameters'}
             <ParametersPanel
+              {locale}
               params={parsedParams}
               values={paramValues}
               onchange={handleParamChange}

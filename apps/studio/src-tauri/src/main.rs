@@ -126,6 +126,16 @@ fn build_example(state: State<'_, EngineState>, rel_path: String) -> Result<Valu
     )
 }
 
+/// `.sloth` file passed on the command line (file association on Windows and Linux).
+#[tauri::command]
+fn startup_file() -> Option<String> {
+    std::env::args_os()
+        .skip(1)
+        .map(PathBuf::from)
+        .find(|p| p.extension().is_some_and(|x| x == "sloth") && p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("cannot read `{path}`: {e}"))
@@ -213,6 +223,7 @@ fn main() {
             generate_calibrate,
             build_example,
             read_text_file,
+            startup_file,
             list_sloth_files,
             write_text_file_atomic,
             read_glb

@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use sloth_ir::Mat4;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Vec3 {
@@ -695,7 +695,9 @@ impl Mesh {
             self.stitch_t_junctions(5e-4);
 
             // 2. Identifica gli spigoli orientati duplicati (non-manifold) e di bordo
-            let mut directed: HashMap<(u32, u32), Vec<usize>> = HashMap::new();
+            // Collezioni ordinate: con `HashMap`/`HashSet` l'ordine di chiusura dei cicli, e quindi
+            // la mesh prodotta, cambiava da un'esecuzione all'altra.
+            let mut directed: BTreeMap<(u32, u32), Vec<usize>> = BTreeMap::new();
             for (ti, &[a, b, c]) in self.triangles.iter().enumerate() {
                 for (u, v) in [(a, b), (b, c), (c, a)] {
                     directed.entry((u, v)).or_default().push(ti);
@@ -831,7 +833,7 @@ impl Mesh {
 
             // 4. Chiudi eventuali cicli chiusi di spigoli di bordo (supporta anche vertici pinch / a farfalla)
             let mut adj_boundary: HashMap<u32, Vec<u32>> = HashMap::new();
-            let mut open_edges: HashSet<(u32, u32)> = HashSet::new();
+            let mut open_edges: BTreeSet<(u32, u32)> = BTreeSet::new();
             for &(u, v) in directed.keys() {
                 if !directed.contains_key(&(v, u)) {
                     // Lo spigolo aperto (u -> v) richiede la chiusura opposta (v -> u)
@@ -909,17 +911,23 @@ impl Mesh {
             c.boundary_edges == 0 && c.non_manifold_edges == 0
         };
         let backup = start_closed.then(|| self.clone());
-        self.canonicalize_with(true);
-        if let Some(original) = backup {
+        self.canonicalize_with(true, true);
+        let Some(original) = backup else {
+            return;
+        };
+        // Si riprova togliendo prima la cucitura, poi anche saldatura e riparazione: la prima
+        // puo' fondere vertici quasi coincidenti in spigoli non-manifold, che la seconda apre.
+        for repair in [true, false] {
             let c = self.check_manifold();
-            if c.boundary_edges != 0 || c.non_manifold_edges != 0 {
-                *self = original;
-                self.canonicalize_with(false);
+            if c.boundary_edges == 0 && c.non_manifold_edges == 0 {
+                return;
             }
+            *self = original.clone();
+            self.canonicalize_with(false, repair);
         }
     }
 
-    fn canonicalize_with(&mut self, stitch: bool) {
+    fn canonicalize_with(&mut self, stitch: bool, repair: bool) {
         if self.vertices.is_empty() || self.triangles.is_empty() {
             self.vertices.clear();
             self.triangles.clear();
@@ -927,7 +935,9 @@ impl Mesh {
         }
 
         // 0. Salda e cuci T-junction in precisione f64 prima della quantizzazione f32
-        self.weld_vertices(1e-5);
+        if repair {
+            self.weld_vertices(1e-5);
+        }
         if stitch {
             self.stitch_t_junctions(2e-4);
         }
@@ -945,9 +955,33 @@ impl Mesh {
         // 2. Fondi vertici coincidenti (bit-esatti dopo quantizzazione f32)
         let mut unique_map: HashMap<[u64; 3], u32> = HashMap::with_capacity(self.vertices.len());
         let mut remap = vec![0u32; self.vertices.len()];
+        const SEPARATION: f64 = 2e-6;
+        let mut near: HashMap<[i64; 3], Vec<Vec3>> = HashMap::new();
         let mut dedup_verts = Vec::with_capacity(self.vertices.len());
 
         for (idx, &v) in self.vertices.iter().enumerate() {
+            let mut v = v;
+            // Ripiego conservativo: la topologia in ingresso e' gia' chiusa, quindi i vertici
+            // piu' vicini della saldatura del cancello (1e-6 mm) si separano, non si fondono.
+            if !repair {
+                let cell = |p: Vec3| [p.x, p.y, p.z].map(|c| (c / SEPARATION).floor() as i64);
+                while {
+                    let [x, y, z] = cell(v);
+                    (-1..=1).any(|dx| {
+                        (-1..=1).any(|dy| {
+                            (-1..=1).any(|dz| {
+                                near.get(&[x + dx, y + dy, z + dz]).is_some_and(|l| {
+                                    l.iter().any(|&q: &Vec3| q.sub(v).length() < SEPARATION)
+                                })
+                            })
+                        })
+                    })
+                } {
+                    let moved = (v.x + SEPARATION) as f32;
+                    v.x = f64::from(moved.max((v.x as f32).next_up()));
+                }
+                near.entry(cell(v)).or_default().push(v);
+            }
             let key = [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()];
             if let Some(&new_idx) = unique_map.get(&key) {
                 remap[idx] = new_idx;
@@ -1022,6 +1056,9 @@ impl Mesh {
 
         // 6. Riparazione finale. Le regioni si ripristinano per triangolo; i triangoli
         // creati o rimappati dalla riparazione ricevono la regione 0.
+        if !repair {
+            return;
+        }
         if colored {
             let table: HashMap<[u32; 3], u32> = self
                 .triangles

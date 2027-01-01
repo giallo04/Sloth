@@ -10,6 +10,7 @@
     type?: 'button' | 'submit' | 'reset';
     title?: string;
     ariaLabel?: string;
+    pressed?: boolean;
     onclick?: () => void;
     children?: Snippet;
   }
@@ -21,6 +22,7 @@
     type = 'button',
     title,
     ariaLabel,
+    pressed,
     onclick,
     children,
   }: Props = $props();
@@ -32,6 +34,7 @@
   {disabled}
   data-tip={title ?? ariaLabel}
   aria-label={ariaLabel}
+  aria-pressed={pressed}
   {onclick}
 >
   {@render children?.()}
@@ -82,6 +85,11 @@
   }
   .sl-btn-ghost:hover:not(:disabled) {
     background: var(--surface-subtle);
+  }
+  .sl-btn[aria-pressed='true'] {
+    background: var(--surface-subtle);
+    color: var(--accent-strong);
+    border-color: var(--accent-strong);
   }
   .sl-btn:disabled {
     opacity: 0.5;

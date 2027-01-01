@@ -63,6 +63,10 @@ export const en: Record<MessageKey, string> = {
   'stats.warningsErrors': 'Warnings / Errors',
   'stats.history': 'Build history',
 
+  'export.blocked': 'Export is blocked: fix the errors in the Problems panel.',
+  'export.format3mf': '3MF (recommended, with colors)',
+  'stats.estimateDone': 'Estimate complete',
+  'build.manualHint': 'Press Ctrl+Enter to update',
   'dialog.close': 'Close',
   'export.title': 'Export for printing',
   'export.description': 'Choose an export format. 3MF is recommended because it keeps colors.',

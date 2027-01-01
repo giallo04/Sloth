@@ -61,6 +61,10 @@ export const it = {
   'stats.warningsErrors': 'Avvisi / Errori',
   'stats.history': 'Cronologia build',
 
+  'export.blocked': 'L’esportazione è bloccata: correggi gli errori nel pannello Problemi.',
+  'export.format3mf': '3MF (consigliato, con colori)',
+  'stats.estimateDone': 'Stima completata',
+  'build.manualHint': 'Premi Ctrl+Invio per aggiornare',
   'dialog.close': 'Chiudi',
   'export.title': 'Esporta per la stampa',
   'export.description': 'Scegli il formato di esportazione. 3MF è consigliato perché conserva i colori.',

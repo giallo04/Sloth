@@ -27,6 +27,8 @@
     Wrench,
     Grid3x3,
     Scissors,
+    CircleX,
+    TriangleAlert,
   } from '@lucide/svelte';
   import Button from './lib/design/Button.svelte';
   import Dialog from './lib/design/Dialog.svelte';
@@ -110,6 +112,8 @@
   let langMeta = $state<LanguageMetadata | null>(null);
   let diagnostics = $state<Diagnostic[]>([]);
   let printFindings = $derived(printabilityDiagnostics(diagnostics));
+  let errorCount = $derived(diagnostics.filter((d) => d.severity === 'error').length);
+  let warningCount = $derived(diagnostics.filter((d) => d.severity === 'warning').length);
   let hasErrors = $derived(diagnostics.some((d) => d.severity === 'error'));
   let autoBuildPaused = $state(false);
   let editorRef: { applyChanges: (changes: ReturnType<typeof editsForFix>) => void; insertAtCursor: (text: string) => void } | undefined =
@@ -324,7 +328,7 @@
         },
       });
       diagnostics = res.diagnostics;
-      statusText = `Stima completata (${res.elapsed_ms.toFixed(0)} ms)`;
+      statusText = `${t(locale, 'stats.estimateDone')} (${res.elapsed_ms.toFixed(0)} ms)`;
     } catch (e) {
       errorMsg = String(e);
     }
@@ -494,7 +498,7 @@
       }
       const tris = res.parts.reduce((acc, p) => acc + p.triangles, 0);
       statusText = autoBuildPaused
-        ? `${tris.toLocaleString(locale)} tris · ${res.elapsed_ms.toFixed(0)} ms · Premi Ctrl+Invio per aggiornare`
+        ? `${tris.toLocaleString(locale)} tris · ${res.elapsed_ms.toFixed(0)} ms · ${t(locale, 'build.manualHint')}`
         : `${res.parts.length} · ${tris.toLocaleString(locale)} tris · ${res.elapsed_ms.toFixed(0)} ms`;
     } catch (e) {
       if (!cancelled) {
@@ -701,6 +705,7 @@
         {sectionAxis}
         {sectionOffset}
       />
+      {#if building}<div class="progress" aria-hidden="true"></div>{/if}
       <div class="viewport-toolbar">
         {#if building}
           <Button variant="secondary" size="sm" onclick={() => void cancelBuild()}>
@@ -711,16 +716,19 @@
             <Play size={13} /> {t(locale, 'viewport.rebuild')}
           </Button>
         {/if}
+        <span class="sep"></span>
         <Button variant="secondary" size="sm" title={t(locale, 'view.iso')} onclick={() => viewportRef?.setView('iso')}>Iso</Button>
-        <Button variant="secondary" size="sm" title={t(locale, 'view.top')} onclick={() => viewportRef?.setView('top')}>Top</Button>
-        <Button variant="secondary" size="sm" title={t(locale, 'view.front')} onclick={() => viewportRef?.setView('front')}>Front</Button>
-        <Button variant="secondary" size="sm" ariaLabel={t(locale, 'view.wireframe')} onclick={() => (wireframe = !wireframe)}>
+        <Button variant="secondary" size="sm" title={t(locale, 'view.top')} onclick={() => viewportRef?.setView('top')}>{locale === 'it' ? 'Alto' : 'Top'}</Button>
+        <Button variant="secondary" size="sm" title={t(locale, 'view.front')} onclick={() => viewportRef?.setView('front')}>{locale === 'it' ? 'Fronte' : 'Front'}</Button>
+        <span class="sep"></span>
+        <Button variant="secondary" size="sm" ariaLabel={t(locale, 'view.wireframe')} pressed={wireframe} onclick={() => (wireframe = !wireframe)}>
           <Grid3x3 size={13} />
         </Button>
         <Button
           variant="secondary"
           size="sm"
           ariaLabel={t(locale, 'view.sectionAxis')}
+          pressed={sectionAxis !== 'none'}
           onclick={() => (sectionAxis = sectionAxis === 'none' ? 'z' : sectionAxis === 'z' ? 'x' : sectionAxis === 'x' ? 'y' : 'none')}
         >
           <Scissors size={13} /> {sectionAxis === 'none' ? '' : sectionAxis.toUpperCase()}
@@ -802,11 +810,13 @@
         {#if diagnostics.length === 0 && !errorMsg}
           <p class="muted">{t(locale, 'panel.emptyProblems')}</p>
         {:else}
+          {#if machineFixChanges(diagnostics, activePath, source.length).length > 0}
           <div class="diag-actions">
             <Button variant="secondary" size="sm" onclick={applyAllMachineFixes}>
               <Wrench size={12} /> {t(locale, 'diag.fixAll')}
             </Button>
           </div>
+          {/if}
           <ul class="diag-list">
             {#each diagnostics as d}
               <li class={['diag-item', d.severity]}>
@@ -833,9 +843,11 @@
     <div class="statusbar tabular">
       <button type="button" class="problems-toggle" data-tip={`${t(locale, 'panel.toggleProblems')} (Ctrl+J)`} aria-label={t(locale, 'panel.toggleProblems')} onclick={() => (problemsOpen = !problemsOpen)}>
         {#if problemsOpen}<ChevronDown size={13} />{:else}<ChevronUp size={13} />{/if}
-        {t(locale, 'panel.problems')} ({diagnostics.length})
+        {t(locale, 'panel.problems')}
+        <span class={{ badge: true, error: errorCount > 0 }}>{errorCount} <CircleX size={12} /></span>
+        <span class={{ badge: true, warning: warningCount > 0 }}>{warningCount} <TriangleAlert size={12} /></span>
       </button>
-      <span>{statusText || t(locale, 'app.ready')}</span>
+      <span class="status" role="status"><span class={{ dot: true, busy: building, bad: hasErrors || !!errorMsg }}></span>{statusText || t(locale, 'app.ready')}</span>
     </div>
   </footer>
 </div>
@@ -866,13 +878,13 @@
 
 <Dialog open={exportOpen} title={t(locale, 'export.title')} closeLabel={t(locale, 'dialog.close')} onclose={() => (exportOpen = false)}>
   {#if hasErrors}
-    <p class="error">L'esportazione è bloccata perché ci sono errori nel modello. Correggi i problemi nel pannello inferiore.</p>
+    <p class="error">{t(locale, 'export.blocked')}</p>
   {:else}
     <p>{t(locale, 'export.description')}</p>
     <label class="field">
       <span>{t(locale, 'export.formatLabel')}</span>
       <select bind:value={exportFormat}>
-        <option value="3mf">3MF (recommended, with colors)</option>
+        <option value="3mf">{t(locale, 'export.format3mf')}</option>
         <option value="stl">STL</option>
         <option value="obj">OBJ</option>
         <option value="ply">PLY</option>
@@ -934,4 +946,29 @@
   .problems-toggle:hover { background: var(--surface-subtle); color: var(--text); }
   .field { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-3); font-size: var(--text-xs); color: var(--text-muted); }
   .field select { padding: 6px 8px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+
+  /* Studio polish */
+  .viewport-toolbar { left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); justify-content: center; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-dialog); background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); box-shadow: var(--shadow-popover); }
+  .viewport-toolbar :global(.sl-btn-secondary:not([aria-pressed='true'])) { border-color: transparent; background: transparent; }
+  .viewport-toolbar :global(.sl-btn-secondary:hover) { background: var(--surface-subtle); }
+  .sep { width: 1px; height: 18px; background: var(--border); }
+  .progress { position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--accent-strong), transparent) no-repeat; background-size: 40% 100%; animation: slide 1.1s linear infinite; }
+  @keyframes slide { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+  .rail-btn { position: relative; }
+  .rail-btn.active::before { content: ''; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--accent-strong); }
+  .mode-switch button:hover, .tabs button:hover { color: var(--text); }
+  .mode-switch button.active { background: var(--surface-subtle); }
+  .palette-trigger:hover { border-color: var(--accent-strong); color: var(--text); }
+  .palette-trigger kbd { padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; }
+  .stat strong { font-weight: 600; }
+  .badge { display: inline-flex; align-items: center; gap: 2px; }
+  .badge.error { color: var(--error); margin: 0; }
+  .badge.warning { color: var(--warning); }
+  .status { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); flex: none; }
+  .dot.busy { background: var(--warning); }
+  .dot.bad { background: var(--error); }
+  @media (max-width: 900px) { .palette-trigger { flex: 0 0 auto; } .palette-trigger span, .palette-trigger kbd { display: none; } }
+  :global([data-reduced-motion='true']) .progress { animation: none; background-size: 100% 100%; }
+  @media (prefers-reduced-motion: reduce) { .progress { animation: none; background-size: 100% 100%; } }
 </style>

@@ -405,6 +405,19 @@ fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String>
 
 /// Esegue il ciclo JSON-RPC su stdin/stdout fino a `shutdown` o EOF.
 pub fn run_stdio() -> std::io::Result<()> {
+    // Deep models recurse far beyond the main thread's stack (1 MB on Windows):
+    // serve requests on a large one, as the CLI does.
+    std::thread::Builder::new()
+        .name("sloth-engine".into())
+        .stack_size(WORKER_STACK_BYTES)
+        .spawn(serve_stdio)?
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+const WORKER_STACK_BYTES: usize = 256 * 1024 * 1024;
+
+fn serve_stdio() -> std::io::Result<()> {
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());

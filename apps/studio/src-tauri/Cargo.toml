@@ -23,3 +23,10 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }
+
+# Standalone workspace: repeat the root profile, otherwise `tauri dev` runs the engine unoptimised.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

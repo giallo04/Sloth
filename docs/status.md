@@ -25,3 +25,6 @@
 - Cursore di sezione limitato alle dimensioni del modello.
 - Elenco delle parti con dimensioni e mostra/nascondi.
 - Modalità Semplice guidata in tre passi.
+## Correzione: «engine worker exited unexpectedly»
+- Il worker del motore andava in stack overflow sui modelli complessi; ora lavora su un thread con 256 MB di stack.
+- Studio in sviluppo compila il motore con le stesse ottimizzazioni del workspace principale.

@@ -247,6 +247,22 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                 if user_fns.contains(fn_name) {
                     return;
                 }
+                // D-59: avviso sul nome scritto dall'utente, prima di ogni riscrittura.
+                if let Some(new) = sloth_builtins::replacement(fn_name) {
+                    diags.push(diag(
+                        sf,
+                        "D0001",
+                        format!("`{fn_name}` is deprecated: write `{new}`"),
+                        span,
+                    ));
+                }
+                if fn_name == "repeat" && matches!(callee.kind, ExprKind::Field { .. }) {
+                    if let Err(msg) = crate::repeat::lower(callee, args, &user_fns) {
+                        diags.push(diag(sf, "E2016", msg, span));
+                        e.kind = ExprKind::Error;
+                    }
+                    return;
+                }
                 if fn_name == "box" && args.len() == 3 && args.iter().all(|a| a.name.is_none()) {
                     let items: Vec<Expr> = args.drain(..).map(|a| a.value).collect();
                     args.push(CallArg {

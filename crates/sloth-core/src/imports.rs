@@ -531,7 +531,7 @@ mod tests {
         assert!(
             exp.diagnostics
                 .iter()
-                .any(|d| d.code == "FRM-E3410" && d.message.contains("outside project root"))
+                .any(|d| d.code == "SLO-E3410" && d.message.contains("outside project root"))
         );
     }
 }

@@ -112,7 +112,7 @@ fn chain_text(src: &str, e: &Expr) -> Option<String> {
 
 /// `true` se `text` si legge come la stessa espressione di `original`.
 fn equivalent(text: &str, original: &Expr) -> bool {
-    let sf = SourceFile::new("s", &format!("part P {{ {text} }}"));
+    let sf = SourceFile::new("s", format!("part P {{ {text} }}"));
     let parsed = parse(&sf);
     if !parsed.diagnostics.is_empty() {
         return false;

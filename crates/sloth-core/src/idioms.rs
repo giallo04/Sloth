@@ -127,7 +127,7 @@ pub fn mine(files: &[(String, String)]) -> IdiomReport {
     // `sort_by` è stabile e la mappa è ordinata: a parità di costo decide la forma.
     report
         .idioms
-        .sort_by(|a, b| (b.tokens * b.count).cmp(&(a.tokens * a.count)));
+        .sort_by_key(|a| std::cmp::Reverse(a.tokens * a.count));
     report.median_args = median(&mut arg_counts);
     report
 }

@@ -677,8 +677,8 @@ fn column_intervals(tris: &[[Vec3; 3]], x: f64, y: f64) -> Vec<f64> {
 
 fn overlap_len(a: &[f64], b: &[f64]) -> f64 {
     let mut total = 0.0;
-    for ia in a.chunks_exact(2) {
-        for ib in b.chunks_exact(2) {
+    for ia in a.as_chunks::<2>().0 {
+        for ib in b.as_chunks::<2>().0 {
             total += (ia[1].min(ib[1]) - ia[0].max(ib[0])).max(0.0);
         }
     }

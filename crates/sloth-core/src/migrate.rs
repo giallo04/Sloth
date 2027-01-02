@@ -172,7 +172,7 @@ fn pin_defaults(sf: &SourceFile, src: &str, m: &mut Module) -> Result<String, Re
             "write `ellipse(rx, ry)` with half of each size",
         ));
     }
-    inserts.sort_by(|a, b| b.0.cmp(&a.0));
+    inserts.sort_by_key(|a| std::cmp::Reverse(a.0));
     let mut out = src.to_string();
     for (at, text) in inserts {
         out.insert_str(at, text);
@@ -229,7 +229,7 @@ fn compact(file_name: &str, text: String) -> String {
         })
         .collect();
     // dal fondo: gli offset che precedono restano validi
-    suffixes.sort_by(|a, b| b.0.cmp(&a.0));
+    suffixes.sort_by_key(|a| std::cmp::Reverse(a.0));
     suffixes.dedup();
     let mut cur = text;
     for (start, end) in suffixes {

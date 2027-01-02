@@ -5,6 +5,8 @@
 **/target
 **/node_modules
 apps/studio/dist
+apps/studio/src-tauri/gen/
+apps/studio/src-tauri/Cargo.lock
 
 # File di test locali (creati durante verifiche manuali)
 /bad.sloth

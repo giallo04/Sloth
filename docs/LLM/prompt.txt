@@ -297,7 +297,7 @@ FINAL CHECKLIST (must pass before delivering)
 [ ] Output in the phase 5 format, with no superfluous text.
 SLOTH DOCUMENTATION (single source of truth for syntax and API)
 
-# Sloth: guida completa (1.2)
+# Sloth: guida completa (2.0)
 
 > Complemento di `language.md`: stessa numerazione (sezioni 4, 5, 6, 7, 8, 9, 11).
 > Firme esatte e tipi di tutti i **245 builtin** in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).

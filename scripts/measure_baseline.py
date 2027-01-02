@@ -111,65 +111,70 @@ def build(sloth, f):
     return row
 
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--sloth", default="target/release/sloth")
-ap.add_argument("--json", default=None)
-ap.add_argument("--benches-only", action="store_true")
-ap.add_argument("--no-bpe", action="store_true")
-args = ap.parse_args()
-enc = None if args.no_bpe else load_bpe()
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sloth", default="target/release/sloth")
+    ap.add_argument("--json", default=None)
+    ap.add_argument("--benches-only", action="store_true")
+    ap.add_argument("--no-bpe", action="store_true")
+    args = ap.parse_args()
+    enc = None if args.no_bpe else load_bpe()
 
-manifest = json.load(open("bench/banchi.json", encoding="utf-8"))
-benches = []
-with tempfile.TemporaryDirectory() as tmp:
-    for bench in manifest["benches"]:
-        text, path = bench_source(bench, manifest["helpers_history"], tmp)
-        row = build(args.sloth, path)
-        benches.append({
-            "id": bench["id"], "domain": bench["domain"], "name": bench["name"],
-            "lexical": lex_count(text), "bpe": bpe_count(enc, text) if enc else None,
-            "exit": row["exit"], "parts": row["parts"],
-            "closed": bool(row["parts"]) and all(p["closed"] for p in row["parts"]),
-        })
+    manifest = json.load(open("bench/banchi.json", encoding="utf-8"))
+    benches = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for bench in manifest["benches"]:
+            text, path = bench_source(bench, manifest["helpers_history"], tmp)
+            row = build(args.sloth, path)
+            benches.append({
+                "id": bench["id"], "domain": bench["domain"], "name": bench["name"],
+                "lexical": lex_count(text), "bpe": bpe_count(enc, text) if enc else None,
+                "exit": row["exit"], "parts": row["parts"],
+                "closed": bool(row["parts"]) and all(p["closed"] for p in row["parts"]),
+            })
 
-print(f'{"banco":<6}{"dominio":<11}{"lessicali":>10}{"BPE":>8}  chiuso')
-for b in benches:
-    print(f'{b["id"]:<6}{b["domain"]:<11}{b["lexical"]:>10}{b["bpe"] or "-":>8}  {"si" if b["closed"] else "NO"}')
-failed = [b["id"] for b in benches if b["exit"] != 0]
+    print(f'{"banco":<6}{"dominio":<11}{"lessicali":>10}{"BPE":>8}  chiuso')
+    for b in benches:
+        print(f'{b["id"]:<6}{b["domain"]:<11}{b["lexical"]:>10}{b["bpe"] or "-":>8}  {"si" if b["closed"] else "NO"}')
+    failed = [b["id"] for b in benches if b["exit"] != 0]
 
-files = [] if args.benches_only else sorted(glob.glob("examples/*.sloth")) + sorted(glob.glob("docs/cookbook/*.sloth"))
-rows = [build(args.sloth, f) for f in files]
-failed += [r["file"] for r in rows if r["exit"] != 0]
+    files = [] if args.benches_only else sorted(glob.glob("examples/*.sloth")) + sorted(glob.glob("docs/cookbook/*.sloth"))
+    rows = [build(args.sloth, f) for f in files]
+    failed += [r["file"] for r in rows if r["exit"] != 0]
 
-parts = [p for r in rows for p in r["parts"]]
-closed = sum(1 for p in parts if p["closed"])
-summary = {}
-if rows:
-    summary = {
-        "files": len(rows),
-        "files_build_ok": sum(1 for r in rows if r["exit"] == 0),
-        "parts": len(parts),
-        "parts_closed": closed,
-        "parts_open": len(parts) - closed,
-        "files_with_open_part": sum(1 for r in rows if any(not p["closed"] for p in r["parts"])),
-        "triangles_total": sum(p["triangles"] or 0 for p in parts),
-        "tokens_median_cookbook": statistics.median(tokens(f) for f in glob.glob("docs/cookbook/*.sloth")),
-        "tokens_median_examples": statistics.median(tokens(f) for f in glob.glob("examples/*.sloth")),
-    }
-domains = {}
-for d in sorted({b["domain"] for b in benches}):
-    group = [b for b in benches if b["domain"] == d]
-    domains[d] = {
-        "benches": [b["id"] for b in group],
-        "lexical_median": statistics.median(b["lexical"] for b in group),
-        "bpe_median": statistics.median(b["bpe"] for b in group) if enc else None,
-    }
-print(json.dumps({"corpus": summary, "domains": domains}, indent=2))
-for r in rows:
-    flag = "OPEN" if any(not p["closed"] for p in r["parts"]) else "ok"
-    if r["exit"] != 0 or flag == "OPEN":
-        print(f'{r["file"]}: exit={r["exit"]} {flag} parts={[(p["name"], p["triangles"], p["closed"]) for p in r["parts"]]}')
-if args.json:
-    json.dump({"summary": summary, "benches": benches, "domains": domains, "rows": rows}, open(args.json, "w"), indent=1)
-if failed:
-    sys.exit("non compilano: " + ", ".join(failed))
+    parts = [p for r in rows for p in r["parts"]]
+    closed = sum(1 for p in parts if p["closed"])
+    summary = {}
+    if rows:
+        summary = {
+            "files": len(rows),
+            "files_build_ok": sum(1 for r in rows if r["exit"] == 0),
+            "parts": len(parts),
+            "parts_closed": closed,
+            "parts_open": len(parts) - closed,
+            "files_with_open_part": sum(1 for r in rows if any(not p["closed"] for p in r["parts"])),
+            "triangles_total": sum(p["triangles"] or 0 for p in parts),
+            "tokens_median_cookbook": statistics.median(tokens(f) for f in glob.glob("docs/cookbook/*.sloth")),
+            "tokens_median_examples": statistics.median(tokens(f) for f in glob.glob("examples/*.sloth")),
+        }
+    domains = {}
+    for d in sorted({b["domain"] for b in benches}):
+        group = [b for b in benches if b["domain"] == d]
+        domains[d] = {
+            "benches": [b["id"] for b in group],
+            "lexical_median": statistics.median(b["lexical"] for b in group),
+            "bpe_median": statistics.median(b["bpe"] for b in group) if enc else None,
+        }
+    print(json.dumps({"corpus": summary, "domains": domains}, indent=2))
+    for r in rows:
+        flag = "OPEN" if any(not p["closed"] for p in r["parts"]) else "ok"
+        if r["exit"] != 0 or flag == "OPEN":
+            print(f'{r["file"]}: exit={r["exit"]} {flag} parts={[(p["name"], p["triangles"], p["closed"]) for p in r["parts"]]}')
+    if args.json:
+        json.dump({"summary": summary, "benches": benches, "domains": domains, "rows": rows}, open(args.json, "w"), indent=1)
+    if failed:
+        sys.exit("non compilano: " + ", ".join(failed))
+
+
+if __name__ == "__main__":
+    main()

@@ -10,9 +10,9 @@
 | Sloth | Effetto |
 | --- | --- |
 | `let x = espr;` / `let x: T = espr;` | valore immutabile |
-| `assert cond, "msg";` | se falsa: **errore** `FRM-E5201`, la valutazione si ferma |
-| `expect cond, "msg";` | se falsa: **avviso** `FRM-W5201`, si prosegue |
-| `assume "testo";` | registra l'ipotesi nel report, emette `FRM-I5001` |
+| `assert cond, "msg";` | se falsa: **errore** `SLO-E5201`, la valutazione si ferma |
+| `expect cond, "msg";` | se falsa: **avviso** `SLO-W5201`, si prosegue |
+| `assume "testo";` | registra l'ipotesi nel report, emette `SLO-I5001` |
 | `inspect "etichetta", valore;` | aggiunge etichetta e valore al report |
 | `print { campo: valore, … };` | impostazioni di stampa del pezzo |
 | `instance nome = espr;` | solo in `assembly`: definisce `nome` e lo include nell'assieme |
@@ -36,10 +36,10 @@ plate Print {
 
 L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 
-**`print`** (solo direttamente nel corpo di una `part`, altrimenti `FRM-E2040`; al massimo uno per `part`, altrimenti `FRM-E2041`). Campi: `orient` (`auto`, `as-modeled`, oppure un `Vec3` = direzione «su»; altro → `FRM-E4010`/`FRM-E4013`), `supports` (`"allow"`|`"forbid"`), `bodies` (`"single"`|`"multiple"`), `material` (testo), `layer`, `min_wall`, `max_bridge` (lunghezze), `overhang` (angolo), `max_colors` (intero). Un campo sconosciuto è ignorato con avviso `FRM-W5301`.
+**`print`** (solo direttamente nel corpo di una `part`, altrimenti `SLO-E2040`; al massimo uno per `part`, altrimenti `SLO-E2041`). Campi: `orient` (`auto`, `as-modeled`, oppure un `Vec3` = direzione «su»; altro → `SLO-E4010`/`SLO-E4013`), `supports` (`"allow"`|`"forbid"`), `bodies` (`"single"`|`"multiple"`), `material` (testo), `layer`, `min_wall`, `max_bridge` (lunghezze), `overhang` (angolo), `max_colors` (intero). Un campo sconosciuto è ignorato con avviso `SLO-W5301`.
 
-**`process { … }`** (blocco di file). Campi letti: `material`, `printer`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume` (`Vec3`), `overhang` (angolo), `max_bridge`, `min_wall`, `max_colors` (intero), `supports` (`"forbid"` o altro), `bodies` (`"multiple"` o altro). Un campo sconosciuto → `FRM-W5301`, ignorato.
-- `material` (senza maiuscole): `pla`, `petg`, `abs`, `asa`, `tpu`, `generic`; uno sconosciuto → `FRM-W5301` e ripiego su `pla`.
+**`process { … }`** (blocco di file). Campi letti: `material`, `printer`, `quality`, `nozzle`, `layer`, `density`, `hole_comp`, `capability`, `sag`, `plate_gap`, `build_volume` (`Vec3`), `overhang` (angolo), `max_bridge`, `min_wall`, `max_colors` (intero), `supports` (`"forbid"` o altro), `bodies` (`"multiple"` o altro). Un campo sconosciuto → `SLO-W5301`, ignorato.
+- `material` (senza maiuscole): `pla`, `petg`, `abs`, `asa`, `tpu`, `generic`; uno sconosciuto → `SLO-W5301` e ripiego su `pla`.
 - Stampanti con volume noto: `bambu-a1-mini` 180³; `bambu-a1`, `bambu-p1p`, `bambu-p1s`, `bambu-p2s`, `bambu-x1c`, `bambu-x1e`, `generic-256` 256³; `bambu-h2d`, `bambu-h2c` 300×320×325; `generic-220` 220×220×250 mm. **Una stampante sconosciuta ricade su 256³ con avviso `W5301`.**
 
 **`meta { … }`:** `title`, `intent`, `author`, `version` sono campi testuali salvati nel report.
@@ -50,16 +50,16 @@ L'assieme esporta l'unione dei solidi dichiarati con `instance`.
 
 - Liste `[a, b, c]` (`[x, y, z]` di lunghezze è un `Vec3`), record `{ chiave: valore }`, percorsi `a::b`, indici `v[0]`, campi `v.x`, `m3.tap_d`.
 - Chiamate con argomenti posizionali e/o **con nome**. Sintassi a metodo: `post.move([0mm, 0mm, 1mm])` passa `post` come primo argomento.
-- **Solidi:** `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `FRM-E4201`, suggerisce `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` le ancore con nome (`with_anchor`) si perdono (`FRM-E5310`, token sconosciuto), mentre i token di `align` (`anchor(u, "top")`) sono ricalcolati dal bbox dell'unione; con `-` si conservano quelle di `a`. Non esistono `*` e `/` tra solidi.
-- **`if cond { … } else { … }`** (anche `else if`): la condizione deve essere `Bool` (`FRM-E4010`); senza `else` il valore è `Unit`.
-- **`match valore { pat => espr, ... }`**: i pattern sono letterali (`Int`, `Num`, quantità, testo, `Bool`, anche negativi), `_`, un nome che lega il valore, alternative `p1 | p2` (senza nomi) e una guardia `if cond`. I bracci si provano in ordine; il valore è quello del primo che combacia. Un corpo che inizia con `{` è un blocco: per un record scrivi `=> ({ a: 1 })`. Serve un braccio finale `_` (o un nome senza guardia), oppure sia `true` sia `false`, altrimenti `FRM-E4015`. `match` non è più parola riservata.
-- **Spread di record** `{ ..base }` e `{ ..base, k: v }`: copia i campi di `base` (che deve essere un record, altrimenti `FRM-E4014`); i campi espliciti vincono e `base` non cambia. Lo spread può stare solo come primo elemento.
+- **Solidi:** `a + b` unione, `a - b` differenza (`sh.base + posts - vents - gland`). `a + b` richiede lo **stesso ruolo** (body+body o void+void; body+void → `SLO-E4201`, suggerisce `-`); `a - b` accetta qualunque ruolo a destra e il risultato ha il ruolo di `a`. Con `+` le ancore con nome (`with_anchor`) si perdono (`SLO-E5310`, token sconosciuto), mentre i token di `align` (`anchor(u, "top")`) sono ricalcolati dal bbox dell'unione; con `-` si conservano quelle di `a`. Non esistono `*` e `/` tra solidi.
+- **`if cond { … } else { … }`** (anche `else if`): la condizione deve essere `Bool` (`SLO-E4010`); senza `else` il valore è `Unit`.
+- **`match valore { pat => espr, ... }`**: i pattern sono letterali (`Int`, `Num`, quantità, testo, `Bool`, anche negativi), `_`, un nome che lega il valore, alternative `p1 | p2` (senza nomi) e una guardia `if cond`. I bracci si provano in ordine; il valore è quello del primo che combacia. Un corpo che inizia con `{` è un blocco: per un record scrivi `=> ({ a: 1 })`. Serve un braccio finale `_` (o un nome senza guardia), oppure sia `true` sia `false`, altrimenti `SLO-E4015`. `match` non è più parola riservata.
+- **Spread di record** `{ ..base }` e `{ ..base, k: v }`: copia i campi di `base` (che deve essere un record, altrimenti `SLO-E4014`); i campi espliciti vincono e `base` non cambia. Lo spread può stare solo come primo elemento.
 - **Lambda** `|x| espr`, `|x: T, y| { ... }`, `|| espr`: catturano le variabili locali; si passano a `map`, `filter`, `fold` o si legano con `let`.
-- **`for x in lista { … }`** itera una lista, un intervallo, un percorso (sui suoi punti, in ordine) o un `Vec2`/`Vec3` (altro → `FRM-E4010`), con filtro opzionale `where cond` (un filtro non booleano vale «falso», senza errore). **Il valore del `for` è la lista dei valori del corpo**, uno per iterazione non filtrata; ogni iterazione ha il proprio ambito. Gli elementi di un `for` su un vettore portano la dimensione del vettore. Intervalli `a..b` e `a..=b` (estremi `Int`). Anche un blocco `{ … }` è un'espressione. **Più legami** (RFC A11): `for i, p in L` lega anche la posizione `i` (un `Int`, da 0); `for i in 0..3, j in 0..2 { … }` fa il prodotto, con lista **piatta** (il legame successivo può dipendere dal precedente, `j in 0..i`; il filtro `where` vede tutte le variabili). Su un percorso: `for i, p in resample(rail, 8) { sphere(1).at(by: p) }` posa un oggetto a passi equidistanti senza calcolare nulla a mano.
+- **`for x in lista { … }`** itera una lista, un intervallo, un percorso (sui suoi punti, in ordine) o un `Vec2`/`Vec3` (altro → `SLO-E4010`), con filtro opzionale `where cond` (un filtro non booleano vale «falso», senza errore). **Il valore del `for` è la lista dei valori del corpo**, uno per iterazione non filtrata; ogni iterazione ha il proprio ambito. Gli elementi di un `for` su un vettore portano la dimensione del vettore. Intervalli `a..b` e `a..=b` (estremi `Int`). Anche un blocco `{ … }` è un'espressione. **Più legami** (RFC A11): `for i, p in L` lega anche la posizione `i` (un `Int`, da 0); `for i in 0..3, j in 0..2 { … }` fa il prodotto, con lista **piatta** (il legame successivo può dipendere dal precedente, `j in 0..i`; il filtro `where` vede tutte le variabili). Su un percorso: `for i, p in resample(rail, 8) { sphere(1).at(by: p) }` posa un oggetto a passi equidistanti senza calcolare nulla a mano.
 
 **Funzioni `fn` dell'utente.** Si chiamano con argomenti posizionali e/o con nome, con le **stesse regole dei builtin**:
 - il k-esimo posizionale va al k-esimo parametro, i nominati non contano (`g(x: 1mm, 20mm)` assegna `20mm` al primo parametro libero);
-- nome sconosciuto `FRM-E5311` (con «did you mean»), nome duplicato (anche un posizionale su un parametro già passato per nome) `FRM-E5312`, obbligatorio mancante `FRM-E5313`, posizionali in eccesso `FRM-E5315`;
+- nome sconosciuto `SLO-E5311` (con «did you mean»), nome duplicato (anche un posizionale su un parametro già passato per nome) `SLO-E5312`, obbligatorio mancante `SLO-E5313`, posizionali in eccesso `SLO-E5315`;
 - i default sono valutati nell'ambito del chiamante: non usare parametri precedenti nei default.
 
 ```sloth
@@ -77,13 +77,13 @@ part Demo {
 
 **Operatori**
 - `+`: numeri e quantità **della stessa dimensione** (`Int` e `Num` si mescolano), concatenazione di `Str`, unione di `Shape2`, `Vec2`/`Vec3` componente per componente, concatenazione di liste. `-`: come `+` senza stringhe e liste, più la differenza fra `Shape2`.
-- `*` e `/`: numeri e quantità (la dimensione è il prodotto o il quoziente: `Length * Length` è `Area`, `Length / Length` è `Num`) e **`Vec2`/`Vec3` per scalare o per quantità** (`Vec3<Length> * Length` è `Vec3<Area>`). Divisione o resto per zero → `FRM-E5102`.
-- `%`: solo numeri e quantità, **dello stesso tipo** (`FRM-E4001`).
-- `==`, `!=`: `Bool`, `Str` e grandezze (tolleranza relativa 1e-9; a runtime la dimensione non conta, ma il type checker dà `FRM-E4001` se i tipi differiscono, `Int`/`Num` esclusi); fra altri tipi (solidi, liste…) il risultato è «falso» senza errore.
-- `<`, `<=`, `>`, `>=`: solo grandezze dello stesso tipo. `&&`, `||`: `Bool`, a corto circuito (`FRM-E4010`).
-- Unari: `-` su `Int`, `Num`, quantità, `Vec2`, `Vec3`; `!` solo su `Bool` (altro → `FRM-E4010`).
-- Operandi incompatibili → `FRM-E4001`; esponente di dimensione fuori intervallo → `FRM-E4003`.
-- `Vec + Vec` e `Vec - Vec` con dimensioni diverse danno `FRM-E4001` anche a runtime (un vettore adimensionale come `[0, 0]` cede all'altro); stesso controllo per `+` e `-` fra grandezze.
+- `*` e `/`: numeri e quantità (la dimensione è il prodotto o il quoziente: `Length * Length` è `Area`, `Length / Length` è `Num`) e **`Vec2`/`Vec3` per scalare o per quantità** (`Vec3<Length> * Length` è `Vec3<Area>`). Divisione o resto per zero → `SLO-E5102`.
+- `%`: solo numeri e quantità, **dello stesso tipo** (`SLO-E4001`).
+- `==`, `!=`: `Bool`, `Str` e grandezze (tolleranza relativa 1e-9; a runtime la dimensione non conta, ma il type checker dà `SLO-E4001` se i tipi differiscono, `Int`/`Num` esclusi); fra altri tipi (solidi, liste…) il risultato è «falso» senza errore.
+- `<`, `<=`, `>`, `>=`: solo grandezze dello stesso tipo. `&&`, `||`: `Bool`, a corto circuito (`SLO-E4010`).
+- Unari: `-` su `Int`, `Num`, quantità, `Vec2`, `Vec3`; `!` solo su `Bool` (altro → `SLO-E4010`).
+- Operandi incompatibili → `SLO-E4001`; esponente di dimensione fuori intervallo → `SLO-E4003`.
+- `Vec + Vec` e `Vec - Vec` con dimensioni diverse danno `SLO-E4001` anche a runtime (un vettore adimensionale come `[0, 0]` cede all'altro); stesso controllo per `+` e `-` fra grandezze.
 
 ---
 
@@ -110,13 +110,13 @@ Campi di `param` utili: il tipo (`Length`, `Angle`, `Int`, `Num`, `Bool`, `Str`)
 
 ### Unità implicite in `sloth 2.0;` (in sviluppo)
 
-In un file che inizia con `sloth 2.0;` un numero senza suffisso usato come lunghezza o angolo vale `mm` o `deg`. `unit cm;`, subito dopo la versione, cambia l'unità di lunghezza (accettati `mm` e `cm`, altrimenti `FRM-E2006`). I file 1.x non cambiano.
+In un file che inizia con `sloth 2.0;` un numero senza suffisso usato come lunghezza o angolo vale `mm` o `deg`. `unit cm;`, subito dopo la versione, cambia l'unità di lunghezza (accettati `mm` e `cm`, altrimenti `SLO-E2006`). I file 1.x non cambiano.
 
 - Il tipo di `let`, `const` e `param` viene dagli usi nello stesso file: con `let r = 5; sphere(r: r)`, `r` è 5 mm. Senza usi dimensionali resta un numero puro.
 - Somme, confronti, `min`, `max`, `clamp` e rami di `if` e `match` condividono la grandezza: in `w * 0.5 + 2`, con `w` lunghezza, `2` è una lunghezza. `*` e `/` non la fissano.
-- Lo stesso nome usato come grandezze diverse è un errore (`FRM-E4016`). L'inferenza non attraversa `use`: una `const` di libreria senza usi nel suo file va scritta con il suffisso (`FRM-E4017`).
+- Lo stesso nome usato come grandezze diverse è un errore (`SLO-E4016`). L'inferenza non attraversa `use`: una `const` di libreria senza usi nel suo file va scritta con il suffisso (`SLO-E4017`).
 - `--set nome=3` su un `param` di tipo `Length` o `Angle` vale nell'unità implicita del file.
-- `sloth fmt --migrate <file>` porta un file 1.x a 2.0 togliendo i suffissi `mm` e `deg` ricostruibili; se non può, dà `FRM-E2007`.
+- `sloth fmt --migrate <file>` porta un file 1.x a 2.0 togliendo i suffissi `mm` e `deg` ricostruibili; se non può, dà `SLO-E2007`.
 
 ### Posizione e colore in breve in `sloth 2.0;` (in sviluppo)
 
@@ -143,10 +143,10 @@ Solo nei file `sloth 2.0;`, tre scorciatoie scrivono la stessa geometria con men
 
 `rows { ... }` scrive una lista di liste di numeri senza parentesi né virgole: `hull(rows { 4.68 -32.82 41; 1.2 0 3; 0 0 0; 9 0 0 })` è `hull([[4.68, -32.82, 41], [1.2, 0, 3], [0, 0, 0], [9, 0, 0]])`, con meno della metà dei token per punto.
 
-- Le righe finiscono con `;` (l'ultimo è facoltativo) e hanno tutte lo stesso numero di valori, altrimenti `FRM-E2012` con la riga e i valori attesi.
+- Le righe finiscono con `;` (l'ultimo è facoltativo) e hanno tutte lo stesso numero di valori, altrimenti `SLO-E2012` con la riga e i valori attesi.
 - Le celle sono numeri, anche negativi o con unità (`-2`, `1cm`): niente nomi né operatori, perché `4 -3` sono due celle. Per un valore calcolato usa la lista `[...]`.
 - Le unità implicite valgono nelle celle come in una lista. `rows` resta un nome valido per variabili e parametri.
-- In un file 1.x è `FRM-E2013`. `sloth fmt --migrate` converte le liste letterali di numeri.
+- In un file 1.x è `SLO-E2013`. `sloth fmt --migrate` converte le liste letterali di numeri.
 
 ## 6b. Campi (Field, SDF)
 
@@ -251,21 +251,21 @@ part Plug() {
 ### Come si legge un argomento (valido per ogni builtin)
 
 1. **Verifica anticipata.** Ogni chiamata è confrontata con la firma del registro **prima di essere eseguita**; gli errori hanno la precedenza su quelli del builtin:
-   - nome sconosciuto → `FRM-E5311` (con «did you mean»);
-   - nome duplicato, anche un posizionale su un parametro già passato per nome → `FRM-E5312`;
-   - argomento obbligatorio mancante, oppure vincolo «uno fra» senza nessun argomento (`d` oppure `r`: nessuno dei due) → `FRM-E5313`; con più di uno (entrambi) → `FRM-E5314`;
-   - posizionali in eccesso → `FRM-E5315`.
+   - nome sconosciuto → `SLO-E5311` (con «did you mean»);
+   - nome duplicato, anche un posizionale su un parametro già passato per nome → `SLO-E5312`;
+   - argomento obbligatorio mancante, oppure vincolo «uno fra» senza nessun argomento (`d` oppure `r`: nessuno dei due) → `SLO-E5313`; con più di uno (entrambi) → `SLO-E5314`;
+   - posizionali in eccesso → `SLO-E5315`.
 
-   Il controllo riguarda nomi, numero e **tipo** degli argomenti (`FRM-E4010`); per `Length` e `Angle` si controlla anche la dimensione (`FRM-E4010`; numero nudo diverso da zero `FRM-E4012`). Si disattiva, solo per diagnosi, con `SLOTH_BIND_ENFORCE=0`.
-2. **Un argomento di tipo sbagliato è un errore** `FRM-E4010` (`lip_h: "4"`, `align: 5`, `segments: 2.5mm`). I parametri dichiarati `Any` (per esempio `fit`, `depth` di `drill`) accettano più tipi e li controlla il builtin.
+   Il controllo riguarda nomi, numero e **tipo** degli argomenti (`SLO-E4010`); per `Length` e `Angle` si controlla anche la dimensione (`SLO-E4010`; numero nudo diverso da zero `SLO-E4012`). Si disattiva, solo per diagnosi, con `SLOTH_BIND_ENFORCE=0`.
+2. **Un argomento di tipo sbagliato è un errore** `SLO-E4010` (`lip_h: "4"`, `align: 5`, `segments: 2.5mm`). I parametri dichiarati `Any` (per esempio `fit`, `depth` di `drill`) accettano più tipi e li controlla il builtin.
 3. **Posizionali:** si contano in ordine fra i soli posizionali, ignorando i nominati: `box(align: "center", [1mm, 2mm, 3mm])` assegna il vettore a `size`. In caso di dubbio usare i nomi.
-4. **Errori durante l'esecuzione** (valori fuori intervallo, ecc.): stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) quello è il codice; senza codice: `FRM-E5313` se inizia con «missing», `FRM-E5314` per argomento non numerico o non valido, altrimenti `FRM-E5310`. **Leggere sempre il messaggio.**
+4. **Errori durante l'esecuzione** (valori fuori intervallo, ecc.): stringhe libere. Se il testo inizia con un codice (`E4010`, `E4013`, `E4030`, `E5110`, `E5310`) quello è il codice; senza codice: `SLO-E5313` se inizia con «missing», `SLO-E5314` per argomento non numerico o non valido, altrimenti `SLO-E5310`. **Leggere sempre il messaggio.**
 
 > **Nota sul registro:** il linguaggio espone **245 builtin** verificati. Per le firme complete e sempre aggiornate, consultare `docs/reference.md`, `sloth docs [--topic core|shapes|ops|features|geom2|pattern|measure|spatial|tolerance|fasteners|enclosure]` oppure `sloth builtins --json`.
 
-**Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `FRM-E3002` «undefined function» su un nome che esiste.
+**Moduli.** Quasi tutto è nel prelude e non richiede `use`. Servono: `use std::fasteners::*;` per `fastener`, `screw_hole`, `nut_trap`, `heat_insert_hole`; `use std::enclosure::*;` per `box_with_lid`. Senza l'import: `SLO-E3002` «undefined function» su un nome che esiste.
 
-**Import di file (`use "file.sloth";`).** Un file può includerne altri con `use "percorso.sloth";` a primo livello; il percorso è relativo al file che contiene lo `use`. Il file importato viene incluso così com'è nella posizione dello `use`: tutte le sue `fn` e `const` diventano visibili. Regole: una libreria contiene solo `fn`, `const`, `use` e al massimo il pragma `sloth X.Y;` (altro: `FRM-E3412`); ogni file è incluso una sola volta, anche se importato da più file; i cicli danno `FRM-E3411`; un file mancante o illeggibile `FRM-E3410`; le forme `as`, lista di nomi e `::*` non sono supportate sui file (`FRM-E3413`). Un errore dentro una libreria è riportato con il nome e la riga della libreria.
+**Import di file (`use "file.sloth";`).** Un file può includerne altri con `use "percorso.sloth";` a primo livello; il percorso è relativo al file che contiene lo `use`. Il file importato viene incluso così com'è nella posizione dello `use`: tutte le sue `fn` e `const` diventano visibili. Regole: una libreria contiene solo `fn`, `const`, `use` e al massimo il pragma `sloth X.Y;` (altro: `SLO-E3412`); ogni file è incluso una sola volta, anche se importato da più file; i cicli danno `SLO-E3411`; un file mancante o illeggibile `SLO-E3410`; le forme `as`, lista di nomi e `::*` non sono supportate sui file (`SLO-E3413`). Un errore dentro una libreria è riportato con il nome e la riga della libreria.
 
 ### Matematica, liste, vettori
 
@@ -278,7 +278,7 @@ part Plug() {
 
 `box(size, align:)` con `size` = `Vec3` o `Length` (cubo) · `cylinder(h, d)` con `d` o `r` (`d2`/`r2` solo col nome per il cono; `r2 = 0` dà un cono; `h > 0`, `r > 0`) · `sphere(d)` o `sphere(r:)` · `torus(major_r, minor_r)` con `0 < minor_r < major_r` · `capsule(h, d)` con `h ≥ 2r` · `polyhedron(vertici, triangoli)` (≥ 4 vertici e ≥ 4 facce; facce con più di 3 indici triangolate a ventaglio; normali invertite raddrizzate) · `rounded_box(size, r, align, segments:)` · `chamfer_box(size, c:)`.
 
-**Diametro posizionale, raggio solo col nome.** `d` e `r` insieme → `FRM-E5314`; nessuno dei due → `FRM-E5313`. `cylinder`, `sphere`, `capsule`, `ellipse` accettano `segments:` (solo col nome; di norma decide la tolleranza `sag`; minimo 3 per `cylinder`, 6 per `sphere` e `rounded_box`, 4 per `ellipse`). Dimensioni ≤ 0 → errore.
+**Diametro posizionale, raggio solo col nome.** `d` e `r` insieme → `SLO-E5314`; nessuno dei due → `SLO-E5313`. `cylinder`, `sphere`, `capsule`, `ellipse` accettano `segments:` (solo col nome; di norma decide la tolleranza `sag`; minimo 3 per `cylinder`, 6 per `sphere` e `rounded_box`, 4 per `ellipse`). Dimensioni ≤ 0 → errore.
 
 **`align`.** Token separati da `-`: `center`; asse X `left`|`right`; asse Y `front`|`back`; asse Z `bottom`|`top`. Token ripetuto sullo stesso asse o sconosciuto → errore. Default per i solidi **`"bottom"`** (base a z = 0, centrato in XY). Posizionale in `box` (posizione 1) e `torus` (posizione 2); negli altri solo col nome.
 
@@ -371,18 +371,18 @@ part Plug() {
 
 - **Misure e verifica fisica:** `volume`, `area`, `mass` (volume in cm³ × densità di `process`), `center_of_mass`, `inertia_tensor(s, density:)`, `balance_check(s, support_plane:)`, `min_wall(s)`, `section_area(s, z:)`, `component_count(s)`. `volume` rifiuta i `Shape2`, `area` li accetta.
 - **Analisi spaziale e collisioni:** `min_distance(a, b)`, `distance_between(a, b)`, `overlap_volume(a, b)`, `no_overlap(a, b)`, `intersects(a, b)`, `contains(outer, inner)`, `check_interferences(solids, tolerance:)`, `closest_point(target, p)`, `ray_cast(target, origin, dir)`, `project_path(target, path2, frame)`.
-- **Campi:** `bbox(s)` → `.min`, `.max`, `.size`, `.center` (`Vec3`; altro → `FRM-E4040`). `Dim` → `.nominal`, `.plus`, `.minus`, `.lo`, `.hi`, `.target`. Un campo inesistente di un record → `FRM-E4040`. **Un `Frame` non ha campi accessibili** (`.origin` → `FRM-E4040`).
-- **Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) o `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (esce come `FRM-E5310`); `fit_gap(kind)` (`"none"|"press"|"snug"|"slide"|"loose"|"free"`); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (`d` deve essere una `Dim`); `target(d)` (valore obiettivo, come `Length`).
+- **Campi:** `bbox(s)` → `.min`, `.max`, `.size`, `.center` (`Vec3`; altro → `SLO-E4040`). `Dim` → `.nominal`, `.plus`, `.minus`, `.lo`, `.hi`, `.target`. Un campo inesistente di un record → `SLO-E4040`. **Un `Frame` non ha campi accessibili** (`.origin` → `SLO-E4040`).
+- **Tolleranze:** `tol(nominale, plus, minus)` (posizioni 1 e 2, default 0) o `tol(nominale, pm:)` (simmetrica, solo col nome); valori negativi → errore (esce come `SLO-E5310`); `fit_gap(kind)` (`"none"|"press"|"snug"|"slide"|"loose"|"free"`); `hole_comp()`; `process_capability()`; `in_tol(value, d)` (`d` deve essere una `Dim`); `target(d)` (valore obiettivo, come `Length`).
 
 ### Percorsi (M-28)
 
 Un percorso è una polilinea campionata (tipo `Path2` o `Path3`). Si trasforma in solido con `sweep` e `pipe` (sezione seguente, con `loft`).
 
-- `path(points, closed:)`: `points` è una lista di `Vec2<Length>` oppure di `Vec3<Length>` (non misti); almeno 2 punti (3 se `closed: true`), niente punti consecutivi coincidenti. Un numero senza unità in un punto è `FRM-E4012` già in `check` (con fix automatico `mm`).
+- `path(points, closed:)`: `points` è una lista di `Vec2<Length>` oppure di `Vec3<Length>` (non misti); almeno 2 punti (3 se `closed: true`), niente punti consecutivi coincidenti. Un numero senza unità in un punto è `SLO-E4012` già in `check` (con fix automatico `mm`).
 - `spline(points, closed:, segments:)`: Catmull-Rom uniforme che passa per i punti; `segments` = campioni per tratto (default 8, da 1 a 256).
 - `arc(r, angle, start:, segments:)`: arco di cerchio in 2D, `r > 0`, `angle` non nullo e al massimo un giro; di norma il numero di segmenti lo decide la tolleranza `sag`.
 - `helix(r, pitch, turns, segments:)`: elica in 3D attorno a Z, parte da `[r, 0, 0]`; `segments` = campioni per giro (da 3).
-- `offset_path(path, delta, join: "miter"|"bevel"|"round", up:, segments:)`: `Path2` o `Path3`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). `join` sceglie `"miter"` (default, spigolo vivo; svolta che torna indietro → `FRM-E5310`), `"bevel"` (smusso) o `"round"` (raccordo con `segments`). Su `Path3`, `up` fissa la normale del piano (rilevata automaticamente se omessa).
+- `offset_path(path, delta, join: "miter"|"bevel"|"round", up:, segments:)`: `Path2` o `Path3`; `delta > 0` sposta a sinistra rispetto alla direzione di percorrenza (su un poligono antiorario chiuso restringe). `join` sceglie `"miter"` (default, spigolo vivo; svolta che torna indietro → `SLO-E5310`), `"bevel"` (smusso) o `"round"` (raccordo con `segments`). Su `Path3`, `up` fissa la normale del piano (rilevata automaticamente se omessa).
 - **Manipolazione e campionamento percorsi:** `path_length(path)` (lunghezza totale), `point_at(path, t)` e `tangent_at(path, t)` (punto e tangente unitaria a parametro normalizzato `t` in `[0, 1]`), `resample(path, count)` (ricampiona in `count` punti equidistanti), `trim_path(path, start, end)` (estrae il sotto-percorso tra `start` e `end` in `[0, 1]`), `split_path(path, t)` (divide in due percorsi aperti al parametro `t`).
 
 ```sloth
@@ -411,8 +411,8 @@ part Vase {
 }
 ```
 
-- Percorso chiuso (`path(..., closed: true)`, `spline(..., closed: true)`): il risultato è un anello senza tappi (toro); il punto finale non va duplicato. `twist` deve essere un multiplo di `360deg` e `scale` deve valere 1, altrimenti `FRM-E5310`. Il frame è corretto in modo che l'ultima sezione combaci con la prima.
-- Errori: curva troppo stretta per la dimensione del profilo (il risultato si auto-intersecherebbe) → `FRM-E5310`; un argomento che non è un percorso → `FRM-E4010`.
+- Percorso chiuso (`path(..., closed: true)`, `spline(..., closed: true)`): il risultato è un anello senza tappi (toro); il punto finale non va duplicato. `twist` deve essere un multiplo di `360deg` e `scale` deve valere 1, altrimenti `SLO-E5310`. Il frame è corretto in modo che l'ultima sezione combaci con la prima.
+- Errori: curva troppo stretta per la dimensione del profilo (il risultato si auto-intersecherebbe) → `SLO-E5310`; un argomento che non è un percorso → `SLO-E4010`.
 
 ```sloth
 sloth 1.2;
@@ -428,7 +428,7 @@ part Coil {
 
 ### Importazione
 
-`mesh(path, scale: 1, unit: "mm")` importa un solido chiuso da STL (binario o ASCII) o OBJ (formato riconosciuto dal contenuto, `FRM-E5321`). `path` è relativo alla cartella del file `.sloth`; percorsi assoluti, `..` e symlink che escono → `FRM-E5320`. `unit`: `"mm"|"um"|"cm"|"m"|"inch"`; `scale` numero > 0. La mesh deve essere chiusa e con facce coerenti (`FRM-E5322`); le normali capovolte sono raddrizzate; troppi triangoli → `FRM-E5323` (`--limit max_triangles=N`); file oltre 512 MiB rifiutato. I triangoli degeneri sono scartati senza avviso.
+`mesh(path, scale: 1, unit: "mm")` importa un solido chiuso da STL (binario o ASCII) o OBJ (formato riconosciuto dal contenuto, `SLO-E5321`). `path` è relativo alla cartella del file `.sloth`; percorsi assoluti, `..` e symlink che escono → `SLO-E5320`. `unit`: `"mm"|"um"|"cm"|"m"|"inch"`; `scale` numero > 0. La mesh deve essere chiusa e con facce coerenti (`SLO-E5322`); le normali capovolte sono raddrizzate; troppi triangoli → `SLO-E5323` (`--limit max_triangles=N`); file oltre 512 MiB rifiutato. I triangoli degeneri sono scartati senza avviso.
 
 *(Nota: i formati CAD parametrici come STEP/IGES sono fuori scope; il kernel opera su mesh triangolari e campi SDF.)*
 
@@ -436,10 +436,10 @@ part Coil {
 
 ## 8. Diagnostici
 
-Ogni diagnostico ha un codice stabile `FRM-Exxxx` (`W` avvisi, `I` info). Con `--format json`:
+Ogni diagnostico ha un codice stabile `SLO-Exxxx` (`W` avvisi, `I` info). Con `--format json`:
 
 ```json
-{ "code": "FRM-E1003", "severity": "error", "message": "unterminated string",
+{ "code": "SLO-E1003", "severity": "error", "message": "unterminated string",
   "span": { "file": "bad.sloth", "start": {"line": 2, "col": 9, "offset": 19}, "end": {…} },
   "labels": [], "help": "strings are single-line; close with `\"`",
   "fixes": [ { "description": "append `\"` at end of line", "applicability": "machine",
@@ -452,6 +452,8 @@ Il riepilogo è `{ errors, warnings, infos }`. I `fixes` con `applicability: "ma
 | Codice | Significato |
 | --- | --- |
 | `E1003` | stringa non terminata (su più righe) |
+| `D0001` | deprecated 1.x name used in `sloth 2.0;`: it still works, write the form shown in the message |
+| `E2016` | `repeat` needs exactly one layout |
 | `E2001` | errore di sintassi generico: versione mancante o incompatibile, identificatore atteso |
 | `E2006` | `unit` fuori posto o diverso da `mm` e `cm` |
 | `E2007` | file non migrabile in automatico con `fmt --migrate` |
@@ -651,3 +653,10 @@ sloth-mcp                                                 (server MCP su stdio)
 - Il tipo di `.x`/`.y`/`.z` nel type checker dopo M-27 non è stato riletto in dettaglio.
 - Le firme matematiche/liste e gli errori delle funzioni utente (`call_user_fn`) non sono stati riletti sul codice.
 - La sonda `probe_builtins.sloth` usa nomi di parametro sbagliati (per `slot`: `length`/`width` invece di `w`/`l`): controlla solo l'assenza di `E9910` e non prova nulla sui nomi.
+## Ripetizione in `sloth 2.0;` (`repeat`)
+
+Un solo layout per chiamata: `s.repeat(6, around: z)`, `s.repeat(4, step: [10, 0, 0])`,
+`s.repeat(4, 3, step: [12, 12])` (con `hex: true` il passo e' un solo numero),
+`s.repeat(8, along: path)`, `s.repeat(40, on: surface, seed: 1)` (`seed:` obbligatorio),
+`s.repeat(20, on: sphere(r: 10))` (Fibonacci), `s.repeat(at: frames)`,
+`s.repeat(9, within: [a, b], seed: 2)`.

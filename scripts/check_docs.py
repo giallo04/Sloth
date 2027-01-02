@@ -20,6 +20,7 @@ Controlli:
   placeholders nessun segnaposto `[NOME]`/`[CONTATTO]` rimasto
   crates      ogni membro del workspace in Cargo.toml compare in
               docs/diagrams/crates.puml (M0 US-06)
+  diagnostics   ogni codice diagnostico citato in docs/ (salvo specifiche e piano) e' registrato
 
 Controlli che richiedono di compilare (solo se richiesti):
   reference     `docs/reference.md` coincide con l'output di `scripts/gen_language_ref.py`
@@ -276,6 +277,22 @@ def check_sloth_blocks(binary):
     return errs
 
 
+def check_diagnostics():
+    """D-14: ogni codice diagnostico citato in docs/ esiste nel registro.
+
+    Esclusi docs/specs/ e docs/LLM/agent.md: citano codici rimossi o solo pianificati."""
+    src = read(ROOT / "crates/sloth-diag/src/i18n.rs")
+    known = set(re.findall(r'"(?:SLO-)?([EWIPD]\d{4})"', src))
+    errs = []
+    for p in files("docs/**/*.md", "docs/**/*.txt"):
+        if p.relative_to(ROOT).parts[:2] == ("docs", "specs") or rel(p) == "docs/LLM/agent.md":
+            continue
+        cited = set(re.findall(r"\b(?:SLO|FRM)-([EWIPD]\d{4})\b", read(p)))
+        for code in sorted(cited - known):
+            errs.append(f"{rel(p)}: codice diagnostico non registrato SLO-{code}")
+    return errs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--builtins", type=int, help="numero di builtin del registro (sloth builtins --json)")
@@ -292,6 +309,7 @@ def main():
         ("builtins", lambda: check_builtins(args.builtins)),
         ("placeholders", check_placeholders),
         ("crates", check_crates),
+        ("diagnostics", check_diagnostics),
     ]
     if args.reference:
         checks.append(("reference", check_reference))

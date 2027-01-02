@@ -67,7 +67,7 @@ How this is tested: every cookbook recipe is built twice and the STL and 3MF byt
 
 ## Geometry backend
 
-`--kernel auto|manifold` (also `SLOTH_KERNEL` and `[kernel] backend` in `sloth.toml`). `auto` is the same as `manifold`, and there is no automatic fallback: a backend failure is reported as `FRM-E6105`. The BSP kernel in `sloth-kernel` is still used internally to realize the source solids of fields, and in tests.
+`--kernel auto|manifold` (also `SLOTH_KERNEL` and `[kernel] backend` in `sloth.toml`). `auto` is the same as `manifold`, and there is no automatic fallback: a backend failure is reported as `SLO-E6105`. The BSP kernel in `sloth-kernel` is still used internally to realize the source solids of fields, and in tests.
 
 Fields (`field_*`, `lattice`, `pose`, `warp`, ...) are sampled on a grid. `sloth estimate` predicts cells and triangles before meshing, and the `max_cells` and `max_triangles` limits stop a build that would grow too large.
 

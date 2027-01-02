@@ -32,7 +32,7 @@ Most CAD tools are built around a mouse. Sloth is built around a **text file**, 
 
 - **Deterministic.** Same source, same bytes. Safe to cache, diff and test in CI. [How it works](docs/architecture.md#determinism).
 - **Printability built in.** `sloth build` runs DFAM checks on every part (overhangs, long bridges, narrow gaps, first-layer contact, tipping, floating bodies, color count) with configurable severity.
-- **LLM-native diagnostics.** Every diagnostic has a code (`FRM-E4012`, `FRM-P0002`, ...), a span, a help line and, where it is safe, a fix. `sloth check --format json` and `sloth check --fix` give machines something they can act on.
+- **LLM-native diagnostics.** Every diagnostic has a code (`SLO-E4012`, `SLO-P0002`, ...), a span, a help line and, where it is safe, a fix. `sloth check --format json` and `sloth check --fix` give machines something they can act on.
 - **Organic and mechanical in one language.** Boolean solids and fasteners next to smooth-blended fields, lattices and posable armatures.
 - **Self-documenting.** 245 builtins in one registry, and a test keeps the guide in sync with it. `sloth docs` hands an LLM exactly the context it needs.
 
@@ -52,7 +52,7 @@ Most CAD tools are built around a mouse. Sloth is built around a **text file**, 
 `sloth check` reports source errors with a span and, where it is safe, a fix that `sloth check --fix` applies:
 
 ```text
-bad.sloth:3:16: error[FRM-E4012]: bare number without unit where `Length` is expected
+bad.sloth:3:16: error[SLO-E4012]: bare number without unit where `Length` is expected
 3 |     box(size: [10, 10, 10])
   |                ^^
 help: add `mm` after the number
@@ -62,7 +62,7 @@ fix: insert `mm`
 `sloth build` adds DFAM findings measured on the mesh. They name the part and give the measured values (here, the quick-start mascot):
 
 ```text
-mascot_sloth.sloth:1:1: warning[FRM-P0002]: `Bradipo`: overhang of 69° exceeds the 45° limit over 99.3 mm² (and 9 more similar regions, 398.5 mm² in total)
+mascot_sloth.sloth:1:1: warning[SLO-P0002]: `Bradipo`: overhang of 69° exceeds the 45° limit over 99.3 mm² (and 9 more similar regions, 398.5 mm² in total)
 1 | sloth 1.2;
   | ^
 help: reorient with `print { orient: "auto" }`, add a `chamfer_box` at the base, or allow supports

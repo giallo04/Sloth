@@ -64,7 +64,7 @@ Parses, resolves and type-checks the file. `--fix` applies the fixes marked `mac
 sloth estimate <file> [--set N=V]... [--limit N=V]... [--format text|json] [--lang en|it]
 ```
 
-Prints the bounding box, cells and triangles of each `field_to_solid` without meshing, and reports fields over `max_cells` (`FRM-E5330`). Run it before building a model with lattices or fine fields.
+Prints the bounding box, cells and triangles of each `field_to_solid` without meshing, and reports fields over `max_cells` (`SLO-E5330`). Run it before building a model with lattices or fine fields.
 
 ## `sloth preview`
 
@@ -84,13 +84,17 @@ sloth inspect <file> [--part A,B] [--contacts] [--set NAME=VALUE]... [--format t
 
 Reports volume, bounding box, components and minimum thickness of each part. `--contacts` also estimates the contacts and clearances between parts; `--part` limits the report to the named parts.
 
+`--expand` prints the long form obtained after the `sloth 2.0;` rewrites; `--stats` prints lexical and BPE token counts of the file.
+
+Every command accepts the global `--diag-compat 1`: diagnostics are printed with the 1.x `FRM-` codes instead of `SLO-`.
+
 ## `sloth tokens`
 
 ```text
 sloth tokens <file|dir>... [--items] [--top N] [--format text|json]
 ```
 
-Counts lexical tokens (identifiers, numbers, strings and punctuation; comments excluded) with the same rule as `scripts/measure_baseline.py`. Folders are read recursively; `--items` gives the cost of each top-level item (`fn`, `part`, `let`, ...) and `--top N` keeps the N most expensive per file.
+Counts lexical tokens (identifiers, numbers, strings and punctuation; comments excluded) with the same rule as `scripts/measure_baseline.py`. Both `lexical` and `bpe_o200k_base` are always reported, per file, per `rows` table and (with `--items`) per item. Folders are read recursively; `--items` gives the cost of each top-level item (`fn`, `part`, `let`, ...) and `--top N` keeps the N most expensive per file.
 
 ## `sloth fmt`, `sloth calibrate`, `sloth docs`
 

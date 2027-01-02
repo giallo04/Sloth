@@ -99,7 +99,7 @@ part Bracket() {
 
 ## 2. Tipi e unità di misura
 
-Sloth verifica le dimensioni fisiche a tempo di compilazione (`Length`, `Area`, `Volume`, `Angle`, `Mass`). Un numero senza unità su un parametro dimensionale genera `FRM-E4012` (fa eccezione lo `0` letterale).
+Sloth verifica le dimensioni fisiche a tempo di compilazione (`Length`, `Area`, `Volume`, `Angle`, `Mass`). Un numero senza unità su un parametro dimensionale genera `SLO-E4012` (fa eccezione lo `0` letterale).
 
 | Tipo | Esempi | Note |
 | --- | --- | --- |

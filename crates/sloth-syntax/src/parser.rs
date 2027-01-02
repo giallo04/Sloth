@@ -225,6 +225,16 @@ impl<'a> Parser<'a> {
                 );
                 Some(Ident { name: n, span: sp })
             }
+            TokenKind::Keyword(kw) => {
+                let n = kw.as_str().to_string();
+                self.bump();
+                self.err(
+                    "E2004",
+                    format!("`{n}` is a reserved keyword and cannot be used as an identifier"),
+                    sp,
+                );
+                Some(Ident { name: n, span: sp })
+            }
             _ => {
                 let _ = allow_contextual;
                 self.err("E2001", "expected identifier", sp);

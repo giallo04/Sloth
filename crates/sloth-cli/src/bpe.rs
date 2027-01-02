@@ -103,11 +103,11 @@ fn codes(bits: &mut Bits, lit: &Huffman, dist: &Huffman, out: &mut Vec<u8>) -> O
             256 => return Some(()),
             _ => {
                 let i = usize::from(sym - 257);
-                let len = usize::from(*LEN_BASE.get(i)?)
-                    + bits.take(u32::from(LEN_EXTRA[i]))? as usize;
+                let len =
+                    usize::from(*LEN_BASE.get(i)?) + bits.take(u32::from(LEN_EXTRA[i]))? as usize;
                 let d = usize::from(dist.decode(bits)?);
-                let back = usize::from(*DIST_BASE.get(d)?)
-                    + bits.take(u32::from(DIST_EXTRA[d]))? as usize;
+                let back =
+                    usize::from(*DIST_BASE.get(d)?) + bits.take(u32::from(DIST_EXTRA[d]))? as usize;
                 let from = out.len().checked_sub(back)?;
                 for k in 0..len {
                     let b = out[from + k];
@@ -261,11 +261,7 @@ fn merge_count(piece: &[u8], ranks: &HashMap<Vec<u8>, u32>) -> usize {
     let mut cuts: Vec<usize> = (0..=piece.len()).collect();
     loop {
         let best = (0..cuts.len().saturating_sub(2))
-            .filter_map(|i| {
-                ranks
-                    .get(&piece[cuts[i]..cuts[i + 2]])
-                    .map(|&r| (r, i))
-            })
+            .filter_map(|i| ranks.get(&piece[cuts[i]..cuts[i + 2]]).map(|&r| (r, i)))
             .min();
         match best {
             Some((_, i)) => {

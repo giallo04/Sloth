@@ -22,7 +22,11 @@ fn hash(body: &str) -> String {
     let out = build_source("t.sloth", &src(body), &BuildOptions::default());
     let parts = &out.project_report.parts;
     assert!(!parts.is_empty(), "{:?}", out.diagnostic_report.diagnostics);
-    parts.iter().map(|p| p.ir_hash.clone()).collect::<Vec<_>>().join(",")
+    parts
+        .iter()
+        .map(|p| p.ir_hash.clone())
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 #[test]

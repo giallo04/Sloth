@@ -858,11 +858,7 @@ mod catalog_tests {
     #[test]
     fn catalog_entries_have_both_helps() {
         for e in catalog::ENTRIES {
-            assert!(
-                e.code.starts_with("SLO-"),
-                "{}",
-                e.code
-            );
+            assert!(e.code.starts_with("SLO-"), "{}", e.code);
             assert!(!e.en_help.is_empty() && !e.it_help.is_empty(), "{}", e.code);
         }
     }

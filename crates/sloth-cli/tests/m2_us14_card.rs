@@ -32,7 +32,14 @@ fn expand_shows_the_long_form() {
     let dir = std::env::temp_dir().join(format!("sloth-expand-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("e.sloth");
-    std::fs::write(&file, "sloth 2.0;\npart P { box(2).at(5).repeat(3, around: z) }\n").unwrap();
+    std::fs::write(
+        &file,
+        "sloth 2.0;\npart P { box(2).at(5).repeat(3, around: z) }\n",
+    )
+    .unwrap();
     let out = run(&["check", file.to_str().unwrap(), "--expand"]);
-    assert!(out.contains("polar_pattern") && out.contains("move"), "{out}");
+    assert!(
+        out.contains("polar_pattern") && out.contains("move"),
+        "{out}"
+    );
 }

@@ -1030,8 +1030,14 @@ pub static DEPRECATED: &[(&str, &str)] = &[
     ("scatter_surface", "item.repeat(n, on: surface, seed: k)"),
     ("instances", "s.repeat(at: frames)"),
     ("screw_hole", "s.hole(\"M3\", at: points, depth: d)"),
-    ("heat_insert_hole", "s.hole(\"M3\", at: points, insert: true)"),
-    ("nut_trap", "fastener(\"M3\") with an explicit hexagonal pocket"),
+    (
+        "heat_insert_hole",
+        "s.hole(\"M3\", at: points, insert: true)",
+    ),
+    (
+        "nut_trap",
+        "fastener(\"M3\") with an explicit hexagonal pocket",
+    ),
 ];
 
 /// Visibilita' di un nome (`Visible` se non elencato).
@@ -3457,13 +3463,21 @@ mod tests {
 
     #[test]
     fn visible_count_does_not_grow() {
-        assert!(visible_count() <= 228, "builtin visibili: {}", visible_count());
+        assert!(
+            visible_count() <= 228,
+            "builtin visibili: {}",
+            visible_count()
+        );
     }
 
     #[test]
     #[ignore = "US-15 AC-01: oggi 228 visibili; il resto del consolidamento dipende da leve non implementate"]
     fn d21_visible_limit() {
-        assert!(visible_count() <= 184, "builtin visibili: {}", visible_count());
+        assert!(
+            visible_count() <= 184,
+            "builtin visibili: {}",
+            visible_count()
+        );
     }
 
     #[test]

@@ -131,3 +131,27 @@ Sloth verifica le dimensioni fisiche a tempo di compilazione (`Length`, `Area`, 
 1. **Verifica statica:** `sloth check file.sloth --fix` controlla sintassi, tipi, unità e applica le correzioni automatiche sicure.
 2. **Stima e build:** `sloth build file.sloth --export stl,3mf,png` genera le mesh, il report DFAM (`report.json`) e l'anteprima ortografica.
 3. **Ispezione rapida:** `sloth preview file.sloth --cutaway z=5mm` permette di verificare sezioni interne e spessori.
+
+## Sintassi a intento di `sloth 2.0;` e relativi codici
+
+```text
+box(10)                              // centrata; .ground() la appoggia su z = 0
+tube(path, r: [3, 1.5@.4, .8])       // rampa con nodi (tube/pipe)
+s.lattice(8, wall: [1.5, .5], along: z)
+s.fillet(1, edges: vertical & outer) // `&`, `|`, `-`
+b.beside(a, gap: 2)   b.flush(a.left)   b.centered(on: a)
+s.hole(d: 4)                         // passante, al centro
+s.hole(M3, at: corners(6), head: counter)
+s.hole(d: 3, at: grid(4, 3))   ring(6, r: 10)   along(path, 5)
+s.pocket([20, 10], depth: 3)   s.slot(4, 12, depth: 2, at: [5, 0])
+```
+
+| codice | significato |
+|---|---|
+| `SLO-I0002` | nested prefix transforms have an equivalent chain with the same tree |
+| `SLO-I0003` | this table weighs 500 lexical tokens or more |
+| `SLO-E2017` | 1.x trap: `cylinder` takes `d:`/`r:` by name and `ellipse` takes radii |
+| `SLO-E2018` | invalid or empty selector: use top, bottom, left, right, front, back, vertical, horizontal, outer, inner, convex, concave |
+| `SLO-E2019` | invalid ramp: nodes are numbers in (0, 1), increasing, on a parameter that can vary |
+| `SLO-E2021` | this primitive is ambiguous here: say whether you need a solid or a field |
+| `SLO-E2022` | invalid intent operation: check the argument named in the message |

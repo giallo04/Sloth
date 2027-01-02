@@ -247,11 +247,16 @@ def check_sloth_blocks(binary):
     errs = []
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "block.sloth"
-        for md in files("*.md", "docs/**/*.md", "bench/**/*.md", "tests/**/*.md"):
-            text = read(md)
+        sources = [(rel(md), read(md)) for md in files("*.md", "docs/**/*.md", "bench/**/*.md", "tests/**/*.md")]
+        # D-24: anche gli esempi della Language Card devono compilare.
+        card = subprocess.run([binary, "docs", "--card"], capture_output=True, text=True)
+        if card.returncode != 0:
+            errs.append("`docs --card` fallisce")
+        sources.append(("docs --card", card.stdout))
+        for name, text in sources:
             for m in SLOTH_FENCE.finditer(text):
                 line = text.count("\n", 0, m.start()) + 1
-                where = f"{rel(md)}:{line}"
+                where = f"{name}:{line}"
                 info = m.group("info").strip()
                 if info.startswith("ignore"):
                     if not re.match(r"ignore:\s*\S", info):

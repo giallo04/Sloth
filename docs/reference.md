@@ -355,7 +355,7 @@ patch(source: List; thickness?: Length, u_steps?: Int, v_steps?: Int) -> Solid
     Builds a closed thickened surface solid from either 4 boundary Path3 curves (Coons patch) or a 2D grid of 3D control points (Bezier surface).
 pinch(target: Field, mask: Field, depth: Length; width?: Length) -> Field
     Alias for `crease`: carves or pinches a `Field` along `mask == 0`.
-pipe(path: Any, d?: Length; r?: Length, rx?: Length, ry?: Length, segments?: Int, r_end?: Length, rx_end?: Length, ry_end?: Length, quality?: Any, cell?: Length) -> Solid
+pipe(path: Any, d?: Length; r?: Length, rx?: Length, ry?: Length, segments?: Int, r_end?: Length, r_at?: List, r_mid?: List, rx_end?: Length, ry_end?: Length, quality?: Any, cell?: Length) -> Solid
     Sweep a circle along an open or closed path (d or r). With r_end (open path only) the radius changes linearly along the arc length from r to r_end: a tapered tube for tails, tufts, limbs. The change |r_end - r| must be smaller than the path length, otherwise E5332. Optional cell sets the field resolution.
 pose(s: Solid, arm: Any, pose: Any; falloff?: Length, quality?: Str, cell?: Length) -> Solid
     Poses a solid (or field) with a skeleton. arm is an armature (or a bones list); pose is a list with one transform per bone, or a record keyed by bone name (bones not named stay at rest). A transform is a record {rotate?: Vec3 of angles, move?: Vec3, pivot?: Vec3}: rotation (Rz*Ry*Rx, as rotate) about pivot, default the start of the bone, then move. Each point follows the bones near it, weighted by distance from the bone segment within falloff (default: mean bone length). All-rest poses are the identity. Grid-limited on a solid: quality (draft|normal|fine) or cell, never both.

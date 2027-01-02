@@ -34,3 +34,13 @@
 - [DIPENDE-M3]: `budget`/cella automatica (A7), `.pose(@landmark: rot(...))`.
 - Limite `<= 184` visibili non raggiunto: il test `d21_visible_limit` è `#[ignore]`.
 - Nota: `SLO-D0001` si emette solo nei file `sloth 2.0;`, dove la forma sostitutiva è valida.
+
+## Run 2/5 — completamento, senza toolchain: Rust NON compilato né testato
+- Aggiunti: A6 e A9 (`sloth-lower::intent`), rampe O1, selettori O2, relazioni O3, fori/tasche O4/O8, `SLO-I0002`/`I0003`, `sloth idioms`, `fmt --migrate --compact` con MSG-02 e confronto `ir_hash`, schede per modulo in `idiomi.md`, `scripts/gate_m2.sh`.
+- Verificato: sintassi dei file Rust toccati con tree-sitter (non è un controllo dei tipi) e `scripts/check_docs.py` senza `--reference` né `--sloth-blocks`.
+- `sloth_lower::PASSES` invariato: `intent` è chiamato da `sugar` (come `repeat`), l'ordine `sugar → units` non cambia.
+- `docs/reference.md` corretto a mano per `pipe`: rigenerarlo con `check_docs.py --reference`.
+- [BLOCCATO] limite D-21: 228 visibili contro 184. Servono verbi unificati nuovi (`cut`, `repair`, `aim`, `skeleton`, `bump`...).
+- Non coperti: selettore `@nome` (landmark, M3), `.hole(on: front)`, `draft` senza cerimonia, ampliamento di A6 a `capsule`.
+- Da eseguire: `scripts/gate_m2.sh`; misure lessicali e BPE non eseguite, `baseline.md` invariato.
+- [DIPENDE-M3]: A7 `budget`, `.pose(@landmark: ...)`.

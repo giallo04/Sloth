@@ -27,7 +27,7 @@ pub struct Placement {
 pub struct PlateLayout {
     /// Nell'ordine di posa: `(−w·d, nome, copia)`.
     pub placements: Vec<Placement>,
-    /// Almeno un oggetto esce dal letto → FRM-P0001 con `data.plate`.
+    /// Almeno un oggetto esce dal letto → SLO-P0001 con `data.plate`.
     pub overflow: bool,
     /// Ingombro del layout `[W, D]`.
     pub size: [f64; 2],

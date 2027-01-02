@@ -36,7 +36,7 @@ fn m53_chibi_builds_without_errors_and_exports_colors() {
         .iter()
         .map(|d| d.code.to_string())
         .collect();
-    assert!(!codes.iter().any(|c| c.starts_with("FRM-E")), "{codes:?}");
+    assert!(!codes.iter().any(|c| c.starts_with("SLO-E")), "{codes:?}");
     assert_eq!(out.stl_files.len(), 1);
     assert_eq!(out.extra_files.len(), 1);
     let f = &out.extra_files[0];
@@ -47,7 +47,7 @@ fn m53_chibi_builds_without_errors_and_exports_colors() {
         .collect();
     eprintln!("colori nel 3MF: {}/6 {found:?}", found.len());
     assert!(found.len() >= 4, "colori trovati: {found:?}");
-    assert!(!codes.iter().any(|c| c == "FRM-W5344"));
+    assert!(!codes.iter().any(|c| c == "SLO-W5344"));
 }
 
 #[test]

@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5102",
+      "code": "SLO-E5102",
+      "legacy_code": "FRM-E5102",
       "severity": "error",
       "message": "division by zero",
       "span": {

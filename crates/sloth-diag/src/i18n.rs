@@ -52,7 +52,7 @@ pub fn localize(d: &Diagnostic, lang: Lang) -> (String, String) {
     if lang == Lang::En {
         return (d.message.clone(), d.help.clone());
     }
-    let (msg, help) = lookup_it(&d.code);
+    let (msg, help) = lookup_it(&crate::canonical_code(&d.code));
     let help = match (help, catalog::entry(&d.code)) {
         (Some(h), _) => h.to_string(),
         (None, Some(e)) if d.help.is_empty() || d.help == e.en_help => e.it_help.to_string(),
@@ -68,14 +68,14 @@ pub fn localize(d: &Diagnostic, lang: Lang) -> (String, String) {
 /// i rami di [`lookup_it`]; esposta per l'automazione di M-21.
 pub fn translated_codes_it() -> &'static [&'static str] {
     &[
-        "FRM-E1001",
-        "FRM-E1002",
-        "FRM-E4012",
-        "FRM-E5001",
-        "FRM-I5001",
-        "FRM-W2001",
-        "FRM-W5201",
-        "FRM-E9910",
+        "SLO-E1001",
+        "SLO-E1002",
+        "SLO-E4012",
+        "SLO-E5001",
+        "SLO-I5001",
+        "SLO-W2001",
+        "SLO-W5201",
+        "SLO-E9910",
     ]
 }
 
@@ -84,24 +84,24 @@ pub fn translated_codes_it() -> &'static [&'static str] {
 /// che i call site popolano `Diagnostic::data`.
 fn lookup_it(code: &str) -> (Option<&'static str>, Option<&'static str>) {
     match code {
-        "FRM-E1001" => (Some("carattere NUL nel sorgente"), None),
-        "FRM-E1002" => (Some("carattere UTF-8 non valido nel sorgente"), None),
-        "FRM-E4012" => (
+        "SLO-E1001" => (Some("carattere NUL nel sorgente"), None),
+        "SLO-E1002" => (Some("carattere UTF-8 non valido nel sorgente"), None),
+        "SLO-E4012" => (
             Some("numero senza unit\u{00e0}; aggiungi `mm` (o `deg`, ecc.)"),
             Some("esempio: `10mm` invece di `10`"),
         ),
-        "FRM-E5001" => (Some("nessuna `part` esportabile trovata nel file"), None),
-        "FRM-I5001" => (Some("ipotesi registrata"), None),
-        "FRM-W2001" => (
+        "SLO-E5001" => (Some("nessuna `part` esportabile trovata nel file"), None),
+        "SLO-I5001" => (Some("ipotesi registrata"), None),
+        "SLO-W2001" => (
             Some("commento di documentazione `///` senza item successivo"),
             None,
         ),
-        "FRM-E9910" => (
+        "SLO-E9910" => (
             Some("funzione della libreria standard non ancora implementata nel runtime"),
             Some("è un limite del compilatore, non del modello: vedi Roadmap.md"),
         ),
 
-        "FRM-W5201" => (Some("precondizione `expect` non soddisfatta"), None),
+        "SLO-W5201" => (Some("precondizione `expect` non soddisfatta"), None),
 
         _ => (None, None),
     }
@@ -147,437 +147,447 @@ pub mod catalog {
 
     pub static ENTRIES: &[Entry] = &[
         e(
-            "FRM-E3410",
+            "SLO-E3410",
             "check the path in `use \"...\"`: it is relative to the file that contains the `use`, and the file must exist and be readable",
             "controlla il percorso in `use \"...\"`: \u{e8} relativo al file che contiene lo `use`, e il file deve esistere ed essere leggibile",
         ),
         e(
-            "FRM-E3411",
+            "SLO-E3411",
             "the imported files include each other: remove one `use \"...\"` so that no file imports itself, directly or through other files",
             "i file importati si includono a vicenda: rimuovi uno `use \"...\"` in modo che nessun file importi se stesso, direttamente o tramite altri file",
         ),
         e(
-            "FRM-E3412",
+            "SLO-E3412",
             "an imported library may only contain `fn`, `const` and `use`: move `part`, `assembly`, `plate`, `param`, `meta`, `process` and statements into the main file",
             "una libreria importata pu\u{f2} contenere solo `fn`, `const` e `use`: sposta `part`, `assembly`, `plate`, `param`, `meta`, `process` e le istruzioni nel file principale",
         ),
         e(
-            "FRM-E3413",
+            "SLO-E3413",
             "write `use \"path.sloth\";`: every `fn` and `const` of the file becomes available; `as`, name lists and `::*` are not supported for files",
             "scrivi `use \"percorso.sloth\";`: ogni `fn` e `const` del file diventa disponibile; `as`, liste di nomi e `::*` non sono supportati per i file",
         ),
         e(
-            "FRM-E6105",
+            "SLO-E6105",
             "the geometry kernel failed on this part: build it alone with `--only <part>` to isolate it; the message carries the kernel error",
             "il kernel geometrico \u{e8} fallito su questa parte: costruiscila da sola con `--only <parte>` per isolarla; il messaggio riporta l'errore del kernel",
         ),
         e(
-            "FRM-E7001",
+            "SLO-E7001",
             "STL encoding failed for this part: build it alone with `--only <part>` and check its geometry; the message carries the encoder error",
             "codifica STL fallita per questa parte: costruiscila da sola con `--only <parte>` e controlla la geometria; il messaggio riporta l'errore dell'encoder",
         ),
         e(
-            "FRM-E2003",
+            "SLO-E2003",
             "unclosed delimiter: add the matching closing `)`, `]` or `}`",
             "delimitatore non chiuso: aggiungi la parentesi di chiusura `)`, `]` o `}` corrispondente",
         ),
         e(
-            "FRM-E2004",
+            "SLO-E2004",
             "reserved keyword used as a name: rename the identifier",
             "parola riservata usata come nome: rinomina l'identificatore",
         ),
         e(
-            "FRM-E2005",
+            "SLO-E2005",
             "identifier longer than 64 characters: shorten it",
             "identificatore pi\u{f9} lungo di 64 caratteri: accorcialo",
         ),
         e(
-            "FRM-E2006",
+            "SLO-E2006",
             "`unit` goes right after `sloth 2.0;` and accepts only `mm` or `cm`",
             "`unit` va subito dopo `sloth 2.0;` e accetta solo `mm` o `cm`",
         ),
         e(
-            "FRM-E2007",
+            "SLO-E2007",
             "this file cannot be migrated automatically: keep the unit suffixes and write `sloth 2.0;` by hand",
             "questo file non si migra in automatico: tieni i suffissi e scrivi `sloth 2.0;` a mano",
         ),
         e(
-            "FRM-E2008",
+            "SLO-E2008",
             "invalid color literal: write `#RRGGBB` or `#RRGGBBAA` in a `sloth 2.0;` file",
             "letterale di colore non valido: scrivi `#RRGGBB` o `#RRGGBBAA` in un file `sloth 2.0;`",
         ),
         e(
-            "FRM-E2009",
+            "SLO-E2009",
             "`.at` takes 1 to 3 values (`.at(x, y, z)`), `x:`/`y:`/`z:`, a list or `by:`",
             "`.at` accetta da 1 a 3 valori (`.at(x, y, z)`), `x:`/`y:`/`z:`, una lista o `by:`",
         ),
         e(
-            "FRM-E2012",
+            "SLO-E2012",
             "invalid `rows { ... }` table: rows of numbers with the same count, separated by `;`",
             "tabella `rows { ... }` non valida: righe di numeri, tutte con lo stesso numero di valori, separate da `;`",
         ),
         e(
-            "FRM-E2013",
+            "SLO-E2013",
             "`rows { ... }` needs `sloth 2.0;`: write it first or use a list of lists",
             "`rows { ... }` richiede `sloth 2.0;`: scrivilo prima oppure usa una lista di liste",
         ),
         e(
-            "FRM-E2014",
+            "SLO-E2014",
             "`.rot` takes `x:`/`y:`/`z:`, a 3-element list, or `by:`",
             "`.rot` accetta `x:`/`y:`/`z:`, una lista di 3 elementi o `by:`",
         ),
         e(
-            "FRM-E2015",
+            "SLO-D0001",
+            "deprecated 1.x alias: it still works, write the 2.0 form shown in the message",
+            "alias 1.x deprecato: funziona ancora, scrivi la forma 2.0 indicata nel messaggio",
+        ),
+        e(
+            "SLO-E2016",
+            "`repeat` takes exactly one layout: `around:`, `step:`, `along:`, `on:`, `at:` or `within:`",
+            "`repeat` accetta un solo layout: `around:`, `step:`, `along:`, `on:`, `at:` o `within:`",
+        ),
+        e(
+            "SLO-E2015",
             "`sym <axis> { ... }` requires `sloth 2.0;` and axis `x`, `y` or `z`",
             "`sym <asse> { ... }` richiede `sloth 2.0;` e asse `x`, `y` o `z`",
         ),
         e(
-            "FRM-E2010",
+            "SLO-E2010",
             "non-associative operators (e.g. comparisons) cannot be chained: add parentheses",
             "gli operatori non associativi (es. i confronti) non si possono concatenare: aggiungi le parentesi",
         ),
         e(
-            "FRM-E2020",
+            "SLO-E2020",
             "value discarded by `;`: bind it with `let` or return it as the last expression without `;`",
             "valore scartato da `;`: legalo con `let` oppure restituiscilo come ultima espressione senza `;`",
         ),
         e(
-            "FRM-E2030",
+            "SLO-E2030",
             "this block must end with a value expression, without `;`",
             "questo blocco deve terminare con un'espressione di valore, senza `;`",
         ),
         e(
-            "FRM-E2031",
+            "SLO-E2031",
             "`assembly` and `plate` blocks end with statements (`instance`, `place`, `assert`...), not with a value: remove the final expression",
             "i blocchi `assembly` e `plate` terminano con istruzioni (`instance`, `place`, `assert`...), non con un valore: togli l'espressione finale",
         ),
         e(
-            "FRM-E2042",
+            "SLO-E2042",
             "`instance` is only allowed inside `assembly`; in a `plate` use `place`",
             "`instance` \u{e8} ammesso solo dentro `assembly`; in una `plate` usa `place`",
         ),
         e(
-            "FRM-E2060",
+            "SLO-E2060",
             "nesting depth limit (64) exceeded: split the expression into `let` bindings or functions",
             "superato il limite di annidamento (64): dividi l'espressione in `let` o funzioni",
         ),
         e(
-            "FRM-E3003",
+            "SLO-E3003",
             "duplicate top-level name: rename one of the two items",
             "nome di primo livello duplicato: rinomina uno dei due elementi",
         ),
         e(
-            "FRM-E3004",
+            "SLO-E3004",
             "duplicate name in the same scope: rename it or remove the repeated `let`",
             "nome duplicato nello stesso ambito: rinominalo o elimina il `let` ripetuto",
         ),
         e(
-            "FRM-E3005",
+            "SLO-E3005",
             "this name belongs to the standard library prelude: choose another name",
             "questo nome appartiene alla prelude della libreria standard: scegline un altro",
         ),
         e(
-            "FRM-E3006",
+            "SLO-E3006",
             "two exportable items differ only in letter case: use clearly different names",
             "due elementi esportabili differiscono solo per maiuscole/minuscole: usa nomi chiaramente diversi",
         ),
         e(
-            "FRM-E3101",
+            "SLO-E3101",
             "recursion is not allowed in Sloth: rewrite with `for` or a non-recursive function",
             "la ricorsione non \u{e8} ammessa in Sloth: riscrivi con `for` o con una funzione non ricorsiva",
         ),
         e(
-            "FRM-E3403",
+            "SLO-E3403",
             "unknown standard library module: check the name in `use std::<module>::*;`",
             "modulo della libreria standard sconosciuto: controlla il nome in `use std::<modulo>::*;`",
         ),
         e(
-            "FRM-E4020",
+            "SLO-E4020",
             "unknown fastener size: use one of the sizes listed in the message, e.g. \"M3\"",
             "misura di vite sconosciuta: usa una di quelle elencate nel messaggio, es. \"M3\"",
         ),
         e(
-            "FRM-E4051",
+            "SLO-E4051",
             "`tol` takes either `pm` or `plus`/`minus`, not both",
             "`tol` accetta `pm` oppure `plus`/`minus`, non entrambi",
         ),
         e(
-            "FRM-E4016",
+            "SLO-E4016",
             "one name is used with two different quantities: add the unit where it is used or use two names",
             "lo stesso nome \u{e8} usato con due grandezze diverse: aggiungi l'unit\u{e0} o usa due nomi",
         ),
         e(
-            "FRM-E4017",
+            "SLO-E4017",
             "a number without unit declared in another file: add `mm` or `deg` where it is declared, or annotate its type",
             "numero senza unit\u{e0} dichiarato in un altro file: aggiungi `mm` o `deg` dove \u{e8} dichiarato, o annota il tipo",
         ),
         e(
-            "FRM-E4090",
+            "SLO-E4090",
             "an empty list needs a type annotation, e.g. `let xs: List<Length> = [];`",
             "una lista vuota richiede un'annotazione di tipo, es. `let xs: List<Length> = [];`",
         ),
         e(
-            "FRM-E4202",
+            "SLO-E4202",
             "a `part` must return a body: do not return a void cutter, subtract it from a body instead",
             "una `part` deve restituire un body: non restituire un cutter void, sottrailo da un body",
         ),
         e(
-            "FRM-E5402",
+            "SLO-E5402",
             "parameter value out of its declared range: pick a value inside `in lo..=hi`",
             "valore del parametro fuori dall'intervallo dichiarato: scegli un valore dentro `in lo..=hi`",
         ),
         e(
-            "FRM-E5404",
+            "SLO-E5404",
             "invalid `--set` value: use `--set name=value`, with a unit for quantities (e.g. `wall=2.4mm`)",
             "valore di `--set` non valido: usa `--set nome=valore`, con l'unit\u{e0} per le grandezze (es. `wall=2.4mm`)",
         ),
         e(
-            "FRM-E6106",
+            "SLO-E6106",
             "geometry kernel unavailable: use `--kernel auto` or `manifold` (the build must include the `manifold` feature)",
             "kernel geometrico non disponibile: usa `--kernel auto` o `manifold` (la build deve includere la feature `manifold`)",
         ),
         e(
-            "FRM-E9001",
+            "SLO-E9001",
             "evaluation step limit exceeded: simplify the model or raise `max_steps` (`--limit`, `[limits]` in sloth.toml)",
             "limite di passi di valutazione superato: semplifica il modello o alza `max_steps` (`--limit`, `[limits]` in sloth.toml)",
         ),
         e(
-            "FRM-E9003",
+            "SLO-E9003",
             "triangle limit exceeded for a part or for the plate: simplify the model, place fewer parts or raise `max_triangles` (`--limit`, `[limits]` in sloth.toml)",
             "limite di triangoli superato per un pezzo o per il piatto: semplifica il modello, metti meno pezzi o alza `max_triangles` (`--limit`, `[limits]` in sloth.toml)",
         ),
         e(
-            "FRM-E2002",
+            "SLO-E2002",
             "expected `;`: terminate the statement with a semicolon",
             "atteso `;`: termina l'istruzione con un punto e virgola",
         ),
         e(
-            "FRM-E2011",
+            "SLO-E2011",
             "wrap a record literal used in an `if`/`for`/`where` condition in parentheses: `({ ... })`",
             "racchiudi tra parentesi un letterale record usato in una condizione `if`/`for`/`where`: `({ ... })`",
         ),
         e(
-            "FRM-E3001",
+            "SLO-E3001",
             "undefined name: check the spelling, or declare it with `let`, `const` or `param`, or import it with `use std::...::*;`",
             "nome non definito: controlla l'ortografia, dichiaralo con `let`, `const` o `param`, oppure importalo con `use std::...::*;`",
         ),
         e(
-            "FRM-E4004",
+            "SLO-E4004",
             "`sqrt` needs even dimension exponents (e.g. an Area gives a Length); `sqrt` of a Length is not allowed",
             "`sqrt` richiede esponenti di dimensione pari (es. un'Area d\u{e0} una Length): `sqrt` di una Length non \u{e8} ammessa",
         ),
         e(
-            "FRM-E5111",
+            "SLO-E5111",
             "`sum` of an empty list: make sure the list has at least one element",
             "`sum` di una lista vuota: assicurati che la lista abbia almeno un elemento",
         ),
         e(
-            "FRM-E5120",
+            "SLO-E5120",
             "`range` step must not be zero",
             "il passo di `range` non pu\u{f2} essere zero",
         ),
         e(
-            "FRM-E5302",
+            "SLO-E5302",
             "this `process` field expects a string: put the value in quotes, e.g. `material: \"pla\"`",
             "questo campo di `process` vuole una stringa: metti il valore tra virgolette, es. `material: \"pla\"`",
         ),
         e(
-            "FRM-E9002",
+            "SLO-E9002",
             "loop iteration limit exceeded: reduce the iterations or raise `max_loop_iterations` (`--limit`, `[limits]` in sloth.toml)",
             "limite di iterazioni superato: riduci le iterazioni o alza `max_loop_iterations` (`--limit`, `[limits]` in sloth.toml)",
         ),
         e(
-            "FRM-E9004",
+            "SLO-E9004",
             "evaluation time limit exceeded: simplify the model or raise `timeout_ms` (`--limit`, `[limits]` in sloth.toml)",
             "limite di tempo di valutazione superato: semplifica il modello o alza `timeout_ms` (`--limit`, `[limits]` in sloth.toml)",
         ),
         e(
-            "FRM-E2001",
+            "SLO-E2001",
             "a keyword or reserved word cannot be used as a name: rename it; also check the `sloth 1.2;` header and the `, \"msg\"` / `-> Type` parts",
             "una parola chiave o riservata non pu\u{f2} essere un nome: rinominala; controlla anche l'header `sloth 1.2;` e le parti `, \"msg\"` / `-> Tipo`",
         ),
         e(
-            "FRM-E2040",
+            "SLO-E2040",
             "`print { ... }` is allowed only directly in the body of a `part`",
             "`print { ... }` \u{e8} ammesso solo direttamente nel corpo di una `part`",
         ),
         e(
-            "FRM-E2041",
+            "SLO-E2041",
             "at most one `print { ... }` per `part`: merge the fields",
             "al massimo un `print { ... }` per `part`: unisci i campi",
         ),
         e(
-            "FRM-E3002",
+            "SLO-E3002",
             "function not defined: check the name and the `use std::...::*;` lines",
             "funzione non definita: controlla il nome e le righe `use std::...::*;`",
         ),
         e(
-            "FRM-E4001",
+            "SLO-E4001",
             "incompatible operand types or dimensions (e.g. Length + Angle, 5mm == 5): add the unit or convert",
             "tipi o dimensioni incompatibili (es. Length + Angle, 5mm == 5): aggiungi l'unit\u{e0} o converti",
         ),
         e(
-            "FRM-E4003",
+            "SLO-E4003",
             "dimension exponent out of range after the operation",
             "esponente di dimensione fuori intervallo dopo l'operazione",
         ),
         e(
-            "FRM-E4010",
+            "SLO-E4010",
             "wrong argument or operand type: check the signature of the function",
             "tipo di argomento o operando errato: controlla la firma della funzione",
         ),
         e(
-            "FRM-E4013",
+            "SLO-E4013",
             "invalid value for an enumerated argument (e.g. align, join, orient)",
             "valore non valido per un argomento enumerato (es. align, join, orient)",
         ),
         e(
-            "FRM-E4014",
+            "SLO-E4014",
             "`{ ..base }` needs a record as the base: bind a record first (`let base = { a: 1mm };`) and spread that",
             "`{ ..base }` richiede un record come base: legane prima uno (`let base = { a: 1mm };`) e fai lo spread di quello",
         ),
         e(
-            "FRM-E4015",
+            "SLO-E4015",
             "the `match` may not cover every value: add a final arm `_ => ...` (or a name without guard); for booleans, handle both `true` and `false`",
             "il `match` potrebbe non coprire ogni valore: aggiungi un braccio finale `_ => ...` (o un nome senza guardia); per i booleani gestisci sia `true` sia `false`",
         ),
         e(
-            "FRM-E4030",
+            "SLO-E4030",
             "required argument missing (e.g. size, or `d`/`r`)",
             "argomento obbligatorio mancante (es. size, oppure `d`/`r`)",
         ),
         e(
-            "FRM-E4040",
+            "SLO-E4040",
             "unknown field: Frame has no accessible fields, BBox has min/max/size/center",
             "campo inesistente: Frame non ha campi accessibili, BBox ha min/max/size/center",
         ),
         e(
-            "FRM-E4201",
+            "SLO-E4201",
             "`+` needs the same role (body+body or void+void): subtract voids with `-`",
             "`+` richiede lo stesso ruolo (body+body o void+void): sottrai i void con `-`",
         ),
         e(
-            "FRM-E4203",
+            "SLO-E4203",
             "`union`/`hull` cannot mix `body` and `void` solids: subtract voids with `-` or make them all the same role",
             "`union`/`hull` non possono mescolare solidi `body` e `void`: sottrai i void con `-` o usa lo stesso ruolo",
         ),
         e(
-            "FRM-E5102",
+            "SLO-E5102",
             "division or remainder by zero",
             "divisione o resto per zero",
         ),
         e(
-            "FRM-E5103",
+            "SLO-E5103",
             "`sqrt` of a negative number",
             "`sqrt` di un numero negativo",
         ),
         e(
-            "FRM-E5110",
+            "SLO-E5110",
             "index out of range in `slice(list, a, b)`",
             "indice fuori intervallo in `slice(lista, a, b)`",
         ),
         e(
-            "FRM-E5201",
+            "SLO-E5201",
             "an `assert` failed: fix the model or the condition",
             "un `assert` \u{e8} fallito: correggi il modello o la condizione",
         ),
         e(
-            "FRM-W5201",
+            "SLO-W5201",
             "an `expect` failed: evaluation continues; fix the model or the condition",
             "un `expect` \u{e8} fallito: la valutazione prosegue; correggi il modello o la condizione",
         ),
         e(
-            "FRM-I5001",
+            "SLO-I5001",
             "assumption recorded in the report: nothing to fix",
             "ipotesi registrata nel report: nulla da correggere",
         ),
         e(
-            "FRM-E5310",
+            "SLO-E5310",
             "builtin error: read the message; check values (> 0, ranges) and the signature",
             "errore di un builtin: leggi il messaggio; controlla i valori (> 0, intervalli) e la firma",
         ),
         e(
-            "FRM-E5311",
+            "SLO-E5311",
             "unknown named argument (it used to be ignored silently): use the names from the guide, e.g. `head:` not `kind:`",
             "argomento con nome sconosciuto: usa i nomi della guida, es. `head:` e non `kind:`",
         ),
         e(
-            "FRM-E5315",
+            "SLO-E5315",
             "too many positional arguments: pass the extra ones by name or remove them",
             "troppi argomenti posizionali: passa i restanti per nome o rimuovili",
         ),
         e(
-            "FRM-E5312",
+            "SLO-E5312",
             "duplicate named argument: pass each name once",
             "argomento con nome duplicato: passa ogni nome una sola volta",
         ),
         e(
-            "FRM-E5313",
+            "SLO-E5313",
             "missing required argument: check the signature",
             "argomento obbligatorio mancante: controlla la firma",
         ),
         e(
-            "FRM-E5314",
+            "SLO-E5314",
             "invalid argument value or combination: read the message (for example `wall` too large for `hollow(open:)`, or `join` on a solid)",
             "valore o combinazione di argomenti non valida: leggi il messaggio (per esempio `wall` troppo grande per `hollow(open:)`, o `join` su un solido)",
         ),
         e(
-            "FRM-E5320",
+            "SLO-E5320",
             "mesh file not readable or path not allowed: use a path relative to the .sloth file, without `..`",
             "file mesh non leggibile o percorso non ammesso: usa un percorso relativo al file .sloth, senza `..`",
         ),
         e(
-            "FRM-E5321",
+            "SLO-E5321",
             "unrecognized mesh format: `mesh` reads binary STL, ASCII STL and OBJ",
             "formato mesh non riconosciuto: `mesh` legge STL binario, STL ASCII e OBJ",
         ),
         e(
-            "FRM-E5322",
+            "SLO-E5322",
             "invalid mesh: it must be a closed solid with consistent face orientation; repair it in the modelling tool",
             "mesh non valida: deve essere un solido chiuso con orientamento coerente delle facce; riparala nel programma di modellazione",
         ),
         e(
-            "FRM-E5323",
+            "SLO-E5323",
             "mesh too large: reduce the triangles or raise the limit with `--limit max_triangles=N`",
             "mesh troppo grande: riduci i triangoli o alza il limite con `--limit max_triangles=N`",
         ),
         e(
-            "FRM-E5330",
+            "SLO-E5330",
             "field grid too large: use `quality: \"draft\"` or a larger `cell`, or raise the limit with `--limit max_cells=N` (`[limits]` in sloth.toml)",
             "griglia del campo troppo grande: usa `quality: \"draft\"` o una `cell` piu' grande, oppure alza il limite con `--limit max_cells=N` (`[limits]` in sloth.toml)",
         ),
         e(
-            "FRM-E5332",
+            "SLO-E5332",
             "invalid field parameter: radii, `k`, `cell`, `by`, `wall`, `period` and `thickness` must be finite and greater than 0 (`amp` may be 0); `move` takes a `Vec3` of lengths",
             "parametro del campo non valido: raggi, `k`, `cell`, `by`, `wall`, `period` e `thickness` devono essere finiti e maggiori di 0 (`amp` puo' essere 0); `move` vuole un `Vec3` di lunghezze",
         ),
         e(
-            "FRM-E5340",
+            "SLO-E5340",
             "invalid color value: `rgb` channels must be integers in 0..=255, and `paint` needs a solid and a color with alpha > 0",
             "valore di colore non valido: i canali di `rgb` sono interi in 0..=255, e `paint` vuole un solido e un colore con alpha > 0",
         ),
         e(
-            "FRM-E5341",
+            "SLO-E5341",
             "invalid hex color: use \"#RRGGBB\" or \"#RRGGBBAA\" (hex digits only, with the leading #)",
             "colore esadecimale non valido: usa \"#RRGGBB\" o \"#RRGGBBAA\" (solo cifre esadecimali, con il # iniziale)",
         ),
         e(
-            "FRM-E5342",
+            "SLO-E5342",
             "invalid `mix` or `palette` argument: `t` must be in 0..=1, and a palette needs a non-empty list of colors",
             "argomento di `mix` o `palette` non valido: `t` deve essere in 0..=1 e una palette vuole una lista non vuota di colori",
         ),
         e(
-            "FRM-E5343",
+            "SLO-E5343",
             "invalid `oklch` argument: `l` must be in 0..=1 and `c` must be finite and >= 0",
             "argomento di `oklch` non valido: `l` deve essere in 0..=1 e `c` finito e >= 0",
         ),
         e(
-            "FRM-W5344",
+            "SLO-W5344",
             "the part has colors but STL cannot store them: export with `--export 3mf` to keep them",
             "la parte ha dei colori ma l'STL non puo' contenerli: esporta con `--export 3mf` per mantenerli",
         ),
         e(
-            "FRM-E6104",
+            "SLO-E6104",
             "self-intersecting polygon: reorder the points so edges do not cross",
             "poligono auto-intersecante: riordina i punti in modo che i lati non si incrocino",
         ),
@@ -617,39 +627,40 @@ pub mod catalog {
             "\u{e8} stata esportata una mesh difettosa per `--allow-open-mesh`: controllala prima di stampare; togli il flag per riavere l'errore; `--lenient` non abilita mai questa esportazione",
         ),
         e(
-            "FRM-W5301",
+            "SLO-W5301",
             "unknown field in `process`/`print`: ignored; check the allowed field names",
             "campo sconosciuto in `process`/`print`: ignorato; controlla i nomi ammessi",
         ),
         e(
-            "FRM-W9903",
+            "SLO-W9903",
             "disconnected fragments smaller than one grid cell (volume < cell^3) were dropped from a field solid; use a finer `cell` or `quality` if they were intended",
             "frammenti disconnessi pi\u{f9} piccoli di una cella della griglia (volume < cell^3) scartati da un solido da campo; usa una `cell` o una `quality` pi\u{f9} fine se erano voluti",
         ),
         e(
-            "FRM-E4052",
+            "SLO-E4052",
             "tolerances must not be negative: give `pm`, or `plus` and `minus`, as values >= 0",
             "le tolleranze non possono essere negative: usa `pm`, oppure `plus` e `minus`, con valori >= 0",
         ),
         e(
-            "FRM-E7002",
+            "SLO-E7002",
             "the source file could not be read: check that the path exists, is a file and is readable",
             "il file sorgente non pu\u{f2} essere letto: controlla che il percorso esista, sia un file e sia leggibile",
         ),
         e(
-            "FRM-E7003",
+            "SLO-E7003",
             "the output could not be written: check that the directory exists, is writable and has free space; the message carries the I/O error",
             "l'output non pu\u{f2} essere scritto: controlla che la cartella esista, sia scrivibile e abbia spazio libero; il messaggio riporta l'errore di I/O",
         ),
         e(
-            "FRM-E8001",
+            "SLO-E8001",
             "invalid command-line option or environment value (for example `SLOTH_KERNEL` must be `auto` or `manifold`): read the message for the accepted values",
             "opzione da riga di comando o valore d'ambiente non valido (per esempio `SLOTH_KERNEL` deve essere `auto` o `manifold`): leggi il messaggio per i valori accettati",
         ),
     ];
 
-    /// Cerca la voce di un codice (`FRM-Exxxx`).
+    /// Cerca la voce di un codice (`SLO-Exxxx`, alias `FRM-Exxxx`).
     pub fn entry(code: &str) -> Option<&'static Entry> {
+        let code = crate::canonical_code(code);
         ENTRIES.iter().find(|x| x.code == code)
     }
 }
@@ -733,7 +744,7 @@ mod catalog_tests {
                 for w in src.windows(11) {
                     if w[0] == b'"'
                         && w[1..5] == *b"SLO-"
-                        && matches!(w[5], b'E' | b'W' | b'I' | b'P')
+                        && matches!(w[5], b'E' | b'W' | b'I' | b'P' | b'D')
                         && w[6..10].iter().all(u8::is_ascii_digit)
                         && matches!(w[10], b'"' | b':')
                     {
@@ -742,7 +753,7 @@ mod catalog_tests {
                 }
                 for w in src.windows(7) {
                     if w[0] == b'"'
-                        && matches!(w[1], b'E' | b'W' | b'I' | b'P')
+                        && matches!(w[1], b'E' | b'W' | b'I' | b'P' | b'D')
                         && w[2..6].iter().all(u8::is_ascii_digit)
                         && matches!(w[6], b'"' | b':')
                     {
@@ -756,10 +767,10 @@ mod catalog_tests {
     fn registered() -> BTreeSet<String> {
         let mut s: BTreeSet<String> = translated_codes_it()
             .iter()
-            .map(|c| c.trim_start_matches("FRM-").to_string())
+            .map(|c| c.trim_start_matches("SLO-").to_string())
             .collect();
         for e in catalog::ENTRIES {
-            s.insert(e.code.trim_start_matches("FRM-").to_string());
+            s.insert(e.code.trim_start_matches("SLO-").to_string());
         }
         for c in SELF_DOCUMENTED {
             s.insert((*c).to_string());
@@ -812,7 +823,7 @@ mod catalog_tests {
             .iter()
             .copied()
             .chain(catalog::ENTRIES.iter().map(|e| e.code))
-            .map(|c| c.trim_start_matches("FRM-"))
+            .map(|c| c.trim_start_matches("SLO-"))
             .filter(|c| !emitted.contains(*c))
             .collect();
         assert!(dead.is_empty(), "codici registrati ma mai emessi: {dead:?}");
@@ -823,11 +834,11 @@ mod catalog_tests {
         use crate::{Diagnostic, Severity, SourceFile};
         let f = SourceFile::new("a.sloth", "x");
         for e in catalog::ENTRIES {
-            let bare = e.code.trim_start_matches("FRM-");
+            let bare = e.code.trim_start_matches("SLO-");
             let letter = bare.trim_start_matches("SLO-");
             let expected = match letter.as_bytes()[0] {
                 b'E' => Severity::Error,
-                b'W' | b'P' => Severity::Warning,
+                b'W' | b'P' | b'D' => Severity::Warning,
                 b'I' => Severity::Info,
                 other => panic!("{}: lettera `{}` non valida", e.code, other as char),
             };
@@ -840,7 +851,7 @@ mod catalog_tests {
                 e.code
             );
         }
-        assert_eq!(Severity::for_code("FRM-P0002"), Severity::Warning);
+        assert_eq!(Severity::for_code("SLO-P0002"), Severity::Warning);
         assert_eq!(Severity::for_code("I9901"), Severity::Info);
     }
 
@@ -848,7 +859,7 @@ mod catalog_tests {
     fn catalog_entries_have_both_helps() {
         for e in catalog::ENTRIES {
             assert!(
-                e.code.starts_with("FRM-") || e.code.starts_with("SLO-"),
+                e.code.starts_with("SLO-"),
                 "{}",
                 e.code
             );

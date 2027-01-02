@@ -1077,7 +1077,7 @@ part bad() {
         )
         .err()
         .expect("expected E6104");
-        assert!(errs.iter().any(|c| c == "FRM-E6104" || c == "E6104"));
+        assert!(errs.iter().any(|c| c == "SLO-E6104" || c == "E6104"));
     }
 
     #[test]
@@ -1091,6 +1091,6 @@ part bad() {
         )
         .err()
         .expect("expected E4010");
-        assert!(errs.iter().any(|c| c == "FRM-E4010" || c == "E4010"));
+        assert!(errs.iter().any(|c| c == "SLO-E4010" || c == "E4010"));
     }
 }

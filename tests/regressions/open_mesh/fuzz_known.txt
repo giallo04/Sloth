@@ -1,6 +1,6 @@
 # Difetti noti del fuzzer M1 (bug aperti del kernel): `<seed> <indice> <codici>`.
 # Seed 0x51070001, alberi 0..9999. Il test m1_fuzz fallisce solo per difetti NON elencati qui.
-# Casi ridotti: fuzz_51070001_87.sloth (SLO-E9903). FRM-E6105 (rifiuti del kernel) non compare: non fa fallire il test.
+# Casi ridotti: fuzz_51070001_87.sloth (SLO-E9903). SLO-E6105 (rifiuti del kernel) non compare: non fa fallire il test.
 0x51070001 87 SLO-E9903
 0x51070001 320 SLO-E9904
 0x51070001 378 SLO-E9904

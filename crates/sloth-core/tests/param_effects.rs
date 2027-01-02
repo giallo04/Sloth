@@ -1049,13 +1049,13 @@ fn same_result(base: &str, with: &str) -> Result<bool, String> {
         .diagnostic_report
         .diagnostics
         .iter()
-        .filter(|d| d.code.starts_with("FRM-E"))
+        .filter(|d| d.code.starts_with("SLO-E"))
         .map(|d| (d.code.clone(), d.message.clone()))
         .collect();
     if errs.is_empty() {
         return Ok(false);
     }
-    if errs.iter().all(|(c, _)| c == "FRM-E5201") {
+    if errs.iter().all(|(c, _)| c == "SLO-E5201") {
         return Ok(true);
     }
     Err(errs

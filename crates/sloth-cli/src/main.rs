@@ -72,7 +72,10 @@ fn cli_error_report(code: &str, message: String, file: &str) -> Report {
 fn cli_error(code: &str, message: impl Into<String>, file: &str, json: bool) {
     let message = message.into();
     if !json {
-        eprintln!("error[FRM-{code}]: {message}");
+        eprintln!(
+            "error[{}]: {message}",
+            sloth_diag::display_code(&sloth_diag::canonical_code(code))
+        );
         return;
     }
     if let Ok(s) = serde_json::to_string_pretty(&cli_error_report(code, message, file)) {
@@ -185,6 +188,7 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
     })
 }
 
+mod bpe;
 mod cli_spec;
 mod export;
 mod progress_ui;
@@ -207,8 +211,33 @@ fn main() -> ExitCode {
     handle.join().unwrap_or(ExitCode::from(101))
 }
 
+/// Opzione globale `--diag-compat 1` (D-14): la toglie dagli argomenti e la applica.
+fn take_diag_compat(args: &mut Vec<String>) -> Result<(), String> {
+    const USAGE: &str = "`--diag-compat` expects `1`";
+    while let Some(i) = args
+        .iter()
+        .position(|a| a == "--diag-compat" || a.starts_with("--diag-compat="))
+    {
+        let flag = args.remove(i);
+        let value = match flag.split_once('=') {
+            Some((_, v)) => v.to_string(),
+            None if i < args.len() => args.remove(i),
+            None => return Err(USAGE.to_string()),
+        };
+        if value != "1" {
+            return Err(USAGE.to_string());
+        }
+        sloth_diag::set_diag_compat(true);
+    }
+    Ok(())
+}
+
 fn real_main() -> ExitCode {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let mut args: Vec<String> = env::args().skip(1).collect();
+    if let Err(e) = take_diag_compat(&mut args) {
+        eprintln!("{e}");
+        return ExitCode::from(2);
+    }
     let Some(cmd) = args.first().map(String::as_str) else {
         print_usage();
         return ExitCode::from(2);
@@ -1118,12 +1147,16 @@ fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
     let mut fix = false;
     let mut json_format = default_json;
     let mut deny_warnings = false;
+    let mut expand = false;
+    let mut stats = false;
     let mut lang_flag: Option<String> = None;
 
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--fix" => fix = true,
+            "--expand" => expand = true,
+            "--stats" => stats = true,
             "--deny-warnings" => deny_warnings = true,
             "--format" => {
                 i += 1;
@@ -1195,6 +1228,19 @@ fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
     }
 
     emit_diagnostics(&file_name, &raw, &res.report, json_format, lang);
+    if stats {
+        eprintln!(
+            "tokens: lexical {}, bpe_o200k_base {}",
+            tokens::count_tokens(&raw),
+            bpe::count(&raw)
+        );
+    }
+    if expand && res.report.summary.errors == 0 {
+        match sloth_core::expand_source(&file_name, &raw) {
+            Ok(s) => print!("{s}"),
+            Err(report) => emit_diagnostics(&file_name, &raw, &report, json_format, lang),
+        }
+    }
     ExitCode::from(res.exit_code)
 }
 
@@ -1272,38 +1318,83 @@ fn cmd_tokens(args: &[String], default_json: bool) -> ExitCode {
         } else {
             Vec::new()
         };
+        let bpe_total = bpe::count(&src);
+        let tables: Vec<serde_json::Value> = tokens::tables(&src)
+            .iter()
+            .map(|(line, text)| {
+                serde_json::json!({
+                    "line": line,
+                    "lexical": tokens::count_tokens(text),
+                    "bpe_o200k_base": bpe::count(text),
+                })
+            })
+            .collect();
         if let Some(n) = top {
             its.sort_by(|a, b| b.tokens.cmp(&a.tokens).then_with(|| a.name.cmp(&b.name)));
             its.truncate(n);
         }
-        rows.push((f.display().to_string(), total, its));
+        rows.push((f.display().to_string(), total, its, bpe_total, tables));
     }
     let grand: usize = rows.iter().map(|r| r.1).sum();
+    let grand_bpe: usize = rows.iter().map(|r| r.3).sum();
     if json_format {
         let files_json: Vec<serde_json::Value> = rows
             .iter()
-            .map(|(name, total, its)| {
-                let mut v = serde_json::json!({ "file": name, "tokens": total });
+            .map(|(name, total, its, bpe_total, tables)| {
+                // `tokens` resta per compatibilita': coincide con `lexical`.
+                let mut v = serde_json::json!({
+                    "file": name,
+                    "tokens": total,
+                    "lexical": total,
+                    "bpe_o200k_base": bpe_total,
+                    "tables": tables,
+                });
                 if show_items {
                     v["items"] = its
                         .iter()
-                        .map(|i| serde_json::json!({ "name": i.name, "tokens": i.tokens }))
+                        .map(|i| {
+                            serde_json::json!({
+                                "name": i.name,
+                                "tokens": i.tokens,
+                                "lexical": i.tokens,
+                                "bpe_o200k_base": bpe::count(&i.text),
+                            })
+                        })
                         .collect();
                 }
                 v
             })
             .collect();
-        let doc = serde_json::json!({ "files": files_json, "total": grand });
+        let doc = serde_json::json!({
+            "files": files_json,
+            "total": grand,
+            "lexical": grand,
+            "bpe_o200k_base": grand_bpe,
+        });
         println!("{}", serde_json::to_string_pretty(&doc).unwrap_or_default());
     } else {
-        for (name, total, its) in &rows {
-            println!("{total:>8}  {name}");
+        println!(" lexical      bpe");
+        for (name, total, its, bpe_total, tables) in &rows {
+            println!("{total:>8} {bpe_total:>8}  {name}");
             for it in its {
-                println!("{:>8}    {}", it.tokens, it.name);
+                println!(
+                    "{:>8} {:>8}    {}",
+                    it.tokens,
+                    bpe::count(&it.text),
+                    it.name
+                );
+            }
+            for t in tables {
+                println!(
+                    "{:>8} {:>8}    rows (line {})",
+                    t["lexical"].as_u64().unwrap_or(0),
+                    t["bpe_o200k_base"].as_u64().unwrap_or(0),
+                    t["line"]
+                );
             }
         }
         if rows.len() > 1 {
-            println!("{grand:>8}  total ({} files)", rows.len());
+            println!("{grand:>8} {grand_bpe:>8}  total ({} files)", rows.len());
         }
     }
     ExitCode::SUCCESS
@@ -1503,7 +1594,7 @@ fn cmd_docs(args: &[String]) -> ExitCode {
         i += 1;
     }
     if card {
-        println!("{}", language_card());
+        print!("{}", language_card());
         return ExitCode::SUCCESS;
     }
     if let Some(g) = grammar.as_deref() {
@@ -1562,8 +1653,23 @@ fn docs_bundle(kind: &str) -> Result<String, String> {
     }
 }
 
-fn language_card() -> &'static str {
-    r##"# Sloth 2.0 Language Card
+/// Language Card (D-24): testo fisso piu' i soli builtin `visible` del registro.
+fn language_card() -> String {
+    let mut modules: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
+    for sig in sloth_builtins::REGISTRY {
+        if sloth_builtins::visibility(sig.name) == sloth_builtins::Visibility::Visible {
+            modules.entry(sig.module).or_default().push(sig.name);
+        }
+    }
+    let mut card = LANGUAGE_CARD_HEADER.to_string();
+    card.push_str("Builtins:\n");
+    for (module, names) in modules {
+        card.push_str(&format!("{module}: {}\n", names.join(" ")));
+    }
+    card
+}
+
+const LANGUAGE_CARD_HEADER: &str = r##"# Sloth 2.0 Language Card
 
 Header: `sloth 2.0;` (optional `unit cm;`, default `mm` and `deg`). Bare numbers infer units from context.
 Declarations: `param x: Length = 10 in 1..=50;`, `const K = 2;`, `let a = ...;`, `fn f(x: Length) -> Solid { ... }`, `part Main { ... }`.
@@ -1580,8 +1686,8 @@ Declarations: `param x: Length = 10 in 1..=50;`, `const K = 2;`, `let a = ...;`,
 - Loops: `for i, x in L { ... }`, `for i in 0..3, j in 0..2 { ... }`, `for i, p in resample(path, 8) { ... }`
 Core shapes: `box(size)`, `sphere(r|d)`, `cylinder(h, r|d)`, `cone(h, r1, r2)`, `torus(R, r)`, `hull(pts)`, `extrude(shape2, h)`, `revolve(shape2)`, `loft(profiles)`, `sweep(shape2, path)`.
 Booleans: `a + b` (union), `a - b` (difference), `intersection([a, b])`.
-"##
-}
+Repeat (one layout): `s.repeat(6, around: z)`, `s.repeat(4, 3, step: [12, 12])`, `s.repeat(8, along: path)`, `s.repeat(40, on: surf, seed: 1)`, `s.repeat(20, on: sphere(r: 10))`.
+"##;
 
 fn gbnf_grammar() -> &'static str {
     r##"root ::= header? item*
@@ -2125,10 +2231,10 @@ mod cli_error_tests {
         );
         assert_eq!(r.summary.errors, 1);
         assert_eq!(r.diagnostics.len(), 1);
-        assert_eq!(r.diagnostics[0].code, "FRM-E7002");
+        assert_eq!(r.diagnostics[0].code, "SLO-E7002");
         assert!(!r.diagnostics[0].help.is_empty());
         let json = serde_json::to_string(&r).unwrap();
-        assert!(json.contains("FRM-E7002"), "{json}");
+        assert!(json.contains("SLO-E7002"), "{json}");
     }
 
     #[test]
@@ -2138,7 +2244,7 @@ mod cli_error_tests {
             "invalid SLOTH_KERNEL `x`".into(),
             "a.sloth",
         );
-        assert_eq!(r.diagnostics[0].code, "FRM-E8001");
+        assert_eq!(r.diagnostics[0].code, "SLO-E8001");
         assert!(!r.diagnostics[0].help.is_empty());
     }
 }

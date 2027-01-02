@@ -15,7 +15,7 @@ fn errors(out: &BuildOutput) -> Vec<(String, String)> {
         .diagnostics
         .iter()
         // I controlli di stampabilità (P****) non riguardano le unità.
-        .filter(|d| d.severity == sloth_diag::Severity::Error && !d.code.starts_with("FRM-P"))
+        .filter(|d| d.severity == sloth_diag::Severity::Error && !d.code.starts_with("SLO-P"))
         .map(|d| (d.code.to_string(), d.message.clone()))
         .collect()
 }

@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5343",
+      "code": "SLO-E5343",
+      "legacy_code": "FRM-E5343",
       "severity": "error",
       "message": "`l` must be in 0..=1, got 2",
       "span": {

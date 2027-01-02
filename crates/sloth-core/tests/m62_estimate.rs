@@ -50,7 +50,7 @@ fn m62_estimate_flags_limit_without_error() {
         !est.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-E5330"),
+            .any(|d| d.code == "SLO-E5330"),
         "{:?}",
         est.diagnostic_report.diagnostics
     );

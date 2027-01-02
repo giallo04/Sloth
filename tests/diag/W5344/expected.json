@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-W5344",
+      "code": "SLO-W5344",
+      "legacy_code": "FRM-W5344",
       "severity": "warning",
       "message": "`A` has colors but STL cannot store them; the colors are not exported (use `--export 3mf`)",
       "span": {

@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E1005",
+      "code": "SLO-E1005",
+      "legacy_code": "FRM-E1005",
       "severity": "error",
       "message": "invalid string escape `\\q`",
       "span": {

@@ -22,7 +22,7 @@ fn has_w5344(o: &sloth_core::BuildOutput) -> bool {
     o.diagnostic_report
         .diagnostics
         .iter()
-        .any(|d| d.code == "FRM-W5344")
+        .any(|d| d.code == "SLO-W5344")
 }
 
 #[test]

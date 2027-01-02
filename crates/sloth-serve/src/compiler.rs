@@ -368,13 +368,13 @@ mod tests {
     #[test]
     fn reads_flat_and_nested_spans() {
         let a = collect_diags(
-            r#"[{"code":"FRM-E4012","severity":"error","message":"m","span":{"line":3,"col":16,"end_col":18},"fix":{"description":"insert mm"}}]"#,
+            r#"[{"code":"SLO-E4012","severity":"error","message":"m","span":{"line":3,"col":16,"end_col":18},"fix":{"description":"insert mm"}}]"#,
         );
         assert_eq!(a[0]["span"]["line"], 3);
         assert_eq!(a[0]["span"]["end_col"], 18);
         assert_eq!(a[0]["fix"]["description"], "insert mm");
         let b = collect_diags(
-            r#"{"diagnostics":[{"code":"FRM-P0002","level":"Warning","message":"x","span":{"start":{"line":1,"column":2},"end":{"line":1,"column":9}}}]}"#,
+            r#"{"diagnostics":[{"code":"SLO-P0002","level":"Warning","message":"x","span":{"start":{"line":1,"column":2},"end":{"line":1,"column":9}}}]}"#,
         );
         assert_eq!(
             (
@@ -389,7 +389,7 @@ mod tests {
     #[test]
     fn reads_json_lines_and_ignores_noise() {
         let d =
-            collect_diags("compiling...\n{\"code\":\"FRM-W9900\",\"message\":\"open\"}\nnot json");
+            collect_diags("compiling...\n{\"code\":\"SLO-W9900\",\"message\":\"open\"}\nnot json");
         assert_eq!(d.len(), 1);
         assert_eq!(d[0]["severity"], "warning");
     }

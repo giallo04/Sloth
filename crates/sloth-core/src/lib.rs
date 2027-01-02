@@ -280,6 +280,17 @@ pub fn check_source(
     }
 }
 
+/// `sloth check --expand`: il sorgente dopo le riscritture di `sloth 2.0;` (forma lunga).
+pub fn expand_source(file_name: &str, raw_source: &str) -> Result<String, Report> {
+    let normalized = normalize_source(raw_source);
+    let f = frontend(file_name, &normalized).map_err(Report::new)?;
+    let report = Report::new(f.expansion.remap(f.diagnostics));
+    if report.summary.errors > 0 {
+        return Err(report);
+    }
+    Ok(format_module(&f.module))
+}
+
 pub fn format_source(file_name: &str, raw_source: &str) -> Result<String, Report> {
     let normalized = normalize_source(raw_source);
     let sf = SourceFile::new(file_name, &normalized);
@@ -467,7 +478,7 @@ fn build_single_target(
                 .map(|p| json!({ "name": p.name, "copy": p.copy, "x": p.x, "y": p.y }))
                 .collect();
             let mut diag = Diagnostic::new(
-                "FRM-P0001",
+                "SLO-P0001",
                 format!(
                     "plate `{}` overflows build bed ({:.0}x{:.0}mm): {} item(s) do not fit",
                     art.ir.name,
@@ -1079,7 +1090,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     let exit_code = if diag_report
         .diagnostics
         .iter()
-        .any(|d| d.code == "FRM-E9910")
+        .any(|d| d.code == "SLO-E9910")
     {
         70
     } else if has_err {

@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-W5301",
+      "code": "SLO-W5301",
+      "legacy_code": "FRM-W5301",
       "severity": "warning",
       "message": "unknown printer `ender-3`, falling back to a 256 mm cube build volume",
       "span": {

@@ -29,7 +29,7 @@ fn m48c_all_kinds_build_without_errors() {
         ));
         let errs: Vec<String> = diags(&o)
             .into_iter()
-            .filter(|s| s.starts_with("FRM-E"))
+            .filter(|s| s.starts_with("SLO-E"))
             .collect();
         assert!(errs.is_empty(), "{kind}: {errs:?}");
     }

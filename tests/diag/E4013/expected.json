@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E4013",
+      "code": "SLO-E4013",
+      "legacy_code": "FRM-E4013",
       "severity": "error",
       "message": "`kind` of `fillet` must be one of \"convex\", \"concave\", \"both\", got \"round\"",
       "span": {

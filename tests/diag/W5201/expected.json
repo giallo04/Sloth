@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-W5201",
+      "code": "SLO-W5201",
+      "legacy_code": "FRM-W5201",
       "severity": "warning",
       "message": "expectation failed: uno non supera due",
       "span": {

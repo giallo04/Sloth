@@ -1,4 +1,4 @@
-// Trovato dal fuzzer (M1 US-08): seed 0x51070001, albero 14, codici ["FRM-E6105"].
+// Trovato dal fuzzer (M1 US-08): seed 0x51070001, albero 14, codici ["SLO-E6105"].
 // Ridotto da 8 a 5 nodi.
 sloth 2.0;
 part Fuzz() {

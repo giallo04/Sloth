@@ -15,7 +15,7 @@ fn errors(o: &BuildOutput) -> Vec<String> {
         .diagnostics
         .iter()
         .map(|d| format!("{}: {}", d.code, d.message))
-        .filter(|s| s.starts_with("FRM-E"))
+        .filter(|s| s.starts_with("SLO-E"))
         .collect()
 }
 

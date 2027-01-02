@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E4201",
+      "code": "SLO-E4201",
+      "legacy_code": "FRM-E4201",
       "severity": "error",
       "message": "cannot add (`+`) a `void` cutter to a `body` solid",
       "span": {

@@ -5,7 +5,7 @@
 //!
 //! Test LENTI (griglia 0.8 mm, ~130k triangoli): `#[ignore]`. Eseguirli in release:
 //! `cargo test --release -p sloth-core --test m35_bone_bracket -- --ignored`
-//! I diagnostici DFAM (`FRM-P*`) sono declassati a warning: qui conta la geometria.
+//! I diagnostici DFAM (`SLO-P*`) sono declassati a warning: qui conta la geometria.
 
 use sloth_core::dfam::DfamConfig;
 use sloth_core::{BuildOptions, KernelChoice, build_source};

@@ -19,13 +19,13 @@ fn check_errors(src: &str) -> Vec<(String, String)> {
     v
 }
 
-/// Come per gli altri test di M2: i codici `FRM-P` sono regole DFAM di `build`, non del front end.
+/// Come per gli altri test di M2: i codici `SLO-P` sono regole DFAM di `build`, non del front end.
 fn build_errors(src: &str) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = build_source("t.sloth", src, &BuildOptions::default())
         .diagnostic_report
         .diagnostics
         .iter()
-        .filter(|d| d.severity == Severity::Error && !d.code.starts_with("FRM-P"))
+        .filter(|d| d.severity == Severity::Error && !d.code.starts_with("SLO-P"))
         .map(|d| (d.code.to_string(), d.message.clone()))
         .collect();
     v.sort();

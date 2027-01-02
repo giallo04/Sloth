@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5330",
+      "code": "SLO-E5330",
+      "legacy_code": "FRM-E5330",
       "severity": "error",
       "message": "field grid needs about 8365427 cells, the limit is 1000 (`max_cells`)",
       "span": {

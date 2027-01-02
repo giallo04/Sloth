@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E1008",
+      "code": "SLO-E1008",
+      "legacy_code": "FRM-E1008",
       "severity": "error",
       "message": "unterminated block comment",
       "span": {

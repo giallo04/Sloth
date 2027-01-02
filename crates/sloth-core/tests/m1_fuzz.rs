@@ -6,7 +6,7 @@
 //!
 //! Ogni albero `i` nasce da un PRNG SplitMix64 inizializzato con `SEED ^ i`: l'esito non dipende
 //! dal numero di thread. Un albero è *difettoso* se la build produce un errore di chiusura
-//! (`SLO-E9901..E9905`, o `FRM-E6105` del kernel) oppure va in panico. Il caso difettoso viene
+//! (`SLO-E9901..E9905`, o `SLO-E6105` del kernel) oppure va in panico. Il caso difettoso viene
 //! ridotto al minimo e salvato in `tests/regressions/open_mesh/fuzz_<seed>_<indice>.sloth`.
 //!
 //! I difetti già noti (bug aperti del kernel) stanno in `tests/regressions/open_mesh/fuzz_known.txt`
@@ -149,7 +149,7 @@ fn tree(seed: u64, index: u64) -> Node {
 enum Outcome {
     /// Nessun problema di chiusura (compresi i modelli rifiutati per altri errori).
     Fine,
-    /// Il kernel ha rifiutato il risultato (`FRM-E6105`): errore esplicito, nessun file esce.
+    /// Il kernel ha rifiutato il risultato (`SLO-E6105`): errore esplicito, nessun file esce.
     Refused,
     /// Una mesh difettosa è arrivata al cancello (`SLO-E9901..E9905`) o la build è andata in panico.
     Defective(Vec<String>),
@@ -193,7 +193,7 @@ fn outcome(n: &Node) -> Outcome {
         .diagnostic_report
         .diagnostics
         .iter()
-        .any(|d| d.code == "FRM-E6105")
+        .any(|d| d.code == "SLO-E6105")
     {
         Outcome::Refused
     } else {

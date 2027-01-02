@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-I5001",
+      "code": "SLO-I5001",
+      "legacy_code": "FRM-I5001",
       "severity": "info",
       "message": "assumption: la stampante e calibrata",
       "span": {

@@ -145,7 +145,7 @@ fn m62_docs_cli_md_mentions_every_command_and_flag() {
 #[test]
 fn m62_every_parsed_flag_is_declared() {
     let declared = declared_flags();
-    let global = ["--help", "-h", "--version", "-V"];
+    let global = ["--help", "-h", "--version", "-V", "--diag-compat"];
     let missing: Vec<_> = parsing_flags()
         .into_iter()
         .filter(|f| !declared.contains(f) && !global.contains(&f.as_str()))

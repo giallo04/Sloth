@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5340",
+      "code": "SLO-E5340",
+      "legacy_code": "FRM-E5340",
       "severity": "error",
       "message": "`r` must be in 0..=255, got 300",
       "span": {

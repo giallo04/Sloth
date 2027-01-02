@@ -109,7 +109,7 @@ pub const COMMANDS: &[CommandDef] = &[
     },
     CommandDef {
         name: "check",
-        synopsis: "sloth check <file.sloth> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]",
+        synopsis: "sloth check <file.sloth> [--fix] [--expand] [--stats] [--format text|json] [--lang en|it] [--deny-warnings]",
         usage: "sloth check <file.sloth> [options]",
         about: "Controlla il file senza costruire la geometria.",
         options_title: Some("Opzioni:"),
@@ -117,6 +117,14 @@ pub const COMMANDS: &[CommandDef] = &[
             OptionDef {
                 flags: "--fix",
                 help: "applica le correzioni automatiche",
+            },
+            OptionDef {
+                flags: "--expand",
+                help: "stampa la forma lunga dopo le riscritture 2.0",
+            },
+            OptionDef {
+                flags: "--stats",
+                help: "token lessicali e BPE del file (su stderr)",
             },
             OptionDef {
                 flags: "--deny-warnings",
@@ -270,7 +278,7 @@ pub const COMMANDS: &[CommandDef] = &[
     },
     CommandDef {
         name: "tokens",
-        synopsis: "sloth tokens <file.sloth|dir>... [--items] [--top <N>] [--format text|json]   (costo in token lessicali)",
+        synopsis: "sloth tokens <file.sloth|dir>... [--items] [--top <N>] [--format text|json]   (costo in token lessicali e BPE)",
         usage: "sloth tokens <file.sloth|dir>... [options]",
         about: "Conta i token lessicali (identificatori, numeri, stringhe, punteggiatura; commenti esclusi),\ncon la stessa regola di scripts/measure_baseline.py. Le cartelle sono lette ricorsivamente.",
         options_title: Some("Opzioni:"),

@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5332",
+      "code": "SLO-E5332",
+      "legacy_code": "FRM-E5332",
       "severity": "error",
       "message": "field sphere radius must be finite and > 0",
       "span": {

@@ -61,7 +61,7 @@ fn cookbook_recipes_compile_and_match_expectations() {
             .iter()
             .map(|d| d.code.to_string())
             .collect();
-        if codes.iter().any(|c| c.starts_with("FRM-E")) {
+        if codes.iter().any(|c| c.starts_with("SLO-E")) {
             problems.push(format!("{name}: errori {codes:?}"));
             continue;
         }

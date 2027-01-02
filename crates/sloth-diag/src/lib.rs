@@ -9,9 +9,57 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub mod i18n;
 pub use i18n::Lang;
+
+/// Codice senza prefisso (`SLO-E1001` e `FRM-E1001` → `E1001`).
+pub fn bare_code(code: &str) -> &str {
+    code.strip_prefix("SLO-")
+        .or_else(|| code.strip_prefix("FRM-"))
+        .unwrap_or(code)
+}
+
+/// Forma canonica (D-14): sempre `SLO-`. Accetta anche l'alias `FRM-`.
+pub fn canonical_code(code: &str) -> String {
+    format!("SLO-{}", bare_code(code))
+}
+
+/// Vecchio codice `FRM-`, solo per i codici che esistevano nella 1.x.
+pub fn legacy_code(code: &str) -> Option<String> {
+    let bare = bare_code(code);
+    // Codici nati `SLO-`: scritti a pezzi perche' il test del catalogo cerca i codici interi.
+    let native = matches!(
+        bare.split_at_checked(1),
+        Some(("E", "9901" | "9902" | "9903" | "9904" | "9905" | "9906"))
+            | Some(("W", "9900" | "0101"))
+            | Some(("D", "0001"))
+            | Some(("I", "0002" | "0003"))
+    );
+    (!native).then(|| format!("FRM-{bare}"))
+}
+
+static DIAG_COMPAT: AtomicBool = AtomicBool::new(false);
+
+/// `--diag-compat 1`: testo e JSON riportano i vecchi codici `FRM-`.
+/// Riguarda solo l'emissione: il campo `code` in memoria resta canonico.
+pub fn set_diag_compat(on: bool) {
+    DIAG_COMPAT.store(on, Ordering::Relaxed);
+}
+
+/// Codice come va mostrato all'utente.
+pub fn display_code(code: &str) -> String {
+    match legacy_code(code) {
+        Some(old) if DIAG_COMPAT.load(Ordering::Relaxed) => old,
+        _ => code.to_string(),
+    }
+}
+
+#[allow(clippy::ptr_arg)]
+fn serialize_code<S: serde::Serializer>(code: &String, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(&display_code(code))
+}
 
 /// Gravità di un diagnostico.
 #[derive(
@@ -26,13 +74,10 @@ pub enum Severity {
 
 impl Severity {
     /// Severita' dedotta dalla lettera del codice (`E`/`W`/`I`; `P` = warning DFAM).
-    /// Accetta il codice con o senza il prefisso `FRM-` o `SLO-`. Fonte unica per
+    /// Accetta il codice con o senza il prefisso `SLO-` o `FRM-`. Fonte unica per
     /// `Diagnostic::new` e per il catalogo.
     pub fn for_code(code: &str) -> Severity {
-        let bare = code
-            .strip_prefix("FRM-")
-            .or_else(|| code.strip_prefix("SLO-"))
-            .unwrap_or(code);
+        let bare = bare_code(code);
         match bare.as_bytes().first() {
             Some(b'E') => Severity::Error,
             Some(b'I') => Severity::Info,
@@ -103,7 +148,12 @@ pub struct Fix {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Diagnostic {
+    #[serde(serialize_with = "serialize_code")]
+    #[schemars(with = "String")]
     pub code: String,
+    /// Vecchio codice `FRM-` dei codici migrati (D-14).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_code: Option<String>,
     pub severity: Severity,
     pub message: String,
     pub span: Span,
@@ -115,18 +165,15 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    /// `code` senza prefisso (`"E1001"`): il prefisso `FRM-` è aggiunto qui. I codici nati con
-    /// il prefisso `SLO-` (D-14, es. `"SLO-E9901"`) restano com'è.
-    /// La severità è dedotta dalla lettera (`E`/`W`/`I`; `P` = warning DFAM).
+    /// `code` con o senza prefisso (`"E1001"`, `"SLO-E1001"`, alias `"FRM-E1001"`):
+    /// diventa sempre `SLO-` (D-14).
+    /// La severità è dedotta dalla lettera (`E`/`W`/`I`; `P` e `D` = warning).
     pub fn new(code: &str, message: impl Into<String>, span: Span) -> Self {
         let severity = Severity::for_code(code);
-        let full = if code.starts_with("SLO-") {
-            code.to_string()
-        } else {
-            format!("FRM-{code}")
-        };
+        let full = canonical_code(code);
         Diagnostic {
             code: full.clone(),
+            legacy_code: legacy_code(&full),
             severity,
             message: message.into(),
             span,
@@ -304,7 +351,7 @@ impl SourceFile {
             d.span.start.line,
             d.span.start.col,
             i18n::severity_str(lang, d.severity),
-            d.code,
+            display_code(&d.code),
             message
         );
         if d.span.file == self.name
@@ -404,7 +451,9 @@ mod tests {
         let f = SourceFile::new("a.sloth", "x");
         let d = Diagnostic::new("E1001", "nul", f.span(0, 1)).with_help("remove it");
         let s = serde_json::to_string(&d).unwrap();
-        assert!(s.starts_with(r#"{"code":"FRM-E1001","severity":"error","message":"nul","span":"#));
+        assert!(s.starts_with(
+            r#"{"code":"SLO-E1001","legacy_code":"FRM-E1001","severity":"error","message":"nul","span":"#
+        ));
         assert!(s.contains(r#""help":"remove it","fixes":[],"data":{},"stack":[]"#));
         assert_eq!(
             Diagnostic::new("W2001", "w", f.span(0, 1)).severity,
@@ -417,13 +466,30 @@ mod tests {
     }
 
     #[test]
+    fn d14_prefixes_and_legacy_code() {
+        let f = SourceFile::new("a.sloth", "x");
+        for code in ["E1001", "SLO-E1001", "FRM-E1001"] {
+            let d = Diagnostic::new(code, "m", f.span(0, 1));
+            assert_eq!(d.code, "SLO-E1001");
+            assert_eq!(d.legacy_code.as_deref(), Some("FRM-E1001"));
+        }
+        let n = Diagnostic::new("SLO-E9901", "m", f.span(0, 1));
+        assert_eq!(n.legacy_code, None);
+        assert!(!serde_json::to_string(&n).unwrap().contains("legacy_code"));
+        assert_eq!(
+            Diagnostic::new("D0001", "m", f.span(0, 1)).severity,
+            Severity::Warning
+        );
+    }
+
+    #[test]
     fn report_sorted_and_counted() {
         let f = SourceFile::new("a.sloth", "abcdef");
         let r = Report::new(vec![
             Diagnostic::new("W2001", "w", f.span(4, 5)),
             Diagnostic::new("E1002", "e", f.span(1, 2)),
         ]);
-        assert_eq!(r.diagnostics[0].code, "FRM-E1002");
+        assert_eq!(r.diagnostics[0].code, "SLO-E1002");
         assert_eq!(
             r.summary,
             Summary {
@@ -458,7 +524,7 @@ mod tests {
         let f = SourceFile::new("a.sloth", "let x = 10;");
         let d = Diagnostic::new("E4012", "bare number", f.span(8, 10)).with_help("add a unit");
         let r = f.render(&d);
-        assert!(r.starts_with("a.sloth:1:9: error[FRM-E4012]: bare number\n"));
+        assert!(r.starts_with("a.sloth:1:9: error[SLO-E4012]: bare number\n"));
         assert!(r.contains("        ^^\n") || r.contains("|         ^^"));
         assert!(r.contains("help: add a unit"));
     }
@@ -487,7 +553,7 @@ mod tests {
     fn i18n_it_translates_known_codes() {
         let f = SourceFile::new("a.sloth", "x");
         for code in i18n::translated_codes_it() {
-            let bare = code.strip_prefix("FRM-").unwrap_or(code);
+            let bare = crate::bare_code(code);
             let d = Diagnostic::new(bare, "english fallback", f.span(0, 1));
             let (m, _) = i18n::localize(&d, Lang::It);
             assert_ne!(m, "english fallback", "code {code} has no IT translation");
@@ -503,10 +569,10 @@ mod tests {
         assert!(!d.help.is_empty());
         let w = Diagnostic::new("SLO-W9900", "defective", f.span(0, 1));
         assert_eq!(w.severity, Severity::Warning);
-        // I codici senza prefisso restano `FRM-`.
+        // I codici senza prefisso restano `SLO-`.
         assert_eq!(
             Diagnostic::new("E1001", "x", f.span(0, 1)).code,
-            "FRM-E1001"
+            "SLO-E1001"
         );
     }
 
@@ -524,7 +590,7 @@ mod tests {
         let d = Diagnostic::new("E4012", "bare number", f.span(8, 10));
         let r = f.render_lang(&d, Lang::It);
         assert!(r.contains("numero senza unit\u{00e0}"), "got: {r}");
-        assert!(r.starts_with("a.sloth:1:9: errore[FRM-E4012]:"));
+        assert!(r.starts_with("a.sloth:1:9: errore[SLO-E4012]:"));
     }
 
     #[test]

@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 pub struct Item {
     pub name: String,
     pub tokens: usize,
+    /// Testo senza commenti `//`, per il conteggio BPE.
+    pub text: String,
 }
 
 fn strip_line_comments(src: &str) -> String {
@@ -108,6 +110,7 @@ pub fn items(src: &str) -> Vec<Item> {
         out.push(Item {
             name: item_name(&text),
             tokens: count_clean(&text),
+            text,
         });
     };
     while i < cs.len() {
@@ -146,6 +149,27 @@ pub fn items(src: &str) -> Vec<Item> {
     out
 }
 
+/// Tabelle `rows { ... }`: riga di inizio (da 1) e testo.
+pub fn tables(src: &str) -> Vec<(usize, String)> {
+    let clean = strip_line_comments(src);
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(p) = clean[from..].find("rows") {
+        let start = from + p;
+        from = start + 4;
+        let standalone = !clean[..start].chars().next_back().is_some_and(is_ident);
+        if !standalone || !clean[from..].trim_start().starts_with('{') {
+            continue;
+        }
+        if let Some(end) = clean[from..].find('}') {
+            let line = clean[..start].matches('\n').count() + 1;
+            out.push((line, clean[start..from + end + 1].to_string()));
+            from += end + 1;
+        }
+    }
+    out
+}
+
 /// Raccoglie i `.sloth` di un percorso (file singolo o cartella, ricorsivo, ordinato).
 pub fn collect_files(path: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     if path.is_dir() {
@@ -176,6 +200,12 @@ mod tests {
         assert_eq!(count_tokens("[0mm,-33mm,41mm]"), 11);
         assert_eq!(count_tokens("let s = \"a b\"; // commento ignorato"), 5);
         assert_eq!(count_tokens("// solo commento"), 0);
+    }
+
+    #[test]
+    fn finds_rows_tables() {
+        let t = tables("let a = 1;\nlet t = rows { 1 2; 3 4 };\nlet rows_n = 2;\n");
+        assert_eq!(t, vec![(2, "rows { 1 2; 3 4 }".to_string())]);
     }
 
     #[test]

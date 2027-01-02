@@ -18,8 +18,8 @@ fn docs() -> String {
 }
 
 fn short(code: &str) -> &str {
-    code.strip_prefix("FRM-")
-        .or_else(|| code.strip_prefix("SLO-"))
+    code.strip_prefix("SLO-")
+        .or_else(|| code.strip_prefix("FRM-"))
         .unwrap_or(code)
 }
 

@@ -12,7 +12,7 @@ fn errors(src: &str) -> Vec<(String, String)> {
         .diagnostic_report
         .diagnostics
         .iter()
-        .filter(|d| d.severity == Severity::Error && !d.code.starts_with("FRM-P"))
+        .filter(|d| d.severity == Severity::Error && !d.code.starts_with("SLO-P"))
         .map(|d| (d.code.to_string(), d.message.clone()))
         .collect()
 }

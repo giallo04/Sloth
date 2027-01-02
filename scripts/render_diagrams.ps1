@@ -19,6 +19,7 @@ if (-not (Test-Path $jar)) {
     $url = "https://github.com/plantuml/plantuml/releases/download/v$version/plantuml-$version.jar"
     Write-Host "Downloading PlantUML $version"
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    New-Item -ItemType Directory -Force (Split-Path $jar -Parent) | Out-Null
     Invoke-WebRequest $url -OutFile $jar -UseBasicParsing
 }
 

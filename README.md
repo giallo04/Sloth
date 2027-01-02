@@ -96,6 +96,15 @@ target/release/sloth build docs/cookbook/mascot_sloth.sloth
   <sub>Generated with <code>sloth build --export png</code>: four views plus a color legend.</sub>
 </p>
 
+## Gallery
+
+All previews below are rendered directly from the checked-in `.sloth` sources using `sloth preview`:
+
+| | | |
+|---|---|---|
+| <a href="examples/mech_statue.sloth"><img src="docs/img/gallery_mech_statue.png" alt="Heroic mech statue" width="240"></a><br><sub><b>Mech Statue</b><br><a href="examples/mech_statue.sloth"><code>examples/mech_statue.sloth</code></a></sub> | <a href="examples/claude_buddy.sloth"><img src="docs/img/gallery_claude_buddy.png" alt="Claude buddy" width="240"></a><br><sub><b>Claude Buddy</b><br><a href="examples/claude_buddy.sloth"><code>examples/claude_buddy.sloth</code></a></sub> | <a href="docs/cookbook/gallery_low_poly_penguin.sloth"><img src="docs/img/gallery_low_poly_penguin.png" alt="Low-poly penguin" width="240"></a><br><sub><b>Low-Poly Penguin</b><br><a href="docs/cookbook/gallery_low_poly_penguin.sloth"><code>gallery_low_poly_penguin.sloth</code></a></sub> |
+| <a href="docs/cookbook/gallery_organic_blend.sloth"><img src="docs/img/gallery_organic_blend.png" alt="Organic blended desk organizer" width="240"></a><br><sub><b>Organic Blend Organizer</b><br><a href="docs/cookbook/gallery_organic_blend.sloth"><code>gallery_organic_blend.sloth</code></a></sub> | <a href="examples/vase_handle.sloth"><img src="docs/img/gallery_vase_handle.png" alt="Vase with handle" width="240"></a><br><sub><b>Vase with Handle</b><br><a href="examples/vase_handle.sloth"><code>examples/vase_handle.sloth</code></a></sub> | <a href="examples/bone_bracket.sloth"><img src="docs/img/gallery_bone_bracket.png" alt="Bone bracket" width="240"></a><br><sub><b>Bone Bracket</b><br><a href="examples/bone_bracket.sloth"><code>examples/bone_bracket.sloth</code></a></sub> |
+
 ## Features
 
 | Area | Capabilities |

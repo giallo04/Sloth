@@ -66,18 +66,18 @@ skinparam card {
 rectangle "**.sloth source**\n<size:11>text, in git</size>" as SRC <<edge>>
 
 rectangle "sloth-core · orchestration · cache · parallel jobs" as CORE <<core>> {
-  rectangle "**1. Front end**\n<color:$sub><size:11>syntax · resolve · typeck</size></color>" as FE
+  rectangle "**1. Front end & Lower**\n<color:$sub><size:11>syntax · lower · resolve · typeck</size></color>" as FE
   rectangle "**2. Evaluate**\n<color:$sub><size:11>sloth-eval → IR (BLAKE3)</size></color>" as EV
-  rectangle "**3. Kernel**\n<color:$sub><size:11>Manifold WASM · SDF fields</size></color>" as KR
-  rectangle "**4. Analysis**\n<color:$sub><size:11>DFAM · orientation · plate</size></color>" as AN
-  rectangle "**5. Export**\n<color:$sub><size:11>STL · 3MF · OBJ · GLB · PNG</size></color>" as EX
+  rectangle "**3. Kernel**\n<color:$sub><size:11>Manifold WASM · Adaptive DC · M3</size></color>" as KR
+  rectangle "**4. Gate & Analysis**\n<color:$sub><size:11>closure gate · DFAM · plate</size></color>" as AN
+  rectangle "**5. Atomic Export**\n<color:$sub><size:11>STL · 3MF · OBJ · PLY · GLB · PNG</size></color>" as EX
 }
 
 rectangle "**Deterministic bytes**\n<size:11>same source, same output</size>" as OUT <<edge>>
 
-card "sloth check [--fix]\nE1xxx–E4xxx" as D_FE
-card "sloth build\nE5xxx / E6xxx / E9xxx" as D_KR
-card "sloth build\nDFAM P0xxx" as D_AN
+card "sloth check [--fix]\nSLO-E1xxx–E4xxx" as D_FE
+card "sloth build\nSLO-E5xxx / E6xxx / E990x" as D_KR
+card "sloth build\nDFAM SLO-P0xxx" as D_AN
 
 SRC --> FE
 FE --> EV : AST

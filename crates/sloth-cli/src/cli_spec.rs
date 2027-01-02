@@ -253,7 +253,7 @@ pub const COMMANDS: &[CommandDef] = &[
     },
     CommandDef {
         name: "fmt",
-        synopsis: "sloth fmt <file.sloth> [--check] [--migrate] [--lang en|it]",
+        synopsis: "sloth fmt <file.sloth> [--check] [--migrate] [--compact] [--lang en|it]",
         usage: "sloth fmt <file.sloth>",
         about: "Formatta il sorgente.",
         options_title: None,
@@ -267,12 +267,33 @@ pub const COMMANDS: &[CommandDef] = &[
                 help: "porta a `sloth 2.0;` e toglie i suffissi mm/deg ridondanti",
             },
             OptionDef {
+                flags: "--compact",
+                help: "con --migrate: toglie le unita' ridondanti anche dai file 2.0",
+            },
+            OptionDef {
                 flags: "--format text|json",
                 help: "formato dei diagnostici (default: SLOTH_FORMAT)",
             },
             OptionDef {
                 flags: "--lang en|it",
                 help: "lingua dei messaggi",
+            },
+        ],
+    },
+    CommandDef {
+        name: "idioms",
+        synopsis: "sloth idioms <dir> [--top <N>] [--format text|json]",
+        usage: "sloth idioms <dir> [options]",
+        about: "Cerca le chiamate clonate nei file .sloth e le ordina per token x occorrenze.",
+        options_title: Some("Opzioni:"),
+        options: &[
+            OptionDef {
+                flags: "--top <N>",
+                help: "quante forme mostrare (default 20)",
+            },
+            OptionDef {
+                flags: "--format text|json",
+                help: "formato dell'uscita",
             },
         ],
     },

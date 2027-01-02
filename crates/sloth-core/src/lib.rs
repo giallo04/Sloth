@@ -6,9 +6,11 @@
 pub mod branding;
 pub mod dfam;
 pub mod gate;
+pub mod idioms;
 mod imports;
 pub mod kernel;
 pub mod limits;
+mod lints;
 pub mod migrate;
 mod migrate_sugar;
 
@@ -248,7 +250,8 @@ pub fn check_source(
     let normalized = normalize_source(raw_source);
     let Frontend {
         expansion,
-        diagnostics,
+        sf,
+        mut diagnostics,
         ..
     } = match frontend(file_name, &normalized) {
         Ok(f) => f,
@@ -261,6 +264,9 @@ pub fn check_source(
         }
     };
 
+    if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        diagnostics.extend(lints::run(&sf));
+    }
     let report = Report::new(expansion.remap(diagnostics));
     let fixed_source = if apply_fixes {
         Some(apply_machine_fixes(
@@ -278,6 +284,46 @@ pub fn check_source(
         fixed_source,
         exit_code: if has_err { 1 } else { 0 },
     }
+}
+
+/// `(parte, ir_hash)` di ogni bersaglio, senza meshing finale: serve a `fmt --migrate`.
+pub fn ir_hashes(file_name: &str, raw_source: &str) -> Result<Vec<(String, String)>, Report> {
+    let normalized = normalize_source(raw_source);
+    let Frontend {
+        expansion,
+        sf,
+        module,
+        mut diagnostics,
+    } = frontend(file_name, &normalized).map_err(Report::new)?;
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Err(Report::new(expansion.remap(diagnostics)));
+    }
+    let opts = BuildOptions::default();
+    let mut eval_opts = EvalOptions {
+        base_dir: Some(match std::path::Path::new(file_name).parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => std::path::PathBuf::from("."),
+        }),
+        ..Default::default()
+    };
+    opts.limits.apply_to_eval(&mut eval_opts);
+    if let Ok(kernel) = kernel_factory(opts.kernel) {
+        eval_opts.kernel = kernel;
+    }
+    let global = evaluate_globals(&sf, &module, &eval_opts);
+    diagnostics.extend(global.diagnostics.iter().cloned());
+    let mut out = Vec::new();
+    for target in &global.targets {
+        let mut single = evaluate_artifact(&sf, &module, &global, target, &eval_opts);
+        diagnostics.extend(std::mem::take(&mut single.diagnostics));
+        if let Some(art) = single.artifact {
+            out.push((target.name.clone(), art.ir.root_hash.to_hex()));
+        }
+    }
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Err(Report::new(expansion.remap(diagnostics)));
+    }
+    Ok(out)
 }
 
 /// `sloth check --expand`: il sorgente dopo le riscritture di `sloth 2.0;` (forma lunga).

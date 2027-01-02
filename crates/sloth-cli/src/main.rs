@@ -260,6 +260,7 @@ fn real_main() -> ExitCode {
         "fmt" => cmd_fmt(&args[1..]),
         "tokens" => cmd_tokens(&args[1..], default_json),
         "inspect" => cmd_inspect(&args[1..], default_json),
+        "idioms" => cmd_idioms(&args[1..], default_json),
         "schema" => cmd_schema(&args[1..]),
         "builtins" => cmd_builtins(&args[1..]),
         "docs" => cmd_docs(&args[1..]),
@@ -1400,10 +1401,110 @@ fn cmd_tokens(args: &[String], default_json: bool) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn cmd_idioms(args: &[String], default_json: bool) -> ExitCode {
+    let mut dir: Option<PathBuf> = None;
+    let mut top = 20usize;
+    let mut json_format = default_json;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--top" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<usize>().ok()) {
+                    Some(n) => top = n,
+                    None => {
+                        eprintln!("`--top` expects a number");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            "--format" => {
+                i += 1;
+                match args.get(i).map(String::as_str) {
+                    Some("json") => json_format = true,
+                    Some("text") => json_format = false,
+                    _ => {
+                        eprintln!("`--format` expects `text` or `json`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            p => dir = Some(PathBuf::from(p)),
+        }
+        i += 1;
+    }
+    let Some(dir) = dir else {
+        eprintln!("missing input directory");
+        return ExitCode::from(2);
+    };
+    let mut files = Vec::new();
+    let listed = if dir.is_dir() {
+        tokens::collect_files(&dir, &mut files)
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "not a directory",
+        ))
+    };
+    if let Err(e) = listed {
+        cli_error(
+            CODE_READ_FAILED,
+            format!("failed to read `{}`: {e}", dir.display()),
+            &dir.display().to_string(),
+            json_format,
+        );
+        return ExitCode::from(4);
+    }
+    files.sort();
+    let mut sources = Vec::new();
+    let mut unreadable = Vec::new();
+    for f in &files {
+        match fs::read_to_string(f) {
+            Ok(s) => sources.push((f.display().to_string(), s)),
+            Err(e) => unreadable.push((f.display().to_string(), e.to_string())),
+        }
+    }
+    let mut report = sloth_core::idioms::mine(&sources);
+    report.skipped.extend(unreadable);
+    report.idioms.truncate(top);
+    if json_format {
+        let doc = serde_json::json!({
+            "idioms": report.idioms.iter().map(|i| serde_json::json!({
+                "shape": i.shape,
+                "count": i.count,
+                "tokens": i.tokens,
+                "explicit_args": i.explicit_args,
+                "file": i.example_file,
+            })).collect::<Vec<_>>(),
+            "skipped": report.skipped.iter().map(|(f, why)| serde_json::json!({
+                "file": f,
+                "reason": why,
+            })).collect::<Vec<_>>(),
+            "median_explicit_args": report.median_args,
+        });
+        println!("{}", serde_json::to_string_pretty(&doc).unwrap_or_default());
+    } else {
+        println!("   count  tokens  shape");
+        for i in &report.idioms {
+            println!("{:>8} {:>7}  {}", i.count, i.tokens, i.shape);
+        }
+        println!("median explicit arguments per call: {}", report.median_args);
+        for (f, why) in &report.skipped {
+            eprintln!("skipped `{f}`: {why}");
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 fn cmd_fmt(args: &[String]) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut check_only = false;
     let mut migrate = false;
+    let mut compact = false;
     let mut lang_flag: Option<String> = None;
     let mut json_format = env_json();
 
@@ -1412,6 +1513,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
         match args[i].as_str() {
             "--check" => check_only = true,
             "--migrate" => migrate = true,
+            "--compact" => compact = true,
             "--format" => {
                 i += 1;
                 match args.get(i).map(String::as_str) {
@@ -1462,12 +1564,23 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
 
     let file_name = path.display().to_string();
     let formatted = if migrate {
-        sloth_core::migrate::migrate_source(&file_name, &raw)
+        sloth_core::migrate::migrate_source_with(&file_name, &raw, compact)
     } else {
         format_source(&file_name, &raw)
     };
     match formatted {
         Ok(formatted) => {
+            // La migrazione non deve cambiare la geometria: si confrontano gli `ir_hash`.
+            if migrate
+                && formatted != raw
+                && let Ok(before) = sloth_core::ir_hashes(&file_name, &raw)
+                && sloth_core::ir_hashes(&file_name, &formatted).ok().as_ref() != Some(&before)
+            {
+                eprintln!(
+                    "`{file_name}`: cannot migrate automatically (the geometry would change); the file is unchanged. Edit by hand and compare `ir_hash`."
+                );
+                return ExitCode::from(1);
+            }
             if check_only {
                 if formatted == raw {
                     ExitCode::SUCCESS
@@ -1684,9 +1797,18 @@ Declarations: `param x: Length = 10 in 1..=50;`, `const K = 2;`, `let a = ...;`,
 - `s.hole(d: 4, at: rows { -10 0; 10 0 })` / `s.hole("M3", at: [[0, 0]], depth?: 5, head?: "counterbore", insert?: true)`
 - Deformations `.twist(90)`, `.taper(0.6)`, `.bend(30)`, `.shear(10)`, `.wave(2, 10)` default `center` to bbox center and `over` to axis extent.
 - Loops: `for i, x in L { ... }`, `for i in 0..3, j in 0..2 { ... }`, `for i, p in resample(path, 8) { ... }`
-Core shapes: `box(size)`, `sphere(r|d)`, `cylinder(h, r|d)`, `cone(h, r1, r2)`, `torus(R, r)`, `hull(pts)`, `extrude(shape2, h)`, `revolve(shape2)`, `loft(profiles)`, `sweep(shape2, path)`.
+Core shapes (centered; `.ground()` puts them on z = 0): `box(size)`, `sphere(r|d)`, `cylinder(h, r:|d:)`, `cone(h, r1, r2)`, `torus(R, r)`, `hull(pts)`, `extrude(shape2, h)`, `revolve(shape2)`, `loft(profiles)`, `sweep(shape2, path)`.
 Booleans: `a + b` (union), `a - b` (difference), `intersection([a, b])`.
 Repeat (one layout): `s.repeat(6, around: z)`, `s.repeat(4, 3, step: [12, 12])`, `s.repeat(8, along: path)`, `s.repeat(40, on: surf, seed: 1)`, `s.repeat(20, on: sphere(r: 10))`.
+Ramps: `tube(path, r: [3, 1@.4, .8])`, `s.fillet([.5, 2], along: z)`, `s.twist(90)`, `s.lattice(8, wall: [1.5, .5])`.
+Selectors: `edges: vertical & outer` (`&`, `|`, `-`). Relations: `.on(a.top)`, `.beside(a, gap: 2)`, `.flush(a.left)`, `.centered(on: a)`.
+Intent: `.hole(d: 4)` (through, centered), `.hole(M3, at: corners(6)|grid(4, 3)|ring(6, r: 10)|along(path, 5))`, `.pocket(size, depth:)`, `.slot(w, l, depth:)`, `.shell(w, open: top)`.
+```sloth
+sloth 2.0;
+part Plate {
+    box(40, 30, 6).hole(M3, at: corners(6)).pocket([12, 8], depth: 3)
+}
+```
 "##;
 
 fn gbnf_grammar() -> &'static str {

@@ -118,8 +118,8 @@ fn m2_us05_rows_needs_2_0() {
 #[test]
 fn m2_us05_rows_stays_a_valid_name() {
     same(
-        "const rows = 3; part A() { sphere(r: rows) }",
-        "const rows = 3mm; part A() { sphere(r: rows) }",
+        "const rows = 3; part A() { sphere(r: rows, align: \"center\") }",
+        "const rows = 3mm; part A() { sphere(r: rows, align: \"center\") }",
     );
 }
 

@@ -9,7 +9,7 @@
 //! stesso albero di prima. Se la verifica fallisce si restituisce il testo di partenza.
 
 use crate::migrate::canonical;
-use sloth_diag::SourceFile;
+use sloth_diag::{Severity, SourceFile};
 use sloth_lower::{sugar, units};
 use sloth_syntax::ast::*;
 use sloth_syntax::parse;
@@ -284,7 +284,10 @@ fn reference(file_name: &str, text: &str) -> Option<String> {
     let sf = SourceFile::new(file_name, text);
     let mut module = parse(&sf).module;
     let diags = sugar::apply(&sf, &mut module, &|_| true);
-    diags.is_empty().then(|| normalized(module))
+    diags
+        .iter()
+        .all(|d| d.severity != Severity::Error)
+        .then(|| normalized(module))
 }
 
 /// Testo `sloth 2.0;` con le forme brevi di A2 e A3, o `text` invariato se non è possibile

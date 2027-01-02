@@ -542,21 +542,11 @@ impl Lexer<'_> {
         );
     }
 
-    /// `.5` (E1006): consuma il punto e le cifre; fix `0.5`.
+    /// `.5`: consuma il punto e le cifre come `0.5` (ammesso sia in 1.2 sia in 2.0).
     fn leading_dot(&mut self) {
         let s = self.i;
         let (frac, j) = self.digits(s + 1);
         self.i = j;
-        let fix = Diagnostic::machine_fix("write `0.5`", &self.f.name, s as u32, s as u32, "0");
-        self.err(
-            Diagnostic::new(
-                "E1006",
-                "malformed number: digits required before the decimal point",
-                self.span(s, j),
-            )
-            .with_help("write the integer part explicitly, e.g. `0.5`")
-            .with_fix(fix),
-        );
         self.push(
             TokenKind::Num(format!("0.{frac}").parse().unwrap_or(0.0)),
             s,

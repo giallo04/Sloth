@@ -35,10 +35,20 @@ fn resolve_lang(flag: Option<&str>) -> Lang {
     Lang::from_env()
 }
 
+fn write_stdout_line(s: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    if let Err(e) = out.write_all(s.as_bytes()).and_then(|()| out.write_all(b"\n"))
+        && e.kind() != std::io::ErrorKind::BrokenPipe
+    {
+        eprintln!("error writing to stdout: {e}");
+    }
+}
+
 fn emit_diagnostics(file_name: &str, source: &str, report: &Report, json_format: bool, lang: Lang) {
     if json_format {
         if let Ok(s) = serde_json::to_string_pretty(report) {
-            println!("{s}");
+            write_stdout_line(&s);
         }
         return;
     }
@@ -1679,7 +1689,7 @@ fn cmd_schema(args: &[String]) -> ExitCode {
         }
         _ => unreachable!(),
     };
-    println!("{s}");
+    write_stdout_line(&s);
     ExitCode::SUCCESS
 }
 
@@ -1699,7 +1709,7 @@ fn cmd_builtins(args: &[String]) -> ExitCode {
     }
     match sloth_builtins::docs::registry_json(None) {
         Ok(s) => {
-            println!("{s}");
+            write_stdout_line(&s);
             ExitCode::SUCCESS
         }
         Err(e) => {

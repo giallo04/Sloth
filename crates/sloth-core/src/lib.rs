@@ -8,7 +8,7 @@ pub mod dfam;
 pub mod gate;
 pub mod grammar;
 pub mod idioms;
-mod imports;
+pub mod imports;
 pub mod inspect;
 pub mod kernel;
 pub mod limits;
@@ -216,8 +216,13 @@ struct Frontend {
 /// (forme brevi, poi unità implicite: l'ordine è un vincolo, vedi `sloth_lower::PASSES`),
 /// risoluzione e type checking. Con errori di import non si va oltre e si restituiscono
 /// solo quelli.
-fn frontend(file_name: &str, normalized: &str) -> Result<Frontend, Vec<Diagnostic>> {
-    let expansion = imports::expand(file_name, normalized);
+fn frontend(
+    file_name: &str,
+    normalized: &str,
+    provider: Option<imports::SourceProvider<'_>>,
+    project_root: Option<&std::path::Path>,
+) -> Result<Frontend, Vec<Diagnostic>> {
+    let expansion = imports::expand_with_provider(file_name, normalized, provider, project_root);
     if expansion.has_errors() {
         return Err(expansion.diagnostics.clone());
     }
@@ -249,13 +254,33 @@ pub fn check_source(
     apply_fixes: bool,
     deny_warnings: bool,
 ) -> CheckOutput {
+    check_source_with_provider(
+        file_name,
+        raw_source,
+        apply_fixes,
+        deny_warnings,
+        None,
+        None,
+    )
+}
+
+/// Come [`check_source`], ma legge eventuali file importati con `use` da `provider` e/o
+/// impedisce accessi fuori da `project_root`.
+pub fn check_source_with_provider(
+    file_name: &str,
+    raw_source: &str,
+    apply_fixes: bool,
+    deny_warnings: bool,
+    provider: Option<imports::SourceProvider<'_>>,
+    project_root: Option<&std::path::Path>,
+) -> CheckOutput {
     let normalized = normalize_source(raw_source);
     let Frontend {
         expansion,
         sf,
         mut diagnostics,
         ..
-    } = match frontend(file_name, &normalized) {
+    } = match frontend(file_name, &normalized, provider, project_root) {
         Ok(f) => f,
         Err(diagnostics) => {
             return CheckOutput {
@@ -904,6 +929,18 @@ fn build_single_target(
 }
 
 pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> BuildOutput {
+    build_source_with_provider(file_name, raw_source, opts, None, None)
+}
+
+/// Come [`build_source`], ma legge eventuali file importati con `use` da `provider` e/o
+/// impedisce accessi fuori da `project_root`.
+pub fn build_source_with_provider(
+    file_name: &str,
+    raw_source: &str,
+    opts: &BuildOptions,
+    provider: Option<imports::SourceProvider<'_>>,
+    project_root: Option<&std::path::Path>,
+) -> BuildOutput {
     let t_start = std::time::Instant::now();
     let normalized = normalize_source(raw_source);
     let Frontend {
@@ -911,7 +948,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         sf,
         module,
         mut diagnostics,
-    } = match frontend(file_name, &normalized) {
+    } = match frontend(file_name, &normalized, provider, project_root) {
         Ok(f) => f,
         Err(diagnostics) => return import_error_output(diagnostics),
     };

@@ -25,6 +25,16 @@ pub fn probe() -> Result<(), String> {
     Wasm::new().map(|_| ())
 }
 
+/// Vero se `manifold.wasm` è già stato compilato in questo processo.
+pub fn is_warm() -> bool {
+    wasm::is_warm()
+}
+
+/// Numero di compilazioni di `manifold.wasm` effettuate in questo processo (atteso: 0 o 1).
+pub fn compile_count() -> u64 {
+    wasm::compile_count()
+}
+
 /// Valore di un nodo IR valutato.
 #[derive(Clone)]
 enum Slot {

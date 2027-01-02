@@ -18,7 +18,7 @@ Il commit corrente (`HEAD`) include già:
 2. Leggi `docs/LLM/prompt_for_dev.txt` (se presente) e allineati alle sue convenzioni stilistiche. Per decisioni tecniche, priorità e roadmap prevale questo prompt.
 3. Crea `target/agent_run_log.md` (fuori da git) e aggiornalo dopo **ogni** task completato o bloccato con: stato (`[FATTO | BLOCCATO | MANUALE]`), commit hash, comandi test eseguiti, output sintetico esatto e decisioni applicate. Rileggilo se il contesto si riduce.
 4. Prima di iniziare ogni traguardo, leggi da disco eventuali documenti di dettaglio non ancora consultati (`docs/specs/rfc-*.md`, `docs/specs/baseline.md`, `docs/specs/idiomi.md`).
-5. **Registro decisioni (`docs/specs/decisioni.md`):** lascia intatte `D-57` e `D-61` (`Eseguita`); aggiorna `D-58`…`D-60` da `Proposta` a `Eseguita` man mano che le completi; registra eventuali nuove decisioni della Sezione 2 a partire da **`D-62+`** (mai sovrascrivere `D-61`).
+5. **Registro decisioni (`docs/specs/decisioni.md`):** lascia intatte `D-57` e `D-61` (`Eseguita`); aggiorna `D-58`…`D-60` da `Proposta` a `Eseguita` man mano che le completi; registra eventuali nuove decisioni della Sezione 2 a partire dal numero successivo a `D-61` (mai sovrascrivere `D-61`).
 
 ## 2. Decisioni vincolanti (tutti i punti aperti sono CHIUSI)
 

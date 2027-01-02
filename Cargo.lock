@@ -1845,6 +1845,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sloth-engine"
+version = "1.2.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+ "sloth-core",
+ "sloth-kernel-manifold",
+ "sloth-ops",
+ "sloth-protocol",
+ "sloth-syntax",
+]
+
+[[package]]
 name = "sloth-eval"
 version = "1.2.0"
 dependencies = [
@@ -1932,6 +1946,28 @@ version = "1.2.0"
 dependencies = [
  "blake3",
  "serde_json",
+]
+
+[[package]]
+name = "sloth-ops"
+version = "1.2.0"
+dependencies = [
+ "serde_json",
+ "sloth-builtins",
+ "sloth-core",
+ "sloth-diag",
+ "sloth-protocol",
+ "sloth-syntax",
+ "sloth-units",
+]
+
+[[package]]
+name = "sloth-protocol"
+version = "1.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sloth-diag",
 ]
 
 [[package]]

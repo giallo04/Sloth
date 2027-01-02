@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use wasmtime::{
     Engine, Instance, Linker, Memory, Module, Store, TypedFunc, WasmParams, WasmResults,
 };
@@ -18,10 +19,22 @@ pub(crate) const WASM_BYTES: &[u8] = include_bytes!("../wasm/manifold.wasm");
 /// Il modulo si compila una sola volta per processo (la compilazione Cranelift è costosa);
 /// `Module` e `Engine` sono `Send + Sync` e si condividono tra i kernel dei job paralleli.
 static COMPILED: OnceLock<Result<(Engine, Module), String>> = OnceLock::new();
+static COMPILE_COUNT: AtomicU64 = AtomicU64::new(0);
+
+/// Numero di volte che `manifold.wasm` è stato compilato in questo processo (atteso: 0 o 1).
+pub(crate) fn compile_count() -> u64 {
+    COMPILE_COUNT.load(Ordering::Relaxed)
+}
+
+/// Vero se il modulo WASM è già compilato in questo processo.
+pub(crate) fn is_warm() -> bool {
+    COMPILED.get().is_some()
+}
 
 fn compiled() -> Result<&'static (Engine, Module), String> {
     COMPILED
         .get_or_init(|| {
+            COMPILE_COUNT.fetch_add(1, Ordering::Relaxed);
             let engine = Engine::default();
             Module::new(&engine, WASM_BYTES)
                 .map(|m| (engine, m))

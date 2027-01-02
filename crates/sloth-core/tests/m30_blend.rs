@@ -66,7 +66,7 @@ fn blend_converts_a_field_argument_to_solid() {
     let source = r#"
 sloth 1.2;
 
-part Bad() {
+part Ok() {
     blend(field_sphere(r: 3mm), box([4mm, 4mm, 4mm]), r: 1mm)
 }
 "#;

@@ -2131,17 +2131,81 @@ fn call_builtin_inner(
             let mut node = if cyl_h <= 1e-9 {
                 ctx.arena.sphere(r, segs)
             } else {
-                // Leggero sormonto alle giunzioni emisferiche per evitare facce tangenti nel CSG
-                let overlap = (1e-3_f64).min(cyl_h * 0.25);
-                let cyl = ctx.arena.cylinder(r, r, cyl_h + 2.0 * overlap, segs, true);
-                let sph = ctx.arena.sphere(r, segs);
-                let top = ctx
-                    .arena
-                    .transform(sph, Mat4::translation(0.0, 0.0, cyl_h * 0.5));
-                let bot = ctx
-                    .arena
-                    .transform(sph, Mat4::translation(0.0, 0.0, -cyl_h * 0.5));
-                ctx.arena.union(vec![cyl, top, bot])
+                // Direct closed 2-manifold surface of revolution: avoids CSG coplanar/crossing
+                // triangles along the hemisphere-cylinder seams.
+                let slices = segs.max(6) as usize;
+                let hemi_stacks = ((slices / 4).max(2)) as usize;
+                let half_cyl = cyl_h * 0.5;
+                let mut vertices: Vec<[f64; 3]> = Vec::new();
+                let mut triangles: Vec<[u32; 3]> = Vec::new();
+
+                // Bottom pole
+                let bot_pole = 0u32;
+                vertices.push([0.0, 0.0, -half_cyl - r]);
+
+                // Latitude rings from bottom hemisphere up through equator (-half_cyl),
+                // cylinder top equator (+half_cyl), and top hemisphere.
+                let mut rings: Vec<u32> = Vec::new();
+                for k in 1..=hemi_stacks {
+                    let phi = -std::f64::consts::FRAC_PI_2
+                        + (k as f64 / hemi_stacks as f64) * std::f64::consts::FRAC_PI_2;
+                    let (sp, cp) = phi.sin_cos();
+                    let ring_r = r * cp;
+                    let z = -half_cyl + r * sp;
+                    let base = vertices.len() as u32;
+                    for i in 0..slices {
+                        let theta = std::f64::consts::TAU * (i as f64 / slices as f64);
+                        let (st, ct) = theta.sin_cos();
+                        vertices.push([ring_r * ct, ring_r * st, z]);
+                    }
+                    rings.push(base);
+                }
+                for k in 0..hemi_stacks {
+                    let phi = (k as f64 / hemi_stacks as f64) * std::f64::consts::FRAC_PI_2;
+                    let (sp, cp) = phi.sin_cos();
+                    let ring_r = r * cp;
+                    let z = half_cyl + r * sp;
+                    let base = vertices.len() as u32;
+                    for i in 0..slices {
+                        let theta = std::f64::consts::TAU * (i as f64 / slices as f64);
+                        let (st, ct) = theta.sin_cos();
+                        vertices.push([ring_r * ct, ring_r * st, z]);
+                    }
+                    rings.push(base);
+                }
+
+                // Top pole
+                let top_pole = vertices.len() as u32;
+                vertices.push([0.0, 0.0, half_cyl + r]);
+
+                let s = slices as u32;
+                // Bottom cap fan (outward normal pointing -Z)
+                let first = rings[0];
+                for i in 0..s {
+                    let next = (i + 1) % s;
+                    triangles.push([bot_pole, first + next, first + i]);
+                }
+                // Side & hemisphere bands (outward normals)
+                for w in rings.windows(2) {
+                    let r0 = w[0];
+                    let r1 = w[1];
+                    for i in 0..s {
+                        let next = (i + 1) % s;
+                        triangles.push([r0 + i, r0 + next, r1 + next]);
+                        triangles.push([r0 + i, r1 + next, r1 + i]);
+                    }
+                }
+                // Top cap fan (outward normal pointing +Z)
+                let last = *rings.last().unwrap();
+                for i in 0..s {
+                    let next = (i + 1) % s;
+                    triangles.push([top_pole, last + i, last + next]);
+                }
+
+                ctx.arena.intern(sloth_ir::IrOp::Polyhedron {
+                    vertices,
+                    triangles,
+                })
             };
             let off = align_offset([r * 2.0, r * 2.0, h], align)?;
             if off != [0.0, 0.0, 0.0] {

@@ -35,7 +35,7 @@ fn error_codes(dir: &Path, mesh_call: &str) -> Vec<String> {
         .diagnostics
         .iter()
         .map(|d| d.code.clone())
-        .filter(|c| c.starts_with("FRM-E"))
+        .filter(|c| c.starts_with("SLO-E"))
         .collect()
 }
 
@@ -57,7 +57,7 @@ fn flipped_mesh_is_straightened() {
 #[test]
 fn open_mesh_is_rejected_with_e5322() {
     let dir = workdir("open", &[("o.obj", TET_OPEN)]);
-    assert_eq!(error_codes(&dir, "mesh(\"o.obj\")"), vec!["FRM-E5322"]);
+    assert_eq!(error_codes(&dir, "mesh(\"o.obj\")"), vec!["SLO-E5322"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -70,7 +70,7 @@ fn missing_file_and_escaping_paths_give_e5320() {
         "mesh(\"/etc/passwd\")",
         "mesh(\"\")",
     ] {
-        assert_eq!(error_codes(&dir, call), vec!["FRM-E5320"], "{call}");
+        assert_eq!(error_codes(&dir, call), vec!["SLO-E5320"], "{call}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -78,10 +78,10 @@ fn missing_file_and_escaping_paths_give_e5320() {
 #[test]
 fn unknown_format_and_bad_unit() {
     let dir = workdir("fmt", &[("x.txt", "hello"), ("tet.obj", TET)]);
-    assert_eq!(error_codes(&dir, "mesh(\"x.txt\")"), vec!["FRM-E5321"]);
+    assert_eq!(error_codes(&dir, "mesh(\"x.txt\")"), vec!["SLO-E5321"]);
     assert_eq!(
         error_codes(&dir, "mesh(\"tet.obj\", unit: \"ft\")"),
-        vec!["FRM-E4013"]
+        vec!["SLO-E4013"]
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

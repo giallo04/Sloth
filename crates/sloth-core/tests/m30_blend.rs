@@ -62,16 +62,18 @@ fn blend_radius_changes_the_result() {
 }
 
 #[test]
-fn blend_rejects_a_field_argument() {
+fn blend_converts_a_field_argument_to_solid() {
     let source = r#"
 sloth 1.2;
 
-part Bad() {
+part Ok() {
     blend(field_sphere(r: 3mm), box([4mm, 4mm, 4mm]), r: 1mm)
 }
 "#;
     let out = build_source("bad.sloth", source, &BuildOptions::default());
-    assert!(!blocking(&out).is_empty(), "atteso un errore non DFAM");
+    // D-49/D-61: `blend` non accetta `Field`, quindi il campo diventa `Solid`.
+    assert!(blocking(&out).is_empty(), "{:?}", blocking(&out));
+    assert_eq!(out.stl_files.len(), 1);
 }
 
 #[cfg(feature = "manifold")]

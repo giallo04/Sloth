@@ -52,12 +52,12 @@ pub fn thin_and_gap(mesh: &Mesh, tris: &[Tri], bvh: &Bvh<'_>, p: &DfamParams) ->
         let inward = t.n.scale(-1.0);
         for s in samples {
             // parete: raggio verso l'interno
-            if let Some((d, j)) = bvh.first_hit(s.add(inward.scale(NUDGE)), inward, f64::INFINITY) {
-                if t.n.dot(tris[j].n) < -0.5 {
-                    global_min = global_min.min(d);
-                    if d < p.min_wall {
-                        thin_min[i] = thin_min[i].min(d);
-                    }
+            if let Some((d, j)) = bvh.first_hit(s.add(inward.scale(NUDGE)), inward, f64::INFINITY)
+                && t.n.dot(tris[j].n) < -0.5
+            {
+                global_min = global_min.min(d);
+                if d < p.min_wall {
+                    thin_min[i] = thin_min[i].min(d);
                 }
             }
             // fessura: raggio verso l'esterno

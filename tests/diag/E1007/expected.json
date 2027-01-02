@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E1007",
+      "code": "SLO-E1007",
+      "legacy_code": "FRM-E1007",
       "severity": "error",
       "message": "operator `&` does not exist in Sloth",
       "span": {
@@ -24,7 +25,8 @@
       "stack": []
     },
     {
-      "code": "FRM-E1007",
+      "code": "SLO-E1007",
+      "legacy_code": "FRM-E1007",
       "severity": "error",
       "message": "operator `^` does not exist in Sloth",
       "span": {
@@ -47,7 +49,8 @@
       "stack": []
     },
     {
-      "code": "FRM-E1007",
+      "code": "SLO-E1007",
+      "legacy_code": "FRM-E1007",
       "severity": "error",
       "message": "operator `++` does not exist in Sloth",
       "span": {

@@ -190,12 +190,12 @@ pub fn maybe_run() -> Option<ExitCode> {
             Ok(None) => {}
             Err(_) => break None,
         }
-        if let Some(t) = timeout {
-            if start.elapsed() >= Duration::from_secs(t) {
-                timed_out = true;
-                let _ = child.kill();
-                break child.wait().ok();
-            }
+        if let Some(t) = timeout
+            && start.elapsed() >= Duration::from_secs(t)
+        {
+            timed_out = true;
+            let _ = child.kill();
+            break child.wait().ok();
         }
         std::thread::sleep(Duration::from_millis(40));
     };

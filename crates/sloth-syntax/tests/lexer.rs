@@ -81,8 +81,8 @@ fn numbers_and_quantities() {
 #[test]
 fn exponent_only_if_digit_follows() {
     // `2em`: la `e` non apre un esponente → unità `em` sconosciuta
-    assert_eq!(codes("2em"), vec!["FRM-E1004"]);
-    assert_eq!(codes("5e"), vec!["FRM-E1004"]);
+    assert_eq!(codes("2em"), vec!["SLO-E1004"]);
+    assert_eq!(codes("5e"), vec!["SLO-E1004"]);
     assert_eq!(kinds("2e+1"), vec![T::Num(20.0)]);
 }
 
@@ -151,15 +151,15 @@ fn spans_are_byte_offsets() {
 
 #[test]
 fn e1001_nul() {
-    assert_eq!(codes("a\0b"), vec!["FRM-E1001"]);
-    assert_eq!(codes("\"a\0b\""), vec!["FRM-E1001"]);
+    assert_eq!(codes("a\0b"), vec!["SLO-E1001"]);
+    assert_eq!(codes("\"a\0b\""), vec!["SLO-E1001"]);
 }
 
 #[test]
 fn e1002_invalid_char() {
-    assert_eq!(codes("a @ b"), vec!["FRM-E1002"]);
-    assert_eq!(codes("a \u{1} b"), vec!["FRM-E1002"]);
-    assert_eq!(codes("l'è"), vec!["FRM-E1002", "FRM-E1002"]);
+    assert_eq!(codes("a @ b"), vec!["SLO-E1002"]);
+    assert_eq!(codes("a \u{1} b"), vec!["SLO-E1002"]);
+    assert_eq!(codes("l'è"), vec!["SLO-E1002", "SLO-E1002"]);
 }
 
 #[test]
@@ -167,12 +167,12 @@ fn e1003_unterminated_string_has_machine_fix() {
     let src = "let s = \"abc;\nlet t = 1;";
     let d = diags(src);
     assert_eq!(d.len(), 1);
-    assert_eq!(d[0].code, "FRM-E1003");
+    assert_eq!(d[0].code, "SLO-E1003");
     let fixed = apply_machine_fixes("t.sloth", src, &d);
     assert_eq!(fixed, "let s = \"abc;\"\nlet t = 1;");
     assert!(diags(&fixed).is_empty());
     // fine file senza newline
-    assert_eq!(codes("\"abc"), vec!["FRM-E1003"]);
+    assert_eq!(codes("\"abc"), vec!["SLO-E1003"]);
 }
 
 #[test]
@@ -187,17 +187,17 @@ fn e1004_unknown_unit_fix() {
     assert!(diags(&fixed).is_empty());
     // nessun suggerimento → nessun fix
     let d = diags("5qqqqqq");
-    assert_eq!(d[0].code, "FRM-E1004");
+    assert_eq!(d[0].code, "SLO-E1004");
     assert!(d[0].fixes.is_empty());
 }
 
 #[test]
 fn e1005_bad_escapes() {
-    assert_eq!(codes(r#""\q""#), vec!["FRM-E1005"]);
-    assert_eq!(codes(r#""\u12""#), vec!["FRM-E1005"]);
-    assert_eq!(codes(r#""\u{}""#), vec!["FRM-E1005"]);
-    assert_eq!(codes(r#""\u{110000}""#), vec!["FRM-E1005"]);
-    assert_eq!(codes(r#""\u{D800}""#), vec!["FRM-E1005"]);
+    assert_eq!(codes(r#""\q""#), vec!["SLO-E1005"]);
+    assert_eq!(codes(r#""\u12""#), vec!["SLO-E1005"]);
+    assert_eq!(codes(r#""\u{}""#), vec!["SLO-E1005"]);
+    assert_eq!(codes(r#""\u{110000}""#), vec!["SLO-E1005"]);
+    assert_eq!(codes(r#""\u{D800}""#), vec!["SLO-E1005"]);
 }
 
 #[test]
@@ -206,29 +206,29 @@ fn e1006_malformed_numbers_fix() {
     let d = diags(src);
     assert_eq!(
         d.iter().map(|x| x.code.as_str()).collect::<Vec<_>>(),
-        vec!["FRM-E1006", "FRM-E1006"]
+        vec!["SLO-E1006", "SLO-E1006"]
     );
     let fixed = apply_machine_fixes("t.sloth", src, &d);
     assert_eq!(fixed, "let a = 0.5; let b = 5.0;");
     assert!(diags(&fixed).is_empty());
     // intero oltre 53 bit
-    assert_eq!(codes("9007199254740993"), vec!["FRM-E1006"]);
+    assert_eq!(codes("9007199254740993"), vec!["SLO-E1006"]);
     assert!(diags("9007199254740992").is_empty());
     // esponente che sfora f64
-    assert_eq!(codes("1e999"), vec!["FRM-E1006"]);
+    assert_eq!(codes("1e999"), vec!["SLO-E1006"]);
 }
 
 #[test]
 fn e1007_nonexistent_operators() {
     for (src, needle) in [
-        ("a & b", "intersection"),
+        // `&` e' il token Amp (selettori O2): fuori da `edges:`/`faces:` lo rifiuta `sloth-lower`.
         ("a ^ b", "pow"),
         ("a++", "immutable"),
         ("a += 1", "immutable"),
         // `|` e' il token Pipe (lambda, M-61c): l'uso binario lo rifiuta il parser (m61c_lambda).
     ] {
         let d = diags(src);
-        assert_eq!(d[0].code, "FRM-E1007", "{src}");
+        assert_eq!(d[0].code, "SLO-E1007", "{src}");
         assert!(d[0].help.contains(needle), "{src}: {}", d[0].help);
     }
     // `&&` e `||` restano validi
@@ -239,7 +239,7 @@ fn e1007_nonexistent_operators() {
 fn e1008_unterminated_block_comment() {
     let src = "a /* never";
     let d = diags(src);
-    assert_eq!(d[0].code, "FRM-E1008");
+    assert_eq!(d[0].code, "SLO-E1008");
     assert_eq!(apply_machine_fixes("t.sloth", src, &d), "a /* never*/");
 }
 
@@ -268,7 +268,7 @@ fn diag_fixtures() {
         let text = normalize_source(&String::from_utf8(raw).unwrap());
         let file = SourceFile::new("bad.sloth", text.clone());
         let d = lex(&file).diagnostics;
-        let full = format!("FRM-{code}");
+        let full = format!("SLO-{code}");
         assert!(
             d.iter().any(|x| x.code == full),
             "{code}: codice non emesso"

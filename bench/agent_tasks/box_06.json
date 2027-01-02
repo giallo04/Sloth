@@ -1,0 +1,19 @@
+{
+  "id": "box_06",
+  "category": "primitive",
+  "prompt": "Scrivi un file Sloth con una parte `Block` che sia una scatola piena 50 x 10 x 4 mm.",
+  "source": null,
+  "solution": "sloth 1.2;\npart Block() {\n    box([50mm, 10mm, 4mm])\n}\n",
+  "checks": [
+    {
+      "kind": "bbox_size",
+      "part": "Block",
+      "size": [
+        50,
+        10,
+        4
+      ],
+      "tol": 0.1
+    }
+  ]
+}

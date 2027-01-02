@@ -6,14 +6,18 @@
 pub mod branding;
 pub mod dfam;
 pub mod gate;
-mod imports;
+pub mod grammar;
+pub mod idioms;
+pub mod imports;
+pub mod inspect;
 pub mod kernel;
 pub mod limits;
+mod lints;
 pub mod migrate;
 mod migrate_sugar;
 
 use branding::{COMPILER_VERSION, SPEC_VERSION};
-pub use gate::open_mesh_code;
+pub use gate::{DefectKind, GateDecision, GateReport};
 pub use kernel::{KernelChoice, default_kernel_name};
 use kernel::{kernel_factory, note_kernel};
 use rayon::prelude::*;
@@ -53,7 +57,7 @@ pub struct BuildOptions {
     pub limits: limits::LimitsConfig,
     pub jobs: Option<usize>,
     pub kernel: KernelChoice,
-    /// Esporta anche mesh non chiuse (E9900 diventa W9902): uso render, non stampa.
+    /// Esporta anche una mesh difettosa (al posto di un errore esce `SLO-W9900`): uso ispezione, non stampa. Mai con mesh vuota.
     pub allow_open_mesh: bool,
     /// Scrive anche `<parte>.3mf` (con il colore per triangolo, M-41).
     pub export_3mf: bool,
@@ -212,8 +216,13 @@ struct Frontend {
 /// (forme brevi, poi unità implicite: l'ordine è un vincolo, vedi `sloth_lower::PASSES`),
 /// risoluzione e type checking. Con errori di import non si va oltre e si restituiscono
 /// solo quelli.
-fn frontend(file_name: &str, normalized: &str) -> Result<Frontend, Vec<Diagnostic>> {
-    let expansion = imports::expand(file_name, normalized);
+fn frontend(
+    file_name: &str,
+    normalized: &str,
+    provider: Option<imports::SourceProvider<'_>>,
+    project_root: Option<&std::path::Path>,
+) -> Result<Frontend, Vec<Diagnostic>> {
+    let expansion = imports::expand_with_provider(file_name, normalized, provider, project_root);
     if expansion.has_errors() {
         return Err(expansion.diagnostics.clone());
     }
@@ -245,12 +254,33 @@ pub fn check_source(
     apply_fixes: bool,
     deny_warnings: bool,
 ) -> CheckOutput {
+    check_source_with_provider(
+        file_name,
+        raw_source,
+        apply_fixes,
+        deny_warnings,
+        None,
+        None,
+    )
+}
+
+/// Come [`check_source`], ma legge eventuali file importati con `use` da `provider` e/o
+/// impedisce accessi fuori da `project_root`.
+pub fn check_source_with_provider(
+    file_name: &str,
+    raw_source: &str,
+    apply_fixes: bool,
+    deny_warnings: bool,
+    provider: Option<imports::SourceProvider<'_>>,
+    project_root: Option<&std::path::Path>,
+) -> CheckOutput {
     let normalized = normalize_source(raw_source);
     let Frontend {
         expansion,
-        diagnostics,
+        sf,
+        mut diagnostics,
         ..
-    } = match frontend(file_name, &normalized) {
+    } = match frontend(file_name, &normalized, provider, project_root) {
         Ok(f) => f,
         Err(diagnostics) => {
             return CheckOutput {
@@ -261,6 +291,9 @@ pub fn check_source(
         }
     };
 
+    if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        diagnostics.extend(lints::run(&sf));
+    }
     let report = Report::new(expansion.remap(diagnostics));
     let fixed_source = if apply_fixes {
         Some(apply_machine_fixes(
@@ -278,6 +311,57 @@ pub fn check_source(
         fixed_source,
         exit_code: if has_err { 1 } else { 0 },
     }
+}
+
+/// `(parte, ir_hash)` di ogni bersaglio, senza meshing finale: serve a `fmt --migrate`.
+pub fn ir_hashes(file_name: &str, raw_source: &str) -> Result<Vec<(String, String)>, Report> {
+    let normalized = normalize_source(raw_source);
+    let Frontend {
+        expansion,
+        sf,
+        module,
+        mut diagnostics,
+    } = frontend(file_name, &normalized, None, None).map_err(Report::new)?;
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Err(Report::new(expansion.remap(diagnostics)));
+    }
+    let opts = BuildOptions::default();
+    let mut eval_opts = EvalOptions {
+        base_dir: Some(match std::path::Path::new(file_name).parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => std::path::PathBuf::from("."),
+        }),
+        ..Default::default()
+    };
+    opts.limits.apply_to_eval(&mut eval_opts);
+    if let Ok(kernel) = kernel_factory(opts.kernel) {
+        eval_opts.kernel = kernel;
+    }
+    let global = evaluate_globals(&sf, &module, &eval_opts);
+    diagnostics.extend(global.diagnostics.iter().cloned());
+    let mut out = Vec::new();
+    for target in &global.targets {
+        let mut single = evaluate_artifact(&sf, &module, &global, target, &eval_opts);
+        diagnostics.extend(std::mem::take(&mut single.diagnostics));
+        if let Some(art) = single.artifact {
+            out.push((target.name.clone(), art.ir.root_hash.to_hex()));
+        }
+    }
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Err(Report::new(expansion.remap(diagnostics)));
+    }
+    Ok(out)
+}
+
+/// `sloth check --expand`: il sorgente dopo le riscritture di `sloth 2.0;` (forma lunga).
+pub fn expand_source(file_name: &str, raw_source: &str) -> Result<String, Report> {
+    let normalized = normalize_source(raw_source);
+    let f = frontend(file_name, &normalized, None, None).map_err(Report::new)?;
+    let report = Report::new(f.expansion.remap(f.diagnostics));
+    if report.summary.errors > 0 {
+        return Err(report);
+    }
+    Ok(format_module(&f.module))
 }
 
 pub fn format_source(file_name: &str, raw_source: &str) -> Result<String, Report> {
@@ -467,7 +551,7 @@ fn build_single_target(
                 .map(|p| json!({ "name": p.name, "copy": p.copy, "x": p.x, "y": p.y }))
                 .collect();
             let mut diag = Diagnostic::new(
-                "FRM-P0001",
+                "SLO-P0001",
                 format!(
                     "plate `{}` overflows build bed ({:.0}x{:.0}mm): {} item(s) do not fit",
                     art.ir.name,
@@ -705,57 +789,24 @@ fn build_single_target(
             );
             let tri_count = p_rep.triangles;
 
-            let chk = mesh.check_manifold();
-            if chk.is_closed_manifold && !chk.is_outward_oriented {
-                local_diags.push(Diagnostic::new(
-                    "E9901",
-                    format!(
-                        "generated mesh for `{}` is closed but inverted (signed volume <= 0): normals point inward",
-                        art.ir.name
-                    ),
-                    sf.span(0, 0),
-                ));
-            }
-            let ks = single.kernel.stats();
-            let kernel_note = if ks.csg.booleans > 0 {
-                format!(
-                    " [kernel={}, booleans={}, triangles={}]",
-                    single.kernel.backend_name(),
-                    ks.csg.booleans,
-                    p_rep.triangles
-                )
-            } else {
-                String::new()
+            // Cancello di chiusura sulla mesh finale esportata (M1, BR-06).
+            let gate_rep = gate::check_mesh(&mesh);
+            let decision = gate::decide(&gate_rep, opts.allow_open_mesh);
+            let mut p_rep = p_rep;
+            p_rep.is_closed_manifold = gate_rep.is_closed_manifold();
+            p_rep.defects = sloth_export::report::DefectCounts {
+                free_edges: gate_rep.closure.free_edges,
+                non_manifold_edges: gate_rep.closure.non_manifold_edges,
+                self_intersections: gate_rep.closure.self_intersections,
+                degenerate_triangles: gate_rep.closure.degenerate_triangles,
+                orientation: gate_rep.closure.incoherent_edges
+                    + usize::from(gate_rep.closure.inverted),
             };
-            if let Some(code) = open_mesh_code(&chk, mesh.triangles.len(), opts.allow_open_mesh) {
-                let near = chk
-                    .defect_center
-                    .map(|[x, y, z]| format!(", near ({x:.2}, {y:.2}, {z:.2}) mm"))
-                    .unwrap_or_default();
-                let message = match code {
-                    "W9900" => format!(
-                        "generated mesh for `{}` has minor sub-millimeter boundary gaps (triangles={}, boundary_edges={}{}); safe for slicing{}",
-                        art.ir.name, p_rep.triangles, chk.boundary_edges, near, kernel_note
-                    ),
-                    "W9902" => format!(
-                        "mesh for `{}` is not a closed 2-manifold but is exported anyway (triangles={}, boundary_edges={}, non_manifold_edges={}{}); fine for rendering, not for slicing",
-                        art.ir.name,
-                        p_rep.triangles,
-                        chk.boundary_edges,
-                        chk.non_manifold_edges,
-                        near
-                    ),
-                    _ => format!(
-                        "generated mesh for `{}` is not a closed 2-manifold (triangles={}, boundary_edges={}, non_manifold_edges={}{}){}",
-                        art.ir.name,
-                        p_rep.triangles,
-                        chk.boundary_edges,
-                        chk.non_manifold_edges,
-                        near,
-                        kernel_note
-                    ),
-                };
-                local_diags.push(Diagnostic::new(code, message, sf.span(0, 0)));
+            p_rep.exported_defective = decision == GateDecision::ExportDefective;
+            for (code, message, data) in gate::diagnostics(&art.ir.name, &gate_rep, decision) {
+                let mut d = Diagnostic::new(code, message, sf.span(0, 0));
+                d.data = data;
+                local_diags.push(d);
             }
 
             let has_color = mesh.regions.iter().any(|&r| r != 0);
@@ -878,6 +929,18 @@ fn build_single_target(
 }
 
 pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> BuildOutput {
+    build_source_with_provider(file_name, raw_source, opts, None, None)
+}
+
+/// Come [`build_source`], ma legge eventuali file importati con `use` da `provider` e/o
+/// impedisce accessi fuori da `project_root`.
+pub fn build_source_with_provider(
+    file_name: &str,
+    raw_source: &str,
+    opts: &BuildOptions,
+    provider: Option<imports::SourceProvider<'_>>,
+    project_root: Option<&std::path::Path>,
+) -> BuildOutput {
     let t_start = std::time::Instant::now();
     let normalized = normalize_source(raw_source);
     let Frontend {
@@ -885,7 +948,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         sf,
         module,
         mut diagnostics,
-    } = match frontend(file_name, &normalized) {
+    } = match frontend(file_name, &normalized, provider, project_root) {
         Ok(f) => f,
         Err(diagnostics) => return import_error_output(diagnostics),
     };
@@ -1079,6 +1142,17 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
         }
     }
 
+    // BR-02: se il cancello blocca una parte, nessuna parte produce file.
+    if diagnostics.iter().any(|d| {
+        matches!(
+            d.code.as_str(),
+            "SLO-E9901" | "SLO-E9902" | "SLO-E9903" | "SLO-E9904" | "SLO-E9905" | "SLO-E9906"
+        )
+    }) {
+        stl_files.clear();
+        extra_files.clear();
+    }
+
     let diag_report = Report::new(expansion.remap(diagnostics));
     let has_err =
         diag_report.summary.errors > 0 || (opts.deny_warnings && diag_report.summary.warnings > 0);
@@ -1101,7 +1175,7 @@ pub fn build_source(file_name: &str, raw_source: &str, opts: &BuildOptions) -> B
     let exit_code = if diag_report
         .diagnostics
         .iter()
-        .any(|d| d.code == "FRM-E9910")
+        .any(|d| d.code == "SLO-E9910")
     {
         70
     } else if has_err {

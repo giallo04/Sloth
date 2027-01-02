@@ -1,0 +1,36 @@
+{
+  "name": "sloth-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
+    "@lucide/svelte": "^1.98.0",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/three": "0.188.0",
+    "svelte": "5.64.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

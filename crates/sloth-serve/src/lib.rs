@@ -122,10 +122,11 @@ fn cleanup_stale_temp_dirs() {
         if !s.starts_with("sloth-serve-") || s.starts_with("sloth-serve-test-") {
             continue;
         }
-        if let Ok(meta) = entry.metadata() {
-            if meta.is_dir() && meta.modified().is_ok_and(|m| m < cutoff) {
-                let _ = std::fs::remove_dir_all(entry.path());
-            }
+        if let Ok(meta) = entry.metadata()
+            && meta.is_dir()
+            && meta.modified().is_ok_and(|m| m < cutoff)
+        {
+            let _ = std::fs::remove_dir_all(entry.path());
         }
     }
 }

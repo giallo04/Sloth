@@ -5,7 +5,7 @@
 //!
 //! Una dimensione è la terna `(l, a, m)` di esponenti interi di lunghezza, angolo e massa.
 //! Unità canoniche: mm, rad, g. Gli intermedi di `*` e `/` restano entro
-//! `l ∈ [-3,3]`, `a ∈ [-1,1]`, `m ∈ [-1,1]`, altrimenti `FRM-E4003`.
+//! `l ∈ [-3,3]`, `a ∈ [-1,1]`, `m ∈ [-1,1]`, altrimenti `SLO-E4003`.
 
 use std::fmt;
 
@@ -19,9 +19,9 @@ pub struct Dim {
 /// Errori dell'algebra delle dimensioni, mappabili sui codici del catalogo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DimError {
-    /// FRM-E4003: esponente fuori range.
+    /// SLO-E4003: esponente fuori range.
     ExponentOutOfRange,
-    /// FRM-E4004: `sqrt` di dimensione con esponente dispari.
+    /// SLO-E4004: `sqrt` di dimensione con esponente dispari.
     OddSqrt,
 }
 

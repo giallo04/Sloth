@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use sloth_ir::Mat4;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Vec3 {
@@ -407,6 +407,23 @@ impl Mesh {
 
         let mut cells: Vec<(i64, i64, i64)> = Vec::new();
         for _pass in 0..4 {
+            // Vertici opposti di ogni spigolo (uno per ogni triangolo che lo contiene e che
+            // sopravvive alla rimozione dei degeneri di `canonicalize`, |prodotto vettoriale|
+            // >= 2e-12): vedi il controllo sul candidato piu' sotto.
+            let mut apex: HashMap<(u32, u32), Vec<u32>> =
+                HashMap::with_capacity(self.triangles.len() * 3 / 2);
+            for &[a, b, c] in &self.triangles {
+                for (u, v, w) in [(a, b, c), (b, c, a), (c, a, b)] {
+                    let (pu, pv, pw) = (
+                        self.vertices[u as usize],
+                        self.vertices[v as usize],
+                        self.vertices[w as usize],
+                    );
+                    if pv.sub(pu).cross(pw.sub(pu)).length() >= 2e-12 {
+                        apex.entry((u.min(v), u.max(v))).or_default().push(w);
+                    }
+                }
+            }
             let mut split_count = 0usize;
             let mut next_tris = Vec::with_capacity(self.triangles.len());
             let mut next_regions: Vec<u32> = Vec::new();
@@ -493,6 +510,21 @@ impl Mesh {
                                 || p.y > max_y
                                 || p.z < min_z
                                 || p.z > max_z
+                            {
+                                continue;
+                            }
+                            // Apice opposto di un triangolo vero che sta fuori retta (> 1e-5 mm)
+                            // o in un grappolo di vertici vicino a un estremo (<= 2 * eps): non e'
+                            // una T-junction. Spezzare solo il triangolo adiacente su di lui
+                            // aprirebbe un bordo libero. Se invece l'apice sta a meta' spigolo e
+                            // sulla retta (d < 1e-5) il triangolo opposto collassa e la cucitura
+                            // procede come sempre.
+                            if apex
+                                .get(&(u.min(v), u.max(v)))
+                                .is_some_and(|opp| opp.contains(&idx))
+                                && (uv.cross(p.sub(pu)).length() * inv_len_sq.sqrt() > 1e-5
+                                    || p.sub(pu).length() <= 2.0 * eps
+                                    || p.sub(pv).length() <= 2.0 * eps)
                             {
                                 continue;
                             }
@@ -663,7 +695,9 @@ impl Mesh {
             self.stitch_t_junctions(5e-4);
 
             // 2. Identifica gli spigoli orientati duplicati (non-manifold) e di bordo
-            let mut directed: HashMap<(u32, u32), Vec<usize>> = HashMap::new();
+            // Collezioni ordinate: con `HashMap`/`HashSet` l'ordine di chiusura dei cicli, e quindi
+            // la mesh prodotta, cambiava da un'esecuzione all'altra.
+            let mut directed: BTreeMap<(u32, u32), Vec<usize>> = BTreeMap::new();
             for (ti, &[a, b, c]) in self.triangles.iter().enumerate() {
                 for (u, v) in [(a, b), (b, c), (c, a)] {
                     directed.entry((u, v)).or_default().push(ti);
@@ -799,7 +833,7 @@ impl Mesh {
 
             // 4. Chiudi eventuali cicli chiusi di spigoli di bordo (supporta anche vertici pinch / a farfalla)
             let mut adj_boundary: HashMap<u32, Vec<u32>> = HashMap::new();
-            let mut open_edges: HashSet<(u32, u32)> = HashSet::new();
+            let mut open_edges: BTreeSet<(u32, u32)> = BTreeSet::new();
             for &(u, v) in directed.keys() {
                 if !directed.contains_key(&(v, u)) {
                     // Lo spigolo aperto (u -> v) richiede la chiusura opposta (v -> u)
@@ -868,10 +902,45 @@ impl Mesh {
             self.triangles.clear();
             return;
         }
+        // Invariante: la canonicalizzazione non trasforma mai una mesh chiusa in una aperta.
+        // La cucitura delle T-junction serve per i bordi liberi del BSP; su una mesh chiusa puo'
+        // soltanto spezzare un lato senza il vicino (grappoli di vertici quasi coincidenti).
+        // Se succede, si rifa' la canonicalizzazione senza cucitura.
+        let start_closed = {
+            let c = self.check_manifold();
+            c.boundary_edges == 0 && c.non_manifold_edges == 0
+        };
+        let backup = start_closed.then(|| self.clone());
+        self.canonicalize_with(true, true);
+        let Some(original) = backup else {
+            return;
+        };
+        // Si riprova togliendo prima la cucitura, poi anche saldatura e riparazione: la prima
+        // puo' fondere vertici quasi coincidenti in spigoli non-manifold, che la seconda apre.
+        for repair in [true, false] {
+            let c = self.check_manifold();
+            if c.boundary_edges == 0 && c.non_manifold_edges == 0 {
+                return;
+            }
+            *self = original.clone();
+            self.canonicalize_with(false, repair);
+        }
+    }
+
+    fn canonicalize_with(&mut self, stitch: bool, repair: bool) {
+        if self.vertices.is_empty() || self.triangles.is_empty() {
+            self.vertices.clear();
+            self.triangles.clear();
+            return;
+        }
 
         // 0. Salda e cuci T-junction in precisione f64 prima della quantizzazione f32
-        self.weld_vertices(1e-5);
-        self.stitch_t_junctions(2e-4);
+        if repair {
+            self.weld_vertices(1e-5);
+        }
+        if stitch {
+            self.stitch_t_junctions(2e-4);
+        }
 
         // 1. Arrotonda le coordinate a f32 (round-to-nearest-even) e normalizza -0.0 -> +0.0
         for v in &mut self.vertices {
@@ -886,9 +955,33 @@ impl Mesh {
         // 2. Fondi vertici coincidenti (bit-esatti dopo quantizzazione f32)
         let mut unique_map: HashMap<[u64; 3], u32> = HashMap::with_capacity(self.vertices.len());
         let mut remap = vec![0u32; self.vertices.len()];
+        const SEPARATION: f64 = 2e-6;
+        let mut near: HashMap<[i64; 3], Vec<Vec3>> = HashMap::new();
         let mut dedup_verts = Vec::with_capacity(self.vertices.len());
 
         for (idx, &v) in self.vertices.iter().enumerate() {
+            let mut v = v;
+            // Ripiego conservativo: la topologia in ingresso e' gia' chiusa, quindi i vertici
+            // piu' vicini della saldatura del cancello (1e-6 mm) si separano, non si fondono.
+            if !repair {
+                let cell = |p: Vec3| [p.x, p.y, p.z].map(|c| (c / SEPARATION).floor() as i64);
+                while {
+                    let [x, y, z] = cell(v);
+                    (-1..=1).any(|dx| {
+                        (-1..=1).any(|dy| {
+                            (-1..=1).any(|dz| {
+                                near.get(&[x + dx, y + dy, z + dz]).is_some_and(|l| {
+                                    l.iter().any(|&q: &Vec3| q.sub(v).length() < SEPARATION)
+                                })
+                            })
+                        })
+                    })
+                } {
+                    let moved = (v.x + SEPARATION) as f32;
+                    v.x = f64::from(moved.max((v.x as f32).next_up()));
+                }
+                near.entry(cell(v)).or_default().push(v);
+            }
             let key = [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()];
             if let Some(&new_idx) = unique_map.get(&key) {
                 remap[idx] = new_idx;
@@ -963,6 +1056,9 @@ impl Mesh {
 
         // 6. Riparazione finale. Le regioni si ripristinano per triangolo; i triangoli
         // creati o rimappati dalla riparazione ricevono la regione 0.
+        if !repair {
+            return;
+        }
         if colored {
             let table: HashMap<[u32; 3], u32> = self
                 .triangles
@@ -1505,12 +1601,12 @@ impl Qem {
                 best = (c, p);
             }
         }
-        if let Some(o) = q.optimal() {
-            if o.sub(mid).length() <= pb.sub(pa).length() {
-                let c = q.eval(o);
-                if c < best.0 {
-                    best = (c, o);
-                }
+        if let Some(o) = q.optimal()
+            && o.sub(mid).length() <= pb.sub(pa).length()
+        {
+            let c = q.eval(o);
+            if c < best.0 {
+                best = (c, o);
             }
         }
         (best.0.max(0.0), best.1)

@@ -41,7 +41,7 @@ fn initialize_e_lista_tool() {
     ));
     assert_eq!(r.len(), 3, "la notifica non produce risposta");
     assert_eq!(r[0]["result"]["serverInfo"]["name"], "sloth-mcp");
-    assert_eq!(r[1]["result"]["tools"].as_array().unwrap().len(), 5);
+    assert_eq!(r[1]["result"]["tools"].as_array().unwrap().len(), 10);
     assert_eq!(r[2]["result"]["resources"].as_array().unwrap().len(), 2);
 }
 

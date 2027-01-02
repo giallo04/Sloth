@@ -13,6 +13,7 @@
 | `sloth fmt <file>` | Formats the source |
 | `sloth calibrate` | Writes a calibration file: holes, pegs, bridges, overhangs |
 | `sloth inspect <file>` | Volume, bounding box, components, minimum thickness and contacts of each part |
+| `sloth idioms <dir>` | Ranks cloned calls across `.sloth` files by tokens × occurrences |
 | `sloth tokens <file\|dir>...` | Lexical token cost per file and per top-level item |
 | `sloth docs` | Documentation of builtins and diagnostics, as Markdown or JSON; also the compact Language Card and the GBNF grammar |
 | `sloth serve [file]` | Starts the local web studio (`sloth-serve`) |
@@ -64,7 +65,7 @@ Parses, resolves and type-checks the file. `--fix` applies the fixes marked `mac
 sloth estimate <file> [--set N=V]... [--limit N=V]... [--format text|json] [--lang en|it]
 ```
 
-Prints the bounding box, cells and triangles of each `field_to_solid` without meshing, and reports fields over `max_cells` (`FRM-E5330`). Run it before building a model with lattices or fine fields.
+Prints the bounding box, cells and triangles of each `field_to_solid` without meshing, and reports fields over `max_cells` (`SLO-E5330`). Run it before building a model with lattices or fine fields.
 
 ## `sloth preview`
 
@@ -84,23 +85,35 @@ sloth inspect <file> [--part A,B] [--contacts] [--set NAME=VALUE]... [--format t
 
 Reports volume, bounding box, components and minimum thickness of each part. `--contacts` also estimates the contacts and clearances between parts; `--part` limits the report to the named parts.
 
+`--expand` prints the long form obtained after the `sloth 2.0;` rewrites; `--stats` prints lexical and BPE token counts of the file.
+
+Every command accepts the global `--diag-compat 1`: diagnostics are printed with the 1.x `FRM-` codes instead of `SLO-`.
+
+## `sloth idioms`
+
+```
+sloth idioms <dir> [--top N] [--format text|json]
+```
+
+Finds calls that are identical except for their literals. A file that does not parse is named and skipped. A missing directory exits with code 4.
+
 ## `sloth tokens`
 
 ```text
 sloth tokens <file|dir>... [--items] [--top N] [--format text|json]
 ```
 
-Counts lexical tokens (identifiers, numbers, strings and punctuation; comments excluded) with the same rule as `scripts/measure_baseline.py`. Folders are read recursively; `--items` gives the cost of each top-level item (`fn`, `part`, `let`, ...) and `--top N` keeps the N most expensive per file.
+Counts lexical tokens (identifiers, numbers, strings and punctuation; comments excluded) with the same rule as `scripts/measure_baseline.py`. Both `lexical` and `bpe_o200k_base` are always reported, per file, per `rows` table and (with `--items`) per item. Folders are read recursively; `--items` gives the cost of each top-level item (`fn`, `part`, `let`, ...) and `--top N` keeps the N most expensive per file.
 
 ## `sloth fmt`, `sloth calibrate`, `sloth docs`
 
 ```text
-sloth fmt <file> [--check] [--migrate] [--format text|json] [--lang en|it]
+sloth fmt <file> [--check] [--migrate] [--compact] [--format text|json] [--lang en|it]
 sloth calibrate [--printer <id>] [--out <file.sloth>]
 sloth docs [--topic <module>] [--format md|json] [--bundle min|full] [--card] [--grammar gbnf]
 ```
 
-`fmt --migrate` rewrites a 1.x file as `sloth 2.0;`, removing the `mm` and `deg` suffixes the compiler can infer. `fmt --check` reports whether the file is formatted without rewriting it. `calibrate` writes a printable file to tune hole and peg tolerances, bridges and overhangs on your printer. `docs --bundle min|full` prints the guide as one text, ready to paste into an LLM context. `docs --card` prints the compact Sloth 2.0 Language Card and `docs --grammar gbnf` a GBNF grammar for constrained generation.
+`fmt --migrate` rewrites a 1.x file as `sloth 2.0;`, removing the `mm` and `deg` suffixes the compiler can infer. Primitives keep their 1.x placement through an explicit `align: "bottom"`, the `ir_hash` of every part is compared before writing, and `--compact` also drops redundant units from files that are already 2.0. `fmt --check` reports whether the file is formatted without rewriting it. `calibrate` writes a printable file to tune hole and peg tolerances, bridges and overhangs on your printer. `docs --bundle min|full` prints the guide as one text, ready to paste into an LLM context. `docs --card` prints the compact Sloth 2.0 Language Card and `docs --grammar gbnf` a GBNF grammar for constrained generation.
 
 ## Environment
 

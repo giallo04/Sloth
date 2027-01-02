@@ -1175,8 +1175,10 @@ impl<'a> Parser<'a> {
                 TokenKind::EqEq | TokenKind::NotEq => (5, 6, true),
                 TokenKind::Lt | TokenKind::Le | TokenKind::Gt | TokenKind::Ge => (7, 8, true),
                 TokenKind::DotDot | TokenKind::DotDotEq => (9, 10, true),
-                TokenKind::Plus | TokenKind::Minus => (11, 12, false),
-                TokenKind::Star | TokenKind::Slash | TokenKind::Percent => (13, 14, false),
+                TokenKind::Pipe => (11, 12, false),
+                TokenKind::Amp => (13, 14, false),
+                TokenKind::Plus | TokenKind::Minus => (15, 16, false),
+                TokenKind::Star | TokenKind::Slash | TokenKind::Percent => (17, 18, false),
                 _ => break,
             };
 
@@ -1212,6 +1214,8 @@ impl<'a> Parser<'a> {
                     },
                     span: sp,
                 },
+                TokenKind::Pipe => operator_call("|", vec![lhs, rhs], sp),
+                TokenKind::Amp => operator_call("&", vec![lhs, rhs], sp),
                 other => {
                     let bin = match other {
                         TokenKind::Plus => BinaryOp::Add,
@@ -1489,7 +1493,14 @@ impl<'a> Parser<'a> {
                 let open = self.prev_span();
                 let mut elems = Vec::new();
                 while !self.at(&TokenKind::RBracket) && !self.at(&TokenKind::Eof) {
-                    elems.push(self.parse_expr(0, false)?);
+                    let mut item = self.parse_expr(0, false)?;
+                    // Nodo di rampa `valore@posizione` (O1).
+                    if self.eat(&TokenKind::At) {
+                        let node = self.parse_expr(0, false)?;
+                        let sp = item.span.join(node.span);
+                        item = operator_call("@", vec![item, node], sp);
+                    }
+                    elems.push(item);
                     if !self.eat(&TokenKind::Comma) {
                         break;
                     }
@@ -1692,5 +1703,28 @@ impl<'a> Parser<'a> {
                 None
             }
         }
+    }
+}
+
+/// `a & b`, `a | b` e `b@t` diventano chiamate a un nome che nessun sorgente puo' scrivere:
+/// niente varianti nuove nell'AST. `sloth-lower` le consuma prima del risolutore.
+fn operator_call(op: &str, operands: Vec<Expr>, span: crate::ast::Span) -> Expr {
+    let args = operands
+        .into_iter()
+        .map(|value| CallArg {
+            name: None,
+            span: value.span,
+            value,
+        })
+        .collect();
+    Expr {
+        kind: ExprKind::Call {
+            callee: Box::new(Expr {
+                kind: ExprKind::Ident(op.into()),
+                span,
+            }),
+            args,
+        },
+        span,
     }
 }

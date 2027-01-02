@@ -1,0 +1,32 @@
+[workspace]
+
+[package]
+name = "sloth-studio"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "AGPL-3.0-only"
+description = "Sloth Studio desktop application (Tauri 2 shell + engine worker)"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sloth-engine = { path = "../../../crates/sloth-engine" }
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+# Standalone workspace: repeat the root profile, otherwise `tauri dev` runs the engine unoptimised.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

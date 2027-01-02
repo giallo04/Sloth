@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E2001",
+      "code": "SLO-E2001",
+      "legacy_code": "FRM-E2001",
       "severity": "error",
       "message": "incompatible pragma version `3.0`; compiler supports `1.2`",
       "span": {

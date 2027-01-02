@@ -101,6 +101,20 @@ pub fn color_stats(mesh: &Mesh) -> Vec<ColorStat> {
         .collect()
 }
 
+/// Conteggio dei difetti di chiusura per tipo (M1 US-07 AC-01).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct DefectCounts {
+    pub free_edges: usize,
+    pub non_manifold_edges: usize,
+    pub self_intersections: usize,
+    pub degenerate_triangles: usize,
+    pub orientation: usize,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct PartReport {
     pub name: String,
@@ -113,6 +127,11 @@ pub struct PartReport {
     pub mass_g: f64,
     pub center_of_mass: [f64; 3],
     pub is_closed_manifold: bool,
+    /// Difetti di chiusura per tipo (tutti 0 per una parte esportabile).
+    pub defects: DefectCounts,
+    /// `true` solo se la mesh difettosa è uscita per `--allow-open-mesh` (D-07).
+    #[serde(skip_serializing_if = "is_false")]
+    pub exported_defective: bool,
     pub orientation: OrientationReport,
     pub tolerances: Vec<ToleranceRecord>,
     pub dfam: DfamReport,
@@ -151,6 +170,8 @@ impl PartReport {
             mass_g: (stats.volume_mm3 / 1000.0) * density_g_cm3,
             center_of_mass: [ct.x, ct.y, ct.z],
             is_closed_manifold: stats.manifold.is_closed_manifold,
+            defects: DefectCounts::default(),
+            exported_defective: false,
             orientation,
             tolerances,
             dfam,

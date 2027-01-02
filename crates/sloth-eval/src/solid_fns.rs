@@ -904,10 +904,11 @@ fn eval_min_wall(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, S
             (a.z + b.z + c.z) / 3.0 - n[2] * 1e-4,
         ];
         let in_dir = [-n[0], -n[1], -n[2]];
-        if let Some((t, hit_tri)) = bvh.first_hit(cent, in_dir) {
-            if hit_tri as usize != ti && t > 1e-4 {
-                min_t = min_t.min(t);
-            }
+        if let Some((t, hit_tri)) = bvh.first_hit(cent, in_dir)
+            && hit_tri as usize != ti
+            && t > 1e-4
+        {
+            min_t = min_t.min(t);
         }
     }
     if !min_t.is_finite() {

@@ -172,7 +172,7 @@ Le soglie di fedeltà si fissano dopo il primo risultato di ogni banco e poi si 
 
 **A2. Forma canonica a catena, con modificatori in linea.** La catena si scrive da sinistra a destra, senza parentesi da richiudere: è anche la forma più naturale da generare. Il formattatore converte tutto in questa forma; le forme prefisse (`move(s, by:)`) restano accettate come alias per un ciclo di rilascio.
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 // 1.x
 let hand = field_sphere(r: 2.8mm).move(by: [14mm, -2.5mm, 16.5mm]).paint(color: skin);
 
@@ -186,7 +186,7 @@ Conteggio lessicale a mano: 34 token contro 21 (−38%). Gli assi omessi valgono
 
 **A4. Simmetria dichiarativa.** Il blocco `sym x { ... }` unisce ciò che contiene al proprio specchio rispetto a `x = 0`. I dati simmetrici si scrivono una volta sola (vedi B1).
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 sym x { sphere(5.5).at(18, -30, 100).color(#3fb8c4) }   // occhio destro e sinistro
 ```
 
@@ -194,7 +194,7 @@ Il colore per lato (`.color(L: a, R: b)`) è una proposta Could.
 
 **A5. Fusione liscia come ambito.** Dentro `soft(k) { ... }` gli operatori `+`, `-`, `&` diventano unione, differenza e intersezione lisce con raggio `k`; `hard { ... }` ripristina il comportamento netto. Sostituisce `smooth_union`, `smooth_difference`, `smooth_intersection` e `blend`.
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 soft(2) { testa + torso + braccia }      // oggi: field_to_solid(smooth_union([...], k: 2mm))
 ```
 
@@ -202,7 +202,7 @@ soft(2) { testa + torso + braccia }      // oggi: field_to_solid(smooth_union([.
 
 **A7. Risoluzione automatica.** Niente `cell:` né `quality:` nel codice comune. Il compilatore ricava la cella dalla più piccola caratteristica dichiarata (larghezza di un `along`, raggio di una sfera) e dal budget di file:
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 budget 3M;       // triangoli massimi; se non bastano, errore con stima e rimedio
 ```
 
@@ -248,7 +248,7 @@ La lista diventa rampa per tipo atteso, come i numeri nudi diventano lunghezze (
 
 **O2. Selettori semantici.** Parole al posto dei campi costruiti a mano: `top`, `bottom`, `left`, `right`, `front`, `back`, `vertical`, `horizontal`, `outer`, `inner`, `convex`, `concave`, `@nome`, combinabili con `&`, `|` e `-`. Internamente restano i campi `edges()` e `faces()` di oggi: costo di motore nullo.
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 s.fillet(1, edges: vertical & outer)        // 1.x: fillet(s, r: 1mm, edges: edges(s, dir: "z", ...))
 s.chamfer(.5, faces: top)
 ```
@@ -264,7 +264,7 @@ s.chamfer(.5, faces: top)
 
 **O5. Un solo `repeat`.** Un'unica funzione per tutte le ripetizioni, con il layout scelto da un argomento:
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 s.repeat(6, around: z)               // polare
 s.repeat(4, 3, step: [10, 8])        // griglia
 s.repeat(5, along: path)             // lungo un percorso
@@ -314,7 +314,7 @@ Colonne (nello stesso ordine di `section()`: asse `z` dà `(x, y)`, asse `x` dà
 
 Esempio: la testa dell'allegato (795 punti, circa 2.400 coordinate) con 8 sezioni. I valori di `w`, `d`, `cd` sono ricavati dagli anelli reali di `pts_head` (massimi e minimi per quota); `n` è una stima. L'aderenza alla geometria 1.x è **da misurare** (banco B-03): dove otto sezioni non bastano se ne aggiungono, oppure si passa a una sezione `poly`.
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 sloth 2.0;
 
 let testa = body(z, sym: x, cols: [w, d, cd, n]) {
@@ -331,7 +331,7 @@ let testa = body(z, sym: x, cols: [w, d, cd, n]) {
 
 Lo stesso costrutto descrive un **pezzo tornito**: righe alla stessa quota con valori diversi fanno un gradino, `!` uno spigolo vivo. Un albero con tre diametri sono sei righe e una colonna:
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 let albero = body(z, cols: [w]) {
      0:  12
     20:  12
@@ -346,7 +346,7 @@ Altre opzioni: `spine: path` (asse curvo, con trasporto parallelo del riferiment
 
 **B2. `sil`: solido da silhouette.** Due o tre profili ortografici (fronte, fianco, dall'alto) e una squadratura. È il modo più economico di partire da un turnaround: le silhouette si leggono dalla foto (vedi D2).
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 let cappello = sil(
     front: [[0, 0], [48, 0], [52, 18], [40, 34], [0, 40]],    // metà destra (x, z), simmetrica
     side:  [[-30, 0], [34, 0], [30, 30], [0, 44], [-26, 28]], // (y, z)
@@ -355,7 +355,7 @@ let cappello = sil(
 
 **B3. `along`: qualunque profilo lungo qualunque percorso, con parametri che variano.** Generalizza `sweep`, `pipe`, `field_tube`, `skin_path` e `loft` con guida. Il percorso si dà con pochi punti (curva liscia automatica); ogni parametro è una rampa (O1). Con `on:` il tratto segue una superficie (C1), piana o organica. `stroke` è un alias per il caso del tratto sottile.
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 // sopracciglio: 4 punti (θ, z) sulla testa, larghezza e altezza variabili
 let sopracciglio = along([[12, 104], [24, 108], [38, 106], [50, 100]], on: testa,
                          w: [4, 6, 2.5], h: .9, color: #2b1b12);
@@ -387,7 +387,7 @@ let maniglia = along([[0, 0, 0], [40, 0, 30], [80, 0, 0]], shape: ellipse, w: [1
 
 **D1. `ref`.** Dichiara le immagini di riferimento, con la calibrazione (due punti e una misura reale) e la vista:
 
-```sloth
+```sloth ignore: proposta o confronto 1.x/2.0, non ancora sorgente valido
 ref front "foto/fronte.png" height: 220;
 ref side  "foto/fianco.png" height: 220;
 ```
@@ -430,7 +430,7 @@ Lo studio le sovrappone al modello; i comandi seguenti le usano. Le immagini non
 
 Tre kit, scritti **in Sloth** (sono anche il miglior corpus di esempi): `std::anatomy` (`eye`, `brow`, `nose`, `lips`, `ear`, `hand`, `hair`), `std::mech` (scatole con coperchio e viti agli angoli, supporti, cerniere, incastri a scatto, ganci, pannelli forati) e `std::character` (busto, abiti, accessori). Sopra O, B e C: i parametri hanno un significato (anatomico o meccanico), le proporzioni di partenza vengono dal canone o dal processo di stampa (sovrascrivibili) e ogni elemento usa landmark e relazioni. I kit arrivano **dopo** che le primitive del nucleo hanno dimostrato la resa sui banchi B-01…B-03: non si costruisce sopra ciò che non è misurato.
 
-```sloth
+```sloth ignore: usa il modulo proposto std::anatomy, non ancora presente
 sloth 2.0;
 use std::anatomy::*;
 

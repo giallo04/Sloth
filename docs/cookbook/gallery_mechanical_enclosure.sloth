@@ -66,7 +66,7 @@ part PiCase() {
     ) + posts;
 
     let plate_t = 2mm;
-    let lip = rounded_box([ix - 0.4mm, iy - 0.4mm, 4mm], 1.2mm).move(by: [0mm, 0mm, plate_t - 0.01mm])
+    let lip = rounded_box([ix - 0.4mm, iy - 0.4mm, 4mm], 1mm).move(by: [0mm, 0mm, plate_t - 0.01mm])
         - rounded_box([ix - 3.6mm, iy - 3.6mm, 6mm], 0.6mm).move(by: [0mm, 0mm, plate_t - 1mm]);
     let vent  = extrude(slot2d(34mm, 2.4mm), h: 6mm).move(by: [12mm, -21mm, -1mm]);
     let vents = linear_pattern(vent, 8, [0mm, 6mm, 0mm]);

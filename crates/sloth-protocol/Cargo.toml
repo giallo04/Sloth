@@ -1,0 +1,15 @@
+[package]
+name = "sloth-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.85"
+license.workspace = true
+description = "Shared JSON-RPC protocol types and UTF-16 offset conversion for Sloth Studio"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sloth-diag.workspace = true
+
+[lints]
+workspace = true

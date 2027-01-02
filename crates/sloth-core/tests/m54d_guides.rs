@@ -30,7 +30,7 @@ fn m54d_guided_sweep_builds_and_differs_from_plain() {
     let a = build_source("g.sloth", &g, &o);
     let b = build_source("p.sloth", &p, &o);
     assert!(
-        !codes(&g).iter().any(|c| c.starts_with("FRM-E")),
+        !codes(&g).iter().any(|c| c.starts_with("SLO-E")),
         "{:?}",
         a.diagnostic_report.diagnostics
     );
@@ -54,7 +54,7 @@ fn m54d_guide_starting_on_the_path_is_an_error() {
     let g = src(&format!(
         "sweep(rect([4mm, 4mm]), {PATH}, guide: path([[0mm, 0mm, 0mm], [5mm, 0mm, 20mm]]))"
     ));
-    assert!(codes(&g).iter().any(|c| c.starts_with("FRM-E")));
+    assert!(codes(&g).iter().any(|c| c.starts_with("SLO-E")));
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn m54d_guided_loft_builds_and_is_deterministic() {
     let a = build_source("l.sloth", &s, &o);
     let b = build_source("l.sloth", &s, &o);
     assert!(
-        !codes(&s).iter().any(|c| c.starts_with("FRM-E")),
+        !codes(&s).iter().any(|c| c.starts_with("SLO-E")),
         "{:?}",
         a.diagnostic_report.diagnostics
     );

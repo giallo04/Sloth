@@ -340,3 +340,84 @@ Non verificato: `scripts/check_equivalence.py`, `scripts/measure_baseline.py`, R
 - Implementati nella sessione del 17 dicembre 2026: M0 US-03 (`sloth serve`), M1 US-02/BR-05 (`defect_center` in `ManifoldCheck` e scrittura atomica), M2 A9 (`.rot(x:, y:, z:)`), M2 O4 (`.hole(...)` / `hole_at`, D-46), M2 A5 (`soft(k) { }` / `hard { }`, D-48), M2 A6 (`Field -> Solid` implicito, D-49), M2 O6 (`center`/`over` impliciti nelle deformazioni, D-50), M2 A4 (`sym x { }`, D-51), M2 O2/O4 (selettori semantici `edges:`/`faces:` e `.shell(...)`, D-52), M2 O3 (`.on(a.top)`, D-53), M2 US-14 (`sloth docs --card`), M4 US-01/US-03 (`sloth inspect`), M4 US-05 (`sloth docs --grammar gbnf`), M2 A9/O1 (`box(x, y, z)` e rampe `taper`/`twist`, D-54), M2 O1/O4 (gradiente `.color([c1, c2])` e `.engrave`/`.emboss` con `on:`, D-55), M2 O1 (`.fillet([r0, r1], along: z)`, D-56), M6 US-07 (`GOVERNANCE.md` e template RFC). Le misure di token e geometria non sono state rieseguite dopo D-54…D-56: non verificato / da rimisurare.
 - Da eseguire: suite completa (`cargo test --workspace`, `cargo clippy --workspace --all-targets`, `cargo fmt --check`, `scripts/measure_baseline.py`) e progettazione/implementazione di M3 (`body`, `sil`, `along`) e meshing adattivo.
 - Ordine proposto dopo la suite: (1) rieseguire `measure_baseline.py` e `check_equivalence.py` su corpus e banchi migrati per fissare il nuovo punto di partenza; (2) decidere D-57…D-60; (3) M3 passo 1 (meshing adattivo) e `body`/`sil`/`along`, che è dove il resto del −40% può venire (gli esempi organici contano 1.818 token mediani, la meccanica 184).
+
+## Schede di audit per modulo (run 2, dal registro)
+
+Generate dai nomi di `sloth-builtins` il 2 gennaio 2027. La colonna «forma 2.0» indica la scrittura che il modulo ha già; le voci senza forma restano invariate.
+
+### `std::core`
+
+- Visibili (46): `abs`, `acos`, `angle_between`, `asin`, `atan`, `atan2`, `ceil`, `clamp`, `concat`, `cos`, `cross`, `cylindrical`, `distance`, `dot`, `enumerate`, `filter`, `flatten`, `floor`, `fold`, `len`, `lerp`, `linspace`, `map`, `max`, `min`, `norm`, `normalize`, `polar`, `pow`, `rand`, `range`, `reverse`, `round`, `round_to`, `section`, `sign`, `sin`, `slice`, `sort`, `sqrt`, `str`, `sum`, `tan`, `vec2`, `vec3`, `zip`
+- Interni (0): nessuno
+- Deprecati (0): nessuno
+- Forma 2.0: `for` (D-47)
+
+### `std::enclosure`
+
+- Visibili (1): `box_with_lid`
+- Interni (0): nessuno
+- Deprecati (0): nessuno
+- Forma 2.0: nessuna nuova forma in M2
+
+### `std::fasteners`
+
+- Visibili (1): `fastener`
+- Interni (0): nessuno
+- Deprecati (3): `heat_insert_hole`, `nut_trap`, `screw_hole`
+- Forma 2.0: nessuna nuova forma in M2
+
+### `std::features`
+
+- Visibili (19): `bridge`, `cap`, `chamfer_box`, `counterbore`, `countersink`, `cut_at`, `drill`, `fill_hole`, `hole`, `hollow`, `minkowski`, `pocket`, `repair_mesh`, `rib`, `rounded_box`, `separate_components`, `slot`, `standoff`, `wrap`
+- Interni (1): `hole_at`
+- Deprecati (0): nessuno
+- Forma 2.0: `.hole` (default, `corners`/`grid`/`ring`/`along`), `.pocket`, `.slot`
+
+### `std::geom2`
+
+- Visibili (13): `chamfer2d`, `fillet2d`, `hatch`, `minkowski2d`, `path_length`, `point_at`, `resample`, `split_path`, `svg_path`, `tangent_at`, `text2d`, `trim_path`, `voronoi2d`
+- Interni (0): nessuno
+- Deprecati (0): nessuno
+- Forma 2.0: nessuna nuova forma in M2
+
+### `std::measure`
+
+- Visibili (10): `area`, `center_of_mass`, `check_interferences`, `component_count`, `contains`, `mass`, `min_distance`, `no_overlap`, `overlap_volume`, `volume`
+- Interni (0): nessuno
+- Deprecati (0): nessuno
+- Forma 2.0: nessuna nuova forma in M2
+
+### `std::ops`
+
+- Visibili (105): `anchor`, `anchors`, `armature`, `attach`, `bbox`, `bend`, `blend`, `chamfer`, `clip`, `crease`, `curve_deform`, `cut_plane`, `cutter`, `displace`, `draft`, `edges`, `emboss`, `engrave`, `extrude`, `faces`, `ffd`, `field_box`, `field_capsule`, `field_cone`, `field_cylinder`, `field_ellipsoid`, `field_from_solid`, `field_noise`, `field_plane`, `field_skeleton`, `field_sphere`, `field_to_solid`, `field_torus`, `field_tube`, `field_worley`, `fillet`, `frame`, `groove_along`, `ground`, `grow`, `has_anchor`, `heightmap`, `hex`, `hull`, `inflate`, `intersection`, `lattice`, `loft`, `look_at`, `mate_coaxial`, `mate_coplanar`, `material`, `metaball`, `mirror`, `mix`, `move`, `offset`, `oklch`, `paint`, `paint_by_normal`, `paint_cavity`, `paint_curvature`, `paint_decal`, `paint_noise`, `paint_where`, `paint_worley`, `palette`, `panel_cut`, `patch`, `pinch`, `pipe`, `pose`, `project`, `refine`, `remesh`, `revolve`, `rgb`, `rotate`, `rotate_about`, `rotate_to`, `round2`, `scale`, `shear`, `shift`, `shrink`, `simplify`, `skin_path`, `smooth`, `smooth_difference`, `smooth_intersection`, `smooth_union`, `split`, `stamp`, `sweep`, `symmetric`, `taper`, `thicken`, `thread`, `to_frame`, `trim`, `twist`, `union`, `warp`, `wave`, `with_anchor`
+- Interni (3): `gradient`, `place_on`, `variable_fillet`
+- Deprecati (3): `instances`, `path_pattern`, `scatter`
+- Forma 2.0: rampe (`tube`, `lattice(wall:)`), selettori, `.beside`/`.flush`/`.centered`, `.on`, `repeat`
+
+### `std::pattern`
+
+- Visibili (0): nessuno
+- Interni (0): nessuno
+- Deprecati (7): `grid_pattern`, `hex_pattern`, `linear_pattern`, `polar_pattern`, `scatter_surface`, `spherical_pattern`, `surface_pattern`
+- Forma 2.0: nessuna nuova forma in M2
+
+### `std::shapes`
+
+- Visibili (18): `arc`, `box`, `capsule`, `circle`, `cylinder`, `ellipse`, `helix`, `mesh`, `ngon`, `offset_path`, `path`, `polygon`, `polyhedron`, `rect`, `slot2d`, `sphere`, `spline`, `torus`
+- Interni (0): nessuno
+- Deprecati (0): nessuno
+- Forma 2.0: nessuna nuova forma in M2
+
+### `std::spatial`
+
+- Visibili (9): `balance_check`, `closest_point`, `distance_between`, `inertia_tensor`, `intersects`, `min_wall`, `project_path`, `ray_cast`, `section_area`
+- Interni (0): nessuno
+- Deprecati (0): nessuno
+- Forma 2.0: nessuna nuova forma in M2
+
+### `std::tolerance`
+
+- Visibili (6): `fit_gap`, `hole_comp`, `in_tol`, `process_capability`, `target`, `tol`
+- Interni (0): nessuno
+- Deprecati (0): nessuno
+- Forma 2.0: nessuna nuova forma in M2

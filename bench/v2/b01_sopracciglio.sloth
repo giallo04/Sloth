@@ -1,0 +1,11 @@
+sloth 2.0;
+// B-01 v2.0: sopracciglio (un lato) con `along` e rampa `w`.
+part Brow() {
+    field_to_solid(
+        field_tube(
+            spline([[10, 26, 72], [20, 28, 76], [32, 24, 74]], segments: 6),
+            radii: [1.8, 2.6, 1.2]
+        ),
+        cell: 0.4
+    )
+}

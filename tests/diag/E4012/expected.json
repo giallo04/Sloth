@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E4012",
+      "code": "SLO-E4012",
+      "legacy_code": "FRM-E4012",
       "severity": "error",
       "message": "bare number without unit where `Length` is expected",
       "span": {
@@ -41,7 +42,8 @@
       "stack": []
     },
     {
-      "code": "FRM-E4012",
+      "code": "SLO-E4012",
+      "legacy_code": "FRM-E4012",
       "severity": "error",
       "message": "bare number without unit where `Length` is expected",
       "span": {
@@ -81,7 +83,8 @@
       "stack": []
     },
     {
-      "code": "FRM-E4012",
+      "code": "SLO-E4012",
+      "legacy_code": "FRM-E4012",
       "severity": "error",
       "message": "bare number without unit where `Length` is expected",
       "span": {

@@ -767,10 +767,10 @@ impl BatchGrid {
         for x in r[0].0..=r[0].1 {
             for y in r[1].0..=r[1].1 {
                 for z in r[2].0..=r[2].1 {
-                    if let Some(list) = self.cells.get(&(x, y, z)) {
-                        if list.iter().any(|&i| self.boxes[i as usize].intersects(q)) {
-                            return true;
-                        }
+                    if let Some(list) = self.cells.get(&(x, y, z))
+                        && list.iter().any(|&i| self.boxes[i as usize].intersects(q))
+                    {
+                        return true;
                     }
                 }
             }

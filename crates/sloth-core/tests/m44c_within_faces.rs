@@ -79,7 +79,7 @@ fn m44c_empty_selection_is_reported() {
         o.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code.starts_with("FRM-E"))
+            .any(|d| d.code.starts_with("SLO-E"))
     };
     let o = build(
         r#"field_to_solid(faces(box([10mm, 10mm, 10mm]), dir: "z", angle: 1deg, r: 1mm), quality: "draft")"#,

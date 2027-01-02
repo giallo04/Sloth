@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5320",
+      "code": "SLO-E5320",
+      "legacy_code": "FRM-E5320",
       "severity": "error",
       "message": "the mesh path must be relative to the .sloth file and must not contain `..`",
       "span": {

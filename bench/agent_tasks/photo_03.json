@@ -1,0 +1,20 @@
+{
+  "id": "photo_03",
+  "category": "photo_to_model",
+  "prompt": "La silhouette frontale nera in `photo_03.png` (2 px = 1 mm) e' un rettangolo. Modellalo come parte `Shape` spessa 5 mm{' (cilindro con asse verticale)' if kind != 'rect' else ''}.",
+  "fixture": "fixtures/photo_03.png",
+  "source": null,
+  "solution": "sloth 1.2;\npart Shape() {\n    box([80.0mm, 5mm, 20.0mm])\n}\n",
+  "checks": [
+    {
+      "kind": "bbox_size",
+      "part": "Shape",
+      "size": [
+        80.0,
+        5,
+        20.0
+      ],
+      "tol": 0.5
+    }
+  ]
+}

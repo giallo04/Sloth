@@ -57,6 +57,12 @@ package "Binaries" {
   rectangle "**sloth** (sloth-cli)" as cli <<entry>>
   rectangle "**sloth-mcp** (stdio)" as mcp <<entry>>
   rectangle "**sloth-serve** (web studio)" as serve <<entry>>
+  rectangle "**sloth-engine** (Studio worker)" as engine <<entry>>
+}
+
+package "Studio Protocol & Ops" {
+  rectangle "**sloth-ops**\n<color:$sub><size:10>studio commands</size></color>" as ops
+  rectangle "**sloth-protocol**\n<color:$sub><size:10>IPC JSON schemas</size></color>" as protocol
 }
 
 package "Orchestration & Export" {
@@ -89,6 +95,10 @@ package "Shared Primitives" {
 
 mcp .[$accent,dashed].> cli : spawns
 serve .[$accent,dashed].> cli : spawns
+engine --> ops
+engine --> protocol
+engine --> core
+ops --> protocol
 cli --> core
 core --> lower
 core --> export

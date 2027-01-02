@@ -6,21 +6,22 @@
 
 **Code your objects. Print them. Get the same bytes every time.**
 
-A programming language for 3D-printable objects, built to be written by humans and by LLMs.
-Source in, print-ready geometry out: STL, 3MF, OBJ, PLY, GLB, PNG.
+A deterministic programming language and desktop studio for 3D-printable objects, built for humans and AI agents.
+Source in, watertight print-ready geometry out: STL, 3MF, OBJ, PLY, GLB, PNG.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/giallo04/sloth/ci.yml?style=flat-square&label=CI)](https://github.com/giallo04/sloth/actions)
-[![Rust](https://img.shields.io/badge/built%20with-Rust-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
-[![Status](https://img.shields.io/badge/status-pre--release-blue?style=flat-square)](Roadmap.md)
+[![Rust](https://img.shields.io/badge/built%20with-Rust%201.100-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
+[![Status](https://img.shields.io/badge/status-2.0%20beta-blue?style=flat-square)](Roadmap.md)
 [![Deterministic](https://img.shields.io/badge/output-deterministic-brightgreen?style=flat-square)](#why-sloth)
 [![Export](https://img.shields.io/badge/export-STL_%7C_3MF_%7C_OBJ_%7C_PLY_%7C_GLB-F2AA5E?style=flat-square&labelColor=8C6548)](#features)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--only%20%7C%20Commercial-blue?style=flat-square)](LICENSE)
 
 [Quick start](#quick-start) ·
 [Features](#features) ·
-[Interactive Studio](#interactive-studio) ·
+[Sloth Studio](#sloth-studio) ·
+[CLI & MCP](#cli--mcp) ·
 [Docs](#documentation) ·
-[CLI](#cli)
+[Architecture](#architecture)
 
 </div>
 
@@ -28,19 +29,20 @@ Source in, print-ready geometry out: STL, 3MF, OBJ, PLY, GLB, PNG.
 
 ## Why Sloth
 
-Most CAD tools are built around a mouse. Sloth is built around a **text file**, so your models can be versioned, reviewed, diffed, generated and repaired by code.
+Most CAD tools are built around a mouse. Sloth is built around a **text file**, so your models can be versioned, reviewed, diffed, tested in CI, and generated or repaired safely by code and AI agents.
 
-- **Deterministic.** Same source, same bytes. Safe to cache, diff and test in CI. [How it works](docs/architecture.md#determinism).
-- **Printability built in.** `sloth build` runs DFAM checks on every part (overhangs, long bridges, narrow gaps, first-layer contact, tipping, floating bodies, color count) with configurable severity.
-- **LLM-native diagnostics.** Every diagnostic has a code (`FRM-E4012`, `FRM-P0002`, ...), a span, a help line and, where it is safe, a fix. `sloth check --format json` and `sloth check --fix` give machines something they can act on.
-- **Organic and mechanical in one language.** Boolean solids and fasteners next to smooth-blended fields, lattices and posable armatures.
-- **Self-documenting.** 245 builtins in one registry, and a test keeps the guide in sync with it. `sloth docs` hands an LLM exactly the context it needs.
+- **Deterministic end-to-end.** Same source, same bytes. Hash-consed IR, deterministic Dual Contouring (Morton order + `BTreeMap`), and SplitMix64 procedural generators with mandatory seeds. [How it works](docs/architecture.md#determinism).
+- **Strict watertight closure gate.** Every exported solid passes `sloth-core::gate` (`SLO-E9901..E9906`): zero free edges, zero non-manifold edges, zero self-intersections, zero degenerate triangles, and atomic multi-part export with rollback.
+- **Printability built in (DFAM).** `sloth build` measures overhangs, bridges, thin walls, first-layer contact, tipping, floating bodies, and color count with configurable per-rule severity.
+- **AI- and LLM-native tooling.** Structured diagnostics (`SLO-E*`, `SLO-P*`, `SLO-W*`, `SLO-I*`, `SLO-D*`) with spans and safe auto-fixes (`sloth check --fix`), a generated **GBNF grammar** (`docs/LLM/sloth.gbnf`), surgical source patching (`sloth patch`), geometric inspection (`sloth inspect`), and a transactional **MCP server** (`sloth-mcp`).
+- **Organic and mechanical in one language.** Exact Boolean solids, threads, fasteners, and assemblies live next to smooth-blended SDF fields, adaptive Dual Contouring, parametric `body`/`sil` sections, Bishop-framed `along`/`stroke` curves, compact-support sculpting brushes, Catmull-Clark cages, and posable armatures.
+- **Self-documenting.** 245 builtins in a single registry, checked automatically by CI against documentation and `docs/reference.md`.
 
 <p align="center">
-  <img src="docs/img/pipeline.svg#gh-light-mode-only" alt="Sloth pipeline: .sloth source, front end, evaluate, kernel, analysis, export, deterministic bytes. sloth check reports front-end errors; sloth build adds evaluation, kernel and DFAM findings." width="100%">
-  <img src="docs/img/pipeline-dark.svg#gh-dark-mode-only" alt="Sloth pipeline: .sloth source, front end, evaluate, kernel, analysis, export, deterministic bytes. sloth check reports front-end errors; sloth build adds evaluation, kernel and DFAM findings." width="100%">
+  <img src="docs/img/pipeline.svg#gh-light-mode-only" alt="Sloth pipeline: .sloth source, front end, evaluate, kernel, analysis, export, deterministic bytes." width="100%">
+  <img src="docs/img/pipeline-dark.svg#gh-dark-mode-only" alt="Sloth pipeline: .sloth source, front end, evaluate, kernel, analysis, export, deterministic bytes." width="100%">
   <br>
-  <sub>From source to bytes. <code>sloth check</code> stops after the front end; <code>sloth build</code> runs every stage. Diagram source: <a href="docs/diagrams/pipeline.puml"><code>docs/diagrams/pipeline.puml</code></a>.</sub>
+  <sub>From source to bytes. <code>sloth check</code> stops after the front end; <code>sloth build</code> runs evaluation, kernel meshing, closure gate, DFAM analysis, and atomic export. Source: <a href="docs/diagrams/pipeline.puml"><code>docs/diagrams/pipeline.puml</code></a>.</sub>
 </p>
 
 <details>
@@ -52,7 +54,7 @@ Most CAD tools are built around a mouse. Sloth is built around a **text file**, 
 `sloth check` reports source errors with a span and, where it is safe, a fix that `sloth check --fix` applies:
 
 ```text
-bad.sloth:3:16: error[FRM-E4012]: bare number without unit where `Length` is expected
+bad.sloth:3:16: error[SLO-E4012]: bare number without unit where `Length` is expected
 3 |     box(size: [10, 10, 10])
   |                ^^
 help: add `mm` after the number
@@ -62,58 +64,31 @@ fix: insert `mm`
 `sloth build` adds DFAM findings measured on the mesh. They name the part and give the measured values (here, the quick-start mascot):
 
 ```text
-mascot_sloth.sloth:1:1: warning[FRM-P0002]: `Bradipo`: overhang of 69° exceeds the 45° limit over 99.3 mm² (and 9 more similar regions, 398.5 mm² in total)
+mascot_sloth.sloth:1:1: warning[SLO-P0002]: `Bradipo`: overhang of 69° exceeds the 45° limit over 99.3 mm² (and 9 more similar regions, 398.5 mm² in total)
 1 | sloth 1.2;
   | ^
 help: reorient with `print { orient: "auto" }`, add a `chamfer_box` at the base, or allow supports
 ```
 <!-- diag:end -->
 
-The same information is available as JSON with `--format json`; `sloth check --fix` applies the fixes that are safe. Codes, JSON fields and DFAM rules are described in [docs/diagnostics.md](docs/diagnostics.md).
+The same information is available as JSON with `--format json`. Full catalog and DFAM rules: [docs/diagnostics.md](docs/diagnostics.md).
 
 </details>
 
 ## Quick start
 
-You need the Rust toolchain.
+Requirements: Rust `1.100+` (`rust-toolchain.toml`).
 
 ```bash
-git clone https://github.com/giallo04/sloth
-cd sloth
-cargo build --release
+git clone https://github.com/giallo04/Sloth.git
+cd Sloth
+cargo build --release -p sloth-cli
 ```
 
-The binary is `sloth` (crate `sloth-cli`). During development: `cargo run -p sloth-cli -- <command>`. The workspace also builds `sloth-mcp`, a server that lets LLM clients use Sloth ([setup](docs/cli.md#mcp-server)).
-
-Create `mascot_sloth.sloth` (excerpt; full source in [docs/cookbook/mascot_sloth.sloth](docs/cookbook/mascot_sloth.sloth)):
-
-```sloth
-sloth 1.2;
-
-const c_marrone_medio  = hex("#8a6242");
-const c_marrone_chiaro = hex("#a37855");
-const c_arancione      = hex("#e3903d");
-const c_ocra           = hex("#f0ae63");
-
-fn sfaccettato(punti: List<Vec3<Length>>) -> Solid {
-    let nodi = map(punti, |p| move(sphere(d: 0.3mm, segments: 4), by: p));
-    hull(nodi)
-}
-
-part Bradipo() {
-    let busto_dx = meta_busto(c_marrone_medio, c_arancione, ...);
-    let busto_sx = mirror(meta_busto(c_marrone_chiaro, c_ocra, ...), normal: [1, 0, 0]);
-    let testa_dx = meta_testa(c_marrone_medio, c_ocra);
-    let testa_sx = mirror(meta_testa(c_marrone_chiaro, c_beige), normal: [1, 0, 0]);
-
-    union([busto_dx, busto_sx, testa_dx, testa_sx, naso, artiglio_inf_dx, artiglio_inf_sx])
-}
-```
-
-Build it:
+Build the bundled mascot recipe ([`docs/cookbook/mascot_sloth.sloth`](docs/cookbook/mascot_sloth.sloth)):
 
 ```bash
-sloth build docs/cookbook/mascot_sloth.sloth
+target/release/sloth build docs/cookbook/mascot_sloth.sloth
 ```
 
 <p align="center">
@@ -121,27 +96,40 @@ sloth build docs/cookbook/mascot_sloth.sloth
   <sub>Generated with <code>sloth build --export png</code>: four views plus a color legend.</sub>
 </p>
 
-That recipe is `docs/cookbook/mascot_sloth.sloth`, compiled by the test suite on every run: it builds the low-poly Sloth mascot from convex hulls of vertex lists, multi-color parts and `mirror()` symmetry. Building it also prints DFAM warnings: overhangs on a faceted low-poly body are hard to print without supports, and Sloth says so.
-
 ## Features
 
-| | |
+| Area | Capabilities |
 |---|---|
-| **Solids and 2D profiles** | `box`, `cylinder`, `sphere`, `extrude`, `revolve`, `loft`, `sweep`, `pipe`, booleans, patterns, anchors, fasteners, enclosures |
-| **Organic fields** | `field_sphere`, `field_box`, `field_ellipsoid`, `field_cone`, smooth unions, `field_to_solid`, `lattice`, `displace`, `twist`, `taper`, `bend`, `shear`, `wave` |
-| **Variable-radius tubes** | `pipe(path, r:, r_end:)` |
-| **Fillets and chamfers** | `fillet`, `chamfer`, selective `edges` and `faces` |
-| **Color and materials** | `paint`, `paint_where`, `material`, palettes and mixing (`rgb`, `hex`, `oklch`, `mix`), also on fields |
-| **Deformation and posing** | `ffd`, `warp` (user functions), `armature`, `pose` |
-| **Mesh and topology** | `refine`, `smooth`, `simplify`, `repair_mesh`, `fill_hole`, `bridge`, `wrap`, `minkowski`, `separate_components` |
+| **Solids & 2D profiles** | `box`, `cylinder`, `sphere`, `torus`, `extrude`, `revolve`, `loft`, `sweep`, `pipe`, Booleans, patterns, anchors, threads, fasteners, enclosures |
+| **SDF fields & adaptive meshing** | `field_sphere`, `field_box`, `field_ellipsoid`, `field_cone`, smooth Booleans, `lattice`, `displace`, `twist`, `taper`, `bend`, `shear`, `wave`, deterministic octree + QEF Dual Contouring (`adaptive_mesher`) preserving sharp edges |
+| **Parametric forms & surfaces (M3)** | `body` (Fritsch-Carlson monotone cubic sections, `!` sharp corners, steps, `poly`), `sil` (mirrored front/side silhouettes), `(θ, t)` surface coordinates, landmarks (`mark`, `@nome`), `.snap(to:)`, `.pose(@landmark: rot(...))` |
+| **Strokes, reliefs & sculpting (M3)** | `along`/`stroke` (Catmull-Rom + twist-free Bishop frames, `w`/`h` ramps, `MSG-02` self-intersection checks), `fold`/`bump`/`dent`/`groove`/`relief`, compact-support Wendland C2 brushes (`.pull`, `.pinch`, `.smooth`, `.inflate`), Catmull-Clark with creases, resampling `loft` |
+| **Procedural generators & import (M3)** | Deterministic SplitMix64 `hair`, `locks`, `scales`, `folds` (mandatory `seed:`), checked `mesh()` import (`MSG-03` unless `repair: true`), grayscale displacement maps (±5% amplitude) |
+| **Color & materials** | `paint`, `paint_where`, `paint_cavity`, `material`, palettes and mixing (`rgb`, `hex`, `oklch`, `mix`) on solids and fields |
 | **Assemblies** | `attach`, `mate_coaxial`, `mate_coplanar`, `check_interferences`, `no_overlap` |
-| **Export** | `stl`, `3mf` (multi-object plate), `obj`, `ply`, `glb`, `png`, plus `report.json` |
-| **Preview & Studio** | `sloth-serve` (local browser studio), `sloth preview` (views, cutaway, zoom, turntable) |
-| **DFAM** | per-rule severity: `--dfam P0008=warning`, `[dfam]` in `sloth.toml`, `--lenient`, `--deny-warnings` |
+| **Closure gate & DFAM** | Strict `SLO-E9901..E9906` watertightness gate, atomic multi-part export with rollback, configurable `[dfam]` severity (`--dfam`, `--lenient`, `--deny-warnings`) |
+| **Export** | `stl`, `3mf` (multi-object plate), `obj`, `ply`, `glb`, `png`, plus deterministic `report.json` |
 
-## Interactive Studio
+## Sloth Studio
 
-The studio is a separate binary, `sloth-serve`: live code editing, 3D preview, mesh metrics, inline DFAM diagnostics and GLB export on `127.0.0.1`. It runs the `sloth` binary as a subprocess, taken from `SLOTH_BIN`, from its own folder or from the `PATH`:
+Sloth ships with **two** interactive front ends:
+
+### 1. Sloth Studio Desktop (`apps/studio/`)
+A native desktop app built with **Tauri 2 + Svelte 5 + Three.js + CodeMirror 6**, powered by the dedicated `sloth-engine` worker pool (`sloth-protocol` / `sloth-ops`):
+
+- Live `.sloth` editor with inline diagnostics, single-click fixes, BOM/CRLF preservation, and command palette
+- Interactive 3D viewport with printer build volumes, section planes, part tree, and layer-reveal preview
+- Parameters panel (`--set` overrides), gallery templates, library, printability tab, token counter, calibration, and Guided Simple Mode
+- Multi-language UI (EN/IT), dark theme, resizable panes, draft recovery, and real export
+
+```bash
+cd apps/studio
+npm install
+npm run tauri dev
+```
+
+### 2. Local Browser Studio (`sloth-serve`)
+A lightweight local web server serving a live editor + 3D viewport on `127.0.0.1`:
 
 ```bash
 cargo build --release -p sloth-cli -p sloth-serve
@@ -149,37 +137,42 @@ target/release/sloth-serve examples/mech_statue.sloth
 ```
 
 <p align="center">
-  <img src="docs/img/serve.png" alt="Sloth interactive browser studio (sloth-serve): .sloth source editor on the left, live 3D viewport on the right, and real-time DFAM diagnostics and mesh metrics at the bottom" width="100%"><br>
-  <sub><code>sloth-serve</code> editing <a href="examples/mech_statue.sloth"><code>examples/mech_statue.sloth</code></a> (heroic mech statue, 12,543 triangles, deterministic hash and live DFAM checks). More recipes in <a href="examples/"><code>examples/</code></a> and <a href="docs/cookbook/"><code>docs/cookbook/</code></a>.</sub>
+  <img src="docs/img/serve.png" alt="Sloth interactive browser studio (sloth-serve)" width="100%"><br>
+  <sub><code>sloth-serve</code> editing <a href="examples/mech_statue.sloth"><code>examples/mech_statue.sloth</code></a>. More recipes in <a href="examples/"><code>examples/</code></a>, <a href="docs/cookbook/"><code>docs/cookbook/</code></a>, and <a href="bench/v2/"><code>bench/v2/</code></a>.</sub>
 </p>
 
-## CLI
+## CLI & MCP
 
-| Command | Purpose |
+| Binary / Command | Purpose |
 |---|---|
-| `sloth build` | Compile and export parts |
-| `sloth check [--fix]` | Front-end diagnostics (syntax, names, types, units) without building geometry |
-| `sloth estimate` | Estimate cells and triangles (`build --dry-run`) |
-| `sloth preview` | PNG previews (views, cutaway, turntable) |
-| `sloth fmt` | Format source |
+| `sloth build` | Compile, verify closure & DFAM, and export parts atomically |
+| `sloth check [--fix] [--expand]` | Front-end diagnostics without meshing, safe auto-fixes, and lowering expansion |
+| `sloth inspect` | Geometric inspection, contact checks, and JSON schema (`sloth schema inspect`) |
+| `sloth patch <file> const.N\|param.N <val>` | Surgical parameter/constant edit verified with `sloth check` |
+| `sloth estimate` | Estimate bounding box, cells, and triangles without meshing |
+| `sloth preview` | Render PNG previews (multi-view, cutaway, turntable) |
+| `sloth fmt [--migrate --compact]` | Format and migrate 1.x sources to Sloth 2.0 |
+| `sloth idioms` | List concise Sloth 2.0 idioms |
 | `sloth calibrate` | Generate a calibration print (holes, pegs, bridges, overhangs) |
-| `sloth docs [--bundle min\|full]` | LLM-ready documentation from the registry |
-| `sloth builtins --json`, `sloth schema` | Machine-readable reference |
-| `sloth-serve` | Local browser studio (separate binary) |
-| `sloth-mcp` | MCP server on stdio: `check`, `build`, `estimate`, `preview`, `docs` |
+| `sloth docs [--card\|--bundle\|--grammar gbnf]` | Generate LLM context and the GBNF grammar from the registry |
+| `sloth builtins --json`, `sloth schema` | Machine-readable language reference |
+| `sloth-mcp` | Stdio MCP server with transactional `session.*` tools, BLAKE3 conflict checks, TTL, and undo |
+| `sloth-serve` | Lightweight local browser studio |
+| `sloth-engine` | Persistent worker pool backing Sloth Studio desktop |
 
-Every option, `sloth.toml` and exit codes: [docs/cli.md](docs/cli.md).
+Every option, `sloth.toml`, and exit code: [docs/cli.md](docs/cli.md).
 
 ## Documentation
 
-- [`docs/language.md`](docs/language.md): short guide. The intent index and the common traps are in English, the rest in Italian.
-- [`docs/language-full.md`](docs/language-full.md): full guide, with the catalog of diagnostic codes (Italian).
-- [`docs/reference.md`](docs/reference.md): builtin reference, generated from the registry.
-- [`docs/cli.md`](docs/cli.md): commands, options, `sloth.toml`, MCP server.
-- [`docs/diagnostics.md`](docs/diagnostics.md): codes, text and JSON output, DFAM checks.
-- [`docs/architecture.md`](docs/architecture.md): pipeline, crates, determinism.
-- [`docs/cookbook/`](docs/cookbook/): small recipes, each one built by the test suite.
-- [`Roadmap.md`](Roadmap.md): known limitations and development plan (Italian).
+- [`docs/language.md`](docs/language.md) — short guide (intent index and traps in English, reference in Italian)
+- [`docs/language-full.md`](docs/language-full.md) — full language guide and diagnostic catalog
+- [`docs/reference.md`](docs/reference.md) — generated reference for all 245 builtins
+- [`docs/cli.md`](docs/cli.md) — CLI commands, options, `sloth.toml`, MCP server
+- [`docs/diagnostics.md`](docs/diagnostics.md) — `SLO-*` diagnostic codes, JSON schema, DFAM rules
+- [`docs/architecture.md`](docs/architecture.md) — pipeline, crates, determinism guarantees
+- [`docs/cookbook/`](docs/cookbook/) — tested example recipes
+- [`docs/studio/release-checklist.md`](docs/studio/release-checklist.md) — Sloth Studio release guide
+- [`Roadmap.md`](Roadmap.md) — milestones and design decisions
 
 ## Architecture
 
@@ -187,14 +180,19 @@ Every option, `sloth.toml` and exit codes: [docs/cli.md](docs/cli.md).
   <img src="docs/img/crates.svg#gh-light-mode-only" alt="Sloth crates and their direct dependencies" width="85%">
   <img src="docs/img/crates-dark.svg#gh-dark-mode-only" alt="Sloth crates and their direct dependencies" width="85%">
   <br>
-  <sub>Crates of the workspace; an arrow means "uses". Source: <a href="docs/diagrams/crates.puml"><code>docs/diagrams/crates.puml</code></a>.</sub>
+  <sub>Workspace dependency graph. Diagram source: <a href="docs/diagrams/crates.puml"><code>docs/diagrams/crates.puml</code></a> (22 crates, including Studio's <code>sloth-protocol</code>, <code>sloth-ops</code>, and <code>sloth-engine</code>).</sub>
 </p>
 
-Sloth is a Rust workspace of 18 crates (`crates/sloth-*`). The front end (`sloth-syntax`, `sloth-resolve`, `sloth-typeck`) checks the program without geometry; `sloth-eval` turns it into a hash-consed IR; the kernel (Manifold as WebAssembly, plus SDF fields) makes meshes; `sloth-analysis` and `sloth-export` check and write them; `sloth-core` drives it all. Details and the determinism guarantees in [docs/architecture.md](docs/architecture.md).
+Sloth is a Rust workspace of **22 crates** (`crates/sloth-*`):
+
+- **Front end:** `sloth-syntax`, `sloth-resolve`, `sloth-typeck`, `sloth-lower`, `sloth-units`, `sloth-diag`, `sloth-builtins`
+- **IR & Geometry kernel:** `sloth-ir`, `sloth-geom2`, `sloth-spatial`, `sloth-kernel` (including `adaptive_mesher`, `body_sil`, `surface_coords`, `along`, `brushes`, `generators`), `sloth-kernel-manifold` (Manifold WASM)
+- **Evaluation, analysis & export:** `sloth-eval`, `sloth-analysis`, `sloth-export`, `sloth-core`
+- **Binaries & Studio:** `sloth-cli`, `sloth-mcp`, `sloth-serve`, `sloth-protocol`, `sloth-ops`, `sloth-engine`
 
 ## Configuration
 
-`sloth.toml` supports `[dfam]` (per-code severity and `max_colors`), `[limits]`, `[kernel]` and `[export]` (for example `formats = "stl,3mf"`). It is looked up next to the source file, then in the current folder. See the sample [`sloth.toml`](sloth.toml). Command-line flags always take precedence.
+`sloth.toml` supports `[dfam]` (per-code severity and `max_colors`), `[limits]`, `[kernel]`, and `[export]` (e.g. `formats = "stl,3mf"`). It is looked up next to the source file, then in the current directory. See [`sloth.toml`](sloth.toml). CLI flags always override config values.
 
 ## Development
 
@@ -202,19 +200,20 @@ Sloth is a Rust workspace of 18 crates (`crates/sloth-*`). The front end (`sloth
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
+python3 scripts/check_docs.py
 ```
 
-The images in this README are generated, not drawn by hand. The scripts run on Windows PowerShell and on `pwsh`:
+Regenerating documentation assets (PowerShell):
 
-```bash
-scripts/render_diagrams.ps1        # docs/diagrams/*.puml -> docs/img/*.svg (Java; PlantUML is downloaded on first use)
-scripts/render_readme_assets.ps1   # mascot preview, gallery and diagnostic examples, from the real binary
-scripts/check_readme_assets.ps1    # every link, image and anchor in this README must resolve (also in CI)
+```powershell
+scripts/render_diagrams.ps1        # docs/diagrams/*.puml -> docs/img/*.svg
+scripts/render_readme_assets.ps1   # mascot preview, gallery and diagnostic examples
+scripts/check_readme_assets.ps1    # verify every link, image and anchor in README.md
 ```
 
 ## Status
 
-Public beta (`sloth 1.2`). The language, CLI, MCP server and export formats cover everyday 3D-printable modeling, but breaking changes may still occur. Meshes are not yet guaranteed to be watertight: see the known limitations and the plan in [Roadmap.md](Roadmap.md).
+**Sloth 2.0 beta** (`sloth 2.0` syntax with full `sloth 1.2` backward compatibility). M0–M4 core foundations and Sloth Studio are integrated on this branch; see [`docs/status.md`](docs/status.md), [`docs/specs/agent_run_log.md`](docs/specs/agent_run_log.md), and [`Roadmap.md`](Roadmap.md) for exact metrics and remaining manual tasks.
 
 ## Contributing
 

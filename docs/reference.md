@@ -1,6 +1,6 @@
 # Sloth: reference dei builtin (generata)
 
-Generata da `sloth builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. Il registro ha 245 builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.
+Generata da `sloth builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. Il registro ha 245 builtin (228 visible, 4 internal, 13 deprecated). Per esempi e per modulo: `sloth docs [--topic ...]`.
 
 ## std::core
 
@@ -111,12 +111,6 @@ box_with_lid(inner: Vec3, wall?: Length; lid_t?: Length, lip_h?: Length, screw?:
 ```text
 fastener(size: Str) -> Record
     Dimensions of a metric fastener as a record (.d, .tap_d, ...).
-heat_insert_hole(size: Str, depth?: Length; fit?: Any, comp?: Bool) -> Solid
-    Hole sized for a heat-set insert.
-nut_trap(size: Str, depth?: Length; fit?: Any, comp?: Bool) -> Solid
-    Hexagonal pocket that holds a nut.
-screw_hole(size: Str, depth: Length; clearance?: Str, head?: Str) -> Solid
-    Screw clearance hole, optionally with a counterbore or countersink head.
 ```
 
 ## std::features
@@ -140,8 +134,6 @@ fill_hole(s: Solid) -> Solid
     Caps every boundary edge loop of a Solid mesh.
 hole(d: Any, depth: Length; fit?: Any, comp?: Bool) -> Solid
     Cylindrical void tool of diameter d and given depth.
-hole_at(target: Solid, size?: Str; at?: Any, d?: Length, depth?: Length, head?: Str, insert?: Bool, clearance?: Str, fit?: Any, comp?: Bool) -> Solid
-    Subtract vertical holes from the top of a solid at `[x, y]` points (through-hole when `depth` is omitted; `sloth 2.0;` `.hole(...)`).
 hollow(s: Solid, wall: Length, open?: Str; method?: Str, quality?: Str, cell?: Length) -> Solid
     Hollow out a solid with the given wall; open selects an open face (bbox method, prismatic shapes). method: "offset" gives a uniform wall for any shape (open is not supported); quality or cell set the grid.
 minkowski(a: Solid, b: Solid; quality?: Str, cell?: Length) -> Solid
@@ -297,8 +289,6 @@ fillet(s: Solid, r: Length; kind?: Str, edges?: Field, faces?: Field, quality?: 
     Round every edge of a solid with radius r (global, grid-limited, two or four field passes): kind convex (default) rounds outer edges, concave fills inner ones, both does both; details thinner than 2r vanish in convex. With `faces:` (a `faces(...)` field) only the sharp edges lying on those faces are rounded; not together with `edges:`. quality or cell, never both.
 frame(origin?: Vec3, x?: Vec3, z?: Vec3) -> Frame
     Coordinate frame from an origin and optional x and z directions.
-gradient(target: Any; from: Color, to: Color, axis?: Str, p0?: Vec3, p1?: Vec3) -> Solid
-    Applies a deterministic Oklab color gradient between `from` and `to` along `axis` (`"x"`, `"y"`, `"z"`, default `"z"`) or between `p0` and `p1` on a `Field` or `Solid`.
 groove_along(target: Any, path: Any; width?: Length, depth?: Length, bevel?: Length, quality?: Str, cell?: Length) -> Any
     Alias of `panel_cut`: carves a beveled seam groove along a Path3 on a Field or Solid.
 ground(s: Solid; z?: Length) -> Solid
@@ -315,8 +305,6 @@ hull(l: List) -> Solid
     Convex hull of a non-empty list of solids, of 2D profiles (Shape2) or of 3D points (Vec3<Length>).
 inflate(target: Field, mask: Field, amount: Length; falloff?: Length) -> Field
     Localized inflation of a `Field` where `mask <= 0`, smoothly decaying over `falloff` (default `2mm`).
-instances(target: Solid, frames: List; k?: Length) -> Solid
-    Places copies of a Field or Solid onto each Frame in a list (optional smooth-union radius k).
 intersection(l: ShapeList) -> Any
     Intersection of a non-empty list of solids or profiles.
 lattice(s: Solid, period: Length, thickness: Length; kind?: Str, thickness_end?: Length, grade_axis?: Str, grade_from?: Length, grade_to?: Length, quality?: Str, cell?: Length) -> Solid
@@ -365,14 +353,10 @@ panel_cut(target: Any, path: Any; width?: Length, depth?: Length, bevel?: Length
     Carves a crisp beveled seam groove along a Path3 on a Field or Solid.
 patch(source: List; thickness?: Length, u_steps?: Int, v_steps?: Int) -> Solid
     Builds a closed thickened surface solid from either 4 boundary Path3 curves (Coons patch) or a 2D grid of 3D control points (Bezier surface).
-path_pattern(f: Any, path: Any, count?: Int; step?: Length, align?: Any, up?: Vec3, scale_range?: Any, jitter?: Any, seed?: Int, k?: Length) -> Field
-    Copies of a Field at equal arc-length steps along a path (open or closed). With align: true the +z axis of the field follows the path tangent.
 pinch(target: Field, mask: Field, depth: Length; width?: Length) -> Field
     Alias for `crease`: carves or pinches a `Field` along `mask == 0`.
-pipe(path: Any, d?: Length; r?: Length, rx?: Length, ry?: Length, segments?: Int, r_end?: Length, rx_end?: Length, ry_end?: Length, quality?: Any, cell?: Length) -> Solid
+pipe(path: Any, d?: Length; r?: Length, rx?: Length, ry?: Length, segments?: Int, r_end?: Length, r_at?: List, r_mid?: List, rx_end?: Length, ry_end?: Length, quality?: Any, cell?: Length) -> Solid
     Sweep a circle along an open or closed path (d or r). With r_end (open path only) the radius changes linearly along the arc length from r to r_end: a tapered tube for tails, tufts, limbs. The change |r_end - r| must be smaller than the path length, otherwise E5332. Optional cell sets the field resolution.
-place_on(child: Solid, target: Solid, from?: Any, to?: Any, offset?: Any, spin?: Angle) -> Solid
-    Place a child solid or field onto a target solid or field using their anchors (default from: "bottom", to: "top").
 pose(s: Solid, arm: Any, pose: Any; falloff?: Length, quality?: Str, cell?: Length) -> Solid
     Poses a solid (or field) with a skeleton. arm is an armature (or a bones list); pose is a list with one transform per bone, or a record keyed by bone name (bones not named stay at rest). A transform is a record {rotate?: Vec3 of angles, move?: Vec3, pivot?: Vec3}: rotation (Rz*Ry*Rx, as rotate) about pivot, default the start of the bone, then move. Each point follows the bones near it, weighted by distance from the bone segment within falloff (default: mean bone length). All-rest poses are the identity. Grid-limited on a solid: quality (draft|normal|fine) or cell, never both.
 project(s: Solid, plane?: Frame) -> Shape2
@@ -395,8 +379,6 @@ round2(shape: Shape2, r: Length) -> Shape2
     Round the corners of a 2D profile with radius r.
 scale(s: Solid, by: Any; pivot?: Vec3, center?: Vec3) -> Solid
     Scale a solid or profile by a positive factor or vector.
-scatter(f: Any, count: Int, min: Any, max: Any, seed: Int; yaw?: Any, k?: Length) -> Field
-    Copies of a Field at pseudo-random positions inside the box min..max. seed is required (deterministic: same seed, same result); yaw: true rotates each copy randomly around z.
 shear(s: Solid, angle: Angle; axis?: Str, along?: Str, center?: Any, quality?: Str, cell?: Length) -> Solid
     Shears a solid: points move along the along axis by tan(angle) per unit of the axis coordinate (default axis z, along x), zero at the centre. Volume is preserved. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.
 shift(f: Frame, by: Vec3) -> Frame
@@ -437,33 +419,12 @@ twist(s: Solid, angle: Angle, over?: Length; axis?: Str, center?: Any, quality?:
     Twists a solid about an axis: the cross-section rotates by angle for every over of length along axis (default z), measured from the centre. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.
 union(l: ShapeList) -> Any
     Union of a non-empty list of solids or profiles.
-variable_fillet(s: Solid, r_start: Length, r_end: Length; from?: Length, to?: Length, axis?: Str, edges?: Field, quality?: Str, cell?: Length) -> Solid
-    Round the convex edges with a radius that changes linearly from r_start to r_end between the heights from and to along axis (constant outside). Variable-radius opening of the solid, limited to the edges selected with `edges:`. Details thinner than 2r vanish. quality or cell, never both.
 warp(s: Solid, f: Any; grid?: Any, bounds?: Any, quality?: Str, cell?: Length) -> Solid
     Deforms a solid (or field) with your own function: f takes a point (Vec3 in mm) and returns the displacement (Vec3 of lengths). f is sampled on a grid (default 5 points per axis, or an Int, or [nx, ny, nz], 2 to 32 each) over bounds (default: bounding box of s) and the displacements are interpolated trilinearly, so the result is deterministic and smooth but only as detailed as the grid. Grid-limited on a solid: quality (draft|normal|fine) or cell, never both.
 wave(s: Solid, amp: Length, period: Length; axis?: Str, along?: Str, center?: Any, quality?: Str, cell?: Length) -> Solid
     Ripples a solid: points move along the along axis by amp * sin(2 pi t / period), with t the coordinate along axis (default z, along x) measured from the centre. center is a Vec3 or the text auto (bounding-box centre); the default is the origin. Grid-limited: quality (draft|normal|fine) or cell, never both.
 with_anchor(s: Solid, name: Str, at: Frame) -> Solid
     Add a custom named anchor to a solid.
-```
-
-## std::pattern
-
-```text
-grid_pattern(s: Solid, nx: Int, ny: Int, dx: Length, dy: Length, align?: Str) -> Solid
-    Repeat a solid on an nx by ny grid with spacing dx, dy.
-hex_pattern(target: Any, nx: Int, ny: Int, spacing: Length; align?: Str, k?: Length) -> Any
-    Repeat a Solid or Field on an nx by ny hexagonal honeycomb grid with spacing.
-linear_pattern(s: Solid, count: Int, step: Vec3) -> Solid
-    Repeat a solid count times with a step vector.
-polar_pattern(s: Solid, count: Int, angle?: Angle, axis?: Any) -> Solid
-    Repeat a solid count times around an axis.
-scatter_surface(target: Any, count: Int; seed?: Int, align_normal?: Any, min_dist?: Length) -> List
-    Deterministic Poisson-disk surface sampling on a Solid or Field, returning a List<Frame>.
-spherical_pattern(target: Any, count: Int; r?: Length, align_normal?: Any, k?: Length) -> Any
-    Repeat a Solid or Field on a deterministic Fibonacci sphere of radius `r`.
-surface_pattern(target: Any, item: Any, count: Int; seed?: Int, align_normal?: Any, min_dist?: Length, k?: Length) -> Any
-    Samples `count` frames on `target` surface and places `item` (Solid or Field) at each frame.
 ```
 
 ## std::shapes
@@ -545,4 +506,67 @@ target(d: Any) -> Length
     Target value of a Dim as a Length.
 tol(nominal: Length, plus?: Length, minus?: Length; pm?: Length) -> Any
     Dimension with tolerance: tol(nominal, plus, minus) or tol(nominal, pm:).
+```
+
+# Internal (lowering targets)
+
+## std::features
+
+```text
+hole_at(target: Solid, size?: Str; at?: Any, d?: Length, depth?: Length, head?: Str, insert?: Bool, clearance?: Str, fit?: Any, comp?: Bool) -> Solid
+    Subtract vertical holes from the top of a solid at `[x, y]` points (through-hole when `depth` is omitted; `sloth 2.0;` `.hole(...)`).
+```
+
+## std::ops
+
+```text
+gradient(target: Any; from: Color, to: Color, axis?: Str, p0?: Vec3, p1?: Vec3) -> Solid
+    Applies a deterministic Oklab color gradient between `from` and `to` along `axis` (`"x"`, `"y"`, `"z"`, default `"z"`) or between `p0` and `p1` on a `Field` or `Solid`.
+place_on(child: Solid, target: Solid, from?: Any, to?: Any, offset?: Any, spin?: Angle) -> Solid
+    Place a child solid or field onto a target solid or field using their anchors (default from: "bottom", to: "top").
+variable_fillet(s: Solid, r_start: Length, r_end: Length; from?: Length, to?: Length, axis?: Str, edges?: Field, quality?: Str, cell?: Length) -> Solid
+    Round the convex edges with a radius that changes linearly from r_start to r_end between the heights from and to along axis (constant outside). Variable-radius opening of the solid, limited to the edges selected with `edges:`. Details thinner than 2r vanish. quality or cell, never both.
+```
+
+# Deprecated (SLO-D0001)
+
+## std::fasteners
+
+```text
+heat_insert_hole(size: Str, depth?: Length; fit?: Any, comp?: Bool) -> Solid
+    Hole sized for a heat-set insert.
+nut_trap(size: Str, depth?: Length; fit?: Any, comp?: Bool) -> Solid
+    Hexagonal pocket that holds a nut.
+screw_hole(size: Str, depth: Length; clearance?: Str, head?: Str) -> Solid
+    Screw clearance hole, optionally with a counterbore or countersink head.
+```
+
+## std::ops
+
+```text
+instances(target: Solid, frames: List; k?: Length) -> Solid
+    Places copies of a Field or Solid onto each Frame in a list (optional smooth-union radius k).
+path_pattern(f: Any, path: Any, count?: Int; step?: Length, align?: Any, up?: Vec3, scale_range?: Any, jitter?: Any, seed?: Int, k?: Length) -> Field
+    Copies of a Field at equal arc-length steps along a path (open or closed). With align: true the +z axis of the field follows the path tangent.
+scatter(f: Any, count: Int, min: Any, max: Any, seed: Int; yaw?: Any, k?: Length) -> Field
+    Copies of a Field at pseudo-random positions inside the box min..max. seed is required (deterministic: same seed, same result); yaw: true rotates each copy randomly around z.
+```
+
+## std::pattern
+
+```text
+grid_pattern(s: Solid, nx: Int, ny: Int, dx: Length, dy: Length, align?: Str) -> Solid
+    Repeat a solid on an nx by ny grid with spacing dx, dy.
+hex_pattern(target: Any, nx: Int, ny: Int, spacing: Length; align?: Str, k?: Length) -> Any
+    Repeat a Solid or Field on an nx by ny hexagonal honeycomb grid with spacing.
+linear_pattern(s: Solid, count: Int, step: Vec3) -> Solid
+    Repeat a solid count times with a step vector.
+polar_pattern(s: Solid, count: Int, angle?: Angle, axis?: Any) -> Solid
+    Repeat a solid count times around an axis.
+scatter_surface(target: Any, count: Int; seed?: Int, align_normal?: Any, min_dist?: Length) -> List
+    Deterministic Poisson-disk surface sampling on a Solid or Field, returning a List<Frame>.
+spherical_pattern(target: Any, count: Int; r?: Length, align_normal?: Any, k?: Length) -> Any
+    Repeat a Solid or Field on a deterministic Fibonacci sphere of radius `r`.
+surface_pattern(target: Any, item: Any, count: Int; seed?: Int, align_normal?: Any, min_dist?: Length, k?: Length) -> Any
+    Samples `count` frames on `target` surface and places `item` (Solid or Field) at each frame.
 ```

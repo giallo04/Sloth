@@ -3,6 +3,8 @@
 /out
 /out-en
 **/target
+**/node_modules
+apps/studio/dist
 
 # File di test locali (creati durante verifiche manuali)
 /bad.sloth

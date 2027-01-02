@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Gianluca Cinquegrana
 
 //! Collegamento tra `sloth-analysis` e la pipeline: soglie di processo (Â§11.1), override
-//! `sloth.toml [dfam]` (Â§12, Â§14.4) e conversione dei rilievi in `Diagnostic` `FRM-P*`.
+//! `sloth.toml [dfam]` (Â§12, Â§14.4) e conversione dei rilievi in `Diagnostic` `SLO-P*`.
 
 use serde_json::json;
 use sloth_analysis::{DfamParams, Finding, Level};
@@ -30,7 +30,7 @@ impl DfamSeverity {
     }
 }
 
-/// Sezione `[dfam]` di `sloth.toml`: codice (`"P0004"`, anche `"FRM-P0004"`) → severità.
+/// Sezione `[dfam]` di `sloth.toml`: codice (`"P0004"`, anche `"SLO-P0004"` o `"FRM-P0004"`) → severità.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DfamConfig {
     overrides: BTreeMap<String, DfamSeverity>,
@@ -57,7 +57,8 @@ impl DfamConfig {
             self.max_colors = Some(n);
             return Ok(());
         }
-        let code = code.strip_prefix("FRM-").unwrap_or(code);
+        // D-14: `sloth.toml` e `--dfam` accettano `SLO-` e l'alias `FRM-`.
+        let code = sloth_diag::bare_code(code);
         let known = (1..=11).any(|n| code == format!("P{n:04}"));
         if !known {
             return Err(format!("unknown DFAM rule `{code}` in [dfam]"));
@@ -252,7 +253,8 @@ mod tests {
     fn config_validates_codes_and_values() {
         let mut c = DfamConfig::new();
         assert!(c.set("P0004", "error").is_ok());
-        assert!(c.set("FRM-P0002", "OFF").is_ok());
+        assert!(c.set("SLO-P0002", "OFF").is_ok());
+        assert!(c.set("FRM-P0002", "off").is_ok());
         assert!(c.set("P0012", "error").is_err());
         assert!(c.set("P0001", "fatal").is_err());
         assert_eq!(c.get("P0004"), Some(DfamSeverity::Error));
@@ -278,9 +280,9 @@ mod tests {
         assert_eq!(
             sev,
             vec![
-                ("FRM-P0001", Severity::Error),
-                ("FRM-P0002", Severity::Info),
-                ("FRM-P0004", Severity::Error),
+                ("SLO-P0001", Severity::Error),
+                ("SLO-P0002", Severity::Info),
+                ("SLO-P0004", Severity::Error),
             ]
         );
         assert!(d[0].message.starts_with("`Box`: "));
@@ -300,7 +302,7 @@ mod tests {
         ];
         let d = findings_to_diagnostics(&sf, "Lid", &fs, &DfamConfig::new());
         assert_eq!(d.len(), 2);
-        let p4 = d.iter().find(|x| x.code.as_str() == "FRM-P0004").unwrap();
+        let p4 = d.iter().find(|x| x.code.as_str() == "SLO-P0004").unwrap();
         assert_eq!(p4.data["count"], 2);
         assert_eq!(p4.data["regions"].as_array().unwrap().len(), 2);
         assert!(
@@ -308,7 +310,7 @@ mod tests {
             "{}",
             p4.message
         );
-        let p2 = d.iter().find(|x| x.code.as_str() == "FRM-P0002").unwrap();
+        let p2 = d.iter().find(|x| x.code.as_str() == "SLO-P0002").unwrap();
         assert!(p2.data.get("count").is_none());
     }
 
@@ -332,9 +334,9 @@ mod tests {
         assert_eq!(
             lenient_severities(&cfg),
             vec![
-                ("FRM-P0002".to_string(), Severity::Warning),
-                ("FRM-P0008".to_string(), Severity::Warning),
-                ("FRM-P0009".to_string(), Severity::Warning),
+                ("SLO-P0002".to_string(), Severity::Warning),
+                ("SLO-P0008".to_string(), Severity::Warning),
+                ("SLO-P0009".to_string(), Severity::Warning),
             ]
         );
     }
@@ -343,7 +345,7 @@ mod tests {
     fn not_lenient_keeps_default_errors() {
         let cfg = DfamConfig::new();
         let sev = lenient_severities(&cfg);
-        assert_eq!(sev[1], ("FRM-P0008".to_string(), Severity::Error));
+        assert_eq!(sev[1], ("SLO-P0008".to_string(), Severity::Error));
     }
 
     #[test]
@@ -356,8 +358,8 @@ mod tests {
         assert_eq!(
             lenient_severities(&cfg),
             vec![
-                ("FRM-P0002".to_string(), Severity::Info),
-                ("FRM-P0008".to_string(), Severity::Error),
+                ("SLO-P0002".to_string(), Severity::Info),
+                ("SLO-P0008".to_string(), Severity::Error),
             ]
         );
     }

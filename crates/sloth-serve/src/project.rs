@@ -30,10 +30,11 @@ pub fn list_files(root: &Path) -> Vec<String> {
                 if depth < MAX_DEPTH && !SKIP_DIRS.contains(&name.as_str()) {
                     stack.push((e.path(), depth + 1));
                 }
-            } else if ft.is_file() && name.ends_with(".sloth") {
-                if let Some(r) = rel(root, &e.path()) {
-                    out.push(r);
-                }
+            } else if ft.is_file()
+                && name.ends_with(".sloth")
+                && let Some(r) = rel(root, &e.path())
+            {
+                out.push(r);
             }
         }
     }

@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5341",
+      "code": "SLO-E5341",
+      "legacy_code": "FRM-E5341",
       "severity": "error",
       "message": "invalid color `red`, expected \"#RRGGBB\" or \"#RRGGBBAA\"",
       "span": {

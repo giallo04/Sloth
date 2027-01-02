@@ -1,0 +1,9 @@
+sloth 2.0;
+// B-03 v2.0: testa e collo sintetici (80 x 90 x 110 mm, D-36 provvisorio).
+part HeadAndNeck() {
+    let neck = field_cylinder(36, r: 22, axis: "z").move(by: [0, 0, 18]);
+    let cranium = field_ellipsoid(radii: [38, 43, 46]).move(by: [0, -2, 68]);
+    let jaw = field_ellipsoid(radii: [28, 30, 26]).move(by: [0, 8, 48]);
+    let head = smooth_union(smooth_union(cranium, jaw, k: 8), neck, k: 6);
+    field_to_solid(head, cell: 1.0)
+}

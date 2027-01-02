@@ -7,7 +7,7 @@
 //! registered builtin. The reference (`sloth docs`) and the JSON dump (`sloth builtins --json`)
 //! are generated from `REGISTRY` plus this table.
 
-use crate::{ALT_SIGS, Kind, Param, REGISTRY, Sig};
+use crate::{ALT_SIGS, Kind, Param, REGISTRY, Sig, Visibility, visibility};
 use std::fmt::Write as _;
 
 /// Builtins whose example cannot be checked in isolation (they need external files).
@@ -178,8 +178,9 @@ pub fn registry_json(topic: Option<&str>) -> Result<String, String> {
         }
         let _ = write!(
             o,
-            "{{\"name\":{},\"module\":{},\"ret\":{},\"signature\":{},\"doc\":{},\"example\":{},\"params\":{},\"overloads\":[",
+            "{{\"name\":{},\"visibility\":\"{}\",\"module\":{},\"ret\":{},\"signature\":{},\"doc\":{},\"example\":{},\"params\":{},\"overloads\":[",
             esc(sig.name),
+            visibility(sig.name).as_str(),
             esc(sig.module),
             esc(sig.ret.name()),
             esc(&signature(sig)),
@@ -211,7 +212,26 @@ pub fn registry_markdown(topic: Option<&str>) -> Result<String, String> {
     let sel = select(topic)?;
     let mut o = String::from("# Sloth builtin reference\n");
     let mut cur = "";
+    // D-59: tre sezioni, nell'ordine visible, internal, deprecated.
+    let mut sel = sel;
+    let rank = |s: &Sig| match visibility(s.name) {
+        Visibility::Visible => 0,
+        Visibility::Internal => 1,
+        Visibility::Deprecated => 2,
+    };
+    sel.sort_by_key(|s| (rank(s), s.module));
+    let mut section = 0;
     for sig in sel {
+        if rank(sig) != section {
+            section = rank(sig);
+            cur = "";
+            let title = if section == 1 {
+                "Internal (lowering targets)"
+            } else {
+                "Deprecated (SLO-D0001)"
+            };
+            let _ = write!(o, "\n# {title}\n");
+        }
         if sig.module != cur {
             cur = sig.module;
             let _ = write!(o, "\n## {cur}\n");

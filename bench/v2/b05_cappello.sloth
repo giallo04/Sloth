@@ -1,0 +1,10 @@
+sloth 2.0;
+// B-05 v2.0: cappello con tesa e ciocche procedurali.
+part HatWithHair() {
+    let dome = field_ellipsoid(radii: [42, 46, 36]).move(by: [0, 0, 24]);
+    let brim = field_cylinder(5, r: 64, axis: "z").move(by: [0, 0, 4]);
+    let hat = field_to_solid(smooth_union(dome, brim, k: 4), cell: 1.2);
+    let lock_l = field_to_solid(field_tube(spline([[-34, 8, 12], [-38, 12, -8], [-32, 14, -22]], segments: 4), radii: [5, 4, 2]), cell: 1.0);
+    let lock_r = field_to_solid(field_tube(spline([[34, 8, 12], [38, 12, -8], [32, 14, -22]], segments: 4), radii: [5, 4, 2]), cell: 1.0);
+    hat + lock_l + lock_r
+}

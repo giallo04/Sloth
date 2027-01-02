@@ -17,7 +17,7 @@ fn has_error(o: &sloth_core::BuildOutput) -> bool {
     o.diagnostic_report
         .diagnostics
         .iter()
-        .any(|d| d.code.to_string().starts_with("FRM-E"))
+        .any(|d| d.code.to_string().starts_with("SLO-E"))
 }
 
 const BOX: &str = "box([10mm, 10mm, 10mm])";
@@ -62,7 +62,8 @@ fn m54e_invalid_arguments_are_errors() {
     assert!(has_error(&build(&format!(
         "variable_fillet({BOX}, 0mm, 2mm, from: 0mm, to: 10mm, cell: 0.5mm)"
     ))));
-    assert!(has_error(&build(&format!(
+    // D-56: senza `from`/`to` l'intervallo si ricava dal riquadro del solido.
+    assert!(!has_error(&build(&format!(
         "variable_fillet({BOX}, 1mm, 2mm, cell: 0.5mm)"
     ))));
     assert!(has_error(&build(&format!(

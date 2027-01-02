@@ -55,7 +55,7 @@ fn m52_two_painted_blobs_export_both_colors() {
         !out.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-W5344")
+            .any(|d| d.code == "SLO-W5344")
     );
 }
 
@@ -84,7 +84,7 @@ fn m52_stl_only_painted_field_warns_about_lost_color() {
         out.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-W5344")
+            .any(|d| d.code == "SLO-W5344")
     );
 }
 

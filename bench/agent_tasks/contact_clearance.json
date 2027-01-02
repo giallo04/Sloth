@@ -1,0 +1,16 @@
+{
+  "id": "contact_clearance",
+  "category": "contacts",
+  "prompt": "Due cubi di lato 10 mm, parti `A` e `B`, che hanno un gioco di 1 mm (usa `move` su B lungo x).",
+  "source": null,
+  "solution": "sloth 1.2;\npart A() {\n    box([10mm, 10mm, 10mm])\n}\n\npart B() {\n    box([10mm, 10mm, 10mm]).move(by: [11mm, 0mm, 0mm])\n}\n",
+  "status": "blocked_assembly_pose",
+  "checks": [
+    {
+      "kind": "contact",
+      "a": "A",
+      "b": "B",
+      "relation": "clearance"
+    }
+  ]
+}

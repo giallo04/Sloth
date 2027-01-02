@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E2040",
+      "code": "SLO-E2040",
+      "legacy_code": "FRM-E2040",
       "severity": "error",
       "message": "`print` is only allowed directly inside a `part` body",
       "span": {

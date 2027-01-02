@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E1006",
+      "code": "SLO-E1006",
+      "legacy_code": "FRM-E1006",
       "severity": "error",
       "message": "malformed number: digits required before the decimal point",
       "span": {
@@ -41,7 +42,8 @@
       "stack": []
     },
     {
-      "code": "FRM-E1006",
+      "code": "SLO-E1006",
+      "legacy_code": "FRM-E1006",
       "severity": "error",
       "message": "malformed number: digits required after the decimal point",
       "span": {

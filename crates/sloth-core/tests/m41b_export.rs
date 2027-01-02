@@ -30,7 +30,7 @@ fn m41b_colored_part_warns_when_exported_as_stl_only() {
         out.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-W5344")
+            .any(|d| d.code == "SLO-W5344")
     );
 }
 
@@ -51,7 +51,7 @@ fn m41b_3mf_has_colors_and_no_warning() {
         !out.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-W5344")
+            .any(|d| d.code == "SLO-W5344")
     );
     let again = build_source("a.sloth", PAINTED, &o);
     assert_eq!(again.extra_files[0].bytes, f.bytes);

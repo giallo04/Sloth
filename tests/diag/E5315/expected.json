@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5315",
+      "code": "SLO-E5315",
+      "legacy_code": "FRM-E5315",
       "severity": "error",
       "message": "too many positional arguments: 3 given, at most 2 in `box`",
       "span": {

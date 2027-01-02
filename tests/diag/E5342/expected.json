@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5342",
+      "code": "SLO-E5342",
+      "legacy_code": "FRM-E5342",
       "severity": "error",
       "message": "`mix` `t` must be in 0..=1, got 1.5",
       "span": {

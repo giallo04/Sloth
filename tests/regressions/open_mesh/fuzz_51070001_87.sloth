@@ -1,0 +1,6 @@
+// Trovato dal fuzzer (M1 US-08): seed 0x51070001, albero 87, codici ["SLO-E9903"].
+// Ridotto da 9 a 9 nodi.
+sloth 2.0;
+part Fuzz() {
+    (((box([6mm, 2mm, 10mm]) - sphere(r: 4.1mm))).move([-2mm, 3.5mm, -7.8mm]) - ((box([2mm, 15mm, 1mm]) - cylinder(r: 4.8mm, h: 1mm))).rot(z: 60deg))
+}

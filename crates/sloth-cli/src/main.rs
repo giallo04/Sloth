@@ -16,28 +16,8 @@ use std::process::ExitCode;
 
 fn print_usage() {
     eprintln!(
-        "\
-{COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing
-
-USAGE:
-    sloth build <file.sloth> [--set k=v]... [--limit k=v]... [--jobs <N>] [--kernel auto|manifold] [--only Name,...] [--out <dir>] [--format text|json] [--lang en|it] [--deny-warnings] [--dfam P0008=warning]... [--lenient] [--allow-open-mesh] [--export stl,3mf,obj,ply,glb,png]
-    sloth check <file.sloth> [--fix] [--format text|json] [--lang en|it] [--deny-warnings]
-    sloth estimate <file.sloth> [--set N=V] [--limit N=V]   (stima celle/triangoli, = build --dry-run)
-    sloth preview <file.sloth> [--part A,B] [--view iso,front,back,left,right,top,bottom] [--cutaway x|y|z=<mm>] [--zoom <f>] [--size <px>] [--turntable <N>] [--set k=v]... [--out <dir>]
-    sloth fmt <file.sloth> [--check] [--migrate] [--lang en|it]
-    sloth tokens <file.sloth|dir>... [--items] [--top <N>] [--format text|json]   (costo in token lessicali)
-    sloth schema [diagnostic|report]
-    sloth builtins [--json]
-    sloth docs [--topic <module>] [--format md|json] [--bundle min|full] [--card] [--grammar gbnf]
-    sloth calibrate [--printer <id>] [--out <file.sloth>]   (genera un file di calibrazione: fori, perni, ponti, sbalzi)
-    sloth serve [<file.sloth>] [options]   (avvia lo studio web locale `sloth-serve`)
-    sloth version
-
-ENV:
-    SLOTH_FORMAT=json     default --format
-    SLOTH_LANG=en|it      default --lang
-    SLOTH_KERNEL=auto|manifold   default --kernel
-"
+        "{COMPILER_NAME} {COMPILER_VERSION} — Parametric CAD compiler for 3D printing\n\nUSAGE:\n{}\nENV:\n    SLOTH_FORMAT=json     default --format\n    SLOTH_LANG=en|it      default --lang\n    SLOTH_KERNEL=auto|manifold   default --kernel",
+        cli_spec::usage_lines()
     );
 }
 
@@ -92,7 +72,10 @@ fn cli_error_report(code: &str, message: String, file: &str) -> Report {
 fn cli_error(code: &str, message: impl Into<String>, file: &str, json: bool) {
     let message = message.into();
     if !json {
-        eprintln!("error[FRM-{code}]: {message}");
+        eprintln!(
+            "error[{}]: {message}",
+            sloth_diag::display_code(&sloth_diag::canonical_code(code))
+        );
         return;
     }
     if let Ok(s) = serde_json::to_string_pretty(&cli_error_report(code, message, file)) {
@@ -205,6 +188,10 @@ fn load_project_config(source_path: &Path) -> Result<ProjectConfig, String> {
     })
 }
 
+mod bpe;
+mod cli_spec;
+mod export;
+mod patch;
 mod progress_ui;
 mod tokens;
 
@@ -225,8 +212,33 @@ fn main() -> ExitCode {
     handle.join().unwrap_or(ExitCode::from(101))
 }
 
+/// Opzione globale `--diag-compat 1` (D-14): la toglie dagli argomenti e la applica.
+fn take_diag_compat(args: &mut Vec<String>) -> Result<(), String> {
+    const USAGE: &str = "`--diag-compat` expects `1`";
+    while let Some(i) = args
+        .iter()
+        .position(|a| a == "--diag-compat" || a.starts_with("--diag-compat="))
+    {
+        let flag = args.remove(i);
+        let value = match flag.split_once('=') {
+            Some((_, v)) => v.to_string(),
+            None if i < args.len() => args.remove(i),
+            None => return Err(USAGE.to_string()),
+        };
+        if value != "1" {
+            return Err(USAGE.to_string());
+        }
+        sloth_diag::set_diag_compat(true);
+    }
+    Ok(())
+}
+
 fn real_main() -> ExitCode {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let mut args: Vec<String> = env::args().skip(1).collect();
+    if let Err(e) = take_diag_compat(&mut args) {
+        eprintln!("{e}");
+        return ExitCode::from(2);
+    }
     let Some(cmd) = args.first().map(String::as_str) else {
         print_usage();
         return ExitCode::from(2);
@@ -249,10 +261,12 @@ fn real_main() -> ExitCode {
         "fmt" => cmd_fmt(&args[1..]),
         "tokens" => cmd_tokens(&args[1..], default_json),
         "inspect" => cmd_inspect(&args[1..], default_json),
+        "idioms" => cmd_idioms(&args[1..], default_json),
         "schema" => cmd_schema(&args[1..]),
         "builtins" => cmd_builtins(&args[1..]),
         "docs" => cmd_docs(&args[1..]),
         "calibrate" => cmd_calibrate(&args[1..]),
+        "patch" => cmd_patch(&args[1..]),
         "serve" => cmd_serve(&args[1..]),
         "version" | "--version" | "-V" => {
             println!(
@@ -613,15 +627,29 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         print_stats(&out);
     }
 
-    if out.exit_code != 0 {
+    // Controllo difensivo sul 100% delle parti (BR-02): una parte difettosa non autorizzata
+    // da `--allow-open-mesh` blocca l'esportazione di tutte, anche se il core non l'avesse segnalato.
+    let defective_unauthorized = out.project_report.parts.iter().any(|p| {
+        p.defects != sloth_export::report::DefectCounts::default() && !p.exported_defective
+    });
+    let exit_code = if out.exit_code == 0 && defective_unauthorized {
+        1
+    } else {
+        out.exit_code
+    };
+    if exit_code != 0 {
         if json_format {
             if let Ok(s) = out.project_report.to_json_pretty() {
                 println!("{s}");
             }
         } else {
             emit_diagnostics(&file_name, &raw, &out.diagnostic_report, false, lang);
+            print_part_status(&out);
         }
-        return ExitCode::from(out.exit_code);
+        if export::has_previous_outputs(&out_dir) {
+            eprintln!("{}", export::MSG_STALE_FILES);
+        }
+        return ExitCode::from(exit_code);
     }
 
     if let Err(e) = fs::create_dir_all(&out_dir) {
@@ -637,85 +665,26 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
         return ExitCode::from(4);
     }
 
-    let stage_dir = out_dir.join(format!(".sloth-tmp-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&stage_dir);
-    if let Err(e) = fs::create_dir_all(&stage_dir) {
+    let mut to_write: Vec<(String, Vec<u8>)> = Vec::new();
+    for stl in &out.stl_files {
+        to_write.push((stl.file_name.clone(), stl.bytes.clone()));
+    }
+    for extra in &out.extra_files {
+        to_write.push((extra.file_name.clone(), extra.bytes.clone()));
+    }
+    if let Ok(rep_json) = out.project_report.to_json_pretty() {
+        to_write.push(("report.json".to_string(), rep_json.into_bytes()));
+    }
+    let tag = export::ir_tag(out.project_report.parts.iter().map(|p| p.ir_hash.as_str()));
+    if let Err(e) = export::commit_atomic(&out_dir, &tag, &to_write) {
         cli_error(
             CODE_WRITE_FAILED,
-            format!(
-                "failed to create staging directory `{}`: {e}",
-                stage_dir.display()
-            ),
-            &stage_dir.display().to_string(),
+            format!("failed to write `{}`: {}", e.path.display(), e.reason),
+            &e.path.display().to_string(),
             json_format,
         );
         return ExitCode::from(4);
     }
-
-    let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
-    for stl in &out.stl_files {
-        let tmp = stage_dir.join(&stl.file_name);
-        if let Err(e) = fs::write(&tmp, &stl.bytes) {
-            let _ = fs::remove_dir_all(&stage_dir);
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!("failed to write `{}`: {e}", tmp.display()),
-                &tmp.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-        staged.push((tmp, out_dir.join(&stl.file_name)));
-    }
-
-    for extra in &out.extra_files {
-        let tmp = stage_dir.join(&extra.file_name);
-        if let Err(e) = fs::write(&tmp, &extra.bytes) {
-            let _ = fs::remove_dir_all(&stage_dir);
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!("failed to write `{}`: {e}", tmp.display()),
-                &tmp.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-        staged.push((tmp, out_dir.join(&extra.file_name)));
-    }
-
-    let report_path = out_dir.join("report.json");
-    if let Ok(rep_json) = out.project_report.to_json_pretty() {
-        let tmp = stage_dir.join("report.json");
-        if let Err(e) = fs::write(&tmp, &rep_json) {
-            let _ = fs::remove_dir_all(&stage_dir);
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!("failed to write `{}`: {e}", tmp.display()),
-                &tmp.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-        staged.push((tmp, report_path));
-    }
-
-    for (src, dst) in staged {
-        if let Err(e) = fs::rename(&src, &dst) {
-            let _ = fs::remove_dir_all(&stage_dir);
-            cli_error(
-                CODE_WRITE_FAILED,
-                format!(
-                    "failed to move `{}` to `{}`: {e}",
-                    src.display(),
-                    dst.display()
-                ),
-                &dst.display().to_string(),
-                json_format,
-            );
-            return ExitCode::from(4);
-        }
-    }
-    let _ = fs::remove_dir_all(&stage_dir);
 
     if json_format {
         if let Ok(s) = out.project_report.to_json_pretty() {
@@ -741,6 +710,35 @@ fn cmd_build(args: &[String], default_json: bool) -> ExitCode {
     }
 
     ExitCode::SUCCESS
+}
+
+/// Stato di ogni parte dopo una build fallita (M1 US-05 AC-03): chiusa o difettosa.
+fn print_part_status(out: &sloth_core::BuildOutput) {
+    if out.project_report.parts.is_empty() {
+        return;
+    }
+    eprintln!("Stato delle parti:");
+    for p in &out.project_report.parts {
+        let d = &p.defects;
+        let total = d.free_edges
+            + d.non_manifold_edges
+            + d.self_intersections
+            + d.degenerate_triangles
+            + d.orientation;
+        if total == 0 {
+            eprintln!("  {}: chiusa", p.name);
+        } else {
+            eprintln!(
+                "  {}: difettosa (bordi liberi {}, non-manifold {}, auto-intersezioni {}, degeneri {}, orientamento {})",
+                p.name,
+                d.free_edges,
+                d.non_manifold_edges,
+                d.self_intersections,
+                d.degenerate_triangles,
+                d.orientation
+            );
+        }
+    }
 }
 
 /// Opzioni di `sloth preview` gia' validate.
@@ -1152,12 +1150,16 @@ fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
     let mut fix = false;
     let mut json_format = default_json;
     let mut deny_warnings = false;
+    let mut expand = false;
+    let mut stats = false;
     let mut lang_flag: Option<String> = None;
 
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--fix" => fix = true,
+            "--expand" => expand = true,
+            "--stats" => stats = true,
             "--deny-warnings" => deny_warnings = true,
             "--format" => {
                 i += 1;
@@ -1229,6 +1231,19 @@ fn cmd_check(args: &[String], default_json: bool) -> ExitCode {
     }
 
     emit_diagnostics(&file_name, &raw, &res.report, json_format, lang);
+    if stats {
+        eprintln!(
+            "tokens: lexical {}, bpe_o200k_base {}",
+            tokens::count_tokens(&raw),
+            bpe::count(&raw)
+        );
+    }
+    if expand && res.report.summary.errors == 0 {
+        match sloth_core::expand_source(&file_name, &raw) {
+            Ok(s) => print!("{s}"),
+            Err(report) => emit_diagnostics(&file_name, &raw, &report, json_format, lang),
+        }
+    }
     ExitCode::from(res.exit_code)
 }
 
@@ -1306,38 +1321,182 @@ fn cmd_tokens(args: &[String], default_json: bool) -> ExitCode {
         } else {
             Vec::new()
         };
+        let bpe_total = bpe::count(&src);
+        let tables: Vec<serde_json::Value> = tokens::tables(&src)
+            .iter()
+            .map(|(line, text)| {
+                serde_json::json!({
+                    "line": line,
+                    "lexical": tokens::count_tokens(text),
+                    "bpe_o200k_base": bpe::count(text),
+                })
+            })
+            .collect();
         if let Some(n) = top {
             its.sort_by(|a, b| b.tokens.cmp(&a.tokens).then_with(|| a.name.cmp(&b.name)));
             its.truncate(n);
         }
-        rows.push((f.display().to_string(), total, its));
+        rows.push((f.display().to_string(), total, its, bpe_total, tables));
     }
     let grand: usize = rows.iter().map(|r| r.1).sum();
+    let grand_bpe: usize = rows.iter().map(|r| r.3).sum();
     if json_format {
         let files_json: Vec<serde_json::Value> = rows
             .iter()
-            .map(|(name, total, its)| {
-                let mut v = serde_json::json!({ "file": name, "tokens": total });
+            .map(|(name, total, its, bpe_total, tables)| {
+                // `tokens` resta per compatibilita': coincide con `lexical`.
+                let mut v = serde_json::json!({
+                    "file": name,
+                    "tokens": total,
+                    "lexical": total,
+                    "bpe_o200k_base": bpe_total,
+                    "tables": tables,
+                });
                 if show_items {
                     v["items"] = its
                         .iter()
-                        .map(|i| serde_json::json!({ "name": i.name, "tokens": i.tokens }))
+                        .map(|i| {
+                            serde_json::json!({
+                                "name": i.name,
+                                "tokens": i.tokens,
+                                "lexical": i.tokens,
+                                "bpe_o200k_base": bpe::count(&i.text),
+                            })
+                        })
                         .collect();
                 }
                 v
             })
             .collect();
-        let doc = serde_json::json!({ "files": files_json, "total": grand });
+        let doc = serde_json::json!({
+            "files": files_json,
+            "total": grand,
+            "lexical": grand,
+            "bpe_o200k_base": grand_bpe,
+        });
         println!("{}", serde_json::to_string_pretty(&doc).unwrap_or_default());
     } else {
-        for (name, total, its) in &rows {
-            println!("{total:>8}  {name}");
+        println!(" lexical      bpe");
+        for (name, total, its, bpe_total, tables) in &rows {
+            println!("{total:>8} {bpe_total:>8}  {name}");
             for it in its {
-                println!("{:>8}    {}", it.tokens, it.name);
+                println!(
+                    "{:>8} {:>8}    {}",
+                    it.tokens,
+                    bpe::count(&it.text),
+                    it.name
+                );
+            }
+            for t in tables {
+                println!(
+                    "{:>8} {:>8}    rows (line {})",
+                    t["lexical"].as_u64().unwrap_or(0),
+                    t["bpe_o200k_base"].as_u64().unwrap_or(0),
+                    t["line"]
+                );
             }
         }
         if rows.len() > 1 {
-            println!("{grand:>8}  total ({} files)", rows.len());
+            println!("{grand:>8} {grand_bpe:>8}  total ({} files)", rows.len());
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn cmd_idioms(args: &[String], default_json: bool) -> ExitCode {
+    let mut dir: Option<PathBuf> = None;
+    let mut top = 20usize;
+    let mut json_format = default_json;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--top" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<usize>().ok()) {
+                    Some(n) => top = n,
+                    None => {
+                        eprintln!("`--top` expects a number");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            "--format" => {
+                i += 1;
+                match args.get(i).map(String::as_str) {
+                    Some("json") => json_format = true,
+                    Some("text") => json_format = false,
+                    _ => {
+                        eprintln!("`--format` expects `text` or `json`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("unknown flag `{flag}`");
+                return ExitCode::from(2);
+            }
+            p => dir = Some(PathBuf::from(p)),
+        }
+        i += 1;
+    }
+    let Some(dir) = dir else {
+        eprintln!("missing input directory");
+        return ExitCode::from(2);
+    };
+    let mut files = Vec::new();
+    let listed = if dir.is_dir() {
+        tokens::collect_files(&dir, &mut files)
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "not a directory",
+        ))
+    };
+    if let Err(e) = listed {
+        cli_error(
+            CODE_READ_FAILED,
+            format!("failed to read `{}`: {e}", dir.display()),
+            &dir.display().to_string(),
+            json_format,
+        );
+        return ExitCode::from(4);
+    }
+    files.sort();
+    let mut sources = Vec::new();
+    let mut unreadable = Vec::new();
+    for f in &files {
+        match fs::read_to_string(f) {
+            Ok(s) => sources.push((f.display().to_string(), s)),
+            Err(e) => unreadable.push((f.display().to_string(), e.to_string())),
+        }
+    }
+    let mut report = sloth_core::idioms::mine(&sources);
+    report.skipped.extend(unreadable);
+    report.idioms.truncate(top);
+    if json_format {
+        let doc = serde_json::json!({
+            "idioms": report.idioms.iter().map(|i| serde_json::json!({
+                "shape": i.shape,
+                "count": i.count,
+                "tokens": i.tokens,
+                "explicit_args": i.explicit_args,
+                "file": i.example_file,
+            })).collect::<Vec<_>>(),
+            "skipped": report.skipped.iter().map(|(f, why)| serde_json::json!({
+                "file": f,
+                "reason": why,
+            })).collect::<Vec<_>>(),
+            "median_explicit_args": report.median_args,
+        });
+        println!("{}", serde_json::to_string_pretty(&doc).unwrap_or_default());
+    } else {
+        println!("   count  tokens  shape");
+        for i in &report.idioms {
+            println!("{:>8} {:>7}  {}", i.count, i.tokens, i.shape);
+        }
+        println!("median explicit arguments per call: {}", report.median_args);
+        for (f, why) in &report.skipped {
+            eprintln!("skipped `{f}`: {why}");
         }
     }
     ExitCode::SUCCESS
@@ -1347,6 +1506,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     let mut input: Option<PathBuf> = None;
     let mut check_only = false;
     let mut migrate = false;
+    let mut compact = false;
     let mut lang_flag: Option<String> = None;
     let mut json_format = env_json();
 
@@ -1355,6 +1515,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
         match args[i].as_str() {
             "--check" => check_only = true,
             "--migrate" => migrate = true,
+            "--compact" => compact = true,
             "--format" => {
                 i += 1;
                 match args.get(i).map(String::as_str) {
@@ -1405,12 +1566,23 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
 
     let file_name = path.display().to_string();
     let formatted = if migrate {
-        sloth_core::migrate::migrate_source(&file_name, &raw)
+        sloth_core::migrate::migrate_source_with(&file_name, &raw, compact)
     } else {
         format_source(&file_name, &raw)
     };
     match formatted {
         Ok(formatted) => {
+            // La migrazione non deve cambiare la geometria: si confrontano gli `ir_hash`.
+            if migrate
+                && formatted != raw
+                && let Ok(before) = sloth_core::ir_hashes(&file_name, &raw)
+                && sloth_core::ir_hashes(&file_name, &formatted).ok().as_ref() != Some(&before)
+            {
+                eprintln!(
+                    "`{file_name}`: cannot migrate automatically (the geometry would change); the file is unchanged. Edit by hand and compare `ir_hash`."
+                );
+                return ExitCode::from(1);
+            }
             if check_only {
                 if formatted == raw {
                     ExitCode::SUCCESS
@@ -1437,14 +1609,56 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     }
 }
 
+/// `sloth patch <file> <addr> <val> [--stdout]`: modifica chirurgica, verificata con `check`.
+fn cmd_patch(args: &[String]) -> ExitCode {
+    let stdout = args.iter().any(|a| a == "--stdout");
+    let pos: Vec<&String> = args.iter().filter(|a| *a != "--stdout").collect();
+    let [file, addr, val] = pos[..] else {
+        eprintln!("usage: sloth patch <file.sloth> <const.NOME|param.NOME> <valore> [--stdout]");
+        return ExitCode::from(2);
+    };
+    let raw = match fs::read_to_string(file) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cannot read `{file}`: {e}");
+            return ExitCode::from(4);
+        }
+    };
+    let patched = match patch::apply_patch(&raw, addr, val) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let out = check_source(file, &patched, false, false);
+    if out
+        .report
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == sloth_diag::Severity::Error)
+    {
+        eprintln!("la modifica produce errori: file non scritto");
+        return ExitCode::from(1);
+    }
+    if stdout {
+        print!("{patched}");
+    } else if let Err(e) = fs::write(file, patched) {
+        eprintln!("cannot write `{file}`: {e}");
+        return ExitCode::from(4);
+    }
+    ExitCode::SUCCESS
+}
+
 fn cmd_schema(args: &[String]) -> ExitCode {
     let mut target = "diagnostic";
     for arg in args {
         match arg.as_str() {
             "diagnostic" | "diagnostics" | "diag" => target = "diagnostic",
             "report" | "reports" => target = "report",
+            "inspect" => target = "inspect",
             "-h" | "--help" => {
-                eprintln!("usage: sloth schema [diagnostic|report]");
+                eprintln!("usage: sloth schema [diagnostic|report|inspect]");
                 return ExitCode::SUCCESS;
             }
             flag if flag.starts_with('-') => {
@@ -1460,6 +1674,9 @@ fn cmd_schema(args: &[String]) -> ExitCode {
     let s = match target {
         "diagnostic" => sloth_diag::schema_json_pretty(),
         "report" => sloth_diag::report_schema_json_pretty(),
+        "inspect" => {
+            serde_json::to_string_pretty(&sloth_core::inspect::schema()).unwrap_or_default()
+        }
         _ => unreachable!(),
     };
     println!("{s}");
@@ -1537,7 +1754,7 @@ fn cmd_docs(args: &[String]) -> ExitCode {
         i += 1;
     }
     if card {
-        println!("{}", language_card());
+        print!("{}", language_card());
         return ExitCode::SUCCESS;
     }
     if let Some(g) = grammar.as_deref() {
@@ -1596,8 +1813,23 @@ fn docs_bundle(kind: &str) -> Result<String, String> {
     }
 }
 
-fn language_card() -> &'static str {
-    r##"# Sloth 2.0 Language Card
+/// Language Card (D-24): testo fisso piu' i soli builtin `visible` del registro.
+fn language_card() -> String {
+    let mut modules: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
+    for sig in sloth_builtins::REGISTRY {
+        if sloth_builtins::visibility(sig.name) == sloth_builtins::Visibility::Visible {
+            modules.entry(sig.module).or_default().push(sig.name);
+        }
+    }
+    let mut card = LANGUAGE_CARD_HEADER.to_string();
+    card.push_str("Builtins:\n");
+    for (module, names) in modules {
+        card.push_str(&format!("{module}: {}\n", names.join(" ")));
+    }
+    card
+}
+
+const LANGUAGE_CARD_HEADER: &str = r##"# Sloth 2.0 Language Card
 
 Header: `sloth 2.0;` (optional `unit cm;`, default `mm` and `deg`). Bare numbers infer units from context.
 Declarations: `param x: Length = 10 in 1..=50;`, `const K = 2;`, `let a = ...;`, `fn f(x: Length) -> Solid { ... }`, `part Main { ... }`.
@@ -1612,48 +1844,24 @@ Declarations: `param x: Length = 10 in 1..=50;`, `const K = 2;`, `let a = ...;`,
 - `s.hole(d: 4, at: rows { -10 0; 10 0 })` / `s.hole("M3", at: [[0, 0]], depth?: 5, head?: "counterbore", insert?: true)`
 - Deformations `.twist(90)`, `.taper(0.6)`, `.bend(30)`, `.shear(10)`, `.wave(2, 10)` default `center` to bbox center and `over` to axis extent.
 - Loops: `for i, x in L { ... }`, `for i in 0..3, j in 0..2 { ... }`, `for i, p in resample(path, 8) { ... }`
-Core shapes: `box(size)`, `sphere(r|d)`, `cylinder(h, r|d)`, `cone(h, r1, r2)`, `torus(R, r)`, `hull(pts)`, `extrude(shape2, h)`, `revolve(shape2)`, `loft(profiles)`, `sweep(shape2, path)`.
+Core shapes (centered; `.ground()` puts them on z = 0): `box(size)`, `sphere(r|d)`, `cylinder(h, r:|d:)`, `cone(h, r1, r2)`, `torus(R, r)`, `hull(pts)`, `extrude(shape2, h)`, `revolve(shape2)`, `loft(profiles)`, `sweep(shape2, path)`.
 Booleans: `a + b` (union), `a - b` (difference), `intersection([a, b])`.
-"##
+Repeat (one layout): `s.repeat(6, around: z)`, `s.repeat(4, 3, step: [12, 12])`, `s.repeat(8, along: path)`, `s.repeat(40, on: surf, seed: 1)`, `s.repeat(20, on: sphere(r: 10))`.
+Ramps: `tube(path, r: [3, 1@.4, .8])`, `s.fillet([.5, 2], along: z)`, `s.twist(90)`, `s.lattice(8, wall: [1.5, .5])`.
+Selectors: `edges: vertical & outer` (`&`, `|`, `-`). Relations: `.on(a.top)`, `.beside(a, gap: 2)`, `.flush(a.left)`, `.centered(on: a)`.
+Intent: `.hole(d: 4)` (through, centered), `.hole(M3, at: corners(6)|grid(4, 3)|ring(6, r: 10)|along(path, 5))`, `.pocket(size, depth:)`, `.slot(w, l, depth:)`, `.shell(w, open: top)`.
+```sloth
+sloth 2.0;
+part Plate {
+    box(40, 30, 6).hole(M3, at: corners(6)).pocket([12, 8], depth: 3)
 }
+```
+"##;
 
-fn gbnf_grammar() -> &'static str {
-    r##"root ::= header? item*
-header ::= "sloth" ws number ";" ws ("unit" ws ident ";" ws)?
-item ::= param-decl | const-decl | fn-decl | part-decl | assembly-decl | plate-decl | stmt
-param-decl ::= "param" ws ident (":" ws type)? ("=" ws expr)? ("in" ws expr)? ("step" ws expr)? ";" ws
-const-decl ::= "const" ws ident (":" ws type)? "=" ws expr ";" ws
-fn-decl ::= "fn" ws ident "(" params? ")" ("->" ws type)? block
-part-decl ::= "part" ws ident ("(" params? ")")? block
-assembly-decl ::= "assembly" ws ident block
-plate-decl ::= "plate" ws ident block
-block ::= "{" ws stmt* expr? "}" ws
-stmt ::= let-stmt | expr ";" ws
-let-stmt ::= "let" ws ident (":" ws type)? "=" ws expr ";" ws
-expr ::= binary-expr
-binary-expr ::= unary-expr (ws binop ws unary-expr)*
-unary-expr ::= ("-" | "!")? postfix-expr
-postfix-expr ::= primary ("." ident ("(" args? ")")? | "(" args? ")" | "[" expr "]")*
-primary ::= number unit? | string | color-lit | bool | ident | list | record | table | soft-expr | hard-expr | sym-expr | for-expr | if-expr | match-expr | "(" expr ")"
-soft-expr ::= "soft" "(" expr ")" ws block
-hard-expr ::= "hard" ws block
-sym-expr ::= "sym" ws ("x" | "y" | "z") ws block
-table ::= "rows" ws "{" ws (num-cell+ (";" ws num-cell+)* ";"? ws)? "}" ws
-for-expr ::= "for" ws for-bind ("," ws for-bind)* ("where" ws expr)? block
-for-bind ::= (ident "," ws)? ident ws "in" ws expr
-if-expr ::= "if" ws expr block ("else" ws (if-expr | block))?
-match-expr ::= "match" ws expr "{" ws match-arm* "}" ws
-match-arm ::= pattern ("if" ws expr)? "=>" ws expr ","? ws
-list ::= "[" ws (expr ("," ws expr)* ","? ws)? "]" ws
-color-lit ::= "#" [0-9a-fA-F]{6} ([0-9a-fA-F]{2})?
-unit ::= "mm" | "cm" | "m" | "deg" | "rad"
-ident ::= [a-zA-Z_][a-zA-Z0-9_]*
-number ::= [0-9]+ ("." [0-9]+)?
-string ::= "\"" [^"]* "\""
-bool ::= "true" | "false"
-binop ::= "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||"
-ws ::= ([ \t\r\n] | "//" [^\n]* "\n")*
-"##
+/// Grammatica GBNF generata dalle tabelle del parser (M4 US-05, `sloth_core::grammar`).
+fn gbnf_grammar() -> String {
+    let names: Vec<&str> = sloth_builtins::REGISTRY.iter().map(|s| s.name).collect();
+    sloth_core::grammar::gbnf(&names, &sloth_builtins::docs::modules())
 }
 
 /// Sorgente `.sloth` di calibrazione: fori a diametro crescente, perni,
@@ -1940,119 +2148,75 @@ fn cmd_inspect(args: &[String], default_json: bool) -> ExitCode {
         })
         .collect();
 
-    let contact_rows: Vec<serde_json::Value> = if contacts {
-        let mut rows = Vec::new();
-        for idx in 0..selected.len() {
-            for jdx in (idx + 1)..selected.len() {
-                let a = selected[idx];
-                let b = selected[jdx];
-                let gap = (0..3)
-                    .map(|ax| {
-                        let d1 = a.bbox.min[ax] - b.bbox.max[ax];
-                        let d2 = b.bbox.min[ax] - a.bbox.max[ax];
-                        d1.max(d2).max(0.0)
-                    })
-                    .fold(0.0_f64, |acc, d| (acc * acc + d * d).sqrt());
-                let kind = if gap == 0.0 {
-                    "intersect"
-                } else if gap <= 0.05 {
-                    "touch"
-                } else if gap < 50.0 {
-                    "clearance"
-                } else {
-                    "separate"
-                };
-                rows.push(serde_json::json!({
-                    "a": a.name,
-                    "b": b.name,
-                    "relation": kind,
-                    "gap_mm": (gap * 1000.0).round() / 1000.0,
-                }));
+    // Mesh in memoria dai file STL gia' costruiti (nessuna scrittura su disco).
+    let meshes: Vec<_> = selected
+        .iter()
+        .filter_map(|p| {
+            let f = out
+                .stl_files
+                .iter()
+                .find(|f| f.file_name == format!("{}.stl", p.name))?;
+            Some((p.name.clone(), sloth_core::inspect::decode_stl(&f.bytes)?))
+        })
+        .collect();
+    let part_rows: Vec<serde_json::Value> = meshes
+        .iter()
+        .map(|(n, m)| sloth_core::inspect::inspect_part(n, m))
+        .collect();
+    let mut contact_rows: Vec<serde_json::Value> = Vec::new();
+    if contacts {
+        for idx in 0..meshes.len() {
+            for jdx in (idx + 1)..meshes.len() {
+                let c = sloth_core::inspect::classify_contact(&meshes[idx].1, &meshes[jdx].1);
+                contact_rows.push(sloth_core::inspect::contact_row(
+                    &meshes[idx].0,
+                    &meshes[jdx].0,
+                    &c,
+                    None,
+                ));
             }
         }
-        rows
-    } else {
-        Vec::new()
-    };
+    }
 
     if json_format {
         let payload = serde_json::json!({
+            "schema": sloth_core::inspect::SCHEMA_ID,
             "file": file_name,
-            "parts": selected,
+            "parts": part_rows,
             "contacts": contact_rows,
         });
         if let Ok(s) = serde_json::to_string_pretty(&payload) {
             println!("{s}");
         }
     } else {
-        for p in &selected {
+        for r in &part_rows {
             println!(
-                "part {}: triangles={}, closed={}, bbox=[{:.2}, {:.2}, {:.2}] mm, vol={:.2} mm3, components={}, min_wall={:.2} mm",
-                p.name,
-                p.triangles,
-                p.is_closed_manifold,
-                p.bbox.size[0],
-                p.bbox.size[1],
-                p.bbox.size[2],
-                p.volume_mm3,
-                p.dfam.components,
-                p.dfam.min_wall_mm
+                "part {}: bbox={} mm, vol={} mm3, components={}, holes={}, min_thickness={}",
+                r["name"].as_str().unwrap_or(""),
+                r["bbox"]["size"],
+                r["volume_mm3"],
+                r["components"],
+                r["holes"].as_array().map_or(0, Vec::len),
+                r["min_thickness"]["mm"]
             );
         }
         for c in &contact_rows {
             println!(
-                "contact {} <-> {}: {} (gap={} mm)",
+                "contact {} <-> {}: {} (gap={} mm, overlap={} mm3)",
                 c["a"].as_str().unwrap_or(""),
                 c["b"].as_str().unwrap_or(""),
                 c["relation"].as_str().unwrap_or(""),
-                c["gap_mm"]
+                c["gap_mm"],
+                c["overlap_mm3"]
             );
         }
     }
     ExitCode::SUCCESS
 }
 
-/// Testo di `sloth <cmd> --help` (M-62 debito CLI).
-fn help_for(cmd: &str) -> Option<&'static str> {
-    Some(match cmd {
-        "build" => {
-            "sloth build <file.sloth> [options]\n\nCompila le parti del file ed esporta STL.\n\nOpzioni:\n  -o, --out <dir>        cartella di output (default: out)\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite (max_steps, max_triangles, max_cells, ...)\n  -j, --jobs <n>         numero di worker\n  --export <formati>     stl, 3mf, obj, ply, glb, png\n  --only <A,B>           compila solo queste parti\n  --kernel <k>           auto|manifold\n  --format <f>           text|json\n  --lang <l>             en|it\n  --dfam <CODICE=livello> severita' di una regola DFAM\n  --lenient              export permissivo\n  --allow-open-mesh      esporta anche mesh non chiuse\n  --stats                tempi per fase e picco triangoli su stderr\n  --deny-warnings        i warning diventano errori\n  --dry-run              solo stima (come `sloth estimate`)\n  -h, --help             mostra questo aiuto\n"
-        }
-        "calibrate" => {
-            "sloth calibrate [--printer <id>] [--out <file.sloth>]\n\nGenera un file .sloth di calibrazione (fori, perni, ponti, sbalzi).\n"
-        }
-        "check" => {
-            "sloth check <file.sloth> [options]\n\nControlla il file senza costruire la geometria.\n\nOpzioni:\n  --fix                  applica le correzioni automatiche\n  --deny-warnings        i warning diventano errori\n  --format text|json     formato dei diagnostici\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        "estimate" => {
-            "sloth estimate <file.sloth> [options]\n\nStima bbox, celle e triangoli di ogni `field_to_solid` senza meshing\ne segnala i campi oltre `max_cells` (E5330).\n\nOpzioni:\n  --set NAME=VALUE       sovrascrive un `param`\n  --limit NAME=VALUE     sovrascrive un limite\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        "preview" => {
-            "sloth preview <file.sloth> [options]\n\nRende un'anteprima PNG deterministica di ogni parte (o piatto) senza scrivere STL.\n\nOpzioni:\n  --part A,B             solo queste parti\n  --view <lista>         viste: iso, front, back, left, right, top, bottom (default: iso,front,top,right)\n  --cutaway x|y|z=<mm>   sezione: tiene il lato <= quota\n  --zoom <f>             ingrandimento (default 1)\n  --size <px>            lato di ogni cella (default 400, 16..2048)\n  --turntable <N>        N fotogrammi di una rotazione completa invece della griglia\n  --smooth <gradi>       soglia normali lisce (default 40, 0 = piatto)\n  --no-legend            niente legenda colori\n  --set NAME=VALUE       sovrascrive un `param`\n  -o, --out <dir>        cartella di output (default: out)\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        "fmt" => {
-            "sloth fmt <file.sloth>\n\nFormatta il sorgente.\n\n  --check                esce con 1 se il file non e' formattato\n  --migrate              porta a `sloth 2.0;` e toglie i suffissi mm/deg ridondanti\n  --format text|json     formato dei diagnostici (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        "tokens" => {
-            "sloth tokens <file.sloth|dir>... [options]\n\nConta i token lessicali (identificatori, numeri, stringhe, punteggiatura; commenti esclusi),\ncon la stessa regola di scripts/measure_baseline.py. Le cartelle sono lette ricorsivamente.\n\nOpzioni:\n  --items                dettaglio per elemento di primo livello (fn, part, let, ...)\n  --top <N>              con --items, solo i N elementi piu' costosi per file\n  --format text|json     formato di uscita (default: SLOTH_FORMAT)\n  -h, --help             mostra questo aiuto\n"
-        }
-        "schema" => {
-            "sloth schema\n\nStampa lo schema JSON dei report.\n\n  -h, --help             mostra questo aiuto\n"
-        }
-        "builtins" => {
-            "sloth builtins [--json]\n\nElenca i builtin registrati.\n\n  -h, --help             mostra questo aiuto\n"
-        }
-        "docs" => {
-            "sloth docs [opzioni]\n\nMostra la documentazione dei builtin, la Language Card (`--card`) e la grammatica (`--grammar gbnf`).\n\n  --topic <modulo>       filtra per modulo\n  --format md|json       formato di uscita\n  --bundle min|full      guida completa per LLM\n  --card                 Language Card 2.0 compatta\n  --grammar gbnf         grammatica GBNF per generazione vincolata\n  -h, --help             mostra questo aiuto\n"
-        }
-        "serve" => {
-            "sloth serve [<file.sloth>] [options]\n\nAvvia lo studio web locale (`sloth-serve`) con gli stessi argomenti.\n\n  -h, --help             mostra questo aiuto\n"
-        }
-        "inspect" => {
-            "sloth inspect <file.sloth> [options]\n\nIspeziona volume, ingombro, componenti, spessore minimo e contatti delle parti.\n\nOpzioni:\n  --part A,B             ispeziona solo queste parti\n  --contacts             stima i contatti/giochi tra le parti\n  --set NAME=VALUE       sovrascrive un `param`\n  --format text|json     formato di uscita (default: SLOTH_FORMAT)\n  --lang en|it           lingua dei messaggi\n  -h, --help             mostra questo aiuto\n"
-        }
-        _ => return None,
-    })
+/// Testo di `sloth <cmd> --help`, generato da `cli_spec::COMMANDS` (M-62, M0 US-04).
+fn help_for(cmd: &str) -> Option<String> {
+    cli_spec::render_help(cmd)
 }
 
 #[cfg(test)]
@@ -2197,10 +2361,10 @@ mod cli_error_tests {
         );
         assert_eq!(r.summary.errors, 1);
         assert_eq!(r.diagnostics.len(), 1);
-        assert_eq!(r.diagnostics[0].code, "FRM-E7002");
+        assert_eq!(r.diagnostics[0].code, "SLO-E7002");
         assert!(!r.diagnostics[0].help.is_empty());
         let json = serde_json::to_string(&r).unwrap();
-        assert!(json.contains("FRM-E7002"), "{json}");
+        assert!(json.contains("SLO-E7002"), "{json}");
     }
 
     #[test]
@@ -2210,7 +2374,7 @@ mod cli_error_tests {
             "invalid SLOTH_KERNEL `x`".into(),
             "a.sloth",
         );
-        assert_eq!(r.diagnostics[0].code, "FRM-E8001");
+        assert_eq!(r.diagnostics[0].code, "SLO-E8001");
         assert!(!r.diagnostics[0].help.is_empty());
     }
 }

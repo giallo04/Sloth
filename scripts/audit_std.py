@@ -113,6 +113,14 @@ def main():
     out = subprocess.run([args.sloth, "builtins", "--json"], capture_output=True, text=True, check=True).stdout
     reg = json.loads(out)
     reg = reg if isinstance(reg, list) else reg["builtins"]
+    # D-59: tre sezioni separate; il limite di D-21 riguarda i soli visibili.
+    sections = {v: sorted(b["name"] for b in reg if b.get("visibility", "visible") == v)
+                for v in ("visible", "internal", "deprecated")}
+    for title, members in sections.items():
+        print(f"## {title}: {len(members)} builtin\n")
+        if title != "visible":
+            print(", ".join(f"`{n}`" for n in members) + ".\n")
+
     mods = {}
     for b in reg:
         mods.setdefault(b["module"].split("::")[-1], set()).add(b["name"])

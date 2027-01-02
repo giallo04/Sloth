@@ -24,22 +24,29 @@ if len(items) < 100:
 
 groups = defaultdict(list)
 for b in items:
-    groups[b["module"]].append(b)
+    groups[(b.get("visibility", "visible"), b["module"])].append(b)
+count = {v: sum(len(g) for (s, _), g in groups.items() if s == v)
+         for v in ("visible", "internal", "deprecated")}
 
 out = [
     "# Sloth: reference dei builtin (generata)",
     "",
     f"Generata da `sloth builtins --json` con `scripts/gen_language_ref.py`: **non modificare a mano**. "
-    f"Il registro ha {len(items)} builtin. Per esempi e per modulo: `sloth docs [--topic ...]`.",
+    f"Il registro ha {len(items)} builtin ({count['visible']} visible, {count['internal']} internal, "
+    f"{count['deprecated']} deprecated). Per esempi e per modulo: `sloth docs [--topic ...]`.",
     "",
 ]
-for mod in sorted(groups):
-    out += [f"## {mod}", "", "```text"]
-    for b in sorted(groups[mod], key=lambda x: x["name"]):
-        out.append(b["signature"])
-        if b.get("doc"):
-            out.append("    " + re.sub(r"\s+", " ", b["doc"]).strip())
-    out += ["```", ""]
+TITLES = {"internal": "Internal (lowering targets)", "deprecated": "Deprecated (SLO-D0001)"}
+for section in ("visible", "internal", "deprecated"):
+    if section in TITLES:
+        out += [f"# {TITLES[section]}", ""]
+    for mod in sorted(m for s, m in groups if s == section):
+        out += [f"## {mod}", "", "```text"]
+        for b in sorted(groups[(section, mod)], key=lambda x: x["name"]):
+            out.append(b["signature"])
+            if b.get("doc"):
+                out.append("    " + re.sub(r"\s+", " ", b["doc"]).strip())
+        out += ["```", ""]
 
 text = "\n".join(out).rstrip() + "\n"
 (root / "docs" / "reference.md").write_text(text, encoding="utf-8", newline="\n")

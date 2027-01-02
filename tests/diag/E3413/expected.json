@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E3413",
+      "code": "SLO-E3413",
+      "legacy_code": "FRM-E3413",
       "severity": "error",
       "message": "`use \"lib.sloth\"` accepts only the plain form `use \"path\";`",
       "span": {

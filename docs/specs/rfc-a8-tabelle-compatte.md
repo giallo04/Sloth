@@ -6,7 +6,7 @@
 
 Solo nei file `sloth 2.0;`, `rows { ... }` scrive una lista di liste di numeri senza parentesi e senza virgole:
 
-```sloth
+```sloth ignore: confronto 1.x/2.0 in un solo blocco
 // 1.x e 2.0 con A1: 8 token lessicali per punto
 hull([[4.68, -32.82, 41], [1.2, 0, 3], [0, 0, 0], [9, 0, 0]])
 

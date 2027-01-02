@@ -154,9 +154,23 @@ impl Expansion {
     }
 }
 
+/// Fornitore opzionale di sorgenti in memoria (es. buffer non salvati dell'editor).
+pub type SourceProvider<'a> = &'a dyn Fn(&Path) -> Option<String>;
+
 /// Espande gli `use "file";` di `normalized` (sorgente gia' normalizzato del file `file_name`).
 /// Senza alcun `use "..."` restituisce il testo invariato.
 pub fn expand(file_name: &str, normalized: &str) -> Expansion {
+    expand_with_provider(file_name, normalized, None, None)
+}
+
+/// Come [`expand`], ma permette di leggere i file importati da un fornitore in memoria
+/// (es. buffer non salvati) e/o di vincolare gli import dentro `project_root`.
+pub fn expand_with_provider(
+    file_name: &str,
+    normalized: &str,
+    provider: Option<SourceProvider<'_>>,
+    project_root: Option<&Path>,
+) -> Expansion {
     if !mentions_file_use(normalized) {
         return Expansion::identity(normalized);
     }
@@ -167,6 +181,8 @@ pub fn expand(file_name: &str, normalized: &str) -> Expansion {
         diags: Vec::new(),
         done: HashSet::new(),
         stack: Vec::new(),
+        provider,
+        project_root: project_root.map(|p| p.canonicalize().unwrap_or_else(|_| p.to_path_buf())),
     };
     let main_path = Path::new(file_name);
     if let Ok(c) = main_path.canonicalize() {
@@ -190,7 +206,7 @@ struct UseRef {
     plain: bool,
 }
 
-struct Ctx {
+struct Ctx<'a> {
     files: Vec<SourceFile>,
     segments: Vec<Segment>,
     out: String,
@@ -199,9 +215,11 @@ struct Ctx {
     done: HashSet<PathBuf>,
     /// Catena di inclusione corrente, per riconoscere i cicli.
     stack: Vec<PathBuf>,
+    provider: Option<SourceProvider<'a>>,
+    project_root: Option<PathBuf>,
 }
 
-impl Ctx {
+impl Ctx<'_> {
     fn emit_file(&mut self, idx: usize, dir: &Path, depth: usize) {
         let src = self.files[idx].text.clone();
         let module = parse(&self.files[idx]).module;
@@ -274,8 +292,28 @@ impl Ctx {
             ));
             return;
         }
-        let full = dir.join(&u.path);
-        let canon = full.canonicalize().unwrap_or_else(|_| full.clone());
+        let raw_path = Path::new(&u.path);
+        let full = if raw_path.is_absolute() {
+            raw_path.to_path_buf()
+        } else {
+            dir.join(raw_path)
+        };
+        let canon = full
+            .canonicalize()
+            .unwrap_or_else(|_| normalize_lexical(&full));
+        if let Some(root) = &self.project_root
+            && !canon.starts_with(root)
+        {
+            self.diags.push(Diagnostic::new(
+                "E3410",
+                format!(
+                    "cannot read imported file `{}`: path is outside project root",
+                    full.display()
+                ),
+                sp,
+            ));
+            return;
+        }
         if let Some(pos) = self.stack.iter().position(|p| *p == canon) {
             let mut chain: Vec<String> = self.stack[pos..].iter().map(|p| short_name(p)).collect();
             chain.push(short_name(&canon));
@@ -297,16 +335,20 @@ impl Ctx {
         if self.done.contains(&canon) {
             return;
         }
-        let raw = match std::fs::read_to_string(&full) {
-            Ok(s) => s,
-            Err(e) => {
-                self.diags.push(Diagnostic::new(
-                    "E3410",
-                    format!("cannot read imported file `{}`: {e}", full.display()),
-                    sp,
-                ));
-                return;
-            }
+        let provided = self.provider.and_then(|p| p(&full).or_else(|| p(&canon)));
+        let raw = match provided {
+            Some(s) => s,
+            None => match std::fs::read_to_string(&full) {
+                Ok(s) => s,
+                Err(e) => {
+                    self.diags.push(Diagnostic::new(
+                        "E3410",
+                        format!("cannot read imported file `{}`: {e}", full.display()),
+                        sp,
+                    ));
+                    return;
+                }
+            },
         };
         self.done.insert(canon.clone());
         self.stack.push(canon);
@@ -367,6 +409,22 @@ fn short_name(p: &Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| p.display().to_string())
+}
+
+/// Normalizza `.` e `..` senza accedere al disco (usato per il controllo di confine sui file in memoria).
+fn normalize_lexical(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            c => out.push(c.as_os_str()),
+        }
+    }
+    out
 }
 
 /// Vero se il testo contiene qualcosa come `use "`: evita il doppio parsing negli altri casi.
@@ -430,4 +488,50 @@ fn blanked(text: &str, a: usize, b: usize) -> String {
     }
     out.push_str(&text[b..]);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn provider_supplies_unsaved_import() {
+        let project = std::env::temp_dir().join("sloth-provider-test");
+        let main = project.join("main.sloth");
+        let lib = project.join("lib.sloth");
+        let src = "sloth 1.2;\nuse \"lib.sloth\";\npart P() { box(size: [W, 10mm, 10mm]) }\n";
+        let provider = |p: &Path| {
+            if p == lib {
+                Some("sloth 1.2;\nconst W = 25mm;\n".to_string())
+            } else {
+                None
+            }
+        };
+        let exp = expand_with_provider(
+            &main.to_string_lossy(),
+            src,
+            Some(&provider),
+            Some(&project),
+        );
+        assert!(
+            !exp.has_errors(),
+            "unexpected import errors: {:?}",
+            exp.diagnostics
+        );
+        assert!(exp.text.contains("const W = 25mm;"));
+    }
+
+    #[test]
+    fn rejects_import_outside_project_root() {
+        let project = std::env::temp_dir().join("sloth-boundary-test");
+        let main = project.join("main.sloth");
+        let src = "sloth 1.2;\nuse \"../secret.sloth\";\n";
+        let exp = expand_with_provider(&main.to_string_lossy(), src, None, Some(&project));
+        assert!(exp.has_errors());
+        assert!(
+            exp.diagnostics
+                .iter()
+                .any(|d| d.code == "FRM-E3410" && d.message.contains("outside project root"))
+        );
+    }
 }

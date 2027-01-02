@@ -1,5 +1,5 @@
 name: Confusing Diagnostic or Documentation Gap
-description: Report a misleading FRM-* error/warning message, missing fix hint, or unclear doc entry.
+description: Report a misleading SLO-* error/warning message, missing fix hint, or unclear doc entry.
 title: "[Diag/Docs]: "
 labels: ["diagnostics", "documentation"]
 body:
@@ -7,7 +7,7 @@ body:
     id: code
     attributes:
       label: Diagnostic Code (if applicable)
-      placeholder: "FRM-E4001 / FRM-P0002 / docs/language.md"
+      placeholder: "SLO-E4001 / SLO-P0002 / docs/language.md"
     validations:
       required: false
 

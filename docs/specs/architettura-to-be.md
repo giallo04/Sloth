@@ -54,7 +54,7 @@ Superfici di accesso: sloth (CLI, con `sloth serve`) · sloth-serve · sloth-mcp
 
 | Area | As-Is (misurato nella repo) | To-Be | Traguardo | Decisioni |
 |---|---|---|---|---|
-| Esportazione | Fino a 32 bordi aperti esportati con avviso `FRM-W9900` (`open_mesh_code`, `sloth-core`); `defect_center` e scrittura atomica del singolo file già presenti | Il cancello controlla la mesh finale (BR-06); scrittura in cartella temporanea e rinomina; build atomica su più parti | M1 | D-03, D-04, D-05, D-07 |
+| Esportazione | Il cancello di `sloth-core::gate` blocca ogni difetto (nessuna soglia: `SLO-E9901`…`SLO-E9906`) e, se una parte è bloccata, nessuna parte produce file; `--allow-open-mesh` esporta con `SLO-W9900`; scrittura atomica multi-parte su cartella temporanea ancora da completare | Il cancello controlla la mesh finale (BR-06); scrittura in cartella temporanea e rinomina; build atomica su più parti | M1 | D-03, D-04, D-05, D-07 |
 | Sintassi | **Parziale.** Le riscritture di `sloth 2.0;` (`.at`, `.color`, `#colore`, `rows`, `sym`, `soft`/`hard`, `.hole`, `.shell`, `.on`, `.engrave`, rampe, `for` indicizzato) e le unità implicite sono implementate; prefissa e a catena restano valide | Catena canonica, `+` per le unioni, unità implicite per file, rampe `[a, b]`, `repeat`, `soft`, `sym` | M2 | D-18, D-19, D-29, D-31 |
 | Migrazione | `sloth fmt --migrate` esiste (`sloth-core::migrate`, `migrate_sugar`); `--check` non verificato | `sloth fmt --migrate [--check]`; converte solo se l'hash della geometria resta identico | M2 | D-01, D-40 |
 | Tipi | `Solid` e `Field` distinti, conversioni a mano | Nessun tipo `Shape`; conversione implicita `Field`→`Solid` | M2 | D-20 |
@@ -89,7 +89,7 @@ Superfici di accesso: sloth (CLI, con `sloth serve`) · sloth-serve · sloth-mcp
 
 - `sloth-lsp` compare nelle specifiche M6 ma non ha una decisione: *proposta*.
 - Le soglie di tempo e memoria del meshing adattivo (testa a 0,2 mm in 60 s e 2 GB) sono obiettivi di M3, non misure.
-- Il cancello di chiusura non esiste ancora come componente: oggi la classificazione dei bordi aperti (`open_mesh_code`, con la soglia di 32 che D-03 elimina) sta in `sloth-core`. La sua collocazione in un crate separato è una scelta di implementazione ancora da fare.
+- Il cancello di chiusura è il modulo `sloth-core::gate`, che usa `sloth-analysis::closure` sulla mesh finale; la soglia di 32 bordi (D-03) non esiste più. Resta una scelta di implementazione se spostarlo in un crate separato.
 
 ## 7. Revisione architetturale del 18 dicembre 2026
 
@@ -99,7 +99,7 @@ Fatta leggendo il codice (non compilato né eseguito in questa sessione: i numer
 |---|---|---|---|
 | 1 | *(risolto, D-57)* `check_source` e `build_source` ripetevano la stessa sequenza di sei passi front end; ora c'è `frontend()`. | Una modifica a un passo, per esempio una nuova riscrittura, può arrivare a `build` e non a `check` (o viceversa). | D-57: fatto, test `d57_frontend`. |
 | 2 | *(risolto, D-57)* Le riscritture dell'AST (`sugar.rs`, 636 righe; `units.rs`, 1.577) stavano in `sloth-typeck` ma giravano prima di `sloth-resolve`; ora sono in `sloth-lower`; `migrate_sugar.rs` e `features.rs` (eval) toccano le stesse forme. | Il nome del crate dice "controllo dei tipi", il comportamento è "abbassamento della sintassi"; l'ordine `sugar` → unità è implicito. | D-57: fatto; l'ordine è `sloth_lower::PASSES`. |
-| 3 | *(in parte, D-57)* La soglia di 32 bordi aperti vive ora in `sloth-core::gate` (`MAX_WARN_BOUNDARY_EDGES`), ma la regola non è cambiata. | D-03 e D-05 sono decisioni, ma il codice applica ancora la vecchia regola. | M1: portare la soglia a 0 (D-03) con i test `m1_us<NN>_ac<NN>`. |
+| 3 | *(eseguita in M1)* Il cancello in `sloth-core::gate` applica D-03 e D-05 senza soglie; `MAX_WARN_BOUNDARY_EDGES` è stata rimossa. | D-03 e D-05 sono decisioni, ma il codice applica ancora la vecchia regola. | M1: portare la soglia a 0 (D-03) con i test `m1_us<NN>_ac<NN>`. |
 | 4 | `Cargo.toml` dichiara `rust-version = "1.85"`, `rust-toolchain.toml` fissa 1.100.0. | La minima dichiarata non è verificata. | D-58. |
 | 5 | `hole_at` porta i builtin a 245; `decisioni.md` e `idiomi.md` parlano ancora di 244 e di un limite di 184. Le riscritture lasciano visibili i nomi lunghi (D-19). | Il limite di D-21 non è più controllabile senza una regola di conteggio. | D-59. |
 | 6 | La metrica di uscita di M2 è lessicale. Misurato: −15,0% lessicale e −8,6% BPE sulla somma; B-01 −56,8% e −13,7%. | Un traguardo può risultare raggiunto con un guadagno reale molto minore per un modello. | D-60. |

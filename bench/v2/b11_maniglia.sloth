@@ -1,0 +1,11 @@
+sloth 2.0;
+// B-11 v2.0: maniglia curva con fori di fissaggio.
+part Handle() {
+    let grip = field_tube(spline([
+        [-45, 0, 7], [-36, 0, 22], [-18, 0, 30], [0, 0, 32],
+        [18, 0, 30], [36, 0, 22], [45, 0, 7]
+    ], segments: 4), radii: [7, 6.2, 5.2, 4.5, 5.2, 6.2, 7]);
+    let feet = cylinder(h: 8, d: 16).move(by: [-45, 0, 0]) + cylinder(h: 8, d: 16).move(by: [45, 0, 0]);
+    let drill = hole(d: 4.2, depth: 7).move(by: [0, 0, 6]);
+    field_to_solid(grip, cell: 0.6) + feet - drill.move(by: [-45, 0, 0]) - drill.move(by: [45, 0, 0])
+}

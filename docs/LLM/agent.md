@@ -18,7 +18,7 @@ Il commit corrente (`HEAD`) include già:
 2. Leggi `docs/LLM/prompt_for_dev.txt` (se presente) e allineati alle sue convenzioni stilistiche. Per decisioni tecniche, priorità e roadmap prevale questo prompt.
 3. Crea `target/agent_run_log.md` (fuori da git) e aggiornalo dopo **ogni** task completato o bloccato con: stato (`[FATTO | BLOCCATO | MANUALE]`), commit hash, comandi test eseguiti, output sintetico esatto e decisioni applicate. Rileggilo se il contesto si riduce.
 4. Prima di iniziare ogni traguardo, leggi da disco eventuali documenti di dettaglio non ancora consultati (`docs/specs/rfc-*.md`, `docs/specs/baseline.md`, `docs/specs/idiomi.md`).
-5. **Registro decisioni (`docs/specs/decisioni.md`):** lascia intatte `D-57` e `D-61` (`Eseguita`); aggiorna `D-58`…`D-60` da `Proposta` a `Eseguita` man mano che le completi; registra eventuali nuove decisioni della Sezione 2 a partire da **`D-62+`** (mai sovrascrivere `D-61`).
+5. **Registro decisioni (`docs/specs/decisioni.md`):** lascia intatte `D-57` e `D-61` (`Eseguita`); aggiorna `D-58`…`D-60` da `Proposta` a `Eseguita` man mano che le completi; registra eventuali nuove decisioni della Sezione 2 a partire dal numero successivo a `D-61` (mai sovrascrivere `D-61`).
 
 ## 2. Decisioni vincolanti (tutti i punti aperti sono CHIUSI)
 
@@ -36,10 +36,10 @@ Applica esattamente queste scelte:
 4. **D-60 (Metriche M2 lessicale + BPE `o200k_base`):**
    - Riporta sempre **entrambe** le metriche (`lexical` e `bpe_o200k_base`) in `sloth tokens`, `measure_baseline.py` e `docs/specs/baseline.md`. Nessun file o dominio deve peggiorare in alcuna delle due metriche.
    - Soglie di uscita: M2 richiede ≥ −40% lessicale sulla mediana per dominio (B-06, B-08…B-13, cookbook, esempi; esteso −50%) e BPE ≥ −25% sui domini non organici (meccanica, pattern, reticoli, testo, assiemi) e ≥ −15% sulle tabelle migrate; M3 porta B-01/B-02/B-03 a ≥ −60% BPE (oltre ai cap lessicali ≤ 60, ≤ 120, ≤ 250).
-5. **D-14 + M6 US-08 (Codici `FRM-` → `SLO-` e `--diag-compat 1`):**
-   - Emissione canonica sempre con prefisso `SLO-`. Nell'output JSON includi `"legacy_code": "FRM-..."` per ogni codice mappato.
-   - Implementa il flag CLI **`--diag-compat 1`** (`M6 US-08 AC-02`) che emette tutti i codici mappati con il prefisso `FRM-` per un ciclo di rilascio.
-   - Input CLI (`--dfam`), `sloth.toml` e parser diagnostica accettano entrambi i prefissi (`SLO-` e `FRM-`).
+5. **D-14 + M6 US-08 (Codici `SLO-` → `SLO-` e `--diag-compat 1`):**
+   - Emissione canonica sempre con prefisso `SLO-`. Nell'output JSON includi `"legacy_code": "SLO-..."` per ogni codice mappato.
+   - Implementa il flag CLI **`--diag-compat 1`** (`M6 US-08 AC-02`) che emette tutti i codici mappati con il prefisso `SLO-` per un ciclo di rilascio.
+   - Input CLI (`--dfam`), `sloth.toml` e parser diagnostica accettano entrambi i prefissi (`SLO-` e `SLO-`).
    - Aggiungi in `scripts/check_docs.py` il controllo che ogni codice diagnostico citato nei documenti esista nel registro (`M6 US-08 AC-03`).
 6. **D-47 vs O5 (`repeat`):**
    - Implementa `repeat` come unico metodo canonico visibile per tutti i 5 layout: `around:` (polare), `step:` (lineare/griglia), `along:` (percorso), `on:` (superficie con `seed:` obbligatorio) e `on: sphere(...)` (Fibonacci). Due layout in conflitto nella stessa chiamata sono errore (`M2 US-09 AC-04`).

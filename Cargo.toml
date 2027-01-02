@@ -20,11 +20,14 @@ members = [
     "crates/sloth-builtins",
     "crates/sloth-mcp",
     "crates/sloth-serve",
+    "crates/sloth-protocol",
+    "crates/sloth-ops",
+    "crates/sloth-engine",
 ]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.100"
 license = "AGPL-3.0-only"
 version = "1.2.0"
 
@@ -50,6 +53,8 @@ sloth-core = { path = "crates/sloth-core" }
 sloth-analysis = { path = "crates/sloth-analysis" }
 sloth-kernel-manifold = { path = "crates/sloth-kernel-manifold" }
 sloth-builtins = { path = "crates/sloth-builtins" }
+sloth-protocol = { path = "crates/sloth-protocol" }
+sloth-ops = { path = "crates/sloth-ops" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

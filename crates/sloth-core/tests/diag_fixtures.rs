@@ -35,7 +35,7 @@ fn diag_fixtures_beyond_lexer() {
             continue;
         }
         let text = std::fs::read_to_string(dir.join("bad.sloth")).unwrap();
-        let full = format!("FRM-{code}");
+        let full = format!("SLO-{code}");
         let opts = options(&dir);
         let out = build_source("bad.sloth", &text, &opts);
         let d = out.diagnostic_report.diagnostics.clone();

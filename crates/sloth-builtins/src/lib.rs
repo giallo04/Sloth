@@ -993,6 +993,69 @@ pub fn bind_any(name: &str, args: &[Option<&str>]) -> Result<Vec<Option<usize>>,
     }
 }
 
+/// Visibilita' di un builtin (D-59). Il limite di D-21 conta i soli `Visible`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visibility {
+    /// Compare nella guida e nella Language Card.
+    Visible,
+    /// Bersaglio di una riscrittura di `sloth-lower`: resta chiamabile, non si insegna.
+    Internal,
+    /// Alias 1.x con una forma 2.0 equivalente: avviso `SLO-D0001`.
+    Deprecated,
+}
+
+impl Visibility {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Visibility::Visible => "visible",
+            Visibility::Internal => "internal",
+            Visibility::Deprecated => "deprecated",
+        }
+    }
+}
+
+/// Bersagli delle riscritture (D-59).
+pub static INTERNAL: &[&str] = &["hole_at", "place_on", "variable_fillet", "gradient"];
+
+/// `(alias 1.x, forma 2.0 canonica)`.
+pub static DEPRECATED: &[(&str, &str)] = &[
+    ("linear_pattern", "s.repeat(n, step: [dx, dy, dz])"),
+    ("polar_pattern", "s.repeat(n, around: z)"),
+    ("grid_pattern", "s.repeat(nx, ny, step: [dx, dy])"),
+    ("hex_pattern", "s.repeat(nx, ny, step: d, hex: true)"),
+    ("path_pattern", "s.repeat(n, along: path)"),
+    ("spherical_pattern", "s.repeat(n, on: sphere(r: radius))"),
+    ("surface_pattern", "item.repeat(n, on: surface, seed: k)"),
+    ("scatter", "s.repeat(n, within: [min, max], seed: k)"),
+    ("scatter_surface", "item.repeat(n, on: surface, seed: k)"),
+    ("instances", "s.repeat(at: frames)"),
+    ("screw_hole", "s.hole(\"M3\", at: points, depth: d)"),
+    (
+        "heat_insert_hole",
+        "s.hole(\"M3\", at: points, insert: true)",
+    ),
+    (
+        "nut_trap",
+        "fastener(\"M3\") with an explicit hexagonal pocket",
+    ),
+];
+
+/// Visibilita' di un nome (`Visible` se non elencato).
+pub fn visibility(name: &str) -> Visibility {
+    if INTERNAL.contains(&name) {
+        Visibility::Internal
+    } else if replacement(name).is_some() {
+        Visibility::Deprecated
+    } else {
+        Visibility::Visible
+    }
+}
+
+/// Forma 2.0 di un alias deprecato.
+pub fn replacement(name: &str) -> Option<&'static str> {
+    DEPRECATED.iter().find(|d| d.0 == name).map(|d| d.1)
+}
+
 /// Cerca una firma per nome.
 pub fn find(name: &str) -> Option<&'static Sig> {
     REGISTRY.iter().find(|s| s.name == name)
@@ -1441,6 +1504,8 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("ry", Length, "(elliptical y semi-axis, requires rx)"),
             Param::named("segments", Int, "auto"),
             Param::named("r_end", Length, "(tapered tube: radius at the end)"),
+            Param::named("r_at", List, "(ramp node positions in 0..1, with r_mid)"),
+            Param::named("r_mid", List, "(radius at each ramp node)"),
             Param::named("rx_end", Length, "(= rx)"),
             Param::named("ry_end", Length, "(= ry)"),
             Param::named(
@@ -1882,7 +1947,7 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("target", Solid, 0),
             Param::opt("size", Str, 1, "\"\""),
-            Param::named("at", Any, "[]"),
+            Param::named("at", Any, "(center of the top face)"),
             Param::named("d", Length, "0mm"),
             Param::named("depth", Length, "0mm"),
             Param::named("head", Str, "\"none\""),
@@ -3376,6 +3441,45 @@ mod tests {
         assert!(bind_any("ellipse", &[None, None]).is_ok());
         assert!(bind_any("ellipse", &[None]).is_ok());
         assert_eq!(bind_any("nope", &[None]), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn d59_lists_reference_real_entries_and_do_not_overlap() {
+        for name in INTERNAL.iter().chain(DEPRECATED.iter().map(|d| &d.0)) {
+            assert!(find(name).is_some(), "`{name}` non registrato");
+        }
+        for name in INTERNAL {
+            assert!(replacement(name).is_none(), "{name}");
+        }
+        assert_eq!(visibility("hole_at"), Visibility::Internal);
+        assert_eq!(visibility("screw_hole"), Visibility::Deprecated);
+        assert_eq!(visibility("fastener"), Visibility::Visible);
+    }
+
+    fn visible_count() -> usize {
+        REGISTRY
+            .iter()
+            .filter(|s| visibility(s.name) == Visibility::Visible)
+            .count()
+    }
+
+    #[test]
+    fn visible_count_does_not_grow() {
+        assert!(
+            visible_count() <= 228,
+            "builtin visibili: {}",
+            visible_count()
+        );
+    }
+
+    #[test]
+    #[ignore = "US-15 AC-01: oggi 228 visibili; il resto del consolidamento dipende da leve non implementate"]
+    fn d21_visible_limit() {
+        assert!(
+            visible_count() <= 184,
+            "builtin visibili: {}",
+            visible_count()
+        );
     }
 
     #[test]

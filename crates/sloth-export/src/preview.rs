@@ -255,11 +255,11 @@ fn corner_normals(
             if let Some(list) = map.get(&key(v)) {
                 for &j in list {
                     let j = j as usize;
-                    if let Some(nj) = unit[j] {
-                        if dot(nj, nt) >= cos_t {
-                            for a in 0..3 {
-                                sum[a] += raw[j][a];
-                            }
+                    if let Some(nj) = unit[j]
+                        && dot(nj, nt) >= cos_t
+                    {
+                        for a in 0..3 {
+                            sum[a] += raw[j][a];
                         }
                     }
                 }
@@ -322,7 +322,7 @@ pub fn render_views_opts(
     let h = grid_h + strip;
 
     let mut img = vec![0u8; w * h * 3];
-    for px in img.chunks_exact_mut(3) {
+    for px in img.as_chunks_mut::<3>().0 {
         px.copy_from_slice(&BG);
     }
 
@@ -870,7 +870,14 @@ mod tests {
             offset: -10.0,
         });
         let empty = render_views_opts(&v, &t, &[], 48, &o);
-        assert!(empty.2.chunks_exact(3).all(|p| p == BG || p == GRID));
+        assert!(
+            empty
+                .2
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .all(|p| *p == BG || *p == GRID)
+        );
     }
 
     #[test]

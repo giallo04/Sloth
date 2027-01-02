@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5111",
+      "code": "SLO-E5111",
+      "legacy_code": "FRM-E5111",
       "severity": "error",
       "message": "`sum` of an empty list",
       "span": {

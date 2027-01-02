@@ -4,7 +4,7 @@ Every problem Sloth finds is a diagnostic: a code, a severity, a source span, a 
 
 ## Codes
 
-A code is `FRM-`, a letter and four digits, for example `FRM-E4012`. The `FRM-` prefix dates from before the project was renamed; it is part of the code and appears in text, JSON and test files.
+A code is `SLO-`, a letter and four digits, for example `SLO-E4012`. Before 2.0 the prefix was `FRM-`: the JSON of a renamed code also carries `legacy_code`, `sloth --diag-compat 1` prints the old codes, and `--dfam`, `sloth.toml` accept both. `D0001` (warning) marks a deprecated 1.x name.
 
 | Letter | Meaning |
 |---|---|
@@ -25,7 +25,7 @@ The first digit of an `E` or `W` code tells where it comes from:
 | 6xxx | geometry kernel | `E6104` self-intersecting polygon, `E6105` kernel failure |
 | 7xxx | files | `E7001` STL encoding, `E7002` source not readable, `E7003` output not writable |
 | 8xxx | command line | `E8001` invalid option or environment value |
-| 9xxx | limits and mesh validity | `E9001` step limit, `E9003` triangle limit, `E9900` mesh not closed, `W9900` a few open edges |
+| 9xxx | limits and mesh validity | `E9001` step limit, `E9003` triangle limit, `SLO-E9901`…`SLO-E9906` mesh not exportable (open edges, non-manifold, self-intersections, degenerate triangles, orientation, empty), `SLO-W9900` defective mesh exported with `--allow-open-mesh` |
 
 The full catalog, with one line per code, is in [`language-full.md`, section 8](language-full.md) (Italian).
 
@@ -43,7 +43,7 @@ Builtin errors (a wrong value, an unknown anchor) appear only with `build`, beca
 ## Text output
 
 ```text
-bad.sloth:3:16: error[FRM-E4012]: bare number without unit where `Length` is expected
+bad.sloth:3:16: error[SLO-E4012]: bare number without unit where `Length` is expected
 3 |     box(size: [10, 10, 10])
   |                ^^
 help: add `mm` after the number
@@ -60,7 +60,7 @@ The first line is `file:line:col: severity[code]: message`. Then come the source
 {
   "diagnostics": [
     {
-      "code": "FRM-E4012",
+      "code": "SLO-E4012",
       "severity": "error",
       "message": "bare number without unit where `Length` is expected",
       "span": {
@@ -104,14 +104,14 @@ A fix with `applicability: "machine"` is safe and mechanical: `sloth check --fix
 | 0 | no errors (warnings allowed, unless `--deny-warnings`) |
 | 1 | at least one error, including DFAM findings at error severity |
 | 2 | invalid command-line value, for example `--format xml` |
-| 4 | the source file could not be read (`FRM-E7002`) |
+| 4 | the source file could not be read (`SLO-E7002`) |
 
 ## DFAM findings
 
 `sloth build` checks every finished mesh against the printing process declared in `process { printer:, material:, quality: }`. A finding names the part and reports what it measured. Its span points at the start of the file, because it describes geometry rather than one call: rebuild a single part with `--only <Part>` to isolate it.
 
 ```text
-field_06_tapered_tube.sloth:1:1: warning[FRM-P0002]: `Tail`: overhang of 80° exceeds the 45° limit over 15.7 mm²
+field_06_tapered_tube.sloth:1:1: warning[SLO-P0002]: `Tail`: overhang of 80° exceeds the 45° limit over 15.7 mm²
 1 | sloth 1.2;
   | ^
 help: reorient with `print { orient: "auto" }`, add a `chamfer_box` at the base, or allow supports
@@ -141,4 +141,4 @@ Command-line flags take precedence over `sloth.toml`.
 ## Diagnostics in tests
 
 - `tests/diag/<CODE>/bad.sloth` with `expected.json` (and optional `opts.txt`) are golden tests: the JSON output must match byte for byte.
-- A cookbook recipe can require or forbid a code in its `.expect` file: `warning: FRM-W5344`, `no-warning: FRM-W5344`.
+- A cookbook recipe can require or forbid a code in its `.expect` file: `warning: SLO-W5344`, `no-warning: SLO-W5344`.

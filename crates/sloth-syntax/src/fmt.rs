@@ -454,6 +454,35 @@ fn fmt_expr(out: &mut String, expr: &Expr, indent: usize) {
             out.push_str(if *inclusive { "..=" } else { ".." });
             fmt_expr(out, end, indent);
         }
+        ExprKind::Call { callee, args }
+            if args.len() == 2
+                && matches!(&callee.kind, ExprKind::Ident(n) if matches!(n.as_str(), "&" | "|" | "@")) =>
+        {
+            let ExprKind::Ident(op) = &callee.kind else {
+                return;
+            };
+            for (i, a) in args.iter().enumerate() {
+                if i == 1 {
+                    if op == "@" {
+                        out.push('@');
+                    } else {
+                        out.push(' ');
+                        out.push_str(op);
+                        out.push(' ');
+                    }
+                }
+                let nested = matches!(&a.value.kind, ExprKind::Binary { .. })
+                    || matches!(&a.value.kind, ExprKind::Call { callee, .. }
+                        if matches!(&callee.kind, ExprKind::Ident(n) if matches!(n.as_str(), "&" | "|")));
+                if nested {
+                    out.push('(');
+                }
+                fmt_expr(out, &a.value, indent);
+                if nested {
+                    out.push(')');
+                }
+            }
+        }
         ExprKind::Call { callee, args } => {
             fmt_expr(out, callee, indent);
             out.push('(');

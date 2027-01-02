@@ -9,6 +9,7 @@
 
 pub mod base;
 pub mod bvh;
+pub mod closure;
 pub mod colors;
 pub mod geom;
 pub mod orient;
@@ -34,7 +35,7 @@ pub struct Region {
     pub area_mm2: f64,
 }
 
-/// Un rilievo DFAM. `code` è senza prefisso `FRM-` (`"P0002"`).
+/// Un rilievo DFAM. `code` è senza prefisso `SLO-` (`"P0002"`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Finding {
     pub code: &'static str,

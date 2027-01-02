@@ -6,7 +6,7 @@
 
 - [ ] Bug fix (non-breaking change fixing an issue)
 - [ ] New builtin or language feature (update `REGISTRY`, `DOCS`, and guides)
-- [ ] DFAM rule or diagnostic improvement (`FRM-*`)
+- [ ] DFAM rule or diagnostic improvement (`SLO-*`)
 - [ ] CLI / MCP server / export improvement
 - [ ] Documentation / cookbook / gallery assets
 - [ ] Refactor / CI / dependency maintenance

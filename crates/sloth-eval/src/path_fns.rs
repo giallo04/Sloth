@@ -274,15 +274,14 @@ fn detect_path_up(pts: &[Pt], closed: bool) -> Pt {
         } else {
             None
         };
-        if let (Some(p), Some(nx)) = (prev, next) {
-            if let (Some(d1), Some(d2)) = (
+        if let (Some(p), Some(nx)) = (prev, next)
+            && let (Some(d1), Some(d2)) = (
                 normalize3(sub3(pts[i], pts[p])),
                 normalize3(sub3(pts[nx], pts[i])),
-            ) {
-                if let Some(u) = normalize3(cross3(d1, d2)) {
-                    return u;
-                }
-            }
+            )
+            && let Some(u) = normalize3(cross3(d1, d2))
+        {
+            return u;
         }
     }
     [0.0, 0.0, 1.0]
@@ -711,14 +710,16 @@ fn pipe_tapered_val(
         cum[i] = cum[i - 1] + (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
     }
     let total = cum[pts.len() - 1];
-    if (r1 - r0).abs() >= 0.999 * total {
-        return Err(format!(
-            "E5332: `pipe` radius changes by {:.3} over a path of length {:.3}: the taper is too steep (the change must be smaller than the length)",
-            (r1 - r0).abs(),
-            total
-        ));
+    let stops = ramp_stops(args, r0, r1)?;
+    for w in stops.windows(2) {
+        let (change, length) = ((w[1].1 - w[0].1).abs(), (w[1].0 - w[0].0) * total);
+        if change >= 0.999 * length {
+            return Err(format!(
+                "E5332: `pipe` radius changes by {change:.3} over a length of {length:.3}: the taper is too steep (the change must be smaller than the length)"
+            ));
+        }
     }
-    let rad = |i: usize| r0 + (r1 - r0) * cum[i] / total;
+    let rad = |i: usize| ramp_value(&stops, cum[i] / total);
     let mut nodes: Vec<NodeId> = Vec::with_capacity(pts.len() - 1);
     for i in 1..pts.len() {
         nodes.push(tube_cone_elliptical(
@@ -730,7 +731,7 @@ fn pipe_tapered_val(
             aspect,
         )?);
     }
-    let k = 0.05 * r0.min(r1);
+    let k = 0.05 * stops.iter().map(|s| s.1).fold(f64::INFINITY, f64::min);
     while nodes.len() > 1 {
         let mut next: Vec<NodeId> = Vec::with_capacity(nodes.len().div_ceil(2));
         for ch in nodes.chunks(2) {
@@ -749,6 +750,49 @@ fn pipe_tapered_val(
     let quality = arg(args, usize::MAX, "quality");
     let explicit = arg(args, usize::MAX, "cell");
     crate::stdlib::resolve_field_solid(ctx, nodes[0], quality, explicit)
+}
+
+/// Nodi `(t, r)` di una rampa: estremi `r0`/`r1` più `r_at:`/`r_mid:` (O1, `[a, b@.4, c]`).
+fn ramp_stops(args: &[EvalArg], r0: f64, r1: f64) -> Result<Vec<(f64, f64)>, String> {
+    let list = |name: &str| -> Result<Vec<f64>, String> {
+        match arg(args, usize::MAX, name) {
+            None => Ok(Vec::new()),
+            Some(Value::List(items)) => items
+                .iter()
+                .map(|v| {
+                    v.as_f64()
+                        .filter(|x| x.is_finite())
+                        .ok_or_else(|| format!("E4010: `{name}` expects a list of numbers"))
+                })
+                .collect(),
+            Some(_) => Err(format!("E4010: `{name}` expects a list")),
+        }
+    };
+    let (at, mid) = (list("r_at")?, list("r_mid")?);
+    if at.len() != mid.len() {
+        return Err("E5310: `r_at` and `r_mid` must have the same length".into());
+    }
+    let mut out = vec![(0.0, r0)];
+    for (t, r) in at.into_iter().zip(mid) {
+        let last = out.last().map_or(0.0, |s| s.0);
+        if !(t > last && t < 1.0 && r > 0.0) {
+            return Err("E5310: ramp nodes must be increasing in (0, 1) with radius > 0".into());
+        }
+        out.push((t, r));
+    }
+    out.push((1.0, r1));
+    Ok(out)
+}
+
+/// Interpolazione lineare a tratti.
+fn ramp_value(stops: &[(f64, f64)], t: f64) -> f64 {
+    for w in stops.windows(2) {
+        let ((t0, r0), (t1, r1)) = (w[0], w[1]);
+        if t <= t1 {
+            return r0 + (r1 - r0) * ((t - t0) / (t1 - t0));
+        }
+    }
+    stops.last().map_or(0.0, |s| s.1)
 }
 
 fn field_arg(args: &[EvalArg], pos: usize, name: &str, who: &str) -> Result<NodeId, String> {
@@ -1271,16 +1315,16 @@ pub(crate) fn eval_loft(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<V
             }
         }
     }
-    if let Some(orig) = arg(args, usize::MAX, "at") {
-        if let Some(d) = orig.vec_dim() {
-            if d == sloth_units::Dim::NUM {
-                return Err(
-                    "E4012: `loft` `at` needs lengths with a unit, e.g. `[0mm, 10mm, 30mm]`".into(),
-                );
-            }
-            if d != sloth_units::Dim::LENGTH {
-                return Err("E4010: `loft` `at` expects lengths, e.g. `[0mm, 10mm, 30mm]`".into());
-            }
+    if let Some(orig) = arg(args, usize::MAX, "at")
+        && let Some(d) = orig.vec_dim()
+    {
+        if d == sloth_units::Dim::NUM {
+            return Err(
+                "E4012: `loft` `at` needs lengths with a unit, e.g. `[0mm, 10mm, 30mm]`".into(),
+            );
+        }
+        if d != sloth_units::Dim::LENGTH {
+            return Err("E4010: `loft` `at` expects lengths, e.g. `[0mm, 10mm, 30mm]`".into());
         }
     }
     let zs: Vec<f64> = match (h, at) {

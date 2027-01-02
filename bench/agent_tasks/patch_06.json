@@ -1,0 +1,24 @@
+{
+  "id": "patch_06",
+  "category": "patch",
+  "prompt": "Cambia soltanto la costante `h` da 8 mm a 3 mm senza toccare altro.",
+  "source": "sloth 1.2;\nconst w: Length = 20mm;\nconst d: Length = 30mm;\nconst h: Length = 8mm;\n\npart Block() {\n    box([w, d, h])\n}\n",
+  "patch": {
+    "addr": "const.h",
+    "value": "3mm"
+  },
+  "solution": "sloth 1.2;\nconst w: Length = 20mm;\nconst d: Length = 30mm;\nconst h: Length = 3mm;\n\npart Block() {\n    box([w, d, h])\n}\n",
+  "max_changed_lines": 1,
+  "checks": [
+    {
+      "kind": "bbox_size",
+      "part": "Block",
+      "size": [
+        20,
+        30,
+        3
+      ],
+      "tol": 0.1
+    }
+  ]
+}

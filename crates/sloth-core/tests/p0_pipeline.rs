@@ -261,7 +261,7 @@ fn milestone_m2_arduino_enclosure_builds_base_and_lid() {
         !out.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code.starts_with("FRM-P") && d.severity == Severity::Error),
+            .any(|d| d.code.starts_with("SLO-P") && d.severity == Severity::Error),
         "unexpected blocking DFAM errors on arduino_enclosure: {:?}",
         out.diagnostic_report.diagnostics
     );
@@ -318,8 +318,8 @@ part clean_block() {
             .diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code.starts_with("FRM-P")),
-        "clean block should not trigger any FRM-P findings: {:?}",
+            .any(|d| d.code.starts_with("SLO-P")),
+        "clean block should not trigger any SLO-P findings: {:?}",
         clean_out.diagnostic_report.diagnostics
     );
 
@@ -347,19 +347,19 @@ part bad_part() {
         .map(|d| d.code.as_str())
         .collect();
     assert!(
-        codes.contains(&"FRM-P0008"),
-        "expected FRM-P0008 in {codes:?}"
+        codes.contains(&"SLO-P0008"),
+        "expected SLO-P0008 in {codes:?}"
     );
     assert!(
-        codes.contains(&"FRM-P0009"),
-        "expected FRM-P0009 in {codes:?}"
+        codes.contains(&"SLO-P0009"),
+        "expected SLO-P0009 in {codes:?}"
     );
     assert!(
-        codes.contains(&"FRM-P0002") || codes.contains(&"FRM-P0003"),
+        codes.contains(&"SLO-P0002") || codes.contains(&"SLO-P0003"),
         "expected overhang/bridge finding in {codes:?}"
     );
     assert!(
-        codes.contains(&"FRM-P0004") || codes.contains(&"FRM-P0005"),
+        codes.contains(&"SLO-P0004") || codes.contains(&"SLO-P0005"),
         "expected thin-wall finding in {codes:?}"
     );
 
@@ -379,14 +379,14 @@ part bad_part() {
             .diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-P0009")
+            .any(|d| d.code == "SLO-P0009")
     );
 }
 
 #[test]
 fn m14_print_orient_auto_and_forbid_supports() {
     // T rovesciabile con cappello largo 60mm: in "auto" capovolge sulla faccia larga,
-    // in "as-modeled" con supports: "forbid" scatena errore DFAM (FRM-P0002 o FRM-P0003)
+    // in "as-modeled" con supports: "forbid" scatena errore DFAM (SLO-P0002 o SLO-P0003)
     let src = r#"
 sloth 1.2;
 
@@ -419,9 +419,9 @@ part tee_auto() {
             .diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| (d.code == "FRM-P0002" || d.code == "FRM-P0003")
+            .any(|d| (d.code == "SLO-P0002" || d.code == "SLO-P0003")
                 && d.severity == Severity::Error),
-        "expected FRM-P0002/P0003 Error in {:?}",
+        "expected SLO-P0002/P0003 Error in {:?}",
         bad_out.diagnostic_report.diagnostics
     );
 }
@@ -491,7 +491,7 @@ part healthy_part() {
         out.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-E9001")
+            .any(|d| d.code == "SLO-E9001")
     );
     assert_eq!(out.stl_files.len(), 1);
     assert_eq!(out.stl_files[0].file_name, "healthy_part.stl");
@@ -515,7 +515,7 @@ part p() {
         !out.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-E4010"),
+            .any(|d| d.code == "SLO-E4010"),
         "{:?}",
         out.diagnostic_report.diagnostics
     );
@@ -673,7 +673,7 @@ part P() {
 }
 "#;
     let errs = typeck_errors("mixed_literal.sloth", bad);
-    assert!(errs.iter().any(|e| e.starts_with("FRM-E4001")), "{errs:?}");
+    assert!(errs.iter().any(|e| e.starts_with("SLO-E4001")), "{errs:?}");
 
     let ok = r#"
 sloth 1.2;
@@ -733,7 +733,7 @@ fn sprint8_p10_grid_pattern_align_is_validated() {
         bad.diagnostic_report
             .diagnostics
             .iter()
-            .any(|d| d.code == "FRM-E4013"),
+            .any(|d| d.code == "SLO-E4013"),
         "{:?}",
         bad.diagnostic_report.diagnostics
     );
@@ -1352,7 +1352,7 @@ fn m27_runtime_vec_add_with_different_dimensions_is_e4001() {
             out.diagnostic_report
                 .diagnostics
                 .iter()
-                .any(|d| d.code == "FRM-E4001"),
+                .any(|d| d.code == "SLO-E4001"),
             "{expr}: {:?}",
             out.diagnostic_report.diagnostics
         );

@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E5120",
+      "code": "SLO-E5120",
+      "legacy_code": "FRM-E5120",
       "severity": "error",
       "message": "`range` step must not be zero",
       "span": {

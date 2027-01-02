@@ -68,10 +68,10 @@ pub async fn task(st: Arc<AppState>, mut rx: UnboundedReceiver<WatchItem>) {
             let Some(rel) = project::rel(&st.root, p) else {
                 continue;
             };
-            if let Ok(bytes) = tokio::fs::read(p).await {
-                if st.is_self_write(&rel, &bytes) {
-                    continue;
-                }
+            if let Ok(bytes) = tokio::fs::read(p).await
+                && st.is_self_write(&rel, &bytes)
+            {
+                continue;
             }
             external_rels.push(rel);
         }

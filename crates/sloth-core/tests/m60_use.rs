@@ -51,7 +51,7 @@ fn m60_plain_use_checks_and_builds() {
 fn m60_missing_file_is_e3410_at_the_use_line() {
     let d = tmp("missing");
     let c = check(&d, "sloth 1.2;\nuse \"nope.sloth\";\n");
-    assert_eq!(codes(&c), vec!["FRM-E3410"], "{:?}", c.report.diagnostics);
+    assert_eq!(codes(&c), vec!["SLO-E3410"], "{:?}", c.report.diagnostics);
     assert_eq!(c.exit_code, 1);
     let diag = &c.report.diagnostics[0];
     assert_eq!(diag.span.file, main_name(&d));
@@ -72,7 +72,7 @@ fn m60_cycle_is_e3411() {
         "use \"a.sloth\";\nfn b() -> Length {\n    1mm\n}\n",
     );
     let c = check(&d, "sloth 1.2;\nuse \"a.sloth\";\n");
-    assert_eq!(codes(&c), vec!["FRM-E3411"], "{:?}", c.report.diagnostics);
+    assert_eq!(codes(&c), vec!["SLO-E3411"], "{:?}", c.report.diagnostics);
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn m60_library_with_a_part_is_e3412_at_its_own_line() {
         "sloth 1.2;\nfn ok() -> Length {\n    1mm\n}\npart Oops() {\n    box(size: 1mm)\n}\n",
     );
     let c = check(&d, "sloth 1.2;\nuse \"lib.sloth\";\n");
-    assert_eq!(codes(&c), vec!["FRM-E3412"], "{:?}", c.report.diagnostics);
+    assert_eq!(codes(&c), vec!["SLO-E3412"], "{:?}", c.report.diagnostics);
     let diag = &c.report.diagnostics[0];
     assert!(diag.span.file.ends_with("lib.sloth"), "{}", diag.span.file);
     assert_eq!(diag.span.start.line, 5);
@@ -139,7 +139,7 @@ fn m60_error_inside_a_library_points_at_the_library() {
         .report
         .diagnostics
         .iter()
-        .find(|x| x.code == "FRM-E3002")
+        .find(|x| x.code == "SLO-E3002")
         .unwrap_or_else(|| panic!("manca E3002: {:?}", c.report.diagnostics));
     assert!(diag.span.file.ends_with("lib.sloth"), "{}", diag.span.file);
     assert_eq!((diag.span.start.line, diag.span.start.col), (3, 5));
@@ -155,7 +155,7 @@ fn m60_error_in_main_keeps_its_original_line() {
         .report
         .diagnostics
         .iter()
-        .find(|x| x.code == "FRM-E3002")
+        .find(|x| x.code == "SLO-E3002")
         .unwrap_or_else(|| panic!("manca E3002: {:?}", c.report.diagnostics));
     assert_eq!(diag.span.file, main_name(&d));
     assert_eq!((diag.span.start.line, diag.span.start.col), (4, 5));
@@ -166,7 +166,7 @@ fn m60_alias_form_is_e3413() {
     let d = tmp("alias");
     write(&d, "lib.sloth", LIB_OK);
     let c = check(&d, "sloth 1.2;\nuse \"lib.sloth\" as l;\n");
-    assert_eq!(codes(&c), vec!["FRM-E3413"], "{:?}", c.report.diagnostics);
+    assert_eq!(codes(&c), vec!["SLO-E3413"], "{:?}", c.report.diagnostics);
 }
 
 #[test]

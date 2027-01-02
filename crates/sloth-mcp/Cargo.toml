@@ -10,6 +10,7 @@ name = "sloth-mcp"
 path = "src/main.rs"
 
 [dependencies]
+blake3.workspace = true
 serde_json.workspace = true
 
 [lints]

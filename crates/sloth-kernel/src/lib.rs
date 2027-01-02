@@ -3,9 +3,14 @@
 
 //! Kernel geometrico e tassellazione per Sloth (M-07, §20 fallback nativo).
 
+pub mod adaptive_mesher;
+pub mod along;
+pub mod body_sil;
 pub mod bounds;
+pub mod brushes;
 pub mod csg;
 pub mod field;
+pub mod generators;
 pub mod loft;
 pub mod measure;
 pub mod mesh;
@@ -13,6 +18,7 @@ pub mod paint;
 pub mod patch;
 pub mod primitives;
 pub mod region;
+pub mod surface_coords;
 pub mod sweep;
 pub mod thread;
 pub mod topo;

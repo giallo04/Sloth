@@ -1,0 +1,11 @@
+sloth 2.0;
+// B-04 v2.0: mano semplificata con palmo e 5 dita parametrizzate.
+part Hand() {
+    let palm = field_box([46, 16, 48], round: 5).move(by: [0, 0, 24]);
+    let f1 = field_capsule([-18, 0, 48], [-18, 2, 84], r: 5.2);
+    let f2 = field_capsule([-6, 0, 48], [-6, 1, 90], r: 5.4);
+    let f3 = field_capsule([6, 0, 48], [6, 1, 86], r: 5.2);
+    let f4 = field_capsule([18, 0, 48], [18, 2, 76], r: 4.5);
+    let thumb = field_capsule([-23, 2, 16], [-36, 10, 40], r: 6.0);
+    field_to_solid(smooth_union(palm, smooth_union(f1, smooth_union(f2, smooth_union(f3, smooth_union(f4, thumb, k: 3), k: 3), k: 3), k: 3), k: 4), cell: 1.0)
+}

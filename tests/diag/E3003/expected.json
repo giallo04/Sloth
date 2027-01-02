@@ -1,7 +1,8 @@
 {
   "diagnostics": [
     {
-      "code": "FRM-E3003",
+      "code": "SLO-E3003",
+      "legacy_code": "FRM-E3003",
       "severity": "error",
       "message": "duplicate symbol `A`",
       "span": {

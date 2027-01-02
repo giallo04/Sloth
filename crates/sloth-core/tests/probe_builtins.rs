@@ -42,7 +42,7 @@ fn probe_has_no_unimplemented_builtins() {
         .diagnostic_report
         .diagnostics
         .iter()
-        .filter(|d| d.code.starts_with("FRM-E"))
+        .filter(|d| d.code.starts_with("SLO-E"))
         .map(|d| format!("{}: {}", d.code, d.message))
         .collect();
     assert!(

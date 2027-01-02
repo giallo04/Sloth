@@ -2092,15 +2092,21 @@ fn call_builtin_inner(
             if minor_r >= major_r || minor_r <= 0.0 {
                 return Err("`torus` requires 0 < minor_r < major_r".into());
             }
-            let segs = auto_segments(major_r + minor_r, ctx.process.sag);
+            let segs_opt = get_arg(args, usize::MAX, "segments")
+                .and_then(Value::as_i64)
+                .map(|s| s.max(6) as u32);
+            let major_segments = segs_opt.unwrap_or_else(|| auto_segments(major_r + minor_r, ctx.process.sag));
+            let minor_segments = segs_opt
+                .map(|s| (s / 2).max(6))
+                .unwrap_or_else(|| auto_segments(minor_r, ctx.process.sag));
             let align = get_arg(args, 2, "align")
                 .and_then(Value::as_str)
                 .unwrap_or("bottom");
             let mut node = ctx.arena.intern(sloth_ir::IrOp::Torus {
                 major_r,
                 minor_r,
-                major_segments: segs,
-                minor_segments: auto_segments(minor_r, ctx.process.sag),
+                major_segments,
+                minor_segments,
             });
             let outer = (major_r + minor_r) * 2.0;
             let off = align_offset([outer, outer, minor_r * 2.0], align)?;

@@ -464,7 +464,7 @@ sphere(d?: Length; r?: Length, segments?: Int, align?: Str) -> Solid
     Sphere; give d or r (never both).
 spline(points: List; closed?: Bool, segments?: Int) -> Any
     Smooth Catmull-Rom path through the given points.
-torus(major_r: Length, minor_r: Length, align?: Str) -> Solid
+torus(major_r: Length, minor_r: Length, align?: Str; segments?: Int) -> Solid
     Torus with 0 < minor_r < major_r.
 ```
 

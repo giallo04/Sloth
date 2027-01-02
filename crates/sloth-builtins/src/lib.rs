@@ -1318,6 +1318,7 @@ pub static REGISTRY: &[Sig] = &[
             Param::req("major_r", Length, 0),
             Param::req("minor_r", Length, 1),
             Param::opt("align", Str, 2, "\"bottom\""),
+            Param::named("segments", Int, "auto"),
         ],
     ),
     m(

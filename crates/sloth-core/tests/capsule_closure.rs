@@ -22,12 +22,30 @@ fn check_closed(name: &str, source: &str) {
 #[test]
 fn capsule_is_closed_in_1_2_and_2_0_across_sizes_and_rotations() {
     let cases = [
-        ("cap_20_2_v2.sloth", "sloth 2.0;\npart P() { capsule(h: 20, r: 2) }"),
-        ("cap_30_5_v2.sloth", "sloth 2.0;\npart P() { capsule(h: 30, r: 5) }"),
-        ("cap_20_d4_v12.sloth", "sloth 1.2;\npart P() { capsule(h: 20mm, d: 4mm) }"),
-        ("cap_sphere_limit.sloth", "sloth 2.0;\npart P() { capsule(h: 10, r: 5) }"),
-        ("cap_rotated.sloth", "sloth 2.0;\npart P() { capsule(h: 24, r: 3).rotate(by: [35, 20, 15]) }"),
-        ("cap_bottom.sloth", "sloth 2.0;\npart P() { capsule(h: 18, r: 3, align: \"bottom\") }"),
+        (
+            "cap_20_2_v2.sloth",
+            "sloth 2.0;\npart P() { capsule(h: 20, r: 2) }",
+        ),
+        (
+            "cap_30_5_v2.sloth",
+            "sloth 2.0;\npart P() { capsule(h: 30, r: 5) }",
+        ),
+        (
+            "cap_20_d4_v12.sloth",
+            "sloth 1.2;\npart P() { capsule(h: 20mm, d: 4mm) }",
+        ),
+        (
+            "cap_sphere_limit.sloth",
+            "sloth 2.0;\npart P() { capsule(h: 10, r: 5) }",
+        ),
+        (
+            "cap_rotated.sloth",
+            "sloth 2.0;\npart P() { capsule(h: 24, r: 3).rotate(by: [35, 20, 15]) }",
+        ),
+        (
+            "cap_bottom.sloth",
+            "sloth 2.0;\npart P() { capsule(h: 18, r: 3, align: \"bottom\") }",
+        ),
     ];
     for (name, src) in cases {
         check_closed(name, src);

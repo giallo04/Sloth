@@ -38,7 +38,9 @@ fn resolve_lang(flag: Option<&str>) -> Lang {
 fn write_stdout_line(s: &str) {
     use std::io::Write;
     let mut out = std::io::stdout().lock();
-    if let Err(e) = out.write_all(s.as_bytes()).and_then(|()| out.write_all(b"\n"))
+    if let Err(e) = out
+        .write_all(s.as_bytes())
+        .and_then(|()| out.write_all(b"\n"))
         && e.kind() != std::io::ErrorKind::BrokenPipe
     {
         eprintln!("error writing to stdout: {e}");
@@ -2120,7 +2122,10 @@ fn cmd_inspect(args: &[String], default_json: bool) -> ExitCode {
         if d.code == "SLO-W9900" {
             d.message = d
                 .message
-                .replace("exported a defective mesh for", "defective mesh inspected for")
+                .replace(
+                    "exported a defective mesh for",
+                    "defective mesh inspected for",
+                )
                 .replace("at your request", "(no file was exported)");
             d.help = "mesh defect detected during inspection; no file was exported".to_string();
         }

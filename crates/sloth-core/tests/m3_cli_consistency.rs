@@ -41,8 +41,9 @@ fn keyword_used_as_let_name_reports_reserved_keyword() {
         "sloth 2.0;\npart P() { let plate = box(10); plate }",
     );
     assert!(
-        errs.iter()
-            .any(|e| e.contains("E2004") && e.contains("`plate`") && e.contains("reserved keyword")),
+        errs.iter().any(|e| e.contains("E2004")
+            && e.contains("`plate`")
+            && e.contains("reserved keyword")),
         "expected E2004 reserved keyword error for `plate`, got: {errs:?}"
     );
 }

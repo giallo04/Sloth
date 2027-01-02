@@ -161,7 +161,7 @@ target/release/sloth-serve examples/mech_statue.sloth
 | `sloth estimate` | Estimate bounding box, cells, and triangles without meshing |
 | `sloth preview` | Render PNG previews (multi-view, cutaway, turntable) |
 | `sloth fmt [--migrate --compact]` | Format and migrate 1.x sources to Sloth 2.0 |
-| `sloth idioms` | List concise Sloth 2.0 idioms |
+| `sloth idioms <dir>` | Scan a directory of `.sloth` files for repeated call patterns |
 | `sloth calibrate` | Generate a calibration print (holes, pegs, bridges, overhangs) |
 | `sloth docs [--card\|--bundle\|--grammar gbnf]` | Generate LLM context and the GBNF grammar from the registry |
 | `sloth builtins --json`, `sloth schema` | Machine-readable language reference |

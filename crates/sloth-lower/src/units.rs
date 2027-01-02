@@ -118,6 +118,7 @@ fn param_dim(func: &str, param: &str, kind: Kind) -> Option<Dim> {
         | ("cut_at", "at")
         | ("field_capsule" | "field_cone", "a" | "b")
         | ("field_tube", "radii")
+        | ("pipe", "r_mid")
         | ("field_ellipsoid", "radii")
         | ("metaball", "points" | "radii")
         | ("field_skeleton", "nodes" | "radii")
@@ -146,7 +147,8 @@ fn param_dim(func: &str, param: &str, kind: Kind) -> Option<Dim> {
         | ("trim" | "mirror" | "clip" | "cut_plane" | "field_plane", "normal")
         | ("frame", "x" | "z")
         | ("path_pattern", "up")
-        | ("ray_cast", "dir") => N,
+        | ("ray_cast", "dir")
+        | ("pipe", "r_at") => N,
         _ => match kind {
             Kind::Length | Kind::LengthList => L,
             Kind::Angle => A,

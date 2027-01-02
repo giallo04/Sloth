@@ -221,7 +221,7 @@ fn e1006_malformed_numbers_fix() {
 #[test]
 fn e1007_nonexistent_operators() {
     for (src, needle) in [
-        ("a & b", "intersection"),
+        // `&` e' il token Amp (selettori O2): fuori da `edges:`/`faces:` lo rifiuta `sloth-lower`.
         ("a ^ b", "pow"),
         ("a++", "immutable"),
         ("a += 1", "immutable"),

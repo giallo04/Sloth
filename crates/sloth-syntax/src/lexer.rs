@@ -485,13 +485,8 @@ impl Lexer<'_> {
             (b'/', _, _) => (T::Slash, 1),
             (b'%', _, _) => (T::Percent, 1),
             (b'&', b'&', _) => (T::AndAnd, 2),
-            (b'&', _, _) => {
-                return self.bad_op(
-                    s,
-                    1,
-                    "there is no `&`: use `intersection([a, b])`, or `&&` for booleans",
-                );
-            }
+            (b'&', _, _) => (T::Amp, 1),
+            (b'@', _, _) => (T::At, 1),
             (b'|', b'|', _) => (T::OrOr, 2),
             (b'|', _, _) => (T::Pipe, 1),
             (b'^', _, _) => return self.bad_op(s, 1, "there is no `^`: use `pow(x, n)`"),

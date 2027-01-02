@@ -1031,7 +1031,10 @@ fn fillet_selective(
         Some(v) => solid_node(v)?,
         None => return Err("E5313: missing `s`".into()),
     };
-    let (esolid, cos, dir, ekind, pos, within) = match eid {
+    // O2: un'unione o differenza di `edges(...)` è già la regione da raccordare.
+    let composite =
+        eid.filter(|e| matches!(ctx.arena.get(*e).op, sloth_ir::IrOp::FBool { .. }));
+    let (esolid, cos, dir, ekind, pos, within) = match eid.filter(|_| composite.is_none()) {
         Some(e) => {
             let (s, c, d, k) = edge_params(ctx, e)?;
             (s, c, d, k, edge_pos_of(ctx, e), edge_within_of(ctx, e))
@@ -1045,10 +1048,13 @@ fn fillet_selective(
             None,
         ),
     };
-    let region = ctx
-        .arena
-        .field_edges_on(esolid, cos, dir, ekind, 2.0 * r, pos, within, on)
-        .map_err(|e| format!("E5332: {e}"))?;
+    let region = match composite {
+        Some(region) => region,
+        None => ctx
+            .arena
+            .field_edges_on(esolid, cos, dir, ekind, 2.0 * r, pos, within, on)
+            .map_err(|e| format!("E5332: {e}"))?,
+    };
     let mut cur = match get_arg(args, 0, "s") {
         Some(v @ Value::Solid(_)) => v.clone(),
         Some(_) => return Err("E4010: `s` expects a `Solid`".into()),

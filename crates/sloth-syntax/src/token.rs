@@ -112,6 +112,10 @@ pub enum TokenKind {
     AndAnd,
     OrOr,
     Pipe,
+    /// `&` fra selettori (O2).
+    Amp,
+    /// `@` nei nodi di rampa `b@.4` (O1).
+    At,
     Bang,
     EqEq,
     NotEq,

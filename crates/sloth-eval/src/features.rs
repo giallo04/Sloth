@@ -481,10 +481,13 @@ fn heat_insert_hole(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value
 /// Implementa `.hole(...)` di `sloth 2.0;` (RFC O4, D-46).
 fn hole_at(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String> {
     let target = req_solid(args, 0, "target")?;
-    let at_arg = get_arg(args, usize::MAX, "at").ok_or("missing `at:` in `hole`")?;
-    let Value::List(raw_pts) = at_arg else {
-        return Err("`hole` `at:` must be a list of `[x, y]` points".into());
+    let raw_pts: &[Value] = match get_arg(args, usize::MAX, "at") {
+        // O8: senza `at:` un solo foro al centro della faccia superiore.
+        None => &[],
+        Some(Value::List(l)) => l,
+        Some(_) => return Err("`hole` `at:` must be a list of `[x, y]` points".into()),
     };
+    let default_center = get_arg(args, usize::MAX, "at").is_none();
     let mut points = Vec::with_capacity(raw_pts.len());
     for pt in raw_pts {
         match pt {
@@ -534,7 +537,13 @@ fn hole_at(args: &[EvalArg], ctx: &mut EvalContext<'_>) -> Result<Value, String>
     let bb = eval_bbox(ctx, target.node)?;
     let z_top = bb.max[2];
     let z_bot = bb.min[2];
-    let through_depth = (z_top - z_bot).max(0.0) + 1.0;
+    let height = (z_top - z_bot).max(0.0);
+    let through_depth = height + 1.0;
+    if default_center {
+        points.push([(bb.min[0] + bb.max[0]) * 0.5, (bb.min[1] + bb.max[1]) * 0.5]);
+    }
+    // O4: un foro profondo quanto il pezzo (o di più) sconfina da solo, niente facce coincidenti.
+    let depth_opt = depth_opt.map(|d| if d >= height { d.max(through_depth) } else { d });
 
     let gap = resolve_fit_gap(args, ctx.process)?;
     let comp = comp_flag(args);

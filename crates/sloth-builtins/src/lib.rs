@@ -1504,6 +1504,8 @@ pub static REGISTRY: &[Sig] = &[
             Param::named("ry", Length, "(elliptical y semi-axis, requires rx)"),
             Param::named("segments", Int, "auto"),
             Param::named("r_end", Length, "(tapered tube: radius at the end)"),
+            Param::named("r_at", List, "(ramp node positions in 0..1, with r_mid)"),
+            Param::named("r_mid", List, "(radius at each ramp node)"),
             Param::named("rx_end", Length, "(= rx)"),
             Param::named("ry_end", Length, "(= ry)"),
             Param::named(
@@ -1945,7 +1947,7 @@ pub static REGISTRY: &[Sig] = &[
         &[
             Param::req("target", Solid, 0),
             Param::opt("size", Str, 1, "\"\""),
-            Param::named("at", Any, "[]"),
+            Param::named("at", Any, "(center of the top face)"),
             Param::named("d", Length, "0mm"),
             Param::named("depth", Length, "0mm"),
             Param::named("head", Str, "\"none\""),

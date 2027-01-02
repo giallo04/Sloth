@@ -328,6 +328,7 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                     "color" if !args.is_empty() => {
                         if let ExprKind::List(items) = &mut args[0].value.kind
                             && items.len() == 2
+                            && items.iter().all(|i| crate::ast_build::ramp_node(i).is_none())
                         {
                             let mut items = std::mem::take(items);
                             let to_expr = items.pop().unwrap();
@@ -513,11 +514,12 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                             }
                         }
                     }
-                    "fillet" | "chamfer" => {
-                        if field.name == "fillet"
-                            && !args.is_empty()
+                    // i selettori `edges:`/`faces:` sono in `intent` (O2)
+                    "fillet" => {
+                        if !args.is_empty()
                             && let ExprKind::List(items) = &mut args[0].value.kind
                             && items.len() == 2
+                            && items.iter().all(|i| crate::ast_build::ramp_node(i).is_none())
                         {
                             let mut items = std::mem::take(items);
                             let r1 = items.pop().unwrap();
@@ -558,89 +560,6 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                             }
                             *args = new_args;
                         }
-                        for a in args.iter_mut() {
-                            let Some(aname) = a.name.as_ref().map(|n| n.name.as_str()) else {
-                                continue;
-                            };
-                            let ExprKind::Ident(ref sel) = a.value.kind else {
-                                continue;
-                            };
-                            let sp = a.value.span;
-                            if aname == "edges"
-                                && let Some((param, val)) = match sel.as_str() {
-                                    "vertical" => Some(("dir", "z")),
-                                    "convex" => Some(("kind", "convex")),
-                                    "concave" => Some(("kind", "concave")),
-                                    _ => None,
-                                }
-                            {
-                                a.value = Expr {
-                                    kind: ExprKind::Call {
-                                        callee: Box::new(Expr {
-                                            kind: ExprKind::Ident("edges".into()),
-                                            span: sp,
-                                        }),
-                                        args: vec![
-                                            CallArg {
-                                                name: None,
-                                                value: (**target).clone(),
-                                                span: sp,
-                                            },
-                                            CallArg {
-                                                name: Some(Ident {
-                                                    name: param.into(),
-                                                    span: sp,
-                                                }),
-                                                value: Expr {
-                                                    kind: ExprKind::Str(val.into()),
-                                                    span: sp,
-                                                },
-                                                span: sp,
-                                            },
-                                        ],
-                                    },
-                                    span: sp,
-                                };
-                            } else if aname == "faces"
-                                && let Some(dir) = match sel.as_str() {
-                                    "top" => Some("z"),
-                                    "bottom" => Some("-z"),
-                                    "left" => Some("-x"),
-                                    "right" => Some("x"),
-                                    "front" => Some("-y"),
-                                    "back" => Some("y"),
-                                    _ => None,
-                                }
-                            {
-                                a.value = Expr {
-                                    kind: ExprKind::Call {
-                                        callee: Box::new(Expr {
-                                            kind: ExprKind::Ident("faces".into()),
-                                            span: sp,
-                                        }),
-                                        args: vec![
-                                            CallArg {
-                                                name: None,
-                                                value: (**target).clone(),
-                                                span: sp,
-                                            },
-                                            CallArg {
-                                                name: Some(Ident {
-                                                    name: "dir".into(),
-                                                    span: sp,
-                                                }),
-                                                value: Expr {
-                                                    kind: ExprKind::Str(dir.into()),
-                                                    span: sp,
-                                                },
-                                                span: sp,
-                                            },
-                                        ],
-                                    },
-                                    span: sp,
-                                };
-                            }
-                        }
                     }
                     _ => {}
                 }
@@ -648,5 +567,6 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
             _ => {}
         }
     });
+    diags.extend(crate::intent::apply(sf, m, is_v2, &user_fns));
     diags
 }

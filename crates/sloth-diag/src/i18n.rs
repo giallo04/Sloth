@@ -232,6 +232,41 @@ pub mod catalog {
             "alias 1.x deprecato: funziona ancora, scrivi la forma 2.0 indicata nel messaggio",
         ),
         e(
+            "SLO-I0002",
+            "nested prefix transforms have an equivalent chain with the same tree",
+            "trasformazioni prefisse annidate hanno una catena equivalente con lo stesso albero",
+        ),
+        e(
+            "SLO-I0003",
+            "this table weighs 500 lexical tokens or more",
+            "questa tabella pesa 500 token lessicali o piu'",
+        ),
+        e(
+            "SLO-E2017",
+            "1.x trap: `cylinder` takes `d:`/`r:` by name and `ellipse` takes radii",
+            "trappola 1.x: `cylinder` vuole `d:`/`r:` per nome e `ellipse` vuole i raggi",
+        ),
+        e(
+            "SLO-E2018",
+            "invalid or empty selector: use top, bottom, left, right, front, back, vertical, horizontal, outer, inner, convex, concave",
+            "selettore non valido o vuoto: usa top, bottom, left, right, front, back, vertical, horizontal, outer, inner, convex, concave",
+        ),
+        e(
+            "SLO-E2019",
+            "invalid ramp: nodes are numbers in (0, 1), increasing, on a parameter that can vary",
+            "rampa non valida: i nodi sono numeri in (0, 1), crescenti, su un parametro che puo' variare",
+        ),
+        e(
+            "SLO-E2021",
+            "this primitive is ambiguous here: say whether you need a solid or a field",
+            "questa primitiva e' ambigua qui: indica se serve un solido o un campo",
+        ),
+        e(
+            "SLO-E2022",
+            "invalid intent operation: check the argument named in the message",
+            "operazione a intento non valida: controlla l'argomento indicato nel messaggio",
+        ),
+        e(
             "SLO-E2016",
             "`repeat` takes exactly one layout: `around:`, `step:`, `along:`, `on:`, `at:` or `within:`",
             "`repeat` accetta un solo layout: `around:`, `step:`, `along:`, `on:`, `at:` o `within:`",

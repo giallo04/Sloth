@@ -14,7 +14,10 @@
 //! Chi orchestra il front end (oggi `sloth-core`) deve chiamare i due passi in quest'ordine;
 //! [`PASSES`] lo rende esplicito e testabile.
 
+mod ast_build;
+mod intent;
 mod repeat;
+mod selectors;
 pub mod sugar;
 pub mod units;
 

@@ -84,7 +84,16 @@
   const DEFAULT_SOURCE = GALLERY_TEMPLATES[0].source;
 
   const PREFS_KEY = 'sloth-studio:prefs';
-  function loadPrefs(): { theme?: Theme; locale?: Locale; mode?: Mode; folder?: string | null; recent?: string[]; printer?: string } {
+  function loadPrefs(): {
+    theme?: Theme;
+    locale?: Locale;
+    mode?: Mode;
+    folder?: string | null;
+    recent?: string[];
+    printer?: string;
+    maxTriangles?: number;
+    maxCells?: number;
+  } {
     try {
       return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') ?? {};
     } catch {
@@ -94,6 +103,8 @@
   const prefs = loadPrefs();
   let docId = $state(0);
   let printer = $state(prefs.printer && prefs.printer in PRINTERS ? prefs.printer : 'bambu-a1');
+  let maxTriangles = $state(typeof prefs.maxTriangles === 'number' && prefs.maxTriangles >= 0 ? Math.floor(prefs.maxTriangles) : 0);
+  let maxCells = $state(typeof prefs.maxCells === 'number' && prefs.maxCells >= 0 ? Math.floor(prefs.maxCells) : 0);
   let hiddenParts = $state<string[]>([]);
   let bounds = $state({ min: [-100, -100, 0], max: [100, 100, 150] });
   let recent = $state<string[]>(prefs.recent ?? []);
@@ -181,7 +192,7 @@
   });
 
   $effect(() => {
-    const data = JSON.stringify({ theme, locale, mode, folder, recent, printer });
+    const data = JSON.stringify({ theme, locale, mode, folder, recent, printer, maxTriangles, maxCells });
     try {
       localStorage.setItem(PREFS_KEY, data);
     } catch {
@@ -532,6 +543,8 @@
             lang: locale,
             exports: [exportFormat],
             set: buildSetOverrides(parsedParams, paramValues),
+            max_triangles: maxTriangles > 0 ? maxTriangles : null,
+            max_cells: maxCells > 0 ? maxCells : null,
           },
         },
       });
@@ -569,6 +582,8 @@
           options: {
             lang: locale,
             set: buildSetOverrides(parsedParams, paramValues),
+            max_triangles: maxTriangles > 0 ? maxTriangles : null,
+            max_cells: maxCells > 0 ? maxCells : null,
           },
         },
       });
@@ -945,6 +960,28 @@
               </select>
             </label>
             {#if modelPrinter}<p class="muted">{t(locale, 'print.fromModel')}</p>{/if}
+            <h3>{t(locale, 'limits.title')}</h3>
+            <label class="field printer">
+              <span>{t(locale, 'limits.maxTriangles')}</span>
+              <input
+                type="number"
+                min="0"
+                step="100000"
+                value={maxTriangles}
+                onchange={(e) => (maxTriangles = Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)))}
+              />
+            </label>
+            <label class="field printer">
+              <span>{t(locale, 'limits.maxCells')}</span>
+              <input
+                type="number"
+                min="0"
+                step="1000000"
+                value={maxCells}
+                onchange={(e) => (maxCells = Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)))}
+              />
+            </label>
+            <p class="muted">{t(locale, 'limits.hint')}</p>
             {#if lastBuild}
               <h3>{t(locale, 'stats.parts')}</h3>
               {#each lastBuild.parts as part (part.name)}

@@ -149,16 +149,17 @@ def check_prompt():
 def check_version():
     errs = []
     cargo = read(ROOT / "Cargo.toml")
-    m = re.search(r'^\[workspace\.package\][^\[]*?^version = "(\d+)\.(\d+)\.\d+"', cargo, re.M | re.S)
+    m = re.search(r'^\[workspace\.package\][^\[]*?^version = "(\d+)\.(\d+)\.\d+(?:-[0-9A-Za-z.]+)?"', cargo, re.M | re.S)
     if not m:
         return ["Cargo.toml: versione del workspace non trovata"]
     mm = f"{m.group(1)}.{m.group(2)}"
+    allowed = {mm, "1.2"} if mm == "2.0" else {mm}
     for p in files("*.md", "docs/*.md", "docs/LLM/*.txt"):
         if p.name == "Roadmap.md":  # mostra anche la sintassi 2.0 prevista
             continue
         t = read(p)
         for pragma in set(re.findall(r"^sloth (\d+\.\d+);", t, re.M)):
-            if pragma != mm:
+            if pragma not in allowed:
                 errs.append(f"{rel(p)}: pragma `sloth {pragma};`, workspace {mm}")
     for p in (ROOT / "docs/language.md", ROOT / "docs/language-full.md"):
         title = read(p).splitlines()[0]

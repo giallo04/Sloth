@@ -2104,7 +2104,17 @@ fn cmd_inspect(args: &[String], default_json: bool) -> ExitCode {
         set_overrides,
         ..Default::default()
     };
-    let out = build_source(&file_name, &raw, &opts);
+    let mut out = build_source(&file_name, &raw, &opts);
+    // `inspect` never exports files: rewrite SLO-W9900 so it does not claim an export occurred.
+    for d in &mut out.diagnostic_report.diagnostics {
+        if d.code == "SLO-W9900" {
+            d.message = d
+                .message
+                .replace("exported a defective mesh for", "defective mesh inspected for")
+                .replace("at your request", "(no file was exported)");
+            d.help = "mesh defect detected during inspection; no file was exported".to_string();
+        }
+    }
     if out.exit_code != 0 {
         if json_format {
             if let Ok(s) = out.project_report.to_json_pretty() {

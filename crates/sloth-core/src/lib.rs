@@ -321,7 +321,7 @@ pub fn ir_hashes(file_name: &str, raw_source: &str) -> Result<Vec<(String, Strin
         sf,
         module,
         mut diagnostics,
-    } = frontend(file_name, &normalized).map_err(Report::new)?;
+    } = frontend(file_name, &normalized, None, None).map_err(Report::new)?;
     if diagnostics.iter().any(|d| d.severity == Severity::Error) {
         return Err(Report::new(expansion.remap(diagnostics)));
     }
@@ -356,7 +356,7 @@ pub fn ir_hashes(file_name: &str, raw_source: &str) -> Result<Vec<(String, Strin
 /// `sloth check --expand`: il sorgente dopo le riscritture di `sloth 2.0;` (forma lunga).
 pub fn expand_source(file_name: &str, raw_source: &str) -> Result<String, Report> {
     let normalized = normalize_source(raw_source);
-    let f = frontend(file_name, &normalized).map_err(Report::new)?;
+    let f = frontend(file_name, &normalized, None, None).map_err(Report::new)?;
     let report = Report::new(f.expansion.remap(f.diagnostics));
     if report.summary.errors > 0 {
         return Err(report);

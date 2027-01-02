@@ -39,7 +39,7 @@ foreach ($name in @('diag')) {
     $j = $text.IndexOf($e)
     if ($i -lt 0 -or $j -lt $i) { $problems.Add("markers $s / $e missing"); continue }
     $inner = $text.Substring($i + $s.Length, $j - $i - $s.Length)
-    if ($name -eq 'diag' -and $inner -notmatch 'FRM-') { $problems.Add('diag block is empty: run scripts/render_readme_assets.ps1') }
+    if ($name -eq 'diag' -and $inner -notmatch '(SLO|FRM)-') { $problems.Add('diag block is empty: run scripts/render_readme_assets.ps1') }
 }
 
 foreach ($png in Get-ChildItem (Join-Path $root 'docs/img') -Filter *.png) {

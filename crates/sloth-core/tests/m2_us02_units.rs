@@ -59,7 +59,10 @@ fn m2_us02_ac01_position_vector() {
 
 #[test]
 fn m2_us02_ac02_unit_cm() {
-    same("unit cm;\npart A() { box(2, align: \"center\") }", "part A() { box(20mm, align: \"center\") }");
+    same(
+        "unit cm;\npart A() { box(2, align: \"center\") }",
+        "part A() { box(20mm, align: \"center\") }",
+    );
 }
 
 #[test]
@@ -73,7 +76,11 @@ fn m2_us02_ac03_length_and_angle_uses() {
 
 #[test]
 fn m2_us02_ac04_length_plus_angle() {
-    fails("part A() { sphere(r: 5mm + 30deg, align: \"center\") }", "E4001", "`Length`");
+    fails(
+        "part A() { sphere(r: 5mm + 30deg, align: \"center\") }",
+        "E4001",
+        "`Length`",
+    );
 }
 
 #[test]

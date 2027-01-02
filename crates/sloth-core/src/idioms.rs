@@ -106,9 +106,7 @@ pub fn mine(files: &[(String, String)]) -> IdiomReport {
                 return;
             };
             arg_counts.push(args.len());
-            let tokens = text
-                .get(e.span.start..e.span.end)
-                .map_or(0, lexical_tokens);
+            let tokens = text.get(e.span.start..e.span.end).map_or(0, lexical_tokens);
             if tokens < MIN_TOKENS {
                 return;
             }

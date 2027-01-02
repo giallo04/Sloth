@@ -305,10 +305,7 @@ pub(crate) fn faces(target: &Expr, sel: &Expr) -> Result<Expr, String> {
             "right" => face("x"),
             "front" => face("-y"),
             "back" => face("y"),
-            "vertical" => union_of(
-                vec![face("x"), face("-x"), face("y"), face("-y")],
-                sp,
-            ),
+            "vertical" => union_of(vec![face("x"), face("-x"), face("y"), face("-y")], sp),
             "horizontal" => union_of(vec![face("z"), face("-z")], sp),
             other => {
                 return Err(format!(

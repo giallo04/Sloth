@@ -328,7 +328,9 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                     "color" if !args.is_empty() => {
                         if let ExprKind::List(items) = &mut args[0].value.kind
                             && items.len() == 2
-                            && items.iter().all(|i| crate::ast_build::ramp_node(i).is_none())
+                            && items
+                                .iter()
+                                .all(|i| crate::ast_build::ramp_node(i).is_none())
                         {
                             let mut items = std::mem::take(items);
                             let to_expr = items.pop().unwrap();
@@ -519,7 +521,9 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                         if !args.is_empty()
                             && let ExprKind::List(items) = &mut args[0].value.kind
                             && items.len() == 2
-                            && items.iter().all(|i| crate::ast_build::ramp_node(i).is_none())
+                            && items
+                                .iter()
+                                .all(|i| crate::ast_build::ramp_node(i).is_none())
                         {
                             let mut items = std::mem::take(items);
                             let r1 = items.pop().unwrap();

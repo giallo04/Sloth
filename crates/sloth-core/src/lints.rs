@@ -140,17 +140,17 @@ fn is_table(e: &Expr) -> bool {
 /// Solo gli intervalli non contenuti in altri.
 fn outermost(found: &[Expr]) -> impl Iterator<Item = &Expr> {
     found.iter().filter(move |e| {
-        !found.iter().any(|o| {
-            o.span != e.span && o.span.start <= e.span.start && e.span.end <= o.span.end
-        })
+        !found
+            .iter()
+            .any(|o| o.span != e.span && o.span.start <= e.span.start && e.span.end <= o.span.end)
     })
 }
 
 pub(crate) fn run(sf: &SourceFile) -> Vec<Diagnostic> {
     let mut module = parse(sf).module;
-    let shadowed = module.items.iter().any(|i| {
-        matches!(&i.kind, ItemKind::Fn { name, .. } if CHAIN.contains(&name.name.as_str()))
-    });
+    let shadowed = module.items.iter().any(
+        |i| matches!(&i.kind, ItemKind::Fn { name, .. } if CHAIN.contains(&name.name.as_str())),
+    );
     let (mut chains, mut tables) = (Vec::new(), Vec::new());
     walk_module(&mut module, &mut |e| {
         if layer(e).is_some() {

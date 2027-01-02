@@ -1032,8 +1032,7 @@ fn fillet_selective(
         None => return Err("E5313: missing `s`".into()),
     };
     // O2: un'unione o differenza di `edges(...)` è già la regione da raccordare.
-    let composite =
-        eid.filter(|e| matches!(ctx.arena.get(*e).op, sloth_ir::IrOp::FBool { .. }));
+    let composite = eid.filter(|e| matches!(ctx.arena.get(*e).op, sloth_ir::IrOp::FBool { .. }));
     let (esolid, cos, dir, ekind, pos, within) = match eid.filter(|_| composite.is_none()) {
         Some(e) => {
             let (s, c, d, k) = edge_params(ctx, e)?;

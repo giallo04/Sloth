@@ -59,7 +59,10 @@ fn a6_sphere_becomes_a_field_where_a_field_is_required() {
         "smooth_union([sphere(r: 5), box(6)], k: 1)",
         "smooth_union([field_sphere(r: 5), field_box(6)], k: 1)",
     );
-    rejects("let s = sphere(r: 5); smooth_union([s, box(6)], k: 1)", "E2021");
+    rejects(
+        "let s = sphere(r: 5); smooth_union([s, box(6)], k: 1)",
+        "E2021",
+    );
 }
 
 #[test]
@@ -117,10 +120,7 @@ fn o3_relations_place_shapes_by_bounding_box() {
 
 #[test]
 fn o4_hole_is_through_and_centered_by_default() {
-    same(
-        "box(20).hole(d: 4)",
-        "box(20).hole(d: 4, at: [[0, 0]])",
-    );
+    same("box(20).hole(d: 4)", "box(20).hole(d: 4, at: [[0, 0]])");
     same(
         "box(40, 30, 6).hole(M3, at: corners(6))",
         "box(40, 30, 6).hole(\"M3\", at: [[-14, -9], [14, -9], [-14, 9], [14, 9]])",
@@ -153,7 +153,8 @@ fn i0002_suggests_the_chain_and_i0003_flags_heavy_tables() {
 
 #[test]
 fn idioms_ranks_clones_and_names_broken_files() {
-    let clone = "sloth 2.0;\npart A { box(4, 4, 2).at(1, 2, 3) }\npart B { box(6, 6, 2).at(3, 2, 1) }\n";
+    let clone =
+        "sloth 2.0;\npart A { box(4, 4, 2).at(1, 2, 3) }\npart B { box(6, 6, 2).at(3, 2, 1) }\n";
     let files = vec![
         ("ok.sloth".to_string(), clone.to_string()),
         ("broken.sloth".to_string(), "sloth 2.0;\npart {".to_string()),

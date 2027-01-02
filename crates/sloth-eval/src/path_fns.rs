@@ -776,9 +776,7 @@ fn ramp_stops(args: &[EvalArg], r0: f64, r1: f64) -> Result<Vec<(f64, f64)>, Str
     for (t, r) in at.into_iter().zip(mid) {
         let last = out.last().map_or(0.0, |s| s.0);
         if !(t > last && t < 1.0 && r > 0.0) {
-            return Err(
-                "E5310: ramp nodes must be increasing in (0, 1) with radius > 0".into(),
-            );
+            return Err("E5310: ramp nodes must be increasing in (0, 1) with radius > 0".into());
         }
         out.push((t, r));
     }

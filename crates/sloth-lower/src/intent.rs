@@ -86,9 +86,7 @@ fn collect_prim_lets(m: &mut Module) -> HashSet<String> {
     }
     crate::units::walk_module(m, &mut |e| match &e.kind {
         ExprKind::Block(b) | ExprKind::Hard(b) => lets_of(&b.stmts, &mut out),
-        ExprKind::Soft { body, .. } | ExprKind::For { body, .. } => {
-            lets_of(&body.stmts, &mut out)
-        }
+        ExprKind::Soft { body, .. } | ExprKind::For { body, .. } => lets_of(&body.stmts, &mut out),
         ExprKind::If { then_block, .. } => lets_of(&then_block.stmts, &mut out),
         _ => {}
     });
@@ -168,7 +166,10 @@ fn lower(cx: &mut Cx<'_>, e: &mut Expr) {
                 );
             }
         }
-        "smooth_union" | "smooth_intersection" | "smooth_difference" | "field_to_solid"
+        "smooth_union"
+        | "smooth_intersection"
+        | "smooth_difference"
+        | "field_to_solid"
         | "paint_where" => unify_field_args(cx, e, &name),
         "tube" | "pipe" => tube(cx, e, args),
         "lattice" => lattice(cx, e, recv, args),
@@ -179,7 +180,8 @@ fn lower(cx: &mut Cx<'_>, e: &mut Expr) {
                 ("angle", "[0, b]")
             };
             let at = usize::from(recv.is_none());
-            let value = find(&args, param).or_else(|| positional(&args, at).map(|i| &args[i].value));
+            let value =
+                find(&args, param).or_else(|| positional(&args, at).map(|i| &args[i].value));
             if value.is_some_and(|v| matches!(v.kind, ExprKind::List(_))) {
                 cx.fail(
                     e,
@@ -193,7 +195,11 @@ fn lower(cx: &mut Cx<'_>, e: &mut Expr) {
                 .first()
                 .is_some_and(|a| matches!(a.value.kind, ExprKind::List(_)))
             {
-                cx.fail(e, "E2019", format!("a color ramp takes exactly two colors: {RAMPS}"));
+                cx.fail(
+                    e,
+                    "E2019",
+                    format!("a color ramp takes exactly two colors: {RAMPS}"),
+                );
             }
         }
         "fillet" | "chamfer" => select(cx, e, &name, recv, args),
@@ -350,7 +356,11 @@ fn tube(cx: &mut Cx<'_>, e: &mut Expr, mut args: Vec<CallArg>) {
     {
         let sp = args[ri].value.span;
         if find(&args, "r_end").is_some() {
-            cx.fail(e, "E2019", "write either a ramp in `r:` or `r_end:`, not both");
+            cx.fail(
+                e,
+                "E2019",
+                "write either a ramp in `r:` or `r_end:`, not both",
+            );
             return;
         }
         let n = items.len();
@@ -420,7 +430,11 @@ fn lattice(cx: &mut Cx<'_>, e: &mut Expr, recv: Option<Expr>, mut args: Vec<Call
     match &wall.kind {
         ExprKind::List(items) => {
             let [a, b] = items.as_slice() else {
-                cx.fail(e, "E2019", format!("`wall:` takes `x` or `[a, b]`: {RAMPS}"));
+                cx.fail(
+                    e,
+                    "E2019",
+                    format!("`wall:` takes `x` or `[a, b]`: {RAMPS}"),
+                );
                 return;
             };
             let axis = match along.as_ref().map(|x| &x.kind) {
@@ -455,13 +469,7 @@ fn lattice(cx: &mut Cx<'_>, e: &mut Expr, recv: Option<Expr>, mut args: Vec<Call
 }
 
 /// O2: `edges:` e `faces:` di `fillet`/`chamfer`.
-fn select(
-    cx: &mut Cx<'_>,
-    e: &mut Expr,
-    name: &str,
-    recv: Option<Expr>,
-    mut args: Vec<CallArg>,
-) {
+fn select(cx: &mut Cx<'_>, e: &mut Expr, name: &str, recv: Option<Expr>, mut args: Vec<CallArg>) {
     let method = recv.is_some();
     let Some(target) = recv.or_else(|| positional(&args, 0).map(|i| args[i].value.clone())) else {
         return;
@@ -500,9 +508,8 @@ fn select(
 }
 
 fn screw_size(s: &str) -> bool {
-    s.strip_prefix('M').is_some_and(|d| {
-        !d.is_empty() && d.chars().all(|c| c.is_ascii_digit() || c == '_')
-    })
+    s.strip_prefix('M')
+        .is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit() || c == '_'))
 }
 
 /// O4: `M3` senza virgolette, `head: counter` e le posizioni con nome.
@@ -537,7 +544,11 @@ fn hole_args(
         if key != "at" {
             continue;
         }
-        let ExprKind::Call { callee, args: inner } = &a.value.kind else {
+        let ExprKind::Call {
+            callee,
+            args: inner,
+        } = &a.value.kind
+        else {
             continue;
         };
         let ExprKind::Ident(layout) = &callee.kind else {
@@ -713,7 +724,11 @@ fn relation(cx: &mut Cx<'_>, e: &mut Expr, name: &str, target: Expr, args: &[Cal
     let by = match name {
         "beside" => {
             let Some(other) = positional(args, 0).map(|i| args[i].value.clone()) else {
-                cx.fail(e, "E2022", "`.beside` needs the other shape: `.beside(a, gap: 2)`");
+                cx.fail(
+                    e,
+                    "E2022",
+                    "`.beside` needs the other shape: `.beside(a, gap: 2)`",
+                );
                 return;
             };
             let mut x = delta(&other, "max", "x", "min");
@@ -728,9 +743,7 @@ fn relation(cx: &mut Cx<'_>, e: &mut Expr, name: &str, target: Expr, args: &[Cal
         }
         "flush" => {
             let face = positional(args, 0).and_then(|i| match &args[i].value.kind {
-                ExprKind::Field { target, field } => {
-                    Some(((**target).clone(), field.name.clone()))
-                }
+                ExprKind::Field { target, field } => Some(((**target).clone(), field.name.clone())),
                 _ => None,
             });
             let picked = face.and_then(|(other, f)| {

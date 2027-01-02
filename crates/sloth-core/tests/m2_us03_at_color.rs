@@ -182,8 +182,7 @@ fn m2_us03_migrate_uses_the_short_forms_and_keeps_ir_hash() {
 
 #[test]
 fn m2_us03_migrate_leaves_non_literal_vectors_alone() {
-    let old =
-        "sloth 1.2;\npart A() {\n    let p = [1mm, 2mm, 3mm];\n    sphere(r: 2mm, align: \"center\").move(by: p)\n}\n";
+    let old = "sloth 1.2;\npart A() {\n    let p = [1mm, 2mm, 3mm];\n    sphere(r: 2mm, align: \"center\").move(by: p)\n}\n";
     let new = migrate_source("t.sloth", old).unwrap();
     assert!(new.contains(".move(by: p)"), "{new}");
     assert_eq!(hashes(&new), hashes(old));

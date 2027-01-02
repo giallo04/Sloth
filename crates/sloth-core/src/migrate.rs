@@ -90,15 +90,17 @@ fn rewrite(
 /// MSG-02: riga, motivo e modifica manuale suggerita.
 fn not_migratable(sf: &SourceFile, at: usize, why: &str, fix: &str) -> Report {
     let span: DiagSpan = sf.span(at as u32, at as u32);
-    Report::new(vec![Diagnostic::new(
-        "E2007",
-        format!(
-            "line {}: cannot migrate automatically ({why})",
-            span.start.line
-        ),
-        span,
-    )
-    .with_help(format!("edit by hand: {fix}"))])
+    Report::new(vec![
+        Diagnostic::new(
+            "E2007",
+            format!(
+                "line {}: cannot migrate automatically ({why})",
+                span.start.line
+            ),
+            span,
+        )
+        .with_help(format!("edit by hand: {fix}")),
+    ])
 }
 
 /// Primitive che in 1.x poggiano su z = 0, con l'indice posizionale di `align` (A9).
@@ -342,7 +344,12 @@ fn migrate_pinned(file_name: &str, raw_source: &str) -> Result<String, Report> {
         let inferred = infer_alone(&new_sf, &module);
         let fresh = literals(&mut module);
         if fresh.len() != old.len() {
-            return Err(not_migratable(&sf, 0, "literal count changed", KEEP_SUFFIXES));
+            return Err(not_migratable(
+                &sf,
+                0,
+                "literal count changed",
+                KEEP_SUFFIXES,
+            ));
         }
         let key = |e: &Expr| (e.span.start, e.span.end);
 
@@ -398,11 +405,21 @@ fn migrate_pinned(file_name: &str, raw_source: &str) -> Result<String, Report> {
                 continue;
             }
             let at = restore.first().map_or(0, |r| r.0);
-            return Err(not_migratable(&sf, at, "a number would change meaning", KEEP_SUFFIXES));
+            return Err(not_migratable(
+                &sf,
+                at,
+                "a number would change meaning",
+                KEEP_SUFFIXES,
+            ));
         }
         units::apply(&mut module, &inferred);
         if canonical(module) != want {
-            return Err(not_migratable(&sf, 0, "the program would change", KEEP_SUFFIXES));
+            return Err(not_migratable(
+                &sf,
+                0,
+                "the program would change",
+                KEEP_SUFFIXES,
+            ));
         }
         return Ok(crate::migrate_sugar::shorten(file_name, text));
     }

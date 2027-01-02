@@ -1010,12 +1010,8 @@ pub(crate) fn eval_field_tube(
                 }
             }
         };
-        if vals.len() != raw.len() {
-            return Err(format!(
-                "E5310: `radii` has {} values but the path has {} points: give one radius per point",
-                vals.len(),
-                raw.len()
-            ));
+        if vals.is_empty() {
+            return Err("E5310: `radii` must contain at least one radius".into());
         }
         let mut all: Vec<f64> = Vec::with_capacity(vals.len());
         for v in vals {
@@ -1024,7 +1020,25 @@ pub(crate) fn eval_field_tube(
             }
             all.push(v);
         }
-        (idx.iter().map(|&i| all[i]).collect(), 1.0)
+        let rvec: Vec<f64> = if all.len() == raw.len() {
+            idx.iter().map(|&i| all[i]).collect()
+        } else if all.len() == 1 {
+            vec![all[0]; pts.len()]
+        } else {
+            // Interpolate control radii linearly along cumulative arc length.
+            let cum = cumulative(&pts);
+            let total = cum[pts.len() - 1].max(1e-12);
+            let segs = (all.len() - 1) as f64;
+            cum.iter()
+                .map(|&s| {
+                    let t = (s / total).clamp(0.0, 1.0) * segs;
+                    let i = (t.floor() as usize).min(all.len() - 2);
+                    let f = t - i as f64;
+                    all[i] + (all[i + 1] - all[i]) * f
+                })
+                .collect()
+        };
+        (rvec, 1.0)
     } else {
         let r0 = arg(args, usize::MAX, "r")
             .and_then(Value::as_f64)

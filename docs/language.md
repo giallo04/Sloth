@@ -61,6 +61,14 @@ Full list: `sloth docs` or `sloth builtins --json`. Always pass units (`10mm`, `
 | `rotate` takes three angles `[x, y, z]`, applied as Rz*Ry*Rx | unexpected orientation | for one axis use `rotate_about` |
 | bridges over 10 mm and floating bodies | `P0003`, `P0008` | reorient with `print { orient: "auto" }`, lower to z = 0, add support |
 
+### Default alignment in `sloth 2.0;` vs `sloth 1.2;`
+
+| Primitive | `sloth 1.2;` default | `sloth 2.0;` default | Notes |
+| --- | --- | --- | --- |
+| `box`, `rounded_box`, `chamfer_box` | `"bottom"` (z >= 0) | `"center"` | pass `align: "bottom"` to rest on z = 0 |
+| `cylinder`, `sphere`, `capsule`, `torus` | `"bottom"` (z >= 0) | `"center"` | pass `align: "bottom"` to rest on z = 0 |
+| `extrude`, `thread` | starts at z = 0 | starts at z = 0 | unchanged in 2.0 |
+
 > Guida rapida per iniziare. Approfondimenti, operandi, SDF, colore, assemblaggi e diagnostici in `docs/language-full.md`.
 > Reference completa dei 245 builtin in `docs/reference.md` (`sloth docs` oppure `sloth builtins --json`).
 

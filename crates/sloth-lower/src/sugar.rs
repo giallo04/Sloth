@@ -263,16 +263,22 @@ pub fn apply(sf: &SourceFile, m: &mut Module, is_v2: &dyn Fn(usize) -> bool) -> 
                     }
                     return;
                 }
-                if fn_name == "box" && args.len() == 3 && args.iter().all(|a| a.name.is_none()) {
-                    let items: Vec<Expr> = args.drain(..).map(|a| a.value).collect();
-                    args.push(CallArg {
-                        name: None,
-                        value: Expr {
-                            kind: ExprKind::List(items),
-                            span,
-                        },
-                        span,
-                    });
+                if fn_name == "box" {
+                    let pos_count = args.iter().take_while(|a| a.name.is_none()).count();
+                    if pos_count == 3 {
+                        let items: Vec<Expr> = args.drain(..3).map(|a| a.value).collect();
+                        args.insert(
+                            0,
+                            CallArg {
+                                name: None,
+                                value: Expr {
+                                    kind: ExprKind::List(items),
+                                    span,
+                                },
+                                span,
+                            },
+                        );
+                    }
                 }
                 if matches!(fn_name, "taper" | "twist") {
                     let is_method = matches!(callee.kind, ExprKind::Field { .. });
